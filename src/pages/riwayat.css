@@ -488,3 +488,66 @@
  .rw-filter-icon{width:24px!important;height:24px!important;flex-basis:24px!important;padding:4px!important}
  .rw-filter-head h2{font-size:10.5px!important}
 }
+
+
+/* 29 Nov 2026 — deterministic vertical filter-card layout.
+   Flex column prevents inherited grid/flex rules from restoring a horizontal row. */
+.rw-filter-head {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  position:relative!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-height:82px!important;
+  height:auto!important;
+  gap:4px!important;
+  padding:10px 8px!important;
+  text-align:center!important;
+}
+.rw-filter-head > .rw-filter-icon {
+  display:block!important;
+  flex:0 0 28px!important;
+  width:28px!important;
+  height:28px!important;
+  margin:0!important;
+  order:0!important;
+}
+.rw-filter-head > h2 {
+  display:block!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  order:1!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+  word-break:normal!important;
+  overflow-wrap:normal!important;
+  line-height:1.2!important;
+  font-size:11.5px!important;
+}
+.rw-filter-head > .rw-filter-chevron {
+  display:block!important;
+  position:absolute!important;
+  top:7px!important;
+  right:7px!important;
+  left:auto!important;
+  bottom:auto!important;
+  flex:none!important;
+  width:13px!important;
+  height:13px!important;
+  margin:0!important;
+}
+@media(max-width:430px) {
+  .rw-filter-head { min-height:80px!important;padding:9px 6px!important;gap:4px!important; }
+  .rw-filter-head > .rw-filter-icon { flex-basis:26px!important;width:26px!important;height:26px!important; }
+  .rw-filter-head > h2 { font-size:11px!important; }
+  .rw-filter-head > .rw-filter-chevron { top:6px!important;right:6px!important; }
+}
+@media(max-width:360px) {
+  .rw-filter-head { min-height:78px!important;padding:8px 5px!important; }
+  .rw-filter-head > .rw-filter-icon { flex-basis:24px!important;width:24px!important;height:24px!important; }
+  .rw-filter-head > h2 { font-size:10.5px!important; }
+}
