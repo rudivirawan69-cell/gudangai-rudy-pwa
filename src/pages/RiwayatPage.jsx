@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useDeferredValue, useRef, startTransition } from "react";
 import "./riwayat.css";
 import "./riwayat-filter-size.css";
-import { ArrowLeftRight, Building2, CircleCheck, RefreshCw, CalendarDays, ChevronDown } from "lucide-react";
+import { ArrowLeftRight, Building2, CircleCheck, CalendarDays, ChevronDown } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
   gabung, filterTx, kelompokkan, keCSV, ringkasanTeks, ringkasKatalog,
@@ -74,23 +74,22 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
     startTransition(() => setTxLimit((current) => Math.min(current + TX_BATCH, h.items.length)));
   }, [h.items.length]);
   const first = h.items[0];
-  const otherCount = Math.max(0, h.items.length - 1);
   const lineCount = h.items.reduce((sum, tx) => sum + tx.jumlahItem, 0);
   const totalQty = h.items.reduce((sum, tx) => sum + tx.totalQty, 0);
   return (
     <section className={"rw-day" + (open ? " is-open" : "")}>
       <button type="button" className="rw-day-summary" onClick={handleToggle} aria-expanded={open}>
-        <CalendarDays className="rw-day-summary-icon" aria-hidden="true" />
         <span className="rw-day-summary-main">
-          <strong>{h.label}</strong>
-          <span>{first ? (first.items[0]?.nama || first.items[0]?.kode || TIPE_LABEL[first.tipe] || "Transaksi") : "Transaksi"}</span>
-          <small>{fmtCount(h.items.length)} transaksi{otherCount ? " · +" + fmtCount(otherCount) + " transaksi lainnya" : ""}</small>
-        </span>
-        <span className="rw-day-summary-meta">
-          <b>{fmt(totalQty)}</b>
+          <span className="rw-day-date"><CalendarDays className="rw-day-calendar" aria-hidden="true" /><strong>{(() => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(h.key)) return "TANPA TANGGAL";
+            return new Intl.DateTimeFormat("id-ID", {
+              timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric",
+            }).format(new Date(h.key + "T12:00:00+07:00")).toUpperCase();
+          })()}</strong></span>
+          <span>{first ? (first.items[0]?.nama || first.items[0]?.kode || "Item tanpa nama") : "Item tanpa nama"}</span>
           <small>{fmtCount(lineCount)} item</small>
-          <ChevronDown className={"rw-day-chevron" + (open ? " is-open" : "")} aria-hidden="true" />
         </span>
+        <ChevronDown className={"rw-day-chevron" + (open ? " is-open" : "")} aria-hidden="true" />
       </button>
       {open && (
         <div className="rw-day-details">
