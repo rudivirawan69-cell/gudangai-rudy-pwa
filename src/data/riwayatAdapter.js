@@ -157,12 +157,14 @@ export const kunciHari = (ts) => {
   if (!/^(20[2-3]\d)-\d{2}-\d{2}$/.test(key)) return "tanpa-tanggal";
   return key;
 };
-function memilikiJam(v) {
+function memilikiJam(v, timestampEksplisit = false) {
   if (v == null || v === "") return false;
   const ts = parseWaktu(v);
   if (ts == null) return false;
-  // Spreadsheet Date values serialize as ISO UTC. Test the clock in WIB,
-  // so date-only midnight is never mistaken for a real 17:00 team timestamp.
+  // Explicit event timestamps may legitimately be exactly 00:00 WIB.
+  if (timestampEksplisit) return true;
+  // Spreadsheet date-only cells serialize as ISO UTC; test the clock in WIB
+  // so midnight date values are not mistaken for a real team timestamp.
   return fmtJam.format(ts).replace(".", ":") !== "00:00";
 }
 
@@ -179,12 +181,13 @@ export function normTx(r, sumber = "lokal") {
   const entitas = normEntitas(r.entity ?? r.entitas ?? r.divisi);
   // Server: createdAt adalah jam pencatatan asli dari Idempotency Ledger.
   // Lokal: pertahankan prioritas savedAt/at agar riwayat offline tidak berubah.
-  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date;
-  const rawWaktu = sumber === "spreadsheet"
-    ? (r.createdAt ?? r.waktuPencatatan ?? r.waktu ?? r.jam ?? r.timestamp ?? r.updatedAt ??
-       (memilikiJam(rawTanggalTransaksi) ? rawTanggalTransaksi : null))
-    : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt ?? r.tanggal ?? r.date);
-  const adaWaktu = memilikiJam(rawWaktu);
+  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date ??
+    (sumber === "spreadsheet" ? r.at : null);
+  const waktuEksplisit = sumber === "spreadsheet"
+    ? (r.createdAt ?? r.created_at ?? r.savedAt ?? r.at ?? r.waktuPencatatan ?? r.waktu ?? r.jam ?? r.timestamp ?? r.updatedAt ?? r.processingStartedAt)
+    : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt);
+  const rawWaktu = waktuEksplisit ?? (memilikiJam(rawTanggalTransaksi) ? rawTanggalTransaksi : null);
+  const adaWaktu = memilikiJam(rawWaktu, waktuEksplisit != null);
   const ts = parseWaktu(rawWaktu);
   const tanggalTransaksiTs = parseWaktu(rawTanggalTransaksi);
   const hariKey = kunciHari(tanggalTransaksiTs ?? ts);
