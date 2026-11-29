@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('Notification center interactions', () => {
+describe('Notification Center interactions', () => {
   it('marks a notification read and routes sync notification', () => {
     const spy = vi.spyOn(window, 'dispatchEvent');
     render(<NotificationsPage />);
