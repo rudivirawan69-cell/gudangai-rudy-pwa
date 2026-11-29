@@ -223,6 +223,12 @@ describe('GudangAI Metode C UI contract', () => {
     expect(historyCss).toContain('grid-template-rows:28px auto!important;');
     expect(historyCss).toContain('white-space:nowrap!important;word-break:keep-all!important;');
     expect(historyCss).toContain('min-height:82px!important;');
+    expect(historyCss).toContain('flex-direction:column!important;');
+    expect(historyCss).toContain('align-items:center!important;');
+    expect(historyCss).toContain('position:absolute!important;');
+    expect(historyCss).toContain('white-space:nowrap!important;');
+    expect(historyCss).toContain('overflow-wrap:normal!important;');
+    expect(historyCss).toContain('min-height:78px!important;');
     expect(history).not.toContain('Transaksi berhasil akan muncul di sini.');
     expect(history).toContain('className="rw-btn-ghost rw-btn-export"');
     expect(input).not.toContain('input-methods-note');
