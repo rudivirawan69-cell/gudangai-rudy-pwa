@@ -74,7 +74,6 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
     startTransition(() => setTxLimit((current) => Math.min(current + TX_BATCH, h.items.length)));
   }, [h.items.length]);
   const first = h.items[0];
-  const otherCount = Math.max(0, h.items.length - 1);
   const lineCount = h.items.reduce((sum, tx) => sum + tx.jumlahItem, 0);
   const totalQty = h.items.reduce((sum, tx) => sum + tx.totalQty, 0);
   return (
@@ -82,7 +81,7 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
       <button type="button" className="rw-day-summary" onClick={handleToggle} aria-expanded={open}>
         <span className="rw-day-summary-main">
           <strong>{(() => {
-            if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(h.key)) return "TANPA TANGGAL";
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(h.key)) return "TANPA TANGGAL";
             return new Intl.DateTimeFormat("id-ID", {
               timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric",
             }).format(new Date(h.key + "T12:00:00+07:00")).toUpperCase();
