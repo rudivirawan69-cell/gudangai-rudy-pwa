@@ -62,7 +62,7 @@ export function normalisasiRiwayatServer(rows, sheetName) {
     // Tanggal transaksi dan waktu pencatatan adalah dua field berbeda.
     // Jangan pernah mengubah tanggal tanpa jam menjadi timestamp 00:00.
     const tanggalTransaksi = row?.tanggalTransaksi ?? row?.tanggal ?? row?.date ?? null;
-    const createdAt = row?.createdAt ?? row?.created_at ?? null;
+    const createdAt = row?.createdAt ?? row?.created_at ?? row?.timestamp ?? row?.updatedAt ?? null;
     const qty = toNumber(row?.qty ?? row?.jumlah ?? row?.quantity);
     return {
       id,
@@ -73,6 +73,8 @@ export function normalisasiRiwayatServer(rows, sheetName) {
       entitas,
       tanggalTransaksi,
       createdAt,
+      waktuPencatatan: row?.waktuPencatatan ?? row?.waktu ?? row?.jam ?? null,
+      rowNumber,
       status: "success",
       items: [{
         kode,
@@ -155,16 +157,23 @@ export const kunciHari = (ts) => {
   if (!/^(20[2-3]\d)-\d{2}-\d{2}$/.test(key)) return "tanpa-tanggal";
   return key;
 };
-function memilikiJam(v) {
-  if (typeof v === "number") return Number.isFinite(v);
-  if (v instanceof Date) return !Number.isNaN(v.getTime());
-  const value = String(v ?? "").trim();
-  if (!value) return false;
-  return /(?:T|\s)\d{1,2}:\d{2}/.test(value) || /\b\d{1,2}:\d{2}(?::\d{2})?\b/.test(value);
+function memilikiJam(v, timestampEksplisit = false) {
+  if (v == null || v === "") return false;
+  const ts = parseWaktu(v);
+  if (ts == null) return false;
+  // Explicit event timestamps may legitimately be exactly 00:00 WIB,
+  // but a date-only value must never be promoted into a timestamp.
+  if (timestampEksplisit) {
+    if (typeof v === "number" || v instanceof Date) return true;
+    return /(?:T|\s)\d{1,2}:\d{2}/.test(String(v).trim());
+  }
+  // Spreadsheet date-only cells serialize as ISO UTC; test the clock in WIB
+  // so midnight date values are not mistaken for a real team timestamp.
+  return fmtJam.format(ts).replace(".", ":") !== "00:00";
 }
 
 export const jamWIB = (ts, adaWaktu = true) => {
-  if (ts == null || !adaWaktu) return "Waktu tidak tercatat";
+  if (ts == null || !adaWaktu) return "";
   return `${fmtJam.format(ts).replace(".", ":")} WIB`;
 };
 
@@ -176,12 +185,14 @@ export function normTx(r, sumber = "lokal") {
   const entitas = normEntitas(r.entity ?? r.entitas ?? r.divisi);
   // Server: createdAt adalah jam pencatatan asli dari Idempotency Ledger.
   // Lokal: pertahankan prioritas savedAt/at agar riwayat offline tidak berubah.
-  const rawWaktu = sumber === "spreadsheet"
-    ? (r.createdAt ?? r.savedAt ?? r.at ?? r.timestamp ?? r.updatedAt ?? r.processingStartedAt)
-    : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt ?? r.tanggal ?? r.date);
-  const adaWaktu = memilikiJam(rawWaktu);
+  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date ??
+    (sumber === "spreadsheet" ? r.at : null);
+  const waktuEksplisit = sumber === "spreadsheet"
+    ? (r.createdAt ?? r.created_at ?? r.savedAt ?? r.at ?? r.waktuPencatatan ?? r.waktu ?? r.jam ?? r.timestamp ?? r.updatedAt ?? r.processingStartedAt)
+    : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt);
+  const rawWaktu = waktuEksplisit ?? (memilikiJam(rawTanggalTransaksi) ? rawTanggalTransaksi : null);
+  const adaWaktu = memilikiJam(rawWaktu, waktuEksplisit != null);
   const ts = parseWaktu(rawWaktu);
-  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date;
   const tanggalTransaksiTs = parseWaktu(rawTanggalTransaksi);
   const hariKey = kunciHari(tanggalTransaksiTs ?? ts);
   const status = normStatus(r.status ?? r.syncStatus ?? r.state, sumber);
@@ -211,6 +222,7 @@ export function normTx(r, sumber = "lokal") {
     keterangan,
     anomali,
     hariKey,
+    rowNumber: Number(r.rowNumber ?? r.row) || 0,
     adaWaktu,
     jamLabel: jamWIB(ts, adaWaktu),
     _hay: hay,
@@ -228,7 +240,11 @@ export function gabung(lokal = [], server = []) {
     peta.set(t.kunci, t);
   }
   const arr = Array.from(peta.values());
-  arr.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+  arr.sort((a, b) => {
+    const byTimestamp = (b.ts ?? 0) - (a.ts ?? 0);
+    if (byTimestamp) return byTimestamp;
+    return (b.rowNumber || 0) - (a.rowNumber || 0);
+  });
   return arr;
 }
 
