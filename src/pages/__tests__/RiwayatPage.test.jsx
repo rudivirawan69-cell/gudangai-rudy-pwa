@@ -102,7 +102,7 @@ describe('RiwayatPage remote history', () => {
       items: [{ kode: 'CV-0001', nama: 'Barang Sama', qty: 1, satuan: 'Pack' }],
     }]);
     render(<RiwayatPage />);
-    await waitFor(() => expect(screen.getByText('1 transaksi', { selector: '.rw-day-summary-main small' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('1 item', { selector: '.rw-day-summary-main small' })).toBeInTheDocument());
   });
 
   it('tetap menampilkan riwayat lokal dan memberi peringatan saat pengambilan remote gagal', async () => {
