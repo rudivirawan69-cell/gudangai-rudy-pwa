@@ -1082,17 +1082,55 @@ export async function fetchRemoteTransactionHistory(days = 7) {
   }));
   return histories.flat();
 }
+function emitNotificationChange(detail = {}) {
+  try {
+    window.dispatchEvent(new CustomEvent('gudangai-notification', {
+      detail: { ...detail, unreadCount: unreadNotificationCount(), notifications: getNotifications() },
+    }));
+  } catch (_) {}
+}
 export function pushNotification(n) {
   const list = getNotifications();
-  const item = { ...n, id: 'N-' + Date.now(), read: false, at: Date.now() };
+  const item = {
+    ...n,
+    id: 'N-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    read: false,
+    at: Date.now(),
+  };
   list.unshift(item);
-  try { localStorage.setItem(NOTIF_KEY, JSON.stringify(list.slice(0, 50))); } catch (_) {}
-  try { window.dispatchEvent(new CustomEvent('gudangai-notification', { detail: item })); } catch (_) {}
+  const saved = list.slice(0, 50);
+  try { localStorage.setItem(NOTIF_KEY, JSON.stringify(saved)); } catch (_) {}
+  emitNotificationChange({ action: 'created', notificationId: item.id });
+  return item;
 }
-export function getNotifications() { try { return JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]'); } catch { return []; } }
+export function getNotifications() {
+  try {
+    const value = JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+export function markNotificationRead(notificationId) {
+  if (!notificationId) return false;
+  const list = getNotifications();
+  let changed = false;
+  const next = list.map((n) => {
+    if (n.id === notificationId && !n.read) { changed = true; return { ...n, read: true, readAt: Date.now() }; }
+    return n;
+  });
+  if (changed) {
+    try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch (_) {}
+    emitNotificationChange({ action: 'read', notificationId });
+  }
+  return changed;
+}
 export function markNotificationsRead() {
-  const list = getNotifications().map((n) => ({ ...n, read: true }));
-  try { localStorage.setItem(NOTIF_KEY, JSON.stringify(list)); } catch (_) {}
+  const list = getNotifications();
+  const changedCount = list.filter((n) => !n.read).length;
+  if (!changedCount) return 0;
+  const next = list.map((n) => n.read ? n : { ...n, read: true, readAt: Date.now() });
+  try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch (_) {}
+  emitNotificationChange({ action: 'read-all', changedCount });
+  return changedCount;
 }
 export function unreadNotificationCount() { return getNotifications().filter((n) => !n.read).length; }
 export async function submitPO(payload) {
