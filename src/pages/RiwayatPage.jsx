@@ -113,6 +113,7 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
 export default function RiwayatPage({ onNavigate }) {
   const [tick, setTick] = useState(0);
   const [remote, setRemote] = useState(EMPTY);
+  const [remoteError, setRemoteError] = useState("");
   const [tipe, setTipe] = useState("semua");
   const [entitas, setEntitas] = useState("semua");
   const [status, setStatus] = useState("semua");
@@ -134,9 +135,19 @@ export default function RiwayatPage({ onNavigate }) {
 
   useEffect(() => {
     let active = true;
+    setRemoteError("");
     fetchRemoteTransactionHistory(31)
-      .then((rows) => { if (active) setRemote(Array.isArray(rows) ? rows : EMPTY); })
-      .catch(() => { if (active) setRemote(EMPTY); });
+      .then((rows) => {
+        if (!active) return;
+        setRemote(Array.isArray(rows) ? rows : EMPTY);
+        setRemoteError("");
+      })
+      .catch((error) => {
+        if (!active) return;
+        // Keep the last successful server snapshot and local history visible.
+        // Never turn a temporary Spreadsheet/API read failure into an empty history.
+        setRemoteError(error?.message || "Data Spreadsheet belum berhasil dibaca.");
+      });
     return () => { active = false; };
   }, [tick]);
 
@@ -268,6 +279,17 @@ export default function RiwayatPage({ onNavigate }) {
           </button>
         </div>
       </header>
+
+      {remoteError && (
+        <div className="rw-remote-warning" role="status" aria-live="polite">
+          <div>
+            <strong>Riwayat Spreadsheet belum tersinkron</strong>
+            <span>{remoteError}</span>
+            <small>Riwayat lokal tetap ditampilkan. Tekan muat ulang untuk mencoba kembali.</small>
+          </div>
+          <button type="button" onClick={onRefresh}>Coba lagi</button>
+        </div>
+      )}
 
       {(cntStatus.gagal > 0 || cntStatus.antrian > 0) && status === "semua" && (
         <div className="rw-banner">
