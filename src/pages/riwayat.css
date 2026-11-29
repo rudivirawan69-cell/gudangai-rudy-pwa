@@ -47,8 +47,7 @@
   margin:0!important;
   order:1!important;
   text-align:center!important;
-  white-space:nowrap!important;
-  word-break:keep-all!important;
+  white-space:nowrap!important;word-break:keep-all!important;
   overflow-wrap:normal!important;
   font-size:11.5px!important;
   font-weight:800;
