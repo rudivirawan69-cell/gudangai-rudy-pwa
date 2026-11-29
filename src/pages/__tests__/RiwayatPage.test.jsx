@@ -83,10 +83,12 @@ describe('RiwayatPage remote history', () => {
     await waitFor(() => expect(screen.getByText('1 transaksi', { selector: '.rw-day-summary-main small' })).toBeInTheDocument());
   });
 
-  it('tetap menampilkan riwayat lokal saat pengambilan remote gagal', async () => {
+  it('tetap menampilkan riwayat lokal dan memberi peringatan saat pengambilan remote gagal', async () => {
     api.fetchRemoteTransactionHistory.mockRejectedValue(new Error('remote unavailable'));
     render(<RiwayatPage />);
     await waitFor(() => expect(screen.getAllByText('Barang Lokal').length).toBeGreaterThan(0));
+    expect(await screen.findByText('Riwayat Spreadsheet belum tersinkron')).toBeInTheDocument();
+    expect(screen.getByText('remote unavailable')).toBeInTheDocument();
     expect(screen.queryAllByText('Barang Server')).toHaveLength(0);
   });
 });
