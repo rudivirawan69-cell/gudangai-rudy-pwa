@@ -165,7 +165,7 @@ function memilikiJam(v, timestampEksplisit = false) {
   // but a date-only value must never be promoted into a timestamp.
   if (timestampEksplisit) {
     if (typeof v === "number" || v instanceof Date) return true;
-    return /(?:T|\\s)\\d{1,2}:\\d{2}/.test(String(v).trim());
+    return /(?:T|\s)\d{1,2}:\d{2}/.test(String(v).trim());
   }
   // Spreadsheet date-only cells serialize as ISO UTC; test the clock in WIB
   // so midnight date values are not mistaken for a real team timestamp.
