@@ -62,7 +62,7 @@ describe("fetchRemoteTransactionHistory", () => {
       const url = new URL(String(input));
       const sheet = url.searchParams.get("sheet");
       const beforeRow = Number(url.searchParams.get("beforeRow") || 999999);
-      const page = beforeRow > 501 ? 500 : 2;
+      const page = beforeRow > 999500 ? 500 : 2;
       const data = Array.from({ length: page }, (_, index) => {
         const row = beforeRow - 1 - index;
         return {
@@ -71,7 +71,7 @@ describe("fetchRemoteTransactionHistory", () => {
           transactionId: `${sheet}-TX-${row}`, entitas: "CV",
         };
       });
-      const hasMore = beforeRow > 501;
+      const hasMore = beforeRow > 999500;
       return new Response(JSON.stringify({
         success: true, sheet, count: data.length, data, hasMore,
         nextBeforeRow: hasMore ? data[data.length - 1].row : null,
