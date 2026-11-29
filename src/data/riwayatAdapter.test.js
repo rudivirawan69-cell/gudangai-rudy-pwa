@@ -18,7 +18,7 @@ describe("Riwayat transaction time and date grouping", () => {
   it("does not invent a time when the source contains only a date", () => {
     const tx = transaksi("2026-11-26");
     expect(tx.adaWaktu).toBe(false);
-    expect(tx.jamLabel).toBe("Waktu tidak tercatat");
+    expect(tx.jamLabel).toBe("");
   });
 
   it("groups every transaction on the same Jakarta calendar date", () => {
