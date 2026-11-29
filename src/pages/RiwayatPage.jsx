@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useDeferredValue, useRef, startTransition } from "react";
 import "./riwayat.css";
 import "./riwayat-filter-size.css";
-import { ArrowLeftRight, Building2, CircleCheck, RefreshCw, ChevronDown } from "lucide-react";
+import { ArrowLeftRight, Building2, CircleCheck, CalendarDays, ChevronDown } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
   gabung, filterTx, kelompokkan, keCSV, ringkasanTeks, ringkasKatalog,
@@ -80,12 +80,12 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
     <section className={"rw-day" + (open ? " is-open" : "")}>
       <button type="button" className="rw-day-summary" onClick={handleToggle} aria-expanded={open}>
         <span className="rw-day-summary-main">
-          <strong>{(() => {
+          <span className="rw-day-date"><CalendarDays className="rw-day-calendar" aria-hidden="true" /><strong>{(() => {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(h.key)) return "TANPA TANGGAL";
             return new Intl.DateTimeFormat("id-ID", {
               timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric",
             }).format(new Date(h.key + "T12:00:00+07:00")).toUpperCase();
-          })()}</strong>
+          })()}</strong></span>
           <span>{first ? (first.items[0]?.nama || first.items[0]?.kode || "Item tanpa nama") : "Item tanpa nama"}</span>
           <small>{fmtCount(lineCount)} item</small>
         </span>
