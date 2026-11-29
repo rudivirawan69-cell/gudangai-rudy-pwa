@@ -1,40 +1,49 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import NotificationsPage from '../NotificationsPage';
 
+const api = vi.hoisted(() => ({
+  getNotifications: vi.fn(),
+  markNotificationRead: vi.fn(),
+  markNotificationsRead: vi.fn(),
+  unreadNotificationCount: vi.fn(),
+}));
+vi.mock('../../data/api', () => api);
+
 beforeEach(() => {
-  localStorage.clear();
-  localStorage.setItem('gudangai_notif', JSON.stringify([
-    { id: 'N-1', title: 'Transaksi terkonfirmasi', body: '2 item berhasil disimpan.', at: Date.now(), read: false },
-    { id: 'N-2', title: 'Koneksi pulih', body: 'Sinkronisasi aktif.', at: Date.now() - 1000, read: true },
-  ]));
+  vi.clearAllMocks();
+  api.getNotifications.mockReturnValue([
+    { id: 'n-sync', title: 'Sinkronisasi perlu dilanjutkan', body: '2 item di antrean', type: 'warning', read: false, at: 1760000000000 },
+    { id: 'n-general', title: 'Info GudangAI', body: 'Informasi umum', type: 'info', read: true, at: 1760000000000 },
+  ]);
+  api.unreadNotificationCount.mockReturnValue(1);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => cleanup());
 
-describe('NotificationsPage', () => {
-  it('shows centralized notification list and unread count', () => {
+describe('Notification Center interactions', () => {
+  it('marks a notification read and routes sync notification', () => {
+    const spy = vi.spyOn(window, 'dispatchEvent');
     render(<NotificationsPage />);
-    expect(screen.getByText('Pusat Notifikasi')).toBeInTheDocument();
-    expect(screen.getByText('2 notifikasi · 1 belum dibaca')).toBeInTheDocument();
-    expect(screen.getByText('Transaksi terkonfirmasi')).toBeInTheDocument();
-    expect(screen.getByText('Koneksi pulih')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Buka notifikasi: Sinkronisasi perlu dilanjutkan/i }));
+    expect(api.markNotificationRead).toHaveBeenCalledWith('n-sync');
+    expect(spy.mock.calls.some(([event]) => event.type === 'gudangai-navigate' && event.detail.tab === 'sync')).toBe(true);
+    spy.mockRestore();
   });
-
-  it('marks all notifications read from the central page', () => {
+  it('marks generic notification read without dispatching route', () => {
+    const spy = vi.spyOn(window, 'dispatchEvent');
     render(<NotificationsPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Buka notifikasi: Info GudangAI/i }));
+    expect(api.markNotificationRead).toHaveBeenCalledWith('n-general');
+    expect(spy.mock.calls.some(([event]) => event.type === 'gudangai-navigate')).toBe(false);
+    spy.mockRestore();
+  });
+  it('invokes mark-all-read and filters unread items', () => {
+    render(<NotificationsPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Belum dibaca \(1\)/i }));
+    expect(screen.getByText('Sinkronisasi perlu dilanjutkan')).toBeInTheDocument();
+    expect(screen.queryByText('Info GudangAI')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Baca semua/i }));
-    expect(screen.getByText('2 notifikasi · 0 belum dibaca')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('gudangai_notif') || '[]').every((item) => item.read)).toBe(true);
-  });
-
-  it('updates when a new notification event arrives', () => {
-    render(<NotificationsPage />);
-    const list = JSON.parse(localStorage.getItem('gudangai_notif') || '[]');
-    list.unshift({ id: 'N-3', title: 'Antrean menunggu verifikasi', body: 'Periksa sinkronisasi.', at: Date.now(), read: false });
-    localStorage.setItem('gudangai_notif', JSON.stringify(list));
-    act(() => window.dispatchEvent(new CustomEvent('gudangai-notification', { detail: list[0] })));
-    expect(screen.getByText('3 notifikasi · 2 belum dibaca')).toBeInTheDocument();
-    expect(screen.getByText('Antrean menunggu verifikasi')).toBeInTheDocument();
+    expect(api.markNotificationsRead).toHaveBeenCalledTimes(1);
   });
 });

@@ -294,7 +294,7 @@ export default function RiwayatPage({ onNavigate }) {
       )}
 
       <div className="rw-filters-row" role="group" aria-label="Filter transaksi">
-        <section className={`rw-filter-group${openFilter === "tipe" ? " is-open" : ""}`} aria-label="Filter jenis transaksi">
+        <section className={`rw-filter-group rw-filter-type${openFilter === "tipe" ? " is-open" : ""}`} aria-label="Filter jenis transaksi">
           <button
             type="button"
             className="rw-filter-head"
@@ -320,7 +320,7 @@ export default function RiwayatPage({ onNavigate }) {
             </div>
           )}
         </section>
-        <section className={`rw-filter-group${openFilter === "entitas" ? " is-open" : ""}`} aria-label="Filter entitas">
+        <section className={`rw-filter-group rw-filter-entity${openFilter === "entitas" ? " is-open" : ""}`} aria-label="Filter entitas">
           <button
             type="button"
             className="rw-filter-head"
@@ -345,7 +345,7 @@ export default function RiwayatPage({ onNavigate }) {
             </div>
           )}
         </section>
-        <section className={`rw-filter-group${openFilter === "status" ? " is-open" : ""}`} aria-label="Filter status pengiriman">
+        <section className={`rw-filter-group rw-filter-status${openFilter === "status" ? " is-open" : ""}`} aria-label="Filter status pengiriman">
           <button
             type="button"
             className="rw-filter-head"

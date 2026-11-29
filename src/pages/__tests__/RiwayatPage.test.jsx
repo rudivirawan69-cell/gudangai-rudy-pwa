@@ -42,6 +42,23 @@ describe('RiwayatPage remote history', () => {
   });
 
 
+  it('filter cards memiliki area kontrol besar dan ikon yang konsisten', () => {
+    render(<RiwayatPage />);
+    const transaksi = screen.getByRole('button', { name: 'Transaksi' });
+    const entitas = screen.getByRole('button', { name: 'Entitas' });
+    const status = screen.getByRole('button', { name: 'Status' });
+    expect(transaksi.closest('.rw-filter-group')).toHaveClass('rw-filter-type');
+    expect(entitas.closest('.rw-filter-group')).toHaveClass('rw-filter-entity');
+    expect(status.closest('.rw-filter-group')).toHaveClass('rw-filter-status');
+    [transaksi, entitas, status].forEach((button) => {
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button.querySelector('svg')).toBeTruthy();
+    });
+    fireEvent.click(transaksi);
+    expect(transaksi).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: 'Jenis transaksi' })).toBeInTheDocument();
+  });
+
   it('menampilkan transaksi remote dan tetap menggabungkan riwayat lokal', async () => {
     render(<RiwayatPage />);
     await waitFor(() => expect(screen.getAllByText('Barang Server').length).toBeGreaterThan(0));
