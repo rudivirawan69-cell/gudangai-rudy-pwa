@@ -59,7 +59,10 @@ export function normalisasiRiwayatServer(rows, sheetName) {
     const requestId = String(row?.requestId ?? row?.request_id ?? "").trim();
     const id = transactionId || requestId || `${sheetName}:${rowNumber}`;
     const entitas = normEntitas(row?.entitas ?? row?.entity) || entitasDariKode(kode);
-    const at = row?.at ?? row?.timestamp ?? row?.tanggal ?? row?.date ?? row?.createdAt ?? null;
+    // Tanggal transaksi dan waktu pencatatan adalah dua field berbeda.
+    // Jangan pernah mengubah tanggal tanpa jam menjadi timestamp 00:00.
+    const tanggalTransaksi = row?.tanggalTransaksi ?? row?.tanggal ?? row?.date ?? null;
+    const createdAt = row?.createdAt ?? row?.created_at ?? null;
     const qty = toNumber(row?.qty ?? row?.jumlah ?? row?.quantity);
     return {
       id,
@@ -68,9 +71,8 @@ export function normalisasiRiwayatServer(rows, sheetName) {
       type: tipe,
       entity: entitas,
       entitas,
-      at,
-      timestamp: at,
-      savedAt: at,
+      tanggalTransaksi,
+      createdAt,
       status: "success",
       items: [{
         kode,
@@ -172,9 +174,16 @@ export function normTx(r, sumber = "lokal") {
   for (let i = 0; i < items.length; i++) totalQty += items[i].qty;
   const tipe = normTipe(r.type ?? r.tipe ?? r.jenis ?? r.action);
   const entitas = normEntitas(r.entity ?? r.entitas ?? r.divisi);
-  const rawWaktu = r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt ?? r.tanggal ?? r.date;
+  // Server: createdAt adalah jam pencatatan asli dari Idempotency Ledger.
+  // Lokal: pertahankan prioritas savedAt/at agar riwayat offline tidak berubah.
+  const rawWaktu = sumber === "spreadsheet"
+    ? (r.createdAt ?? r.savedAt ?? r.at ?? r.timestamp ?? r.updatedAt ?? r.processingStartedAt)
+    : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt ?? r.tanggal ?? r.date);
   const adaWaktu = memilikiJam(rawWaktu);
   const ts = parseWaktu(rawWaktu);
+  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date;
+  const tanggalTransaksiTs = parseWaktu(rawTanggalTransaksi);
+  const hariKey = kunciHari(tanggalTransaksiTs ?? ts);
   const status = normStatus(r.status ?? r.syncStatus ?? r.state, sumber);
   const id = String(
     r.id ?? r.requestId ?? r.transactionId ?? `${sumber}-${ts}-${tipe}-${items[0]?.kode || "x"}`
@@ -201,7 +210,7 @@ export function normTx(r, sumber = "lokal") {
     jumlahItem: items.length,
     keterangan,
     anomali,
-    hariKey: kunciHari(ts),
+    hariKey,
     adaWaktu,
     jamLabel: jamWIB(ts, adaWaktu),
     _hay: hay,
