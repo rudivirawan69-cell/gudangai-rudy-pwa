@@ -159,16 +159,11 @@ export const kunciHari = (ts) => {
 };
 function memilikiJam(v) {
   if (v == null || v === "") return false;
-  if (typeof v === "number") return Number.isFinite(v);
-  if (v instanceof Date) {
-    if (Number.isNaN(v.getTime())) return false;
-    return v.getHours() !== 0 || v.getMinutes() !== 0 || v.getSeconds() !== 0;
-  }
-  const value = String(v).trim();
-  if (!value) return false;
-  const match = value.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  if (!match) return false;
-  return Number(match[1]) !== 0 || Number(match[2]) !== 0 || Number(match[3] || 0) !== 0;
+  const ts = parseWaktu(v);
+  if (ts == null) return false;
+  // Spreadsheet Date values serialize as ISO UTC. Test the clock in WIB,
+  // so date-only midnight is never mistaken for a real 17:00 team timestamp.
+  return fmtJam.format(ts).replace(".", ":") !== "00:00";
 }
 
 export const jamWIB = (ts, adaWaktu = true) => {
