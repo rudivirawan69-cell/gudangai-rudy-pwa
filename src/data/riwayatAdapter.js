@@ -161,8 +161,12 @@ function memilikiJam(v, timestampEksplisit = false) {
   if (v == null || v === "") return false;
   const ts = parseWaktu(v);
   if (ts == null) return false;
-  // Explicit event timestamps may legitimately be exactly 00:00 WIB.
-  if (timestampEksplisit) return true;
+  // Explicit event timestamps may legitimately be exactly 00:00 WIB,
+  // but a date-only value must never be promoted into a timestamp.
+  if (timestampEksplisit) {
+    if (typeof v === "number" || v instanceof Date) return true;
+    return /(?:T|\\s)\\d{1,2}:\\d{2}/.test(String(v).trim());
+  }
   // Spreadsheet date-only cells serialize as ISO UTC; test the clock in WIB
   // so midnight date values are not mistaken for a real team timestamp.
   return fmtJam.format(ts).replace(".", ":") !== "00:00";
