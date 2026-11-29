@@ -62,7 +62,7 @@ export function normalisasiRiwayatServer(rows, sheetName) {
     // Tanggal transaksi dan waktu pencatatan adalah dua field berbeda.
     // Jangan pernah mengubah tanggal tanpa jam menjadi timestamp 00:00.
     const tanggalTransaksi = row?.tanggalTransaksi ?? row?.tanggal ?? row?.date ?? null;
-    const createdAt = row?.createdAt ?? row?.created_at ?? null;
+    const createdAt = row?.createdAt ?? row?.created_at ?? row?.timestamp ?? row?.updatedAt ?? null;
     const qty = toNumber(row?.qty ?? row?.jumlah ?? row?.quantity);
     return {
       id,
@@ -73,6 +73,8 @@ export function normalisasiRiwayatServer(rows, sheetName) {
       entitas,
       tanggalTransaksi,
       createdAt,
+      waktuPencatatan: row?.waktuPencatatan ?? row?.waktu ?? row?.jam ?? null,
+      rowNumber,
       status: "success",
       items: [{
         kode,
@@ -156,15 +158,21 @@ export const kunciHari = (ts) => {
   return key;
 };
 function memilikiJam(v) {
+  if (v == null || v === "") return false;
   if (typeof v === "number") return Number.isFinite(v);
-  if (v instanceof Date) return !Number.isNaN(v.getTime());
-  const value = String(v ?? "").trim();
+  if (v instanceof Date) {
+    if (Number.isNaN(v.getTime())) return false;
+    return v.getHours() !== 0 || v.getMinutes() !== 0 || v.getSeconds() !== 0;
+  }
+  const value = String(v).trim();
   if (!value) return false;
-  return /(?:T|\s)\d{1,2}:\d{2}/.test(value) || /\b\d{1,2}:\d{2}(?::\d{2})?\b/.test(value);
+  const match = value.match(/(?:T|\\s)(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+  if (!match) return false;
+  return Number(match[1]) !== 0 || Number(match[2]) !== 0 || Number(match[3] || 0) !== 0;
 }
 
 export const jamWIB = (ts, adaWaktu = true) => {
-  if (ts == null || !adaWaktu) return "Waktu tidak tercatat";
+  if (ts == null || !adaWaktu) return "";
   return `${fmtJam.format(ts).replace(".", ":")} WIB`;
 };
 
@@ -176,12 +184,13 @@ export function normTx(r, sumber = "lokal") {
   const entitas = normEntitas(r.entity ?? r.entitas ?? r.divisi);
   // Server: createdAt adalah jam pencatatan asli dari Idempotency Ledger.
   // Lokal: pertahankan prioritas savedAt/at agar riwayat offline tidak berubah.
+  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date;
   const rawWaktu = sumber === "spreadsheet"
-    ? (r.createdAt ?? r.savedAt ?? r.at ?? r.timestamp ?? r.updatedAt ?? r.processingStartedAt)
+    ? (r.createdAt ?? r.waktuPencatatan ?? r.waktu ?? r.jam ?? r.timestamp ?? r.updatedAt ??
+       (memilikiJam(rawTanggalTransaksi) ? rawTanggalTransaksi : null))
     : (r.savedAt ?? r.at ?? r.timestamp ?? r.createdAt ?? r.updatedAt ?? r.processingStartedAt ?? r.tanggal ?? r.date);
   const adaWaktu = memilikiJam(rawWaktu);
   const ts = parseWaktu(rawWaktu);
-  const rawTanggalTransaksi = r.tanggalTransaksi ?? (sumber === "spreadsheet" ? r.tanggal : null) ?? r.date;
   const tanggalTransaksiTs = parseWaktu(rawTanggalTransaksi);
   const hariKey = kunciHari(tanggalTransaksiTs ?? ts);
   const status = normStatus(r.status ?? r.syncStatus ?? r.state, sumber);
@@ -211,6 +220,7 @@ export function normTx(r, sumber = "lokal") {
     keterangan,
     anomali,
     hariKey,
+    rowNumber: Number(r.rowNumber ?? r.row) || 0,
     adaWaktu,
     jamLabel: jamWIB(ts, adaWaktu),
     _hay: hay,
@@ -228,7 +238,11 @@ export function gabung(lokal = [], server = []) {
     peta.set(t.kunci, t);
   }
   const arr = Array.from(peta.values());
-  arr.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+  arr.sort((a, b) => {
+    const byTimestamp = (b.ts ?? 0) - (a.ts ?? 0);
+    if (byTimestamp) return byTimestamp;
+    return (b.rowNumber || 0) - (a.rowNumber || 0);
+  });
   return arr;
 }
 
