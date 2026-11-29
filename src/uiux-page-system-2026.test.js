@@ -220,6 +220,9 @@ describe('GudangAI Metode C UI contract', () => {
     const historyCss = readFileSync(resolve(process.cwd(), 'src/pages/riwayat.css'), 'utf8');
     expect(historyCss).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
     expect(historyCss).toContain('.rw-filter-group.is-open { grid-column:1 / -1; }');
+    expect(historyCss).toContain('grid-template-rows:28px auto!important;');
+    expect(historyCss).toContain('white-space:nowrap!important;word-break:keep-all!important;');
+    expect(historyCss).toContain('min-height:82px!important;');
     expect(history).not.toContain('Transaksi berhasil akan muncul di sini.');
     expect(history).toContain('className="rw-btn-ghost rw-btn-export"');
     expect(input).not.toContain('input-methods-note');
