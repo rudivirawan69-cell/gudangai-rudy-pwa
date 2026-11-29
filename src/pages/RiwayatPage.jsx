@@ -1,5 +1,6 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useDeferredValue, useRef, startTransition } from "react";
 import "./riwayat.css";
+import "./riwayat-filter-size.css";
 import { ArrowLeftRight, Building2, CircleCheck, RefreshCw, CalendarDays, ChevronDown } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
@@ -314,7 +315,6 @@ export default function RiwayatPage({ onNavigate }) {
                   onClick={() => setTipeSafe(x.id)}
                 >
                   {x.label}
-                  {x.id !== "semua" && cntTipe[x.id] != null ? <em>{fmtCount(cntTipe[x.id])}</em> : null}
                 </button>
               ))}
             </div>

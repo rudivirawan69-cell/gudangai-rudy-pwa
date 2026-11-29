@@ -1,0 +1,48 @@
+/* 29 Nov 2026 — enlarge filter icon & title only (card height unchanged) */
+.rw-filter-head > .rw-filter-icon {
+  flex-basis: 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  stroke-width: 2 !important;
+}
+.rw-filter-head > h2 {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+}
+.rw-filter-group.is-open .rw-filter-head > .rw-filter-icon {
+  flex-basis: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+}
+.rw-filter-group.is-open .rw-filter-head > h2 {
+  font-size: 13px !important;
+}
+@media (max-width: 430px) {
+  .rw-filter-head > .rw-filter-icon {
+    flex-basis: 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .rw-filter-head > h2 {
+    font-size: 12.5px !important;
+  }
+  .rw-filter-group.is-open .rw-filter-head > .rw-filter-icon {
+    flex-basis: 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .rw-filter-group.is-open .rw-filter-head > h2 {
+    font-size: 12px !important;
+  }
+}
+@media (max-width: 360px) {
+  .rw-filter-head > .rw-filter-icon {
+    flex-basis: 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .rw-filter-head > h2 {
+    font-size: 12px !important;
+  }
+}
