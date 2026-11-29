@@ -59,18 +59,32 @@ export function normalisasiRiwayatServer(rows, sheetName) {
     const requestId = String(row?.requestId ?? row?.request_id ?? "").trim();
     const id = transactionId || requestId || `${sheetName}:${rowNumber}`;
     const entitas = normEntitas(row?.entitas ?? row?.entity) || entitasDariKode(kode);
-    const at = row?.at ?? row?.timestamp ?? row?.tanggal ?? row?.date ?? row?.createdAt ?? null;
+    const transactionDate = row?.transactionDate ?? row?.tanggal ?? row?.date ?? null;
+    const recordedAt = row?.recordedAt ?? row?.createdAt ?? null;
+    const manualEditedAt = row?.manualEditedAt ?? null;
+    const manualFirstSeenAt = row?.manualFirstSeenAt ?? null;
+    const updatedAt = row?.updatedAt ?? manualEditedAt;
+    const sourceReadAt = row?.sourceReadAt ?? null;
+    const at = row?.at ?? row?.timestamp ?? recordedAt ?? manualEditedAt ?? transactionDate;
     const qty = toNumber(row?.qty ?? row?.jumlah ?? row?.quantity);
     return {
       id,
       transactionId,
       requestId,
+      sourceRow: rowNumber,
+      transactionDate,
+      recordedAt,
+      manualEditedAt,
+      manualFirstSeenAt,
+      updatedAt,
+      sourceReadAt,
+      ledgerStatus: row?.ledgerStatus ?? null,
       type: tipe,
       entity: entitas,
       entitas,
       at,
       timestamp: at,
-      savedAt: at,
+      savedAt: recordedAt ?? manualEditedAt ?? at,
       status: "success",
       items: [{
         kode,

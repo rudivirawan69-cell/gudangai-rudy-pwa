@@ -65,7 +65,7 @@ describe('RiwayatPage remote history', () => {
     expect(screen.queryByText('Barang Lokal')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /2 transaksi/ }));
     await waitFor(() => expect(screen.getByText('Barang Lokal')).toBeInTheDocument());
-    expect(api.fetchRemoteTransactionHistory).toHaveBeenCalledWith(31);
+    expect(api.fetchRemoteTransactionHistory).toHaveBeenCalledWith(0);
   });
 
   it('deduplicates a server row against its matching local transaction identity', async () => {

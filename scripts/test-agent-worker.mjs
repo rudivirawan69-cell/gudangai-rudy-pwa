@@ -510,8 +510,13 @@ test('Apps Script transaction history returns requested sheet identity and sourc
   assert.ok(start >= 0 && end > start);
   const handler = codeGs.slice(start, end);
   assert.match(handler, /sheet:sheetName/);
-  assert.ok(handler.includes('sourceReadAt:new Date().toISOString()'));
-  assert.match(handler, /count: result.length, data: result/);
+  assert.match(handler, /const sourceReadAt = new Date\(\)\.toISOString\(\)/);
+  assert.match(handler, /sourceReadAt:sourceReadAt/);
+  assert.match(handler, /nextOffset:nextOffset, hasMore:nextOffset !== null/);
+  assert.match(handler, /count:page\.length, total:filtered\.length/);
+  assert.match(handler, /data:page, sourceReadAt:sourceReadAt/);
+  assert.match(codeGs, /recordManualTransactionEdit_\(sheetName, e\.range\)/);
+  assert.match(handler, /manualEditedAt:manualEdit \? manualEdit\.manualEditedAt : null/);
   assert.match(historyPatch, /ledgerByRow/);
   assert.match(historyPatch, /transactionId: ledgerRecord/);
   assert.match(historyPatch, /entitas: ledgerRecord/);

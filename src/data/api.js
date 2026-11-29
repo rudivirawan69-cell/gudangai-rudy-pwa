@@ -1043,7 +1043,7 @@ export function saveToHistory(entry) {
     ? [historyEntry, ...list.filter((item) => String(item.clientItemId || item.transactionId || '') !== dedupeKey)]
     : [historyEntry, ...list];
   try {
-    const serialized = JSON.stringify(next.slice(0, 200));
+    const serialized = JSON.stringify(next);
     localStorage.setItem(HISTORY_KEY, serialized);
     const verified = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
     const persisted = verified.find((item) => String(item.id || '') === String(historyEntry.id));
@@ -1054,33 +1054,49 @@ export function saveToHistory(entry) {
   try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionId, clientItemId } })); } catch (_) {}
   return historyEntry;
 }
-export async function fetchRemoteTransactionHistory(days = 7) {
-  const safeDays = Math.max(1, Math.min(31, Number(days) || 7));
+export async function fetchRemoteTransactionHistory(days = 0) {
+  const requestedDays = Number(days);
+  const safeDays = Number.isFinite(requestedDays) ? Math.max(0, Math.min(3650, Math.floor(requestedDays))) : 0;
   const sheets = ["Barang masuk", "Barang keluar", "Barang Rusak"];
-  const histories = await Promise.all(sheets.map(async (sheet) => {
-    let data = null;
-    const params = { sheet, days: String(safeDays), limit: "1000" };
-    try { data = await getJson("getTransactionHistory", params); }
-    catch (_) {
-      data = await postJson({
-        action: "getTransactionHistory",
-        ...params,
-        days: safeDays,
-        limit: 1000,
-        requestId: newIds().requestId,
-      });
+  const pageResults = await Promise.allSettled(sheets.map(async (sheet) => {
+    const allRows = [];
+    let offset = 0;
+    let page = 0;
+    while (page < 10000) {
+      const params = { sheet, days: String(safeDays), limit: "500", offset: String(offset) };
+      let data;
+      try { data = await getJson("getTransactionHistory", params); }
+      catch (_) {
+        data = await postJson({
+          action: "getTransactionHistory", ...params, days: safeDays,
+          limit: 500, offset, requestId: newIds().requestId,
+        });
+      }
+      if (!data || data.success !== true || data.code === "UNAUTHORIZED") {
+        throw new Error(data?.error || `Gagal mengambil riwayat sheet ${sheet}`);
+      }
+      if (data.sheet && data.sheet !== sheet) {
+        throw new Error(`Sumber riwayat tidak cocok: diminta ${sheet}, diterima ${data.sheet}`);
+      }
+      const rows = data.data || data.items || data.history || data.transactions || data.rows || [];
+      if (!Array.isArray(rows)) throw new Error(`Format riwayat sheet ${sheet} tidak valid`);
+      allRows.push(...rows);
+      page += 1;
+      if (data.hasMore !== true) break;
+      const nextOffset = Number(data.nextOffset);
+      if (!Number.isInteger(nextOffset) || nextOffset <= offset || rows.length === 0) {
+        throw new Error(`Pagination riwayat sheet ${sheet} tidak valid`);
+      }
+      offset = nextOffset;
     }
-    if (!data || data.success !== true || data.code === "UNAUTHORIZED") {
-      throw new Error(data?.error || `Gagal mengambil riwayat sheet ${sheet}`);
-    }
-    if (data.sheet && data.sheet !== sheet) {
-      throw new Error(`Sumber riwayat tidak cocok: diminta ${sheet}, diterima ${data.sheet}`);
-    }
-    const rows = data.data || data.items || data.history || data.transactions || data.rows || [];
-    if (!Array.isArray(rows)) throw new Error(`Format riwayat sheet ${sheet} tidak valid`);
-    return normalisasiRiwayatServer(rows, sheet);
+    if (page >= 10000) throw new Error(`Batas halaman riwayat sheet ${sheet} terlampaui`);
+    return normalisasiRiwayatServer(allRows, sheet);
   }));
-  return histories.flat();
+  const failures = pageResults.flatMap((result, index) => result.status === "rejected"
+    ? [`${sheets[index]}: ${result.reason?.message || "gagal dibaca"}`]
+    : []);
+  if (failures.length) throw new Error(`Riwayat gagal dibaca pada ${failures.join("; ")}`);
+  return pageResults.flatMap((result) => result.value);
 }
 function emitNotificationChange(detail = {}) {
   try {

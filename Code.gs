@@ -104,6 +104,7 @@ const MASTER_VERSION_KEY = "GUDANGAI_MASTER_VERSION";
 const LAST_UPDATE_ISO_KEY = "LAST_UPDATE_ISO";
 const SYNC_METRICS_KEY = "GUDANGAI_SYNC_METRICS";
 const IDEMPOTENCY_SHEET_NAME = "Idempotency Ledger";
+const MANUAL_EDIT_AUDIT_SHEET = "Manual Transaction Edit Audit";
 const IDEMPOTENCY_HEADERS = [
   "CreatedAt", "UpdatedAt", "TransactionID", "Nonce", "RequestID", "DeviceID",
   "Operation", "Sheet", "Entitas", "KodeBarang", "Qty", "Tanggal", "Status",
@@ -513,7 +514,7 @@ function doGet(e) {
     case "getDashboard":
     case "getDashboardData": return jsonResponse(getDashboardData());
     case "getDashboardLegacy": return jsonResponse(getDashboard());
-    case "getTransactionHistory": return jsonResponse(getTransactionHistory({ sheet: e.parameter.sheet, limit: e.parameter.limit }));
+    case "getTransactionHistory": return jsonResponse(getTransactionHistory({ sheet: e.parameter.sheet, limit: e.parameter.limit, offset: e.parameter.offset, days: e.parameter.days }));
     case "getTransactionStatus": return jsonResponse(getTransactionStatus({ transactionId: e.parameter.transactionId, nonce: e.parameter.nonce, sheet: e.parameter.sheet }));
     case "searchByName": return jsonResponse(searchByName(e.parameter.query || e.parameter.q));
     case "getLastUpdate": return jsonResponse({ success: true, timestamp: getLastUpdateTimestamp() });
@@ -2084,24 +2085,131 @@ function getStockoutRisk(params) {
   };
 }
 
+function getManualTransactionEditMap_(sheetName, headerRow, lastDataRow) {
+  const result = Object.create(null);
+  const audit = getSS().getSheetByName(MANUAL_EDIT_AUDIT_SHEET);
+  if (!audit || audit.getLastRow() < 2) return result;
+  const rows = audit.getRange(2, 1, audit.getLastRow() - 1, 5).getValues();
+  const firstDataRow = Number(headerRow || 0) + 1;
+  rows.forEach(function(record) {
+    if (String(record[1] || "") !== sheetName) return;
+    const startRow = Math.max(firstDataRow, Number(record[2]) || 0);
+    const endRow = Math.min(Number(lastDataRow) || startRow, Number(record[3]) || startRow);
+    if (endRow < startRow) return;
+    const editedAt = record[0] instanceof Date ? record[0].toISOString() : String(record[0] || "");
+    const editedMs = Date.parse(editedAt) || 0;
+    for (let row = startRow; row <= endRow; row++) {
+      const key = String(row);
+      const previous = result[key];
+      if (!previous) result[key] = { manualFirstSeenAt: editedAt, manualEditedAt: editedAt, editedMs: editedMs };
+      else if (editedMs >= previous.editedMs) {
+        previous.manualEditedAt = editedAt;
+        previous.editedMs = editedMs;
+      }
+    }
+  });
+  return result;
+}
+
+function recordManualTransactionEdit_(sheetName, range) {
+  const config = SHEET_CONFIG[sheetName];
+  if (!config || !range) return;
+  const firstRow = Math.max(config.headerRow + 1, range.getRow());
+  const lastRow = range.getRow() + range.getNumRows() - 1;
+  if (lastRow < firstRow) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const ss = getSS();
+    let audit = ss.getSheetByName(MANUAL_EDIT_AUDIT_SHEET);
+    if (!audit) audit = ss.insertSheet(MANUAL_EDIT_AUDIT_SHEET);
+    if (audit.getLastRow() === 0) {
+      audit.getRange(1, 1, 1, 5).setValues([["EditedAt", "Sheet", "StartRow", "EndRow", "EditedRange"]]);
+      audit.setFrozenRows(1);
+    }
+    audit.getRange(audit.getLastRow() + 1, 1, 1, 5).setValues([[
+      new Date().toISOString(), sheetName, firstRow, lastRow, range.getA1Notation()
+    ]]);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getTransactionHistory(params) {
+  params = params || {};
   const sheetName = params.sheet || "Barang keluar";
   if (!(sheetName in SHEET_CONFIG)) return { success: false, code:"INVALID_TRANSACTION_SHEET", error: "Sheet tidak valid" };
   const config = SHEET_CONFIG[sheetName];
   const sheet = getSS().getSheetByName(sheetName);
   if (!sheet) return { success: false, code:"TRANSACTION_SHEET_NOT_FOUND", error: "Sheet tidak ditemukan" };
+
+  const sourceReadAt = new Date().toISOString();
+  const pageSize = Math.max(1, Math.min(500, Math.floor(Number(params.limit) || 250)));
+  const offset = Math.max(0, Math.floor(Number(params.offset) || 0));
+  const days = Math.max(0, Math.min(3650, Math.floor(Number(params.days) || 0)));
+  const cutoff = days ? Date.now() - days * 24 * 60 * 60 * 1000 : 0;
   const last = getRealLastDataRow(sheet, config);
-  if (last < config.headerRow + 1) return { success: true, sheet:sheetName, count: 0, data: [], sourceReadAt:new Date().toISOString() };
+  if (last < config.headerRow + 1) {
+    return { success: true, sheet:sheetName, count:0, total:0, offset:offset, nextOffset:null, hasMore:false, data:[], sourceReadAt:sourceReadAt };
+  }
+
   const numRows = last - config.headerRow;
-  const data = sheet.getRange(config.headerRow + 1, 1, numRows, sheet.getLastColumn()).getValues();
-  const limit = params.limit ? Math.min(Number(params.limit), data.length) : data.length;
-  const result = data.slice(-limit).reverse().map(function(row, index) {
-    const note = String(row[6] || "");
-    const txMatch = note.match(/GUDANGAI_TX=([^;|]+)/);
-    const nonceMatch = note.match(/GUDANGAI_NONCE=([^;|]+)/);
-    return { row: last - index, tanggal: row[1], kode: row[2], nama: row[3], satuan: row[4], qty: row[5], keterangan: row[6], transactionId: txMatch ? txMatch[1] : null, nonce: nonceMatch ? nonceMatch[1] : (txMatch ? txMatch[1] : null) };
+  const manualEditsByRow = getManualTransactionEditMap_(sheetName, config.headerRow, last);
+  const data = sheet.getRange(config.headerRow + 1, 1, numRows, Math.max(sheet.getLastColumn(), 7)).getValues();
+  const ledgerSheet = getSS().getSheetByName(IDEMPOTENCY_SHEET_NAME);
+  const ledgerByRow = Object.create(null);
+  if (ledgerSheet && ledgerSheet.getLastRow() >= OPS_DATA_START_ROW) {
+    const ledgerRows = ledgerSheet.getRange(OPS_DATA_START_ROW, 1, ledgerSheet.getLastRow() - OPS_HEADER_ROW, IDEMPOTENCY_HEADERS.length).getValues();
+    ledgerRows.forEach(function(record) {
+      const recordedSheet = String(record[7] || "").trim();
+      const rowNumber = Number(record[13]);
+      const status = String(record[12] || "").toUpperCase();
+      const wrote = String(record[14] || "").toLowerCase();
+      if (recordedSheet !== sheetName || !Number.isInteger(rowNumber) || rowNumber <= config.headerRow || (status !== "APPLIED" && wrote !== "true")) return;
+      const key = String(rowNumber);
+      const previous = ledgerByRow[key];
+      const updatedAt = record[1] instanceof Date ? record[1].getTime() : Date.parse(String(record[1] || "")) || 0;
+      if (!previous || updatedAt >= previous.updatedAt) {
+        ledgerByRow[key] = {
+          transactionId:String(record[2] || ""), nonce:String(record[3] || ""), requestId:String(record[4] || ""),
+          recordedAt:record[0] instanceof Date ? record[0].toISOString() : String(record[0] || ""),
+          updatedAt:record[1] instanceof Date ? record[1].toISOString() : String(record[1] || ""),
+          ledgerStatus:status, updatedAtMs:updatedAt
+        };
+      }
+    });
+  }
+
+  const filtered = [];
+  data.forEach(function(row, index) {
+    const rowNumber = config.headerRow + 1 + index;
+    const kode = String(row[2] || "").trim();
+    const nama = String(row[3] || "").trim();
+    const qty = toNumber_(row[5]);
+    if (!kode && !nama && !qty && !row[1] && !row[6]) return;
+    const ledger = ledgerByRow[String(rowNumber)] || null;
+    const manualEdit = manualEditsByRow[String(rowNumber)] || null;
+    const eventDate = row[1] instanceof Date ? row[1] : parseTransactionDate_(row[1]);
+    const eventMs = eventDate instanceof Date ? eventDate.getTime() : 0;
+    if (cutoff && eventMs && eventMs < cutoff) return;
+    filtered.push({
+      row:rowNumber, tanggal:row[1], transactionDate:row[1], kode:kode, nama:nama, satuan:String(row[4] || ""), qty:row[5],
+      keterangan:String(row[6] || ""), transactionId:ledger ? ledger.transactionId : null,
+      nonce:ledger ? ledger.nonce : null, requestId:ledger ? ledger.requestId : null,
+      recordedAt:ledger ? ledger.recordedAt : null, updatedAt:ledger ? ledger.updatedAt : (manualEdit ? manualEdit.manualEditedAt : null),
+      manualFirstSeenAt:manualEdit ? manualEdit.manualFirstSeenAt : null, manualEditedAt:manualEdit ? manualEdit.manualEditedAt : null,
+      ledgerStatus:ledger ? ledger.ledgerStatus : null, sourceReadAt:sourceReadAt
+    });
   });
-  return { success: true, sheet:sheetName, count: result.length, data: result, sourceReadAt:new Date().toISOString() };
+
+  filtered.reverse();
+  const page = filtered.slice(offset, offset + pageSize);
+  const nextOffset = offset + page.length < filtered.length ? offset + page.length : null;
+  return {
+    success:true, sheet:sheetName, count:page.length, total:filtered.length, offset:offset,
+    nextOffset:nextOffset, hasMore:nextOffset !== null, data:page, sourceReadAt:sourceReadAt,
+    identityCoverage:page.length ? page.filter(function(item) { return !!item.transactionId; }).length / page.length : 1
+  };
 }
 
 function searchByName(q) {
@@ -3820,6 +3928,10 @@ function onEdit(e) {
     // setelah sinkronisasi Data Stok Per Divisi selesai, bukan sebelum sinkronisasi.
     clearMasterCache();
     markDataDirty_(sheetName);
+    if (Object.prototype.hasOwnProperty.call(SHEET_CONFIG, sheetName)) {
+      try { recordManualTransactionEdit_(sheetName, e.range); }
+      catch (auditErr) { console.error("Audit edit manual transaksi gagal: " + auditErr.message); }
+    }
     if (stockSourceSheets.indexOf(sheetName) >= 0) {
       let syncResult = null;
       try { syncResult = syncDivisionStockLightweight_(); }
@@ -4242,6 +4354,11 @@ function getStatusPO(body) {
   // 2) Cadangan sederhana: keterangan mengandung No PO + nama barang (tanpa kode unik item).
   const arrivalsByIndex = {};
   const arrivalsByName = {};
+  const poNameCounts = {};
+  rows.forEach(function(r) {
+    const nameKey = normalizePONameKey_(r[1]);
+    if (nameKey) poNameCounts[nameKey] = (poNameCounts[nameKey] || 0) + 1;
+  });
   if (masuk.getLastRow() >= 4) {
     const a = masuk.getRange(4, 2, masuk.getLastRow() - 3, 6).getDisplayValues();
     const safeNoPO = noPO ? String(noPO).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
@@ -4283,7 +4400,7 @@ function getStatusPO(body) {
 
   const items = [];
   let totalAktif = 0, totalKonfirmasi = 0, itemMenunggu = 0, itemSebagian = 0, itemSelesai = 0;
-  let totalKonfirmasiQty = 0, totalPOQty = 0;
+  let totalKonfirmasiQty = 0, totalPOQty = 0, itemLebih = 0, itemPerluVerifikasi = 0;
   rows.forEach(function(r, idx) {
     if (!String(r.join('')).trim()) return;
     const no = Number(r[0]) || idx + 1;
@@ -4293,16 +4410,20 @@ function getStatusPO(body) {
     const total = Math.max(0, toNumber_(r[6]) || poCV + poPT);
     if (!nama || total <= 0) return;
     const byIndex = arrivalsByIndex[no] || 0;
-    const byName = arrivalsByName[normalizePONameKey_(nama)] || 0;
-    // Utamakan index; jika 0, pakai cadangan nama (lebih sederhana, tetap dibatasi No PO).
-    const datang = Math.min(total, Math.max(0, byIndex > 0 ? byIndex : byName));
+    const nameKey = normalizePONameKey_(nama);
+    const byName = arrivalsByName[nameKey] || 0;
+    const identityAmbiguous = byIndex <= 0 && byName > 0 && (poNameCounts[nameKey] || 0) > 1;
+    // Receipt-by-name is safe only for unique PO item names; ambiguous receipts remain visible in Riwayat.
+    const datang = Math.max(0, byIndex > 0 ? byIndex : (identityAmbiguous ? 0 : byName));
     const belumDatang = Math.max(0, total - datang);
-    const status = datang <= 0 ? 'MENUNGGU' : (datang < total ? 'SEBAGIAN' : 'SELESAI');
+    const status = datang <= 0 ? 'MENUNGGU' : (datang < total ? 'SEBAGIAN' : (datang > total ? 'LEBIH' : 'SELESAI'));
+    if (identityAmbiguous) itemPerluVerifikasi++;
     totalPOQty += total;
     totalKonfirmasiQty += datang;
-    if (status === 'SELESAI') { itemSelesai++; totalKonfirmasi++; }
+    if (status === 'SELESAI' || status === 'LEBIH') { itemSelesai++; totalKonfirmasi++; }
+    if (status === 'LEBIH') itemLebih++;
     else if (status === 'SEBAGIAN') { itemSebagian++; totalAktif++; }
-    else { itemMenunggu++; totalAktif++; }
+    else if (status === 'MENUNGGU') { itemMenunggu++; totalAktif++; }
     const cvCandidates = allStockForPO_.filter(function(it) { return it.entitas === "CV" && normalizePONameKey_(it.nama) === normalizePONameKey_(nama); });
     const ptCandidates = allStockForPO_.filter(function(it) { return it.entitas === "PT" && normalizePONameKey_(it.nama) === normalizePONameKey_(nama); });
     const tglKedatanganDate = parseTransactionDate_(r[7]);
@@ -4315,6 +4436,7 @@ function getStatusPO(body) {
       kodeCV: cvCandidates.length === 1 ? cvCandidates[0].kode : null,
       kodePT: ptCandidates.length === 1 ? ptCandidates[0].kode : null,
       qtyDatang: datang, qtyBelumDatang: belumDatang, status: status,
+      perluVerifikasi: identityAmbiguous,
       tanggalPO: info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd") : null,
       tglKedatangan: tglKedatangan,
       // kodeUnik tetap disediakan untuk label, tetapi pembacaan tanggal tidak bergantung padanya.
@@ -4339,7 +4461,8 @@ function getStatusPO(body) {
       totalAktif: totalAktif, totalKonfirmasi: totalKonfirmasi, itemMenunggu: itemMenunggu,
       itemSebagian: itemSebagian, itemSelesai: itemSelesai, totalItem: items.length,
       totalPOQty: totalPOQty, totalKonfirmasiQty: totalKonfirmasiQty,
-      totalSisaQty: Math.max(0, totalPOQty - totalKonfirmasiQty)
+      totalSisaQty: Math.max(0, totalPOQty - totalKonfirmasiQty),
+      itemLebih: itemLebih, itemPerluVerifikasi: itemPerluVerifikasi
     },
     items: items
   };

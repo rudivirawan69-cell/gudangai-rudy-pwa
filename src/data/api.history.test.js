@@ -43,6 +43,7 @@ describe("fetchRemoteTransactionHistory", () => {
     const result = await fetchRemoteTransactionHistory(31);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls.every(([input]) => new URL(String(input)).searchParams.get("days") === "31")).toBe(true);
     const requestedSheets = fetchMock.mock.calls
       .map(([input]) => new URL(String(input)).searchParams.get("sheet"))
       .sort();
@@ -55,6 +56,29 @@ describe("fetchRemoteTransactionHistory", () => {
       entity: "PT",
       items: [{ kode: "WK-0004", nama: "Iga Sapi", qty: 2, satuan: "Kg" }],
     });
+  });
+
+  it("loads every page for each sheet when no date window is requested", async () => {
+    const fetchMock = vi.fn(async (input) => {
+      const url = new URL(String(input));
+      const sheet = url.searchParams.get("sheet");
+      const offset = Number(url.searchParams.get("offset"));
+      const row = {
+        row: offset + 4, tanggal: "2026-11-26", kode: "CV-0001", nama: "Barang",
+        satuan: "kg", qty: 1, transactionId: `TX-${sheet}-${offset}`,
+      };
+      return new Response(JSON.stringify({
+        success: true, sheet, count: 1, data: [row],
+        hasMore: offset === 0, nextOffset: offset === 0 ? 1 : null,
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchRemoteTransactionHistory(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock.mock.calls.every(([input]) => new URL(String(input)).searchParams.get("days") === "0")).toBe(true);
+    expect(result).toHaveLength(6);
   });
 });
 describe("sync handoff and home success receipt", () => {

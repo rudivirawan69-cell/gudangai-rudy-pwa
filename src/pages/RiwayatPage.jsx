@@ -4,7 +4,7 @@ import "./riwayat-filter-size.css";
 import { ArrowLeftRight, Building2, CircleCheck, RefreshCw, CalendarDays, ChevronDown } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
-  gabung, filterTx, kelompokkan, keCSV, ringkasanTeks, ringkasKatalog,
+  gabung, filterTx, kelompokkan, keCSV, ringkasanTeks, ringkasKatalog, parseWaktu,
 } from "../data/riwayatAdapter.js";
 
 /**
@@ -34,6 +34,16 @@ const EMPTY = [];
 const fmt = (n) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
 const fmtCount = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(n);
+const dateFormatter = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" });
+const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
+const formatSourceDate = (value) => {
+  const timestamp = parseWaktu(value);
+  return timestamp == null ? "Tanggal tidak tercatat" : dateFormatter.format(timestamp);
+};
+const formatRecordedAt = (value) => {
+  const timestamp = parseWaktu(value);
+  return timestamp == null ? "Waktu pencatatan tidak tersedia" : dateTimeFormatter.format(timestamp);
+};
 
 function judul(t) {
   const a = t.items[0];
@@ -52,6 +62,8 @@ const TransactionCard = memo(function TransactionCard({ tx, onCopy }) {
       <div className="rw-tx-detail-meta">
         <span>Entitas: <b>{tx.entitas || "—"}</b></span>
         <span>{fmtCount(tx.jumlahItem)} item · {fmt(tx.totalQty)} total qty</span>
+        <span>Tanggal transaksi: <b>{formatSourceDate(tx.transactionDate || tx.at)}</b></span>
+        <span>{tx.recordedAt ? "Dicatat" : tx.manualEditedAt ? "Edit manual terakhir" : "Waktu pencatatan"}: <b>{formatRecordedAt(tx.recordedAt || tx.manualEditedAt)}</b></span>
       </div>
       <ul className="rw-tx-items">
         {(tx.items || EMPTY).map((item, index) => (
@@ -113,6 +125,7 @@ const DayGroup = memo(function DayGroup({ h, open, onToggleDay, onCopy }) {
 export default function RiwayatPage({ onNavigate }) {
   const [tick, setTick] = useState(0);
   const [remote, setRemote] = useState(EMPTY);
+  const [remoteError, setRemoteError] = useState("");
   const [tipe, setTipe] = useState("semua");
   const [entitas, setEntitas] = useState("semua");
   const [status, setStatus] = useState("semua");
@@ -134,9 +147,17 @@ export default function RiwayatPage({ onNavigate }) {
 
   useEffect(() => {
     let active = true;
-    fetchRemoteTransactionHistory(31)
-      .then((rows) => { if (active) setRemote(Array.isArray(rows) ? rows : EMPTY); })
-      .catch(() => { if (active) setRemote(EMPTY); });
+    setRemoteError("");
+    fetchRemoteTransactionHistory(0)
+      .then((rows) => {
+        if (!active) return;
+        setRemote(Array.isArray(rows) ? rows : EMPTY);
+        setRemoteError("");
+      })
+      .catch((error) => {
+        if (!active) return;
+        setRemoteError(error?.message || "Riwayat Spreadsheet tidak dapat dibaca saat ini.");
+      });
     return () => { active = false; };
   }, [tick]);
 
@@ -269,6 +290,17 @@ export default function RiwayatPage({ onNavigate }) {
         </div>
       </header>
 
+      {remoteError && (
+        <div className="rw-banner rw-source-error" role="alert">
+          <div>
+            <b>Riwayat Spreadsheet belum berhasil dimuat</b>
+            <small>{remoteError}</small>
+            <small>Data lokal tetap ditampilkan bila tersedia; daftar server tidak dianggap kosong.</small>
+          </div>
+          <button type="button" className="rw-primary" onClick={onRefresh}>Coba lagi</button>
+        </div>
+      )}
+
       {(cntStatus.gagal > 0 || cntStatus.antrian > 0) && status === "semua" && (
         <div className="rw-banner">
           <div>
@@ -392,7 +424,7 @@ export default function RiwayatPage({ onNavigate }) {
         </button>
       </div>
 
-{totalValid === 0 && (
+{totalValid === 0 && !remoteError && (
         <div className="rw-empty">
           <b>{adaFilter ? "Tidak ada hasil" : "Belum ada riwayat"}</b>
           {adaFilter ? (

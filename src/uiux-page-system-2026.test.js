@@ -156,7 +156,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(status).toContain('Belum selesai:');
     expect(status).toContain('Sisa {sisa} · PO {it.qtyPO}');
     expect(status).toContain('Qty PO: {it.qtyPO}');
-    expect(status).toContain('Sudah datang: {it.qtyDatang}');
+    expect(status).toContain('Datang tercatat: {it.qtyDatang}');
     expect(status).toContain('selectedItem.qtyPO');
     expect(status).toContain('selectedItem.qtyDatang');
     expect(css).toContain('.po-operational-context');
@@ -168,7 +168,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(status).not.toContain('Pilih periode yang akan dikonfirmasi');
     expect(status).not.toContain('Periode berjalan · Belum selesai:');
     expect(status).toContain('Qty PO: {it.qtyPO}');
-    expect(status).toContain('Sudah datang: {it.qtyDatang}');
+    expect(status).toContain('Datang tercatat: {it.qtyDatang}');
     expect(css).toContain('.po-status-panel');
     expect(css).toContain('.po-status-inline span');
     expect(css).toContain('.po-selected-item');
