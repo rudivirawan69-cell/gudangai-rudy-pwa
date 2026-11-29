@@ -44,6 +44,17 @@ assert.match(productionDashboard, /DASHBOARD_STOCK_COUNT_MISMATCH/);
 assert.doesNotMatch(productionDashboard, /aman\s*\+\+|waspada\s*\+\+|kritis\s*\+\+/,
   'Dashboard summary must not recalculate status totals from stock rows');
 
+// Production Spreadsheet history reader must support stable cursor pagination.
+const historyStart = productionGs.indexOf('function getTransactionHistory(params)');
+assert.notEqual(historyStart, -1, 'Missing production getTransactionHistory');
+const historyEnd = productionGs.indexOf('\nfunction ', historyStart + 10);
+const historyReader = productionGs.slice(historyStart, historyEnd > historyStart ? historyEnd : productionGs.length);
+assert.match(historyReader, /params\.beforeRow/);
+assert.match(historyReader, /Math\.min\(500/);
+assert.match(historyReader, /hasMore/);
+assert.match(historyReader, /nextBeforeRow/);
+assert.match(historyReader, /parseTransactionDate_\(row\[1\]\)/);
+
 // Stock-shortage message must be human-readable and shared by single/bulk paths.
 const holdStart = gs.indexOf('function formatStockShortageHold_(');
 const holdEnd = gs.indexOf('\nfunction ', holdStart + 10);
