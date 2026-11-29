@@ -49,7 +49,7 @@ describe('RiwayatPage remote history', () => {
     expect(screen.queryByText('Bumbu Mie')).not.toBeInTheDocument();
     fireEvent.click(card);
     expect(await screen.findByText('Bumbu Mie')).toBeInTheDocument();
-    expect(screen.getByText('Ayam Fillet Dada')).toBeInTheDocument();
+    expect(screen.getAllByText('Ayam Fillet Dada').length).toBeGreaterThan(1);
   });
 
   it('mempertahankan tiga filter utama dan menghilangkan chip ringkasan Semua/Masuk/Keluar/Rusak', async () => {
