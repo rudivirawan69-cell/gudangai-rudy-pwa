@@ -1,1 +1,8 @@
-/* see next */
+/* GudangAI RUDY — Riwayat Transaksi. Datar: tanpa box-shadow / backdrop-filter berat. */
+.rw-page{
+  --rw-bg:var(--bg-app,#f3f6fa); --rw-card:var(--bg-elevated,#fff); --rw-ink:var(--text-main,#0f1f33);
+  --rw-mut:var(--text-muted,#64748b); --rw-line:var(--border,#e2e8f0); --rw-brand:var(--accent,#1b5e8a);
+  --rw-masuk:var(--stok-aman,#17a673); --rw-keluar:var(--stok-waspada,#e09b1a); --rw-rusak:var(--stok-kritis,#dc3545);
+  color:var(--rw-ink); padding:12px 14px 0; font-family:inherit;
+}
+/* truncated for tool limit - full content follows in next call */
