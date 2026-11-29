@@ -1058,27 +1058,53 @@ export async function fetchRemoteTransactionHistory(days = 7) {
   const safeDays = Math.max(1, Math.min(31, Number(days) || 7));
   const sheets = ["Barang masuk", "Barang keluar", "Barang Rusak"];
   const histories = await Promise.all(sheets.map(async (sheet) => {
-    let data = null;
-    const params = { sheet, days: String(safeDays), limit: "1000" };
-    try { data = await getJson("getTransactionHistory", params); }
-    catch (_) {
-      data = await postJson({
-        action: "getTransactionHistory",
-        ...params,
-        days: safeDays,
-        limit: 1000,
-        requestId: newIds().requestId,
-      });
+    const collected = [];
+    let beforeRow = null;
+    let pageCount = 0;
+    let hasMore = true;
+    while (hasMore) {
+      pageCount += 1;
+      if (pageCount > 200) throw new Error(`Riwayat sheet ${sheet} melewati batas 200 halaman; pembacaan dihentikan agar tidak macet.`);
+      const params = {
+        sheet,
+        days: String(safeDays),
+        limit: "500",
+        ...(beforeRow != null ? { beforeRow: String(beforeRow) } : {}),
+      };
+      let data = null;
+      try { data = await getJson("getTransactionHistory", params); }
+      catch (_) {
+        data = await postJson({
+          action: "getTransactionHistory",
+          ...params,
+          days: safeDays,
+          limit: 500,
+          ...(beforeRow != null ? { beforeRow } : {}),
+          requestId: newIds().requestId,
+        });
+      }
+      if (!data || data.success !== true || data.code === "UNAUTHORIZED") {
+        throw new Error(data?.error || `Gagal mengambil riwayat sheet ${sheet}`);
+      }
+      if (data.sheet && data.sheet !== sheet) {
+        throw new Error(`Sumber riwayat tidak cocok: diminta ${sheet}, diterima ${data.sheet}`);
+      }
+      const rows = data.data || data.items || data.history || data.transactions || data.rows || [];
+      if (!Array.isArray(rows)) throw new Error(`Format riwayat sheet ${sheet} tidak valid`);
+      collected.push(...normalisasiRiwayatServer(rows, sheet));
+      hasMore = data.hasMore === true;
+      if (hasMore) {
+        const nextBeforeRow = Number(data.nextBeforeRow);
+        const previousBeforeRow = beforeRow == null ? Number.POSITIVE_INFINITY : beforeRow;
+        if (!Number.isFinite(nextBeforeRow) || nextBeforeRow <= 0 || nextBeforeRow >= previousBeforeRow) {
+          throw new Error(`Cursor riwayat sheet ${sheet} tidak valid; data parsial tidak akan ditampilkan sebagai lengkap.`);
+        }
+        beforeRow = nextBeforeRow;
+      } else if (rows.length >= 500 && data.hasMore !== false) {
+        throw new Error(`Server riwayat sheet ${sheet} belum mendukung paginasi; data berpotensi terpotong. Perbarui Code.gs terlebih dahulu.`);
+      }
     }
-    if (!data || data.success !== true || data.code === "UNAUTHORIZED") {
-      throw new Error(data?.error || `Gagal mengambil riwayat sheet ${sheet}`);
-    }
-    if (data.sheet && data.sheet !== sheet) {
-      throw new Error(`Sumber riwayat tidak cocok: diminta ${sheet}, diterima ${data.sheet}`);
-    }
-    const rows = data.data || data.items || data.history || data.transactions || data.rows || [];
-    if (!Array.isArray(rows)) throw new Error(`Format riwayat sheet ${sheet} tidak valid`);
-    return normalisasiRiwayatServer(rows, sheet);
+    return collected;
   }));
   return histories.flat();
 }

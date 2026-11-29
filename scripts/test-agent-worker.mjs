@@ -511,7 +511,8 @@ test('Apps Script transaction history returns requested sheet identity and sourc
   const handler = codeGs.slice(start, end);
   assert.match(handler, /sheet:sheetName/);
   assert.ok(handler.includes('sourceReadAt:new Date().toISOString()'));
-  assert.match(handler, /count: result.length, data: result/);
+  assert.match(handler, /count: result.length, totalCount: eligible.length/);
+  assert.match(handler, /hasMore: hasMore, nextBeforeRow: nextBeforeRow/);
   assert.match(historyPatch, /ledgerByRow/);
   assert.match(historyPatch, /transactionId: ledgerRecord/);
   assert.match(historyPatch, /entitas: ledgerRecord/);

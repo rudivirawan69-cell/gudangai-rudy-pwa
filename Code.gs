@@ -2085,23 +2085,55 @@ function getStockoutRisk(params) {
 }
 
 function getTransactionHistory(params) {
+  params = params || {};
   const sheetName = params.sheet || "Barang keluar";
   if (!(sheetName in SHEET_CONFIG)) return { success: false, code:"INVALID_TRANSACTION_SHEET", error: "Sheet tidak valid" };
   const config = SHEET_CONFIG[sheetName];
   const sheet = getSS().getSheetByName(sheetName);
   if (!sheet) return { success: false, code:"TRANSACTION_SHEET_NOT_FOUND", error: "Sheet tidak ditemukan" };
   const last = getRealLastDataRow(sheet, config);
-  if (last < config.headerRow + 1) return { success: true, sheet:sheetName, count: 0, data: [], sourceReadAt:new Date().toISOString() };
-  const numRows = last - config.headerRow;
+  const pageLimit = Math.max(1, Math.min(500, Number(params.limit) || 500));
+  const requestedBeforeRow = Number(params.beforeRow);
+  const beforeRow = Number.isFinite(requestedBeforeRow) && requestedBeforeRow > 0 ? requestedBeforeRow : last + 1;
+  if (last < config.headerRow + 1) return {
+    success: true, sheet:sheetName, count: 0, totalCount: 0, data: [],
+    hasMore: false, nextBeforeRow: null, sourceReadAt:new Date().toISOString()
+  };
+
+  // Cursor is an exclusive absolute sheet row. New rows appended while paging
+  // cannot shift the older-page boundary or cause duplicate transactions.
+  const endRow = Math.min(last, beforeRow - 1);
+  if (endRow < config.headerRow + 1) return {
+    success: true, sheet:sheetName, count: 0, totalCount: 0, data: [],
+    hasMore: false, nextBeforeRow: null, sourceReadAt:new Date().toISOString()
+  };
+  const numRows = endRow - config.headerRow;
   const data = sheet.getRange(config.headerRow + 1, 1, numRows, sheet.getLastColumn()).getValues();
-  const limit = params.limit ? Math.min(Number(params.limit), data.length) : data.length;
-  const result = data.slice(-limit).reverse().map(function(row, index) {
+  const days = Math.max(0, Math.min(3650, Number(params.days) || 0));
+  const cutoff = days > 0 ? Date.now() - days * 24 * 60 * 60 * 1000 : null;
+  const eligible = [];
+  data.forEach(function(row, index) {
+    const absoluteRow = config.headerRow + 1 + index;
+    const rawDate = parseTransactionDate_(row[1]);
+    // Keep undated legacy rows visible; only exclude dated rows outside the requested window.
+    if (cutoff && rawDate && rawDate.getTime() < cutoff) return;
+    eligible.push({ row: row, absoluteRow: absoluteRow });
+  });
+  const page = eligible.slice(-pageLimit).reverse();
+  const result = page.map(function(entry) {
+    const row = entry.row;
     const note = String(row[6] || "");
     const txMatch = note.match(/GUDANGAI_TX=([^;|]+)/);
     const nonceMatch = note.match(/GUDANGAI_NONCE=([^;|]+)/);
-    return { row: last - index, tanggal: row[1], kode: row[2], nama: row[3], satuan: row[4], qty: row[5], keterangan: row[6], transactionId: txMatch ? txMatch[1] : null, nonce: nonceMatch ? nonceMatch[1] : (txMatch ? txMatch[1] : null) };
+    return { row: entry.absoluteRow, tanggal: row[1], kode: row[2], nama: row[3], satuan: row[4], qty: row[5], keterangan: row[6], transactionId: txMatch ? txMatch[1] : null, nonce: nonceMatch ? nonceMatch[1] : (txMatch ? txMatch[1] : null) };
   });
-  return { success: true, sheet:sheetName, count: result.length, data: result, sourceReadAt:new Date().toISOString() };
+  const hasMore = eligible.length > result.length;
+  const nextBeforeRow = hasMore && result.length ? result[result.length - 1].row : null;
+  return {
+    success: true, sheet:sheetName, count: result.length, totalCount: eligible.length,
+    data: result, hasMore: hasMore, nextBeforeRow: nextBeforeRow,
+    sourceReadAt:new Date().toISOString()
+  };
 }
 
 function searchByName(q) {

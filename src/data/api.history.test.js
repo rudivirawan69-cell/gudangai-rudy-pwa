@@ -56,7 +56,57 @@ describe("fetchRemoteTransactionHistory", () => {
       items: [{ kode: "WK-0004", nama: "Iga Sapi", qty: 2, satuan: "Kg" }],
     });
   });
-});
+
+  it("fetches every page for each Spreadsheet sheet without truncating at 500 rows", async () => {
+    const fetchMock = vi.fn(async (input) => {
+      const url = new URL(String(input));
+      const sheet = url.searchParams.get("sheet");
+      const beforeRow = Number(url.searchParams.get("beforeRow") || 999999);
+      const page = beforeRow > 999500 ? 500 : 2;
+      const data = Array.from({ length: page }, (_, index) => {
+        const row = beforeRow - 1 - index;
+        return {
+          row, tanggal: "2026-11-26T01:00:00.000Z",
+          kode: `${sheet}-${row}`, nama: `Item ${row}`, satuan: "Pack", qty: 1,
+          transactionId: `${sheet}-TX-${row}`, entitas: "CV",
+        };
+      });
+      const hasMore = beforeRow > 999500;
+      return new Response(JSON.stringify({
+        success: true, sheet, count: data.length, data, hasMore,
+        nextBeforeRow: hasMore ? data[data.length - 1].row : null,
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchRemoteTransactionHistory(31);
+
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(result).toHaveLength(1506);
+    for (const sheet of ["Barang masuk", "Barang keluar", "Barang Rusak"]) {
+      const rows = result.filter((row) => row.id.startsWith(`${sheet}:`) || row.transactionId.startsWith(`${sheet}-TX-`));
+      expect(rows).toHaveLength(502);
+      expect(new Set(rows.map((row) => row.id)).size).toBe(502);
+    }
+  });
+
+  it("rejects a full legacy page without pagination metadata instead of silently truncating history", async () => {
+    const fetchMock = vi.fn(async (input) => {
+      const url = new URL(String(input));
+      const sheet = url.searchParams.get("sheet");
+      const data = Array.from({ length: 500 }, (_, index) => ({
+        row: 1000 - index, tanggal: "2026-11-26T01:00:00.000Z",
+        kode: `K-${index}`, nama: "Barang", satuan: "Pack", qty: 1,
+      }));
+      return new Response(JSON.stringify({ success: true, sheet, count: 500, data }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchRemoteTransactionHistory(31)).rejects.toThrow(/belum mendukung paginasi/);
+  });
+ });
 describe("sync handoff and home success receipt", () => {
   beforeEach(() => {
     localStorage.clear();
