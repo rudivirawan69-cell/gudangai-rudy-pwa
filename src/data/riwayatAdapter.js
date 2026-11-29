@@ -166,7 +166,7 @@ function memilikiJam(v) {
   }
   const value = String(v).trim();
   if (!value) return false;
-  const match = value.match(/(?:T|\\s)(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+  const match = value.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/);
   if (!match) return false;
   return Number(match[1]) !== 0 || Number(match[2]) !== 0 || Number(match[3] || 0) !== 0;
 }
