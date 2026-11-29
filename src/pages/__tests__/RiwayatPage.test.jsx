@@ -30,6 +30,28 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('RiwayatPage remote history', () => {
+  it('menampilkan ringkasan kartu tanggal yang bersih dan membuka detail hanya saat diklik', async () => {
+    api.fetchRemoteTransactionHistory.mockResolvedValue([{
+      id: 'ordered-1', transactionId: 'ordered-1', type: 'masuk', entity: 'CV',
+      status: 'success', at: '2026-11-30T02:00:00+07:00',
+      items: [
+        { kode: 'A-001', nama: 'Ayam Fillet Dada', qty: 2, satuan: 'Kg' },
+        { kode: 'B-001', nama: 'Bumbu Mie', qty: 4, satuan: 'Pack' },
+      ],
+    }]);
+    api.getLocalHistory.mockReturnValue([]);
+    render(<RiwayatPage />);
+    const card = await screen.findByRole('button', { name: /AYAM FILLET DADA/i });
+    expect(card).toHaveTextContent('30 NOV 2026');
+    expect(card).toHaveTextContent('2 item');
+    expect(card).not.toHaveTextContent('transaksi lainnya');
+    expect(card).not.toHaveTextContent('total qty');
+    expect(screen.queryByText('Bumbu Mie')).not.toBeInTheDocument();
+    fireEvent.click(card);
+    expect(await screen.findByText('Bumbu Mie')).toBeInTheDocument();
+    expect(screen.getByText('Ayam Fillet Dada')).toBeInTheDocument();
+  });
+
   it('mempertahankan tiga filter utama dan menghilangkan chip ringkasan Semua/Masuk/Keluar/Rusak', async () => {
     render(<RiwayatPage />);
     expect(screen.getByRole('button', { name: 'Transaksi' })).toBeInTheDocument();
@@ -63,7 +85,7 @@ describe('RiwayatPage remote history', () => {
     render(<RiwayatPage />);
     await waitFor(() => expect(screen.getAllByText('Barang Server').length).toBeGreaterThan(0));
     expect(screen.queryByText('Barang Lokal')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /2 transaksi/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Barang Server/ }));
     await waitFor(() => expect(screen.getByText('Barang Lokal')).toBeInTheDocument());
     expect(api.fetchRemoteTransactionHistory).toHaveBeenCalledWith(31);
   });
