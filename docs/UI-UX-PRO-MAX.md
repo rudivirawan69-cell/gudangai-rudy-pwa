@@ -33,3 +33,18 @@ The PWA's production UI remains governed by the current application architecture
 - Gudang Belakang must have its own visual identity and isolated theme persistence.
 - Do not implement a functional warehouse switch until the Back API adapter and backend route are present and verified.
 - Never mix Front and Back stock totals, transactions, history, or sync queues.
+
+
+## Superpowers development workflow
+
+The project also catalogs the official `obra/superpowers` plugin for Codex in `.agents/plugins/marketplace.json`. Superpowers is a development-time methodology/plugin, not a PWA runtime dependency.
+
+Install it in Codex App:
+1. Open **Plugins** in the Codex sidebar.
+2. Find **Superpowers** in the **Coding** category.
+3. Select **Install Plugin** and follow the prompts.
+4. Start a new coding session so the skills are loaded.
+
+Official upstream: https://github.com/obra/superpowers
+
+The plugin provides structured brainstorming, implementation plans, TDD, debugging, code review, and branch-finishing workflows. It does not provide Anthropic Claude models, API access, or credentials.
