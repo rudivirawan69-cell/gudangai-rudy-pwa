@@ -1,3 +1,4 @@
+import React from 'react';
 import { ArrowRight, Boxes, Snowflake, ShieldCheck } from 'lucide-react';
 import './warehouse-selector.css';
 
