@@ -1,7 +1,10 @@
 # GudangAI PWA — Agent Instructions
 
 ## UI/UX Pro Max
-For UI/UX design, audit, and implementation tasks, use the project-local UI UX Pro Max skill when it is installed at `.agents/skills/ui-ux-pro-max/SKILL.md`. Install it with `npm run uiux:setup`; refresh it with `npm run uiux:update`. Follow its design-system search and pre-delivery checks rather than inventing a new visual system.
+For UI/UX design, audit, and implementation tasks, use the project-local UI UX Pro Max skill at `.agents/skills/ui-ux-pro-max/SKILL.md`. Install it with `npm run uiux:setup`; refresh it with `npm run uiux:update`. Follow its design-system research and pre-delivery checks rather than inventing a new visual system.
+
+## Superpowers
+The official `obra/superpowers` plugin is cataloged in `.agents/plugins/marketplace.json` and enabled for this project in `.codex/config.toml`. Install it from the **GudangAI Agent Plugins** marketplace in Codex App. After installation, start a new coding session so its skills load. See `docs/AGENT-TOOLING.md` for exact setup and limitations.
 
 ## Non-negotiable project constraints
 - Preserve the existing Gudang Depan experience unless the task explicitly authorizes a change to it.
@@ -14,12 +17,4 @@ For UI/UX design, audit, and implementation tasks, use the project-local UI UX P
 - Work on a feature branch and open a pull request. Do not merge or deploy unless the user explicitly authorizes it.
 
 ## Superpowers development methodology
-The project references the upstream `obra/superpowers` plugin for structured brainstorming, approved design/specification, implementation planning, TDD, systematic debugging, code review, and evidence-based completion. See `docs/AGENT-TOOLING.md`.
-
-For Codex App, install Superpowers from the Plugins sidebar (Coding category) and select the official Superpowers plugin. The repository marketplace catalog is at `.agents/plugins/marketplace.json`. Plugin installation is per Codex environment; a repository manifest does not silently install or execute third-party code.
-
-Apply the methodology with project safeguards:
-- Never bypass user approval of scope or deployment.
-- Keep work on an isolated branch; do not edit production main directly.
-- Preserve Gudang Depan, its header, theme behavior, data sources, auth, sync, Worker, Apps Script, and deployment configuration unless explicitly authorized.
-- Require tests and real verification evidence before reporting a fix as complete.
+Use the relevant Superpowers skills for discovery, planning, TDD, systematic debugging, code review, and verification. Project instructions and explicit user constraints take precedence. Never bypass user approval of scope or deployment, and require actual test evidence before reporting completion.
