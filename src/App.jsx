@@ -13,7 +13,8 @@ import {
   LayoutDashboard, Package, PackagePlus, Clock, Settings, ClipboardList,
   AlertTriangle, Loader2, RefreshCw, BrainCircuit, MoreHorizontal, X, Bell, ArrowLeftRight,
 } from 'lucide-react';
-import WarehouseSelector, { BackWarehouseUnavailable } from './warehouse/WarehouseSelector';
+import WarehouseSelector from './warehouse/WarehouseSelector';
+import BackWarehouseApp from './warehouse/BackWarehouseApp';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
@@ -31,7 +32,8 @@ class ErrorBoundary extends Component {
     this.state = { hasError: false, message: '' };
   }
   static getDerivedStateFromError(err) {
-    return { hasError: true, message: err?.message || 'Terjadi kesalahan' };
+    const message = typeof err === 'string' ? err : (typeof err?.message === 'string' ? err.message : (err && typeof err === 'object' ? JSON.stringify(err) : 'Terjadi kesalahan'));
+    return { hasError: true, message };
   }
   render() {
     if (this.state.hasError) {
@@ -430,7 +432,7 @@ function WarehouseGate() {
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-[var(--bg-muted,#eef3f8)]"><Loader2 className="w-8 h-8 text-cyan-500 animate-spin" /></div>;
   if (!user) return <LoginPage />;
   if (activeWarehouse === 'front') return <AppShell onSwitchWarehouse={returnToSelector} />;
-  if (activeWarehouse === 'back') return <BackWarehouseUnavailable onBack={returnToSelector} />;
+  if (activeWarehouse === 'back') return <BackWarehouseApp onBack={returnToSelector} />;
   return <WarehouseSelector onSelect={selectWarehouse} />;
 }
 
