@@ -110,10 +110,11 @@ function MoreSheet({ open, onClose, onNavigate, activeId, pendingCount, unreadNo
   );
 }
 
-function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, onSwitchWarehouse, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
+function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
   const [refreshing, setRefreshing] = useState(false);
   const photo = (user?.photo && String(user.photo).length > 40) ? user.photo : DEFAULT_PROFILE_PHOTO;
   const connected = hasUrl && online && status !== 'offline' && status !== 'error';
+  const onSwitchWarehouse = arguments[0]?.onSwitchWarehouse;
   const pageTitle = PAGE_TITLES[tab] || 'Gudang Depan';
 
   const handleRefresh = async () => {
