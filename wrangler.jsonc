@@ -1,6 +1,7 @@
 // wrangler.jsonc — Worker produksi Cloudflare (gudangai-rudy-pwa-69)
-// Secret TIDAK ditulis di sini.
-// Set lewat CI (wrangler secret put) atau dashboard:
+// Secret TIDAK ditulis di sini. Simpan GUDANGAI_BACK_TOKEN sebagai secret Worker,
+// bukan sebagai nilai vars. GUDANGAI_BACK_API_URL boleh tetap menjadi var HTTPS non-secret.
+// Secret lain dikelola melalui Cloudflare Dashboard atau `wrangler secret put`:
 //   GUDANGAI_SHEETS_API_SECRET, SUPABASE_URL, SUPABASE_ANON_KEY / SUPABASE_PUBLISHABLE_KEY,
 //   ADMIN_TOKEN, CACHE_VERSI (opsional, default "1")
 // Binding KV (opsional): CACHE → namespace untuk cache berversi
@@ -26,6 +27,7 @@
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
     "ANTHROPIC_FALLBACK_ENABLED": "false",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nrVxMRbrQihkzwFmWEs7QA_PlVFDWOz",
+    "GUDANGAI_BACK_WRITES_ENABLED": "false",
     "ALLOWED_ORIGINS": "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app",
     "CACHE_VERSI": "2"
   },
@@ -35,6 +37,8 @@
       "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
       "ANTHROPIC_FALLBACK_ENABLED": "false",
       "SUPABASE_PUBLISHABLE_KEY": "preview-disabled",
+      "GUDANGAI_BACK_API_URL": "https://preview-disabled.invalid/",
+      "GUDANGAI_BACK_WRITES_ENABLED": "false",
       "ALLOWED_ORIGINS": "",
       "CACHE_VERSI": "preview"
     },
