@@ -116,6 +116,35 @@ test('BACK transaction validates bounded positive quantities and stable idempote
   });
 });
 
+test('BACK rejects item codes that do not belong to the declared entity', async () => {
+  await withMockFetch(async () => { throw new Error('Invalid entity/code pair must not reach Apps Script'); }, async () => {
+    const response = await worker.fetch(request('/api/back', {
+      method: 'POST',
+      body: { action: 'submitTransaction', type: 'MASUK', entity: 'CV', clientTxId: 'client-tx-0002', items: [{ kode: 'PT-0001', qty: 2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED: 'true' });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, 'INVALID_BACK_TRANSACTION');
+  });
+});
+
+test('BACK rejects invalid calendar dates and oversized JSON bodies', async () => {
+  await withMockFetch(async () => { throw new Error('Invalid request must not reach Apps Script'); }, async () => {
+    const invalidDate = await worker.fetch(request('/api/back', {
+      method: 'POST',
+      body: { action: 'submitTransaction', type: 'MASUK', entity: 'CV', clientTxId: 'client-tx-0003', tanggal: '2026-02-31', items: [{ kode: 'CV-0001', qty: 2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED: 'true' });
+    assert.equal(invalidDate.status, 400);
+    assert.equal((await invalidDate.json()).code, 'INVALID_BACK_TRANSACTION');
+
+    const oversized = await worker.fetch(request('/api/back', {
+      method: 'POST',
+      body: { action: 'submitTransaction', note: 'x'.repeat(66000) },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED: 'true' });
+    assert.equal(oversized.status, 413);
+    assert.equal((await oversized.json()).code, 'REQUEST_TOO_LARGE');
+  });
+});
+
 test('BACK writes remain disabled unless explicitly enabled after backend verification', async () => {
   let upstreamCalls = 0;
   await withMockFetch(async () => {
