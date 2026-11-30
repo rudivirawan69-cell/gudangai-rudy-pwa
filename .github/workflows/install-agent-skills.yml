@@ -1,0 +1,50 @@
+name: Install UI UX Pro Max skill
+
+on:
+  push:
+    branches:
+      - chore/setup-uiux-superpowers-20261130
+    paths:
+      - .github/workflows/install-agent-skills.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: install-agent-skills
+  cancel-in-progress: false
+
+jobs:
+  install-uiux-pro-max:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: chore/setup-uiux-superpowers-20261130
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+
+      - name: Run requested setup command
+        run: npm run uiux:setup
+
+      - name: Commit installed project skill
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .agents/skills
+            git commit -m "chore(uiux): install UI UX Pro Max project skill"
+            git push origin HEAD:chore/setup-uiux-superpowers-20261130
+          else
+            echo "No generated skill changes detected."
+          fi
