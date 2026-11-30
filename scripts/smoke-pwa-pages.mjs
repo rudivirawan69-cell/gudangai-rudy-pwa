@@ -65,6 +65,8 @@ try {
 
   await page.addInitScript(({ inputDraft, poDraft }) => {
     localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
+    // Select Gudang Depan explicitly: WarehouseGate now requires this session-scoped choice before mounting AppShell.
+    sessionStorage.setItem('gudangai_active_warehouse_v1', 'front');
     localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
       access_token: 'ci-mock-access-token',
       refresh_token: 'ci-mock-refresh-token',
