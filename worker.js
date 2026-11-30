@@ -244,6 +244,126 @@ async function callSheetsRead(env, action, params = {}) {
     return { success:false, code:'SHEETS_READ_FAILED', error: error?.name==='AbortError' ? 'Timeout spreadsheet.' : String(error?.message||error) };
   } finally { clearTimeout(timer); }
 }
+const BACK_READ_ACTIONS = new Set(['health','getSourceMetadata','getAllStock','getStockByCode','getDashboardData','getTransactionHistory']);
+const BACK_QUERY_KEYS = new Set(['entitas','kode','kodeBarang','days','limit','from','to']);
+const BACK_TRANSACTION_TYPES = new Set(['MASUK','KELUAR','RUSAK']);
+function configuredBack(env) {
+  const url = String(env.GUDANGAI_BACK_API_URL || '').trim();
+  const token = String(env.GUDANGAI_BACK_TOKEN || '').trim();
+  try { return Boolean(url && new URL(url).protocol === 'https:' && token); } catch { return false; }
+}
+function redactBackSecrets(value, token) {
+  if (Array.isArray(value)) return value.map((item) => redactBackSecrets(item, token));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !/(?:token|secret|authorization)/i.test(key))
+      .map(([key, item]) => [key, redactBackSecrets(item, token)]));
+  }
+  if (typeof value === 'string' && token) return value.split(token).join('[redacted]');
+  return value;
+}
+function validateBackTransaction(body) {
+  const type = String(body?.type || '').trim().toUpperCase();
+  const entity = String(body?.entity || '').trim().toUpperCase();
+  const clientTxId = String(body?.clientTxId || '').trim();
+  const items = body?.items;
+  if (!BACK_TRANSACTION_TYPES.has(type)) return 'Jenis transaksi tidak valid.';
+  if (!['CV','PT','BAHAN_BAKU'].includes(entity)) return 'Entitas transaksi tidak valid.';
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(clientTxId)) return 'clientTxId harus berupa ID unik 8–128 karakter.';
+  if (!Array.isArray(items) || items.length < 1 || items.length > 35) return 'Transaksi harus berisi 1–35 item.';
+  if (body.tanggal) {
+    const date = String(body.tanggal);
+    if (!/^\\d{4}-(0[1-9]|1[0-2])-([0-2]\\d|3[01])$/.test(date)) return 'Tanggal harus menggunakan format YYYY-MM-DD.';
+    const [year, month, day] = date.split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.toISOString().slice(0, 10) !== date) return 'Tanggal kalender tidak valid.';
+  }
+  const validPrefixes = {
+    CV: ['CV'],
+    PT: ['PT', 'WK', 'MM'],
+    BAHAN_BAKU: ['BBCV', 'BBPT', 'BB'],
+  }[entity];
+  for (const item of items) {
+    const code = String(item?.kode || item?.kodeBarang || '').trim().toUpperCase();
+    const qty = Number(item?.qty ?? item?.jumlah);
+    const prefix = code.match(/^([A-Z]{2,4})-/)?.[1] || '';
+    if (!/^(?:CV|PT|WK|MM|BBCV|BBPT|BB)-[A-Z0-9-]{1,30}$/.test(code) || !validPrefixes.includes(prefix)) return 'Kode barang tidak cocok dengan entitas transaksi.';
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 1000000) return 'Qty harus angka positif dan tidak lebih dari 1.000.000.';
+  }
+  return '';
+}
+async function handleBackApi(request, env, origin, url) {
+  const auth = await verifySupabaseAccessToken(request, env);
+  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  if (!configuredBack(env)) return json({ success:false, code:'BACK_NOT_CONFIGURED', error:'Gateway Gudang Belakang belum dikonfigurasi.' }, 503, origin);
+
+  const method = request.method.toUpperCase();
+  if (method !== 'GET' && method !== 'POST') return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method tidak diizinkan.' }, 405, origin);
+  let body = null;
+  if (method === 'POST') {
+    const declaredLength = Number(request.headers.get('content-length') || 0);
+    if (declaredLength > 64000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload transaksi terlalu besar.' }, 413, origin);
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 64000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload transaksi terlalu besar.' }, 413, origin);
+    try { body = JSON.parse(rawBody); } catch { body = null; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ success:false, code:'INVALID_JSON', error:'Payload JSON tidak valid.' }, 400, origin);
+  }
+  const action = String(method === 'GET' ? url.searchParams.get('action') || 'health' : body.action || '').trim();
+  if (method === 'GET' && !BACK_READ_ACTIONS.has(action)) return json({ success:false, code:'BACK_ACTION_NOT_ALLOWED', error:'Action baca BACK tidak diizinkan.' }, 400, origin);
+  if (method === 'POST') {
+    if (action !== 'submitTransaction') return json({ success:false, code:'BACK_ACTION_NOT_ALLOWED', error:'Action tulis BACK tidak diizinkan.' }, 400, origin);
+    const validationError = validateBackTransaction(body);
+    if (validationError) return json({ success:false, code:'INVALID_BACK_TRANSACTION', error:validationError }, 400, origin);
+    if (String(env.GUDANGAI_BACK_WRITES_ENABLED || '').toLowerCase() !== 'true') {
+      return json({ success:false, code:'BACK_WRITES_DISABLED', error:'Transaksi tulis BACK dinonaktifkan sampai kontrak backend dan rekonsiliasi diuji.' }, 503, origin);
+    }
+  }
+
+  const target = new URL(String(env.GUDANGAI_BACK_API_URL).trim());
+  target.searchParams.set('action', action);
+  target.searchParams.set('token', String(env.GUDANGAI_BACK_TOKEN).trim());
+  if (method === 'GET') {
+    for (const key of BACK_QUERY_KEYS) {
+      const value = url.searchParams.get(key);
+      if (value !== null) target.searchParams.set(key, value.slice(0, 200));
+    }
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const safeBody = method === 'POST' ? {
+      action,
+      type:String(body.type).trim().toUpperCase(),
+      entity:String(body.entity).trim().toUpperCase(),
+      tanggal:body.tanggal ? String(body.tanggal) : undefined,
+      clientTxId:String(body.clientTxId).trim(),
+      items:body.items.map((item) => ({
+        kode:String(item.kode || item.kodeBarang).trim().toUpperCase(),
+        qty:Number(item.qty ?? item.jumlah),
+        ...(item.keterangan ? { keterangan:String(item.keterangan).slice(0,240) } : {}),
+        ...(item.clientItemId ? { clientItemId:String(item.clientItemId).slice(0,128) } : {}),
+      })),
+    } : null;
+    const upstream = await fetch(target.toString(), {
+      method,
+      ...(method === 'POST' ? { headers:{'content-type':'text/plain;charset=utf-8'}, body:JSON.stringify(safeBody) } : {}),
+      redirect:'follow',
+      signal:controller.signal,
+    });
+    const text = await upstream.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch {
+      return json({ success:false, code:'BACK_NON_JSON', error:'Apps Script BACK mengembalikan respons bukan JSON.' }, 502, origin);
+    }
+    const ok = upstream.ok && payload?.success !== false && payload?.ok !== false;
+    const status = upstream.ok ? (ok ? 200 : 502) : 502;
+    const safePayload = redactBackSecrets(payload, String(env.GUDANGAI_BACK_TOKEN).trim());
+    return json({ ...safePayload, actor:auth.userId, gatewayReceivedAt:new Date().toISOString() }, status, origin);
+  } catch (error) {
+    const timeout = error?.name === 'AbortError';
+    return json({ success:false, code:timeout ? 'BACK_TIMEOUT' : 'BACK_UPSTREAM_FAILED', error:timeout ? 'Permintaan Apps Script BACK melewati batas waktu.' : 'Apps Script BACK tidak dapat dijangkau.' }, 502, origin);
+  } finally { clearTimeout(timer); }
+}
 function allowedOrigins(request, env) {
   const requestOrigin = new URL(request.url).origin;
   const configured = String(env.ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);
@@ -544,6 +664,7 @@ export default {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return handleStatusPO(request, env, corsOrigin, url);
     }
+    if (url.pathname === '/api/back') return handleBackApi(request, env, corsOrigin, url);
     if (url.pathname === '/api/data') {
       if (request.method !== 'POST') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return handleReadOnlyData(request, env, corsOrigin);
