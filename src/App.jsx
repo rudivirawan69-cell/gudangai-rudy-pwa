@@ -11,8 +11,9 @@ import { startRealtimeSync, syncNow } from './data/realTimeSync';
 import { getPendingQueue, getDashboardData, claimPendingAutoSend, syncPendingQueue, unreadNotificationCount } from './data/api';
 import {
   LayoutDashboard, Package, PackagePlus, Clock, Settings, ClipboardList,
-  AlertTriangle, Loader2, RefreshCw, BrainCircuit, MoreHorizontal, X, Bell,
+  AlertTriangle, Loader2, RefreshCw, BrainCircuit, MoreHorizontal, X, Bell, ArrowLeftRight,
 } from 'lucide-react';
+import WarehouseSelector, { BackWarehouseUnavailable } from './warehouse/WarehouseSelector';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
@@ -65,6 +66,8 @@ const MORE_TABS = [
 ];
 
 const MORE_IDS = new Set(MORE_TABS.map((t) => t.id));
+const PAGE_TITLES = { dashboard: 'Beranda', stok: 'Stok Barang', input: 'Input Transaksi', po: 'Purchase Order', ai: 'Agent Rubee AI', riwayat: 'Riwayat Transaksi', sync: 'Sinkronisasi', notifications: 'Notifikasi', settings: 'Pengaturan' };
+const ACTIVE_WAREHOUSE_KEY = 'gudangai_active_warehouse_v1';
 
 function publishAutoSyncStatus(detail) {
   const snapshot = { ...detail, at: Date.now() };
@@ -107,10 +110,11 @@ function MoreSheet({ open, onClose, onNavigate, activeId, pendingCount, unreadNo
   );
 }
 
-function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
+function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, onSwitchWarehouse, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
   const [refreshing, setRefreshing] = useState(false);
   const photo = (user?.photo && String(user.photo).length > 40) ? user.photo : DEFAULT_PROFILE_PHOTO;
   const connected = hasUrl && online && status !== 'offline' && status !== 'error';
+  const pageTitle = PAGE_TITLES[tab] || 'Gudang Depan';
 
   const handleRefresh = async () => {
     if (refreshing) return;
@@ -135,6 +139,7 @@ function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotif
               title={sheetLabel || undefined}
               aria-live="polite"
             >
+              <span className="mr-1 font-extrabold text-[var(--text-main,#0f172a)]">{pageTitle} ·</span>
               {syncing || status === 'syncing'
                 ? <><span className="sync-dot is-loading" />Memuat data...</>
                  : !hasUrl || !online || status === 'offline' || status === 'error'
@@ -142,6 +147,7 @@ function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotif
                   : <><span className="sync-dot is-online" />Tersinkron{sheetLabel ? ` · ${formatSpreadsheetTimestamp(sheetLabel)}` : ''}</>}
             </p>
           </div>
+          <button type="button" onClick={onSwitchWarehouse} className="shrink-0 w-10 h-10 rounded-xl bg-[var(--bg-muted,#f8fafc)] border border-[var(--border,#e2e8f0)] flex items-center justify-center active:scale-95" aria-label="Ganti area gudang" title="Ganti area gudang"><ArrowLeftRight className="w-4 h-4 text-[var(--text-muted,#475569)]" /></button>
           <button type="button" onClick={onOpenNotifications} className="shrink-0 relative w-10 h-10 rounded-xl bg-[var(--bg-muted,#f8fafc)] border border-[var(--border,#e2e8f0)] flex items-center justify-center active:scale-95" aria-label={unreadNotifications > 0 ? `Notifikasi, ${unreadNotifications} belum dibaca` : 'Pusat notifikasi'} title="Pusat notifikasi">
             <Bell className="w-4 h-4 text-[var(--text-muted,#475569)]" />
             {unreadNotifications > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black leading-[17px] text-center">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
@@ -190,7 +196,7 @@ function DeltaToast() {
   );
 }
 
-function AppShell() {
+function AppShell({ onSwitchWarehouse }) {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installDismissed, setInstallDismissed] = useState(() => localStorage.getItem('gudangai_install_dismissed') === '1');
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
@@ -358,7 +364,7 @@ function AppShell() {
     <div className="app-shell min-h-screen text-[var(--text-main,#10232b)]">
       <div className="app-bg" aria-hidden="true" />
       <ConnBanner hasUrl={hasUrl} status={status} message={message} />
-      <AppHeader user={user} tab={tab} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} syncing={syncing} sheetLabel={sheetLabel} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
+      <AppHeader user={user} tab={tab} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} syncing={syncing} sheetLabel={sheetLabel} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
       <InstallBanner installPrompt={installPrompt} onInstall={installApp} onDismiss={dismissInstall} />
       <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-6 pt-1">
         <div key={pageKey} className="animate-page-in">
@@ -402,11 +408,36 @@ function AppShell() {
   );
 }
 
+
+function WarehouseGate() {
+  const { user, loading } = useAuth();
+  const [activeWarehouse, setActiveWarehouse] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(ACTIVE_WAREHOUSE_KEY);
+      return saved === 'front' || saved === 'back' ? saved : null;
+    } catch (_) { return null; }
+  });
+  const selectWarehouse = (warehouse) => {
+    if (warehouse !== 'front' && warehouse !== 'back') return;
+    try { sessionStorage.setItem(ACTIVE_WAREHOUSE_KEY, warehouse); } catch (_) {}
+    setActiveWarehouse(warehouse);
+  };
+  const returnToSelector = () => {
+    try { sessionStorage.removeItem(ACTIVE_WAREHOUSE_KEY); } catch (_) {}
+    setActiveWarehouse(null);
+  };
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-[var(--bg-muted,#eef3f8)]"><Loader2 className="w-8 h-8 text-cyan-500 animate-spin" /></div>;
+  if (!user) return <LoginPage />;
+  if (activeWarehouse === 'front') return <AppShell onSwitchWarehouse={returnToSelector} />;
+  if (activeWarehouse === 'back') return <BackWarehouseUnavailable onBack={returnToSelector} />;
+  return <WarehouseSelector onSelect={selectWarehouse} />;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <AppShell />
+        <WarehouseGate />
       </AuthProvider>
     </ThemeProvider>
   );
