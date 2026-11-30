@@ -11,8 +11,7 @@ Create one coherent, professional warehouse interface language for both warehous
 
 ## 2. Non-negotiable boundaries
 
-- Preserve the current Gudang Depan experience unless a specific screen change is approved.
-- Do not change the Gudang Depan header.
+- Preserve the current Gudang Depan experience and header identity/status behavior. Approved exception: add the active page label and a warehouse-switch action while retaining the existing header structure and Front-specific data/status source.
 - Preserve all three existing Gudang Depan themes and their current behavior: `soft_light/light`, `deep_ocean/dark`, and `graphite_titanium/warm_productive`.
 - Do not change authentication, API contracts, Cloudflare Worker, Apps Script Code.gs, spreadsheet IDs, sync queue behavior, or deployment workflows in a UI-only implementation.
 - Gudang Depan and Gudang Belakang must have isolated data adapters, storage/cache namespaces, theme state, transaction context, sync state, timestamps, and error state.
@@ -56,7 +55,7 @@ Within the existing navigation/settings surfaces, retain the agreed labels:
 - Antrean → Sinkronisasi
 - Atur → Pengaturan
 
-The Back experience uses the same information architecture where the Back product supports that function. Hide or clearly mark unavailable functions; do not render fake working controls.
+The Back experience uses the same information architecture where the Back product supports that function. Its header uses a distinct blue Back identity and page-specific title/actions. Hide or clearly mark unavailable functions; do not render fake working controls.
 
 ## 5. Screen requirements
 
