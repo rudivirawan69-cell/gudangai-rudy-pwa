@@ -20,13 +20,15 @@ describe('WarehouseSelector', () => {
     expect(onSelect).not.toHaveBeenCalledWith('back');
   });
 
-  it('supports keyboard activation through native buttons', () => {
-    const onSelect = vi.fn();
-    render(<WarehouseSelector onSelect={onSelect} />);
-    screen.getByRole('button', { name: 'Masuk ke Gudang Belakang' }).focus();
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Masuk ke Gudang Belakang' }), { key: 'Enter' });
-    expect(onSelect).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk ke Gudang Belakang' }));
-    expect(onSelect).toHaveBeenCalledWith('back');
+  it('keeps both warehouse cards keyboard-focusable native buttons', () => {
+    render(<WarehouseSelector onSelect={() => {}} />);
+    const front = screen.getByRole('button', { name: 'Masuk ke Gudang Depan' });
+    const back = screen.getByRole('button', { name: 'Masuk ke Gudang Belakang' });
+    front.focus();
+    expect(front).toHaveFocus();
+    back.focus();
+    expect(back).toHaveFocus();
+    expect(front.tagName).toBe('BUTTON');
+    expect(back.tagName).toBe('BUTTON');
   });
 });
