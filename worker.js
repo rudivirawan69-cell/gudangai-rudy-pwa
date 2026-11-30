@@ -271,11 +271,23 @@ function validateBackTransaction(body) {
   if (!['CV','PT','BAHAN_BAKU'].includes(entity)) return 'Entitas transaksi tidak valid.';
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(clientTxId)) return 'clientTxId harus berupa ID unik 8–128 karakter.';
   if (!Array.isArray(items) || items.length < 1 || items.length > 35) return 'Transaksi harus berisi 1–35 item.';
-  if (body.tanggal && !/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(String(body.tanggal))) return 'Tanggal harus menggunakan format YYYY-MM-DD.';
+  if (body.tanggal) {
+    const date = String(body.tanggal);
+    if (!/^\\d{4}-(0[1-9]|1[0-2])-([0-2]\\d|3[01])$/.test(date)) return 'Tanggal harus menggunakan format YYYY-MM-DD.';
+    const [year, month, day] = date.split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.toISOString().slice(0, 10) !== date) return 'Tanggal kalender tidak valid.';
+  }
+  const validPrefixes = {
+    CV: ['CV'],
+    PT: ['PT', 'WK', 'MM'],
+    BAHAN_BAKU: ['BBCV', 'BBPT', 'BB'],
+  }[entity];
   for (const item of items) {
     const code = String(item?.kode || item?.kodeBarang || '').trim().toUpperCase();
     const qty = Number(item?.qty ?? item?.jumlah);
-    if (!/^(?:CV|PT|WK|MM|BBCV|BBPT|BB)-[A-Z0-9-]{1,30}$/.test(code)) return 'Kode barang tidak valid.';
+    const prefix = code.match(/^([A-Z]{2,4})-/)?.[1] || '';
+    if (!/^(?:CV|PT|WK|MM|BBCV|BBPT|BB)-[A-Z0-9-]{1,30}$/.test(code) || !validPrefixes.includes(prefix)) return 'Kode barang tidak cocok dengan entitas transaksi.';
     if (!Number.isFinite(qty) || qty <= 0 || qty > 1000000) return 'Qty harus angka positif dan tidak lebih dari 1.000.000.';
   }
   return '';
@@ -289,9 +301,11 @@ async function handleBackApi(request, env, origin, url) {
   if (method !== 'GET' && method !== 'POST') return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method tidak diizinkan.' }, 405, origin);
   let body = null;
   if (method === 'POST') {
-    const length = Number(request.headers.get('content-length') || 0);
-    if (length > 64000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload transaksi terlalu besar.' }, 413, origin);
-    body = await request.json().catch(() => null);
+    const declaredLength = Number(request.headers.get('content-length') || 0);
+    if (declaredLength > 64000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload transaksi terlalu besar.' }, 413, origin);
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 64000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload transaksi terlalu besar.' }, 413, origin);
+    try { body = JSON.parse(rawBody); } catch { body = null; }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ success:false, code:'INVALID_JSON', error:'Payload JSON tidak valid.' }, 400, origin);
   }
   const action = String(method === 'GET' ? url.searchParams.get('action') || 'health' : body.action || '').trim();
