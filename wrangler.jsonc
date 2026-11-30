@@ -24,6 +24,7 @@
   },
   "vars": {
     "GUDANGAI_SHEETS_API_URL": "https://script.google.com/macros/s/AKfycbxYNipdWCeg1800-D4iA0ZDtO0Yy9RxQ0hcjZfJNO15mU0bSjSS6KiwkbSzcbJYhg8VIA/exec",
+    "GUDANGAI_BACK_API_URL": "https://script.google.com/macros/s/AKfycbzDi0u7K_QpQxn4NmtXZuZ3ve7Bbvnzz7WrrvEMSBXoTJFpKBcp1agKhcqckn4PhmZ0tg/exec",
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
     "ANTHROPIC_FALLBACK_ENABLED": "false",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nrVxMRbrQihkzwFmWEs7QA_PlVFDWOz",
