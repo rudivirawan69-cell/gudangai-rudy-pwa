@@ -1,125 +1,101 @@
-# Dual Warehouse UI/UX Preparation Implementation Plan
+# Warehouse Selector and Context-Aware Headers Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Prepare and implement a shared UI design language for Gudang Depan and Gudang Belakang while preserving independent warehouse contexts.
+**Goal:** Implement a polished warehouse selector and context-aware headers for Gudang Depan and Gudang Belakang.
 
-**Architecture:** Reuse semantic visual tokens and reusable UI components, with separate route/data/storage/theme/transaction/sync contexts for each warehouse. Front remains behavior-compatible; Back screens render only from a verified Back adapter and otherwise show truthful unavailable/empty states.
+**Architecture:** Add a selector shell before the authenticated warehouse app, then resolve the active warehouse context explicitly. Keep the current Front header and its source/status behavior intact; add a separate Back header that reads only verified Back state. Header title/actions are derived from the active page, while warehouse identity remains visible.
 
-**Tech Stack:** React, existing CSS/theme tokens, Vite, Vitest, oxlint, GitHub PR workflow, Canva design references, UI UX Pro Max, Superpowers.
+**Tech Stack:** React 19, Vite, Tailwind/CSS already in repository, lucide-react, Vitest, oxlint, UI UX Pro Max, Superpowers.
 
-**Spec:** `docs/ui-ux/GUDANG69-DUAL-WAREHOUSE-DESIGN-SPEC.md`
+**Spec:** `docs/superpowers/specs/2026-12-01-warehouse-selector-design.md`
 
 ## Global Constraints
 
-- Do not alter the Gudang Depan header.
-- Preserve existing Front theme identifiers and behavior: `soft_light/light`, `deep_ocean/dark`, `graphite_titanium/warm_productive`.
-- Keep Front and Back data, storage/cache namespaces, theme state, transaction context, and sync state isolated.
-- Do not fabricate Back data, timestamps, API availability, or connection state.
-- UI-only changes must not alter auth, API contracts, Worker, Code.gs, spreadsheet IDs, sync semantics, or deployment workflows.
-- Validate 360px, 375px, 768px, and 1024px widths.
-- Run lint, tests, and production build; report only checks actually run.
-- Use feature branches and PRs; no merge/deploy without explicit approval.
+- Preserve the current Front header layout and behavior.
+- Selector header is neutral; Front and Back have visibly distinct identities.
+- Page title and actions adapt to the active page.
+- Keep Front and Back data, status, storage/cache, themes, transactions, and sync state isolated.
+- Never show Front data or connection/timestamp status in Back.
+- If Back adapter/route is absent, show a truthful unavailable state; do not fake a working warehouse.
+- Preserve existing three Front theme identifiers and behavior.
+- Do not change auth, API contracts, Worker, Code.gs, spreadsheet IDs, sync semantics, or deployment workflows.
+- Validate 360px, 375px, 768px, and 1024px; run lint, tests, and build.
+- No merge or deploy without explicit user approval.
 
 ## Review Focus
 
-- Back adapter absent or unavailable: Back screens must not fall back to Front data.
-- Missing timestamps: show unavailable rather than deriving or inventing one.
-- Partial Back catalog: show source-backed counts and honest partial coverage, not a fabricated total.
-- Slow/offline requests: preserve last confirmed state with a clear stale/offline indicator, according to existing data semantics.
-- Theme switching: all shared components remain legible across all three Front themes without changing theme persistence.
+- No warehouse selected: selector remains neutral and does not start either warehouse's data polling.
+- Front selected: existing header and its sync status remain byte-for-byte/behaviorally unchanged where practical.
+- Back selected without verified adapter: Back header shows unavailable state, never Front connection state.
+- Page changes: title/action changes without losing active warehouse identity.
+- Browser refresh/deep link: active context is restored only through a deliberate, validated route/context mechanism.
 
 ---
 
-### Task 1: Design-system inventory and token map
+### Task 1: Trace current app shell and define selector entry
 
 **Files:**
-- Create/update only after review: `docs/ui-ux/GUDANG69-DUAL-WAREHOUSE-DESIGN-SPEC.md`
-- Inspect: `src/theme-tokens.css`, `src/ui-three-page-themes.css`, `src/theme-enterprise-overrides.css`, `src/css-theme-imports.css`
+- Inspect `src/App.jsx`, `src/main.jsx`, `src/hooks/useAuth`, `src/hooks/useTheme`, current route/navigation tests.
+- Create `src/warehouse/warehouseContext.js` only if no existing context mechanism is suitable.
+- Create `src/warehouse/WarehouseSelector.jsx` and `src/warehouse/warehouse-selector.css`.
+- Test: `src/warehouse/WarehouseSelector.test.jsx`.
 
 **Interfaces:**
-- Consumes: existing CSS custom properties and current theme identifiers.
-- Produces: a token map for surfaces, text, borders, accent, semantic status, focus, and interaction states; no theme migration.
+- Selector emits only a validated warehouse key: `front | back`.
+- The app shell consumes selected warehouse; it must not call either warehouse data adapter until a context is selected.
 
-- [ ] Inventory existing tokens and overrides.
-- [ ] Map every required component state to semantic tokens.
-- [ ] Check contrast for all three Front themes.
-- [ ] Record any token gaps without changing runtime behavior during this inventory.
+- [ ] Add tests for two accessible selector options, descriptive labels, keyboard activation, and pressed/focus state.
+- [ ] Add tests that no warehouse context is implicitly selected.
+- [ ] Implement selector visuals with optimized SVG illustrations and responsive card layout.
+- [ ] Verify 360px and 375px vertical stacking; 768px/1024px balanced layout.
 
-### Task 2: Shared component patterns
+### Task 2: Context-aware header model
 
 **Files:**
-- Inspect and selectively modify existing components in `src/components/` and stylesheets adjacent to each page.
-- Add focused tests beside existing Vitest tests where practical.
+- Modify `src/App.jsx` only after tracing current shell and tests.
+- Create `src/warehouse/warehouseHeaderConfig.js` if the mapping is non-trivial.
+- Test: `src/warehouse/warehouseHeaderConfig.test.js`.
 
 **Interfaces:**
-- Consumes: Task 1 semantic token map.
-- Produces: reusable visual patterns for cards/surfaces, buttons, inputs, filters, status labels, empty/loading/error states, and responsive data rows.
+- Header configuration is a pure mapping from `{ warehouse: 'front'|'back', pageId: string }` to `{ warehouseLabel, pageTitle, accent, actions }`.
+- Front header continues using its current user, connection, timestamp, notifications, and refresh props.
+- Back header receives only Back-specific status props; absent adapter means unavailable/unknown state.
 
-- [ ] Write regression tests for selected states and accessible labels before implementation.
-- [ ] Verify the tests fail for missing/incorrect state behavior.
-- [ ] Implement the smallest component/style changes that pass.
-- [ ] Verify no nested-card or decorative ghost-shadow regressions.
+- [ ] Test header config for selector, Front, Back, and each supported page id.
+- [ ] Test Back header cannot be populated from Front status props.
+- [ ] Implement separate Front and Back header variants with shared low-level primitives only where safe.
+- [ ] Add page-specific title/action mapping for Beranda, Stok, Input, PO, Agent, Riwayat, Sinkronisasi, and Pengaturan.
 
-### Task 3: Gudang Depan screen refinement
+### Task 3: Warehouse navigation and safe fallback
 
 **Files:**
-- Inspect and selectively modify `src/pages/DashboardPage.jsx`, `InputPage.jsx`, `StokPage.jsx`, `RiwayatPage.jsx`, `SyncQueuePage.jsx`, and their page styles.
-- Do not modify the header component or its styling.
+- Modify `src/App.jsx` and selector/context tests.
+- Add route/context tests in `src/warehouse/`.
 
 **Interfaces:**
-- Consumes: shared patterns from Task 2 and existing Front adapters.
-- Produces: approved Front visual refinement with unchanged transaction and data semantics.
+- Warehouse switch resets page selection to that warehouse's landing page.
+- Back route is gated on verified Back adapter presence.
+- Unsupported Back route renders explicit unavailable/setup view; no Front adapter fallback.
 
-- [ ] Add tests for the Beranda hierarchy and collapsible system-status section.
-- [ ] Add tests for transaction/method selected states and independent Riwayat filters.
-- [ ] Implement UI refinements without changing API calls, transaction payloads, queue timing, or history merge semantics.
-- [ ] Verify the header and all three Front themes are unchanged in behavior.
+- [ ] Test switching Front → Back does not retain Front page state.
+- [ ] Test Back without adapter displays unavailable and does not call Front API.
+- [ ] Test refresh restores only a validated warehouse key and never defaults Back to Front data.
+- [ ] Implement selector entry and warehouse-scoped navigation without altering transaction/API semantics.
 
-### Task 4: Gudang Belakang screen foundation
+### Task 4: Verification and review
 
 **Files:**
-- Inspect Back integration on the actual implementation branch before selecting files.
-- Candidate new files only after adapter verification: Back route/page components and Back-specific style/context modules.
+- Tests and CSS changed by Tasks 1–3.
 
 **Interfaces:**
-- Consumes: a verified Back adapter and shared visual patterns.
-- Produces: Back-specific screen state that never reads Front data or storage keys.
+- Consumes complete selector/header implementation.
+- Produces verified branch and PR evidence.
 
-- [ ] Confirm the Back API/client is present on the target branch and inspect its actual exports.
-- [ ] Write tests proving Back screens never invoke Front adapters or reuse Front storage keys.
-- [ ] Write tests for missing API, empty catalog, partial catalog, missing timestamp, loading, and failure.
-- [ ] Implement Back UI only for capabilities supported by the verified adapter.
-- [ ] If the adapter is absent, stop at a truthful unavailable-state design; do not simulate working functionality.
-
-### Task 5: Responsive and accessibility verification
-
-**Files:**
-- Tests and styles touched by Tasks 2–4.
-
-**Interfaces:**
-- Consumes: completed Front and supported Back UI.
-- Produces: responsive/accessibility evidence and regression report.
-
-- [ ] Verify 360px and 375px mobile layouts.
-- [ ] Verify 768px tablet and 1024px wide layouts.
-- [ ] Check keyboard focus, accessible names, labels, contrast, reduced motion, and no horizontal overflow.
 - [ ] Run `npm run lint`.
 - [ ] Run `npm test`.
 - [ ] Run `npm run build`.
-- [ ] Report exact commands and results; do not infer success from a previous run.
-
-### Task 6: Review and handoff
-
-**Files:**
-- GitHub PR description and review evidence.
-
-**Interfaces:**
-- Consumes: verified branch diff and test outputs.
-- Produces: reviewable PR; merge/deploy remains a separate user-approved action.
-
-- [ ] Request Superpowers code review.
-- [ ] Resolve findings and rerun affected checks.
-- [ ] Open a PR against `main`.
-- [ ] Provide changed-file summary, test evidence, responsive evidence, and explicit out-of-scope confirmation.
-- [ ] Wait for user authorization before merge or deployment.
+- [ ] Verify 360px, 375px, 768px, 1024px and all three Front themes.
+- [ ] Verify Front header behavior and no Front/Back state leakage.
+- [ ] Request a fresh Superpowers review and resolve findings.
+- [ ] Open a PR against `main`; no merge/deploy without explicit user approval.
