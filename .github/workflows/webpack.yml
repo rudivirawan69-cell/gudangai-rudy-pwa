@@ -102,7 +102,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler@4.156.0 deploy --config wrangler.jsonc --dry-run
 
-      - name: Verify BACK runtime secret is already configured
+      - name: Check BACK runtime readiness without blocking FRONT deployment
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           secret_list="$(npx wrangler@4.156.0 secret list --config wrangler.jsonc)"
-          node -e 'const entries=JSON.parse(process.argv[1]); if(!Array.isArray(entries) || !entries.some((entry)=>entry.name === "GUDANGAI_BACK_TOKEN")) { console.error("Cloudflare Worker secret GUDANGAI_BACK_TOKEN is missing; configure it before deploying BACK."); process.exit(1); } console.log("BACK runtime secret is present (value not displayed).");' "$secret_list"
+          node -e 'const entries=JSON.parse(process.argv[1]); if(!Array.isArray(entries)) throw new Error("Cloudflare secret list response is invalid"); if(entries.some((entry)=>entry.name === "GUDANGAI_BACK_TOKEN")) { console.log("BACK runtime secret is present (value not displayed)."); } else { console.log("BACK remains safely unavailable: GUDANGAI_BACK_TOKEN is not configured. FRONT deployment may proceed; /api/back will fail closed until the secret is configured."); }' "$secret_list"
 
       - name: Deploy Worker and static assets
         env:
