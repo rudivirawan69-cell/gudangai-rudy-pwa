@@ -237,7 +237,13 @@ export default function BackWarehouseApp({ onBack }) {
   };
 
   const updateCartLine = (index, patch) => {
-    if (Object.entries(patch).some(([key, value]) => cart[index]?.[key] !== value)) setClientTxId(newClientTxId());
+    const payloadChanged = Object.entries(patch).some(([key, value]) => {
+      const previous = cart[index]?.[key];
+      if (key === 'qty') return parseQty(previous) !== parseQty(value);
+      if (key === 'keterangan') return String(previous || '').trim() !== String(value || '').trim();
+      return previous !== value;
+    });
+    if (payloadChanged) setClientTxId(newClientTxId());
     setCart((previous) => previous.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
     setTransactionError('');
     setTransactionSuccess('');
