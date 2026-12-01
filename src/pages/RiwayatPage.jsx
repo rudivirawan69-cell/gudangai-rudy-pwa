@@ -18,7 +18,7 @@ import {
  */
 
 const TIPE_LABEL = { masuk: "Masuk", keluar: "Keluar", rusak: "Rusak" };
-const STATUS_LABEL = { terkirim: "Terkirim", antrian: "Antrean", gagal: "Gagal", lokal: "Lokal" };
+const STATUS_LABEL = { terkirim: "OK", antrian: "Antrean", gagal: "Gagal", lokal: "Lokal", perlu_cek: "Perlu cek", dibatalkan: "Dibatalkan" };
 const ENT = ["semua", "CV", "PT", "Bahan Baku"];
 const TIPE_FILTERS = [
   { id: "semua", label: "Semua" },
@@ -46,7 +46,7 @@ const TransactionCard = memo(function TransactionCard({ tx, onCopy }) {
     <article className="rw-tx-detail">
       <header className="rw-tx-detail-head">
         <span className={"rw-tx-type rw-" + tx.tipe}>{TIPE_LABEL[tx.tipe] || tx.tipe || "Transaksi"}</span>
-        <strong>{tx.jamLabel || "Waktu tidak tercatat"}</strong>
+        <strong>{tx.tanggalLabel || "Tanggal tidak tercatat"}{tx.jamLabel ? " · " + tx.jamLabel : ""}</strong>
         <span className={"rw-pill rw-s-" + tx.status}>{STATUS_LABEL[tx.status] || tx.status}</span>
       </header>
       <div className="rw-tx-detail-meta">
