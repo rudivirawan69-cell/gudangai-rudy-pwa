@@ -999,7 +999,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
 
     let synced = 0, failed = 0;
     const appliedAfterSync = getAppliedMap();
-    // Persist history first, but only for IDs that this run actually owns.
+    // Persist confirmed history first. Suppress per-item events so the UI refreshes once per batch.
+    const historyWrittenIds = [];
     for (const entry of queue) {
       for (const item of entry.items || []) {
         const id = String(item.clientItemId || '');
@@ -1012,8 +1013,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           clientItemId: id, transactionId: 'TX-' + id, status: 'success',
           readBack: metadata.readBack || null,
           items: [{ kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.item.qty, satuan: metadata.item.satuan || '' }],
-        });
+        }, { silent: true });
+        historyWrittenIds.push(id);
       }
+    }
+    if (historyWrittenIds.length) {
+      try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionIds: historyWrittenIds } })); } catch (_) {}
     }
     // Finalize against the latest queue snapshot under the serialized mutation lock.
     await mutateQueueLocal((currentQueue) => {
@@ -1062,7 +1067,7 @@ export function getLocalHistory() {
     return Array.isArray(raw) ? raw : [];
   } catch (_) { return []; }
 }
-export function saveToHistory(entry) {
+export function saveToHistory(entry, { silent = false } = {}) {
   const list = getTransactionHistory();
   const source = entry || {};
   const clientItemId = String(source.clientItemId || '').trim();
@@ -1105,7 +1110,7 @@ export function saveToHistory(entry) {
   } catch (error) {
     throw new Error('Riwayat belum tersimpan; item tetap harus dipertahankan di antrean. ' + (error?.message || 'Storage error'));
   }
-  try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionId, clientItemId } })); } catch (_) {}
+  if (!silent) { try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionId, clientItemId } })); } catch (_) {} }
   return historyEntry;
 }
 export async function fetchRemoteTransactionHistory(days = 7) {
