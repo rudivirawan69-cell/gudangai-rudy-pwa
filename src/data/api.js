@@ -21,7 +21,10 @@ const APPLIED_KEY = 'gudangai_applied';
 const QUEUE_KEY = 'gudangai_queue';
 const APPLIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_KEY = 'gudangai_notif';
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
+const LEGACY_DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
+// Keep the primary PWA on the same MAIN Sheets deployment configured for the production Worker.
+// This is the Gudang Depan endpoint; Gudang Belakang remains isolated behind /api/back.
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxYNipdWCeg1800-D4iA0ZDtO0Yy9RxQ0hcjZfJNO15mU0bSjSS6KiwkbSzcbJYhg8VIA/exec';
 // Keep the proven V6.6.5 write authentication fallback. Existing localStorage secret still takes precedence.
 const DEFAULT_API_SECRET = 'adadd47759234a7f94acb230c0cc7ff479c4e4f79a674714';
 let _syncLock = false;
@@ -37,6 +40,13 @@ import { classifyStockLevel } from './stockStatus';
 function emitConn(detail) { try { window.dispatchEvent(new CustomEvent('gudangai-conn', { detail })); } catch (_) {} }
 export function getApiUrl() {
   const stored = (localStorage.getItem('gudangai_api_url') || '').trim();
+  // Migrate only the exact former built-in endpoint. Preserve user-supplied custom URLs.
+  if (stored === LEGACY_DEFAULT_API_URL) {
+    localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
+    _safeBackendCache = { ok: false, at: 0, health: null };
+    _batchSupported = null;
+    return DEFAULT_API_URL;
+  }
   if (stored) return stored;
   localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
   return DEFAULT_API_URL;
