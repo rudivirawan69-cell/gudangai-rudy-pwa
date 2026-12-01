@@ -38,7 +38,7 @@ jobs:
       - name: Check Worker syntax and canonical Wrangler target
         run: |
           node --check worker.js
-          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\s*\/\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(c.vars?.ALLOWED_ORIGINS !== 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app') throw new Error('Unexpected production origins'); if(c.vars?.ANTHROPIC_FALLBACK_ENABLED !== 'false') throw new Error('Anthropic fallback must remain disabled'); if(c.vars?.GUDANGAI_BACK_API_URL !== 'https://script.google.com/macros/s/AKfycbzDi0u7K_QpQxn4NmtXZuZ3ve7Bbvnzz7WrrvEMSBXoTJFpKBcp1agKhcqckn4PhmZ0tg/exec') throw new Error('Unexpected BACK Apps Script endpoint'); if(c.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK writes must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_API_URL !== 'https://preview-disabled.invalid/') throw new Error('BACK preview endpoint must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK preview writes must remain disabled');"
+          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\s*\/\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(c.vars?.ALLOWED_ORIGINS !== 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app') throw new Error('Unexpected production origins'); if(c.vars?.ANTHROPIC_FALLBACK_ENABLED !== 'true') throw new Error('Anthropic fallback must be enabled'); if(c.vars?.GUDANGAI_BACK_API_URL !== 'https://script.google.com/macros/s/AKfycbzDi0u7K_QpQxn4NmtXZuZ3ve7Bbvnzz7WrrvEMSBXoTJFpKBcp1agKhcqckn4PhmZ0tg/exec') throw new Error('Unexpected BACK Apps Script endpoint'); if(c.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK writes must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_API_URL !== 'https://preview-disabled.invalid/') throw new Error('BACK preview endpoint must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK preview writes must remain disabled');"
       - name: Test Agent Worker security and routing
         run: npm run test:agent
       - name: Test application behavior and adapters
@@ -73,6 +73,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
           GUDANGAI_SHEETS_API_SECRET: ${{ secrets.GUDANGAI_SHEETS_API_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set -euo pipefail
           missing=()
@@ -81,6 +82,7 @@ jobs:
           [ -z "${SUPABASE_URL:-}" ] && missing+=("SUPABASE_URL")
           [ -z "${SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("SUPABASE_PUBLISHABLE_KEY (or legacy SUPABASE_ANON_KEY)")
           [ -z "${GUDANGAI_SHEETS_API_SECRET:-}" ] && missing+=("GUDANGAI_SHEETS_API_SECRET")
+          [ -z "${ANTHROPIC_API_KEY:-}" ] && missing+=("ANTHROPIC_API_KEY")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "Missing GitHub Environment secrets (production): ${missing[*]}"
             echo "Configure them under Settings > Environments > production > Environment secrets."
@@ -128,6 +130,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
           GUDANGAI_SHEETS_API_SECRET: ${{ secrets.GUDANGAI_SHEETS_API_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set -euo pipefail
           put_secret() {
@@ -142,6 +145,7 @@ jobs:
           put_secret "SUPABASE_URL" "$SUPABASE_URL"
           put_secret "SUPABASE_ANON_KEY" "$SUPABASE_ANON_KEY"
           put_secret "GUDANGAI_SHEETS_API_SECRET" "$GUDANGAI_SHEETS_API_SECRET"
+          put_secret "ANTHROPIC_API_KEY" "$ANTHROPIC_API_KEY"
 
 
       - name: Verify production app shell and every lazy JS/CSS asset
