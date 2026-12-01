@@ -49,7 +49,7 @@ function flattenQueue(queue) {
         entity,
         tanggal,
         entryId,
-        queueStatus: it.queueStatus || entry.status || 'PENDING_REVIEW',
+        queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         lastError: it.lastError || entry.lastError || '',
       });
