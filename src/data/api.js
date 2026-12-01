@@ -395,6 +395,13 @@ function markAppliedMany(clientItemIds) {
   ids.forEach((id) => { map[id] = now; });
   try { localStorage.setItem(APPLIED_KEY, JSON.stringify(map)); } catch (_) {}
 }
+function unmarkAppliedMany(clientItemIds) {
+  const ids = Array.from(new Set((clientItemIds || []).map((id) => String(id || '').trim()).filter(Boolean)));
+  if (!ids.length) return;
+  const map = getAppliedMap();
+  ids.forEach((id) => { delete map[id]; });
+  try { localStorage.setItem(APPLIED_KEY, JSON.stringify(map)); } catch (_) {}
+}
 function markApplied(clientItemId) { markAppliedMany([clientItemId]); }
 export function markItemApplied(clientItemId) { markApplied(clientItemId); }
 function ensureClientItemId(it) {
@@ -580,27 +587,41 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
   const originalList = (items || []).map(ensureClientItemId);
   if (!originalList.length) return { success: false, error: 'Tidak ada item' };
 
-  // Read the local APPLIED map once; avoid parsing the full localStorage value per item.
+  // Revalidate older local APPLIED markers. Only exact server read-back can be treated as confirmed.
   const appliedAtStart = getAppliedMap();
   const alreadyApplied = originalList.filter((it) => !!appliedAtStart[it.clientItemId]);
   const list = originalList.filter((it) => !appliedAtStart[it.clientItemId]);
-  const confirmedResults = alreadyApplied.map((it) => ({
-    success: true, skipped: true, status: 'APPLIED', clientItemId: it.clientItemId,
-  }));
-  if (!list.length) {
+  const verifyType = String(action).toLowerCase().includes('keluar') ? 'keluar' : String(action).toLowerCase().includes('rusak') ? 'rusak' : 'masuk';
+  const confirmedResults = [];
+  const unverifiedApplied = [];
+  for (const it of alreadyApplied) {
+    const check = await verifyPendingItem({ clientItemId: it.clientItemId, type: verifyType, entity, tanggal, kode: it.kode, qty: it.qty, keterangan: it.keterangan });
+    if (check.success === true && check.readBack?.matched === true) {
+      confirmedResults.push({ success: true, skipped: true, status: 'APPLIED', clientItemId: it.clientItemId, readBackConfirmed: true, readBack: check.readBack, transactionId: check.transactionId || 'TX-' + it.clientItemId });
+    } else unverifiedApplied.push({ item: it, error: check.error || 'Marker APPLIED lama belum dapat diverifikasi melalui read-back.' });
+  }
+  if (unverifiedApplied.length) {
+    unmarkAppliedMany(unverifiedApplied.map(({ item }) => item.clientItemId));
+  }
+  const listSafe = list.filter((it) => !unverifiedApplied.some(({ item }) => item.clientItemId === it.clientItemId));
+  const unresolvedIds = unverifiedApplied.map(({ item }) => item.clientItemId);
+  const queuedUnverified = options.fromQueue ? [] : await enqueue(action, entity, unverifiedApplied.map(({ item }) => item), { tanggal, status: 'PENDING_VERIFY' });
+  const queuedUnverifiedSet = new Set(queuedUnverified);
+  const unresolvedResults = unverifiedApplied.map(({ item, error }) => ({ success: false, uncertain: true, queued: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), queueStored: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), clientItemId: item.clientItemId, error }));
+  if (!listSafe.length) {
     return {
-      success: true, count: originalList.length, failed: 0, queuedCount: 0, total: originalList.length,
-      results: confirmedResults, clientElapsedMs: Date.now() - clientStartedAt,
+      success: unverifiedApplied.length === 0, count: confirmedResults.length, failed: unverifiedApplied.length, queuedCount: queuedUnverified.length, total: originalList.length,
+      results: [...confirmedResults, ...unresolvedResults], clientElapsedMs: Date.now() - clientStartedAt,
     };
   }
 
   if (!navigator.onLine || !getApiUrl()) {
-    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, list, { tanggal });
+    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, listSafe, { tanggal });
     const queuedSet = new Set(queuedIds);
     return {
-      success: false, queued: queuedIds.length > 0, count: alreadyApplied.length, queuedCount: queuedIds.length,
-      failed: list.length - queuedIds.length, total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-      results: [...confirmedResults, ...list.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId }))],
+      success: false, queued: queuedIds.length > 0, count: confirmedResults.length, queuedCount: queuedIds.length,
+      failed: listSafe.length - queuedIds.length, total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
+      results: [...confirmedResults, ...unresolvedResults, ...listSafe.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId }))],
     };
   }
 
@@ -611,26 +632,26 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
     if (err?.noQueue) {
       const msg = err.message || 'Write ditahan karena konfigurasi backend tidak cocok.';
       return {
-        success: false, count: alreadyApplied.length, failed: list.length, queuedCount: 0,
+        success: false, count: confirmedResults.length, failed: listSafe.length + unverifiedApplied.length, queuedCount: 0,
         total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-        results: [...confirmedResults, ...list.map((it) => ({ success: false, queued: false, queueStored: false, clientItemId: it.clientItemId, code: err.code, error: msg }))],
+        results: [...confirmedResults, ...unresolvedResults, ...listSafe.map((it) => ({ success: false, queued: false, queueStored: false, clientItemId: it.clientItemId, code: err.code, error: msg }))],
       };
     }
-    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, list, { tanggal });
+    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, listSafe, { tanggal });
     const queuedSet = new Set(queuedIds);
     const msg = err?.message || 'Backend write belum terverifikasi';
     return {
-      success: false, count: alreadyApplied.length, failed: list.length - queuedIds.length, queuedCount: queuedIds.length,
+      success: false, count: confirmedResults.length, failed: listSafe.length - queuedIds.length, queuedCount: queuedIds.length,
       total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-      results: [...confirmedResults, ...list.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId, error: msg }))],
+      results: [...confirmedResults, ...unresolvedResults, ...listSafe.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId, error: msg }))],
     };
   }
 
-  const allResults = [...confirmedResults];
-  let totalSuccess = alreadyApplied.length, totalFail = 0, totalQueued = 0;
+  const allResults = [...confirmedResults, ...unresolvedResults];
+  let totalSuccess = confirmedResults.length, totalFail = unverifiedApplied.length, totalQueued = queuedUnverified.length;
   let totalServerExecMs = 0, measuredServerChunks = 0;
-  for (let i = 0; i < list.length; i += BATCH_CHUNK_SIZE) {
-    const chunk = list.slice(i, i + BATCH_CHUNK_SIZE);
+  for (let i = 0; i < listSafe.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = listSafe.slice(i, i + BATCH_CHUNK_SIZE);
     try {
       const batchRes = await submitBatchChunk(action, entity, chunk, tanggal);
       if (Number.isFinite(Number(batchRes.serverExecMs)) && Number(batchRes.serverExecMs) > 0) {
@@ -662,7 +683,7 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
       continue;
     } catch (err) {
       const msg = String(err?.message || 'Gagal menulis batch');
-      const remainingItems = list.slice(i);
+      const remainingItems = listSafe.slice(i);
       // A timeout is ambiguous: never issue a second write automatically.
       // Keep the same item IDs in the outbox for explicit backend/read-back reconciliation.
       // Timeout/transport failure is ambiguous: reconcile each original identity
