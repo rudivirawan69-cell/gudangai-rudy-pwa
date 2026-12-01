@@ -38,15 +38,16 @@ async function withSupabaseAuth(callback, { valid = true } = {}) {
   try { return await callback(); } finally { globalThis.fetch = originalFetch; }
 }
 
-test('health reports Workers AI primary, auth status and paid fallback disabled', async () => {
+test('health reports Workers AI primary and Anthropic fallback configuration', async () => {
   const response = await worker.fetch(makeRequest('/api/agent/health'), {
-    ...validEnv, AI: { run: async () => ({ response: 'ok' }) },
+    ...validEnv, ANTHROPIC_FALLBACK_ENABLED:'true', AI: { run: async () => ({ response: 'ok' }) },
   });
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.primary, 'cloudflare-workers-ai');
   assert.equal(payload.primaryConfigured, true);
-  assert.equal(payload.anthropicFallbackEnabled, false);
+  assert.equal(payload.anthropicFallbackEnabled, true);
+  assert.equal(payload.anthropicConfigured, false);
   assert.equal(payload.authRequired, true);
   assert.equal(payload.authConfigured, true);
   assert.equal(payload.deploymentTarget, ORIGIN);
@@ -205,6 +206,42 @@ test('Anthropic fallback is not called unless explicitly enabled', async () => {
     assert.equal(response.status, 503);
     assert.equal(payload.code, 'WORKERS_AI_UNAVAILABLE');
     assert.equal(anthropicCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('uses Anthropic Claude only when enabled and Workers AI fails', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id:'claude-fallback-user' }), { status:200 });
+    }
+    assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
+    assert.equal(options.headers['x-api-key'], 'anthropic-test-key');
+    assert.equal(options.headers['anthropic-version'], '2023-06-01');
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      model:'claude-sonnet-5-5',
+      content:[{ type:'text', text:'Jawaban dari Claude fallback.' }],
+    }), { status:200, headers:{ 'content-type':'application/json' } });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', {
+      method:'POST', body:{ message:'Uji fallback Claude' },
+    }), {
+      ...validEnv,
+      ANTHROPIC_FALLBACK_ENABLED:'true',
+      ANTHROPIC_API_KEY:'anthropic-test-key',
+      ANTHROPIC_MODEL:'claude-sonnet-5-5',
+      AI:{ run:async () => { throw new Error('Workers AI unavailable'); } },
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.provider, 'anthropic');
+    assert.equal(payload.reply, 'Jawaban dari Claude fallback.');
+    assert.equal(captured.max_tokens, 2000);
+    assert.equal(captured.messages.at(-1).content, 'Uji fallback Claude');
+    assert.equal(JSON.stringify(payload).includes('anthropic-test-key'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
 
