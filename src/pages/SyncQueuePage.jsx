@@ -83,7 +83,14 @@ function summarizeRows(rows) {
 }
 
 const QUEUE_STATUS_LABEL = { PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
-const queueReason = (row) => row.lastError || (row.queueStatus === 'PENDING_VERIFY' ? 'Status kirim belum pasti. Periksa Riwayat/server sebelum mengirim ulang.' : row.queueStatus === 'FAILED' || row.queueStatus === 'ERROR' ? 'Pengiriman gagal. Periksa koneksi dan alasan kegagalan, lalu kirim ulang jika aman.' : row.queueStatus === 'NEEDS_ATTENTION' ? 'Item perlu ditinjau. Periksa data dan status server sebelum tindakan.' : row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.');
+const queueReason = (row) => {
+  const status = String(row.queueStatus || '').toUpperCase();
+  if (row.lastError) return row.lastError;
+  if (status === 'PENDING_VERIFY') return 'Status kirim belum pasti. Periksa Riwayat/server sebelum mengirim ulang.';
+  if (status === 'FAILED' || status === 'ERROR') return 'Pengiriman gagal. Periksa koneksi dan alasan kegagalan, lalu kirim ulang jika aman.';
+  if (status === 'NEEDS_ATTENTION') return 'Item perlu ditinjau. Periksa data dan status server sebelum tindakan.';
+  return row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.';
+};
 
 const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
