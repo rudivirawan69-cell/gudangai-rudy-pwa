@@ -351,7 +351,7 @@ export default function BackWarehouseApp({ onBack }) {
           {cart.length ? <div className="back-cart-list">
             {cart.map((line, index) => <article className="back-cart-row" key={line.clientItemId}>
               <div className="back-cart-product"><strong>{line.nama || line.kode}</strong><small>{line.kode} · {line.satuan || 'Satuan tidak tersedia'}</small></div>
-              <label className="back-cart-qty"><span>Jumlah</span><input type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" aria-label={'Jumlah ' + (line.nama || line.kode)} value={line.qty} onChange={(event) => updateCartLine(index, { qty: event.target.value })}/></label>
+              <label className="back-cart-qty"><span>Jumlah</span><input type="text" inputMode="decimal" pattern="[0-9]*[,.]?[0-9]*" aria-label={'Jumlah ' + (line.nama || line.kode)} value={line.qty} onChange={(event) => updateCartLine(index, { qty: event.target.value })}/></label>
               <label className="back-cart-note"><span>Keterangan (opsional)</span><input type="text" maxLength={240} aria-label={'Keterangan ' + (line.nama || line.kode)} value={line.keterangan} onChange={(event) => updateCartLine(index, { keterangan: event.target.value })} placeholder="Catatan item"/></label>
               <button type="button" className="back-remove-line" onClick={() => removeCartLine(index)} aria-label={'Hapus ' + (line.nama || line.kode)}><Trash2 size={17}/></button>
               {cartErrors[index] && <p className="back-line-error"><AlertCircle size={14}/>{cartErrors[index]}</p>}
