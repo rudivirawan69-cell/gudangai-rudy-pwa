@@ -291,7 +291,7 @@ export async function fetchStock(entity, options = {}) {
   let data;
   try { data = await getJson('getAllStock', { entitas: entity || 'ALL' }); }
   catch { try { data = await postJson({ action: 'getAllStock', entitas: entity || 'ALL', requestId: newIds().requestId }); } catch { data = null; } }
-  if (data && data.code === 'UNAUTHORIZED') throw new Error('Unauthorized — cek API Secret di Atur');
+  if (data && data.code === 'UNAUTHORIZED') throw new Error('Sesi login tidak valid atau akses gateway ditolak. Silakan login ulang.');
   if (data && data.success === false) throw new Error(data.error || 'Gagal mengambil stok');
   if (data && !Array.isArray(data.items) && (data.cv || data.pt || data.CV || data.PT)) {
     const cv = (data.cv || data.CV || []).map((it) => mapStockItem(it, 'CV'));
