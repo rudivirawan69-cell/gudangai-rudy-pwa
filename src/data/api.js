@@ -439,7 +439,8 @@ async function submitOneItem(sheetOrAction, entity, it, tanggal) {
   const data = await postJson(payload, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
   if (data && data.code === 'UNAUTHORIZED') return { success: false, unauthorized: true, clientItemId: cid, error: 'Unauthorized' };
   if (data && (data.status === 'DUPLICATE' || data.idempotent === true || data.success === true || data.status === 'APPLIED' || data.status === 'OK')) {
-    const verifyType = sheetOrAction === 'barangKeluar' ? 'keluar' : sheetOrAction === 'barangRusak' ? 'rusak' : 'masuk';
+    const actionText = String(sheetOrAction).toLowerCase();
+    const verifyType = actionText.includes('keluar') ? 'keluar' : actionText.includes('rusak') ? 'rusak' : 'masuk';
     const verification = data?.readBack?.matched === true ? { success: true, readBack: data.readBack, transactionId: data.transactionId || 'TX-' + cid } : await verifyPendingItem({ clientItemId: cid, type: verifyType, entity, tanggal, kode: it.kode || it.kodeBarang, qty: it.qty, keterangan: it.keterangan });
     if (!verification.success || verification.readBack?.matched !== true) return { success: false, clientItemId: cid, error: verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item tidak dianggap sukses.' };
     markApplied(cid);
@@ -604,7 +605,6 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
     unmarkAppliedMany(unverifiedApplied.map(({ item }) => item.clientItemId));
   }
   const listSafe = list.filter((it) => !unverifiedApplied.some(({ item }) => item.clientItemId === it.clientItemId));
-  const unresolvedIds = unverifiedApplied.map(({ item }) => item.clientItemId);
   const queuedUnverified = options.fromQueue ? [] : await enqueue(action, entity, unverifiedApplied.map(({ item }) => item), { tanggal, status: 'PENDING_VERIFY' });
   const queuedUnverifiedSet = new Set(queuedUnverified);
   const unresolvedResults = unverifiedApplied.map(({ item, error }) => ({ success: false, uncertain: true, queued: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), queueStored: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), clientItemId: item.clientItemId, error }));
