@@ -80,8 +80,6 @@ try {
         user_metadata: { full_name: 'Operator Uji' },
       },
     }));
-    localStorage.setItem('gudangai_api_url', location.origin + '/mock-api');
-    localStorage.setItem('gudangai_api_secret', 'ci-mock-secret');
     localStorage.setItem('gudangai_input_draft_v1', JSON.stringify(inputDraft));
     localStorage.setItem('gudangai_po_draft_v1', JSON.stringify(poDraft));
     localStorage.setItem('gudangai_history', JSON.stringify([{
@@ -125,7 +123,7 @@ try {
     });
   });
 
-  await page.route('**/mock-api**', async (route) => {
+  await page.route('**/api/front**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     let action = url.searchParams.get('action') || '';
@@ -169,7 +167,7 @@ try {
     ['Notifikasi', 'Pusat Notifikasi'],
   ];
   // PO recommendation visual contract: run before unrelated Input-page assertions.
-  const poScreenshotRoot = 'artifacts/visual-phase3';
+  const poScreenshotRoot = '/tmp/v0-workspace/browser/screenshots/visual-phase3';
   await mkdir(poScreenshotRoot, { recursive: true });
   const originalTheme = await page.evaluate(() => localStorage.getItem('gudangai_theme'));
   for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {

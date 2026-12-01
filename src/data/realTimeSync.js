@@ -12,15 +12,21 @@ const CIRCUIT_THRESHOLD = 5;
 const CIRCUIT_WINDOW_MS = 2 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 20000;
 
-const LS_ENDPOINT = 'gudangai_api_url';
-const LS_SECRET = 'gudangai_api_secret';
+import { readStoredSession } from './supabaseAuth';
+
 const LS_SYNC_STATE = 'gudangai_sync_state_v1';
+const FRONT_API_ENDPOINT = '/api/front';
+let _legacyClientSettingsCleared = false;
 
 export function getEndpoint() {
-  return (localStorage.getItem(LS_ENDPOINT) || window.__GUDANGAI_API_URL__ || '').trim();
-}
-export function getSecret() {
-  return (localStorage.getItem(LS_SECRET) || window.__GUDANGAI_API_SECRET__ || '').trim();
+  if (!_legacyClientSettingsCleared) {
+    try {
+      localStorage.removeItem('gudangai_api_url');
+      localStorage.removeItem('gudangai_api_secret');
+    } catch (_) { /* storage may be unavailable */ }
+    _legacyClientSettingsCleared = true;
+  }
+  return FRONT_API_ENDPOINT;
 }
 
 function loadState() {
@@ -59,10 +65,10 @@ function noteSuccess() { _failures = []; _circuitOpenUntil = 0; }
 
 async function apiPost(action, params = {}) {
   const endpoint = getEndpoint();
-  const secret = getSecret();
-  if (!endpoint || !secret) {
-    const err = new Error('Endpoint/API secret belum diatur (halaman Atur).');
-    err.code = 'NOT_CONFIGURED';
+  const session = readStoredSession();
+  if (!session?.access_token) {
+    const err = new Error('Sesi login diperlukan untuk sinkronisasi.');
+    err.code = 'AUTH_REQUIRED';
     throw err;
   }
   const controller = new AbortController();
@@ -71,9 +77,12 @@ async function apiPost(action, params = {}) {
     const res = await fetch(endpoint, {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'content-type': 'text/plain;charset=utf-8' },
+      headers: {
+        'content-type': 'text/plain;charset=utf-8',
+        Authorization: `Bearer ${session.access_token}`,
+      },
       body: JSON.stringify({
-        action, secret,
+        action,
         requestId: 'PWA-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
         schemaVersion: '1.0',
         client: { app: 'gudangai-rudy-pwa', mode: 'realtime_sync' },

@@ -635,6 +635,79 @@ async function handleReadOnlyData(request, env, origin) {
   const result = await callSheetsRead(env, action, params);
   return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
 }
+
+const FRONT_READ_ACTIONS = new Set([
+  ...READ_ONLY_ACTIONS,
+  'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
+  'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk',
+]);
+const FRONT_WRITE_ACTIONS = new Set([
+  'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
+  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
+]);
+const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
+
+async function handleFrontApi(request, env, origin, url) {
+  const auth = await verifySupabaseAccessToken(request, env);
+  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  if (!configuredSheets(env)) return json({ success:false, code:'FRONT_NOT_CONFIGURED', error:'Gateway Gudang Depan belum dikonfigurasi.' }, 503, origin);
+  if (request.method !== 'GET' && request.method !== 'POST') {
+    return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method tidak diizinkan.' }, 405, origin);
+  }
+
+  let params;
+  if (request.method === 'GET') {
+    params = Object.fromEntries(url.searchParams.entries());
+  } else {
+    const declaredLength = Number(request.headers.get('content-length') || 0);
+    if (declaredLength > 256000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Front terlalu besar.' }, 413, origin);
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 256000) {
+      return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Front terlalu besar.' }, 413, origin);
+    }
+    try { params = JSON.parse(rawBody); } catch { params = null; }
+    if (!params || typeof params !== 'object' || Array.isArray(params)) {
+      return json({ success:false, code:'INVALID_JSON', error:'Payload JSON tidak valid.' }, 400, origin);
+    }
+    params = { ...params };
+  }
+
+  const action = String(params.action || '').trim();
+  delete params.action;
+  delete params.secret;
+  delete params.authorization;
+  delete params.token;
+  if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
+    return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
+  }
+
+  const secret = String(env.GUDANGAI_SHEETS_API_SECRET || '').trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  try {
+    const upstream = await fetch(String(env.GUDANGAI_SHEETS_API_URL).trim(), {
+      method:'POST',
+      headers:{ 'content-type':'text/plain;charset=utf-8' },
+      body:JSON.stringify({ ...params, action, secret, client:{ app:'gudangai-rudy-pwa', actor:auth.userId, transport:'worker-proxy' } }),
+      redirect:'follow',
+      signal:controller.signal,
+    });
+    const text = await upstream.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch {
+      return json({ success:false, code:'FRONT_UPSTREAM_NON_JSON', error:'Apps Script Gudang Depan mengembalikan respons non-JSON.' }, 502, origin);
+    }
+    if (!upstream.ok) {
+      return json({ success:false, code:'FRONT_UPSTREAM_HTTP_ERROR', error:`Apps Script Gudang Depan merespons HTTP ${upstream.status}.` }, 502, origin);
+    }
+    const safePayload = redactBackSecrets(payload, secret);
+    return json({ ...(safePayload && typeof safePayload === 'object' && !Array.isArray(safePayload) ? safePayload : { data:safePayload }), actor:auth.userId }, 200, origin);
+  } catch (error) {
+    return json({ success:false, code:error?.name === 'AbortError' ? 'FRONT_UPSTREAM_TIMEOUT' : 'FRONT_UPSTREAM_FAILED', error:error?.name === 'AbortError' ? 'Apps Script Gudang Depan melewati batas waktu.' : 'Apps Script Gudang Depan tidak dapat dijangkau.' }, 502, origin);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -669,6 +742,7 @@ export default {
       if (request.method !== 'POST') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return handleReadOnlyData(request, env, corsOrigin);
     }
+    if (url.pathname === '/api/front') return handleFrontApi(request, env, corsOrigin, url);
     if (url.pathname === '/api/agent' || url.pathname === '/api/claude') {
       if (request.method !== 'POST') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return handleAgent(request, env, corsOrigin);

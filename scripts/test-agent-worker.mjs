@@ -82,6 +82,81 @@ test('read-only data gateway proxies allowlisted action without exposing secret'
   });
 });
 
+test('Front gateway authenticates, injects the server secret, and proxies reads without exposing it', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    assert.equal(String(url), 'https://sheets.example/exec');
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({ success: true, status: 'OK', version: 'V6.7.2', secret: 'echo-me' }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front?action=ping&secret=browser-secret'), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(captured.action, 'ping');
+    assert.equal(captured.secret, 'server-secret');
+    assert.equal(captured.secret === 'browser-secret', false);
+    assert.equal(payload.actor, 'front-operator-1');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway proxies authorized writes with server-only credentials', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    assert.equal(String(url), 'https://sheets.example/exec');
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({ success: true, status: 'APPLIED', transactionId: 'TX-1' }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', {
+      method: 'POST', body: { action: 'addTransaction', sheet: 'Barang masuk', secret: 'browser-secret', kodeBarang: 'CV-0001', qty: 2 },
+    }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(captured.action, 'addTransaction');
+    assert.equal(captured.secret, 'server-secret');
+    assert.equal(captured.kodeBarang, 'CV-0001');
+    assert.equal(payload.transactionId, 'TX-1');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway rejects unallowlisted actions before contacting Apps Script', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    throw new Error('Apps Script must not be called');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', { method: 'POST', body: { action: 'deleteAll' } }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, 'FRONT_ACTION_NOT_ALLOWED');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('read-only data gateway rejects write action before Apps Script call', async () => {
   await withSupabaseAuth(async () => {
     const response = await worker.fetch(makeRequest('/api/data', {

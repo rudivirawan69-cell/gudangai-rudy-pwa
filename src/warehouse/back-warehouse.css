@@ -21,7 +21,7 @@
 .back-quick-action.tx-keluar .back-quick-icon{background:#eaf2ff;color:#1d4ed8}
 .back-quick-action.tx-rusak .back-quick-icon{background:#fff2e5;color:#b45309}
 .back-quick-action:active{transform:scale(.985)}
-.back-text-action{border:0;background:transparent;color:#1d4ed8;font-size:11px;font-weight:800;padding:8px}
+.back-text-action{min-height:44px;padding:0 10px;border:0;background:transparent;color:#1d4ed8;font-size:11px;font-weight:800}
 .back-transaction-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr);align-items:start;gap:14px}
 .back-transaction-panel{margin-top:0;padding:18px}
 .back-transaction-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:17px 0}

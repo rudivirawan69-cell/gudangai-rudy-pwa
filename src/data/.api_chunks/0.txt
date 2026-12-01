@@ -13,9 +13,8 @@ const APPLIED_KEY = 'gudangai_applied';
 const QUEUE_KEY = 'gudangai_queue';
 const APPLIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_KEY = 'gudangai_notif';
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
-// Keep the proven V6.6.5 write authentication fallback. Existing localStorage secret still takes precedence.
-const DEFAULT_API_SECRET = 'adadd47759234a7f94acb230c0cc7ff479c4e4f79a674714';
+const DEFAULT_API_URL = '/api/front';
+// Front credentials are injected by the authenticated same-origin Worker proxy, never shipped to browsers.
 let _syncLock = false;
 let _queueRevision = 0;
 let _batchSupported = null;
@@ -23,21 +22,18 @@ let _batchSupported = null;
 import { hydrateQueueBackup, persistQueueBackup } from './offlineStore';
 function emitConn(detail) { try { window.dispatchEvent(new CustomEvent('gudangai-conn', { detail })); } catch (_) {} }
 export function getApiUrl() {
-  const stored = (localStorage.getItem('gudangai_api_url') || '').trim();
-  if (stored) return stored;
-  localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
+  try {
+    localStorage.removeItem('gudangai_api_url');
+    localStorage.removeItem('gudangai_api_secret');
+  } catch (_) { /* storage may be unavailable */ }
   return DEFAULT_API_URL;
 }
-export function setApiUrl(url) {
-  const c = (url || '').trim();
-  localStorage.setItem('gudangai_api_url', c || DEFAULT_API_URL);
+export function setApiUrl() {
+  try {
+    localStorage.removeItem('gudangai_api_url');
+    localStorage.removeItem('gudangai_api_secret');
+  } catch (_) { /* storage may be unavailable */ }
   _batchSupported = null;
-}
-export function getApiSecret() { return (localStorage.getItem('gudangai_api_secret') || '').trim() || DEFAULT_API_SECRET; }
-export function setApiSecret(secret) {
-  const c = (secret || '').trim();
-  if (c) localStorage.setItem('gudangai_api_secret', c);
-  else localStorage.removeItem('gudangai_api_secret');
 }
 function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
 function deviceId() {
@@ -89,7 +85,7 @@ async function fetchWithRetry(url, options = {}, retries = RETRY_COUNT, timeoutM
 async function postJson(payload, { retries = RETRY_COUNT, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const url = getApiUrl();
   if (!url) throw new Error('URL API belum diatur');
-  const body = JSON.stringify({ schemaVersion: SCHEMA_VERSION, secret: getApiSecret() || undefined, client: { app: 'gudangai-rudy-pwa', deviceId: deviceId() }, ...payload });
+  const body = JSON.stringify({ schemaVersion: SCHEMA_VERSION, client: { app: 'gudangai-rudy-pwa', deviceId: deviceId() }, ...payload });
   const res = await fetchWithRetry(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow' }, retries, timeoutMs);
   const text = await res.text();
   if (!text || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
