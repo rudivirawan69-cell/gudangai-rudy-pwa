@@ -268,7 +268,6 @@ function AppShell({ onSwitchWarehouse }) {
           return;
         }
         const result = await syncPendingQueue({ clientItemIds: claimed });
-        if (Number(result?.synced || 0) > 0) window.dispatchEvent(new Event('gudangai-stock-refresh'));
         publishAutoSyncStatus({ state: 'completed', result });
       } catch (error) {
         publishAutoSyncStatus({ state: 'failed', error: error?.message || 'Sinkronisasi otomatis gagal.' });

@@ -145,3 +145,16 @@
 .back-transaction-types small,.back-cart-product small,.back-cart-qty span,
 .back-cart-note span,.back-search-results small,.back-search-empty,
 .back-review-list span,.back-confirm-items small,.back-confirm-warning{color:#526b89}
+
+/* BACK history: standalone transaction surfaces, not cards nested inside a panel. */
+.back-history-section{margin-top:14px;min-width:0}
+.back-history-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.back-history-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:13px;border:1px solid #dce6f1;border-radius:14px;background:#fff}
+.back-history-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.back-history-type{font-size:11px;font-weight:850;color:#1d4ed8}
+.back-history-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.back-history-main strong{font-size:13px;color:#203d61;overflow-wrap:anywhere}
+.back-history-main small{font-size:10px;color:#526b89;overflow-wrap:anywhere}
+.back-history-qty{font-size:13px;font-weight:850;color:#173b70;font-variant-numeric:tabular-nums}
+.back-history-note{margin:0;padding-top:7px;border-top:1px solid #edf2f8;color:#526b89;font-size:11px;overflow-wrap:anywhere}
+@media(max-width:420px){.back-history-card{padding:11px}.back-history-main small{line-height:1.4}}

@@ -23,10 +23,16 @@ const TX = [
 ];
 
 function todayStr() {
-  const d = new Date();
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${d.getFullYear()}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function normalizeTransactionDate(value) {
+  const raw = String(value || '').trim();
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+  const m = raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return todayStr();
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
 const INPUT_DRAFT_KEY = 'gudangai_input_draft_v1';
@@ -62,7 +68,7 @@ function loadInputDraft() {
     return {
       entity: raw.entity === 'PT' ? 'PT' : 'CV',
       txType: TX.some((t) => t.id === raw.txType) ? raw.txType : 'keluar',
-      tanggal: typeof raw.tanggal === 'string' && raw.tanggal ? raw.tanggal : todayStr(),
+      tanggal: normalizeTransactionDate(raw.tanggal),
       accuracy: raw.accuracy && typeof raw.accuracy === 'object' ? raw.accuracy : null,
       cart,
       pdfReview: Array.isArray(raw.pdfReview) ? raw.pdfReview.slice(0, 500) : [],
@@ -665,7 +671,7 @@ export default function InputPage({ onNavigate }) {
       <section className="input-control-card" aria-label="Kontrol transaksi">
         <label className="input-date-control">
           <span className="sr-only">Tanggal transaksi</span>
-          <input type="text" value={tanggal} onChange={(e) => setTanggal(e.target.value)}
+          <input type="date" value={normalizeTransactionDate(tanggal)} onChange={(e) => setTanggal(normalizeTransactionDate(e.target.value))}
             aria-label="Tanggal transaksi"
             className="input-date-field" />
         </label>

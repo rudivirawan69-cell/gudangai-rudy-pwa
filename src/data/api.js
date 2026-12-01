@@ -21,7 +21,10 @@ const APPLIED_KEY = 'gudangai_applied';
 const QUEUE_KEY = 'gudangai_queue';
 const APPLIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_KEY = 'gudangai_notif';
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
+const LEGACY_DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
+// Keep the primary PWA on the same MAIN Sheets deployment configured for the production Worker.
+// This is the Gudang Depan endpoint; Gudang Belakang remains isolated behind /api/back.
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxYNipdWCeg1800-D4iA0ZDtO0Yy9RxQ0hcjZfJNO15mU0bSjSS6KiwkbSzcbJYhg8VIA/exec';
 // Keep the proven V6.6.5 write authentication fallback. Existing localStorage secret still takes precedence.
 const DEFAULT_API_SECRET = 'adadd47759234a7f94acb230c0cc7ff479c4e4f79a674714';
 let _syncLock = false;
@@ -37,6 +40,13 @@ import { classifyStockLevel } from './stockStatus';
 function emitConn(detail) { try { window.dispatchEvent(new CustomEvent('gudangai-conn', { detail })); } catch (_) {} }
 export function getApiUrl() {
   const stored = (localStorage.getItem('gudangai_api_url') || '').trim();
+  // Migrate only the exact former built-in endpoint. Preserve user-supplied custom URLs.
+  if (stored === LEGACY_DEFAULT_API_URL) {
+    localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
+    _safeBackendCache = { ok: false, at: 0, health: null };
+    _batchSupported = null;
+    return DEFAULT_API_URL;
+  }
   if (stored) return stored;
   localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
   return DEFAULT_API_URL;
@@ -385,6 +395,13 @@ function markAppliedMany(clientItemIds) {
   ids.forEach((id) => { map[id] = now; });
   try { localStorage.setItem(APPLIED_KEY, JSON.stringify(map)); } catch (_) {}
 }
+function unmarkAppliedMany(clientItemIds) {
+  const ids = Array.from(new Set((clientItemIds || []).map((id) => String(id || '').trim()).filter(Boolean)));
+  if (!ids.length) return;
+  const map = getAppliedMap();
+  ids.forEach((id) => { delete map[id]; });
+  try { localStorage.setItem(APPLIED_KEY, JSON.stringify(map)); } catch (_) {}
+}
 function markApplied(clientItemId) { markAppliedMany([clientItemId]); }
 export function markItemApplied(clientItemId) { markApplied(clientItemId); }
 function ensureClientItemId(it) {
@@ -422,8 +439,12 @@ async function submitOneItem(sheetOrAction, entity, it, tanggal) {
   const data = await postJson(payload, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
   if (data && data.code === 'UNAUTHORIZED') return { success: false, unauthorized: true, clientItemId: cid, error: 'Unauthorized' };
   if (data && (data.status === 'DUPLICATE' || data.idempotent === true || data.success === true || data.status === 'APPLIED' || data.status === 'OK')) {
+    const actionText = String(sheetOrAction).toLowerCase();
+    const verifyType = actionText.includes('keluar') ? 'keluar' : actionText.includes('rusak') ? 'rusak' : 'masuk';
+    const verification = data?.readBack?.matched === true ? { success: true, readBack: data.readBack, transactionId: data.transactionId || 'TX-' + cid } : await verifyPendingItem({ clientItemId: cid, type: verifyType, entity, tanggal, kode: it.kode || it.kodeBarang, qty: it.qty, keterangan: it.keterangan });
+    if (!verification.success || verification.readBack?.matched !== true) return { success: false, clientItemId: cid, error: verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item tidak dianggap sukses.' };
     markApplied(cid);
-    return { success: true, clientItemId: cid, stockAkhir: data.stockAkhir };
+    return { success: true, clientItemId: cid, stockAkhir: data.stockAkhir, readBack: verification.readBack, readBackConfirmed: true, transactionId: verification.transactionId || data.transactionId || 'TX-' + cid };
   }
   return { success: false, error: (data && (data.error || data.message)) || 'Gagal tulis', clientItemId: cid };
 }
@@ -533,8 +554,28 @@ async function submitBatchChunk(action, entity, chunkItems, tanggal) {
     throw new Error(detail || 'Backend tidak mengonfirmasi seluruh batch');
   }
 
-  // Persist all successful item IDs in one localStorage write, not one write per item.
-  markAppliedMany(results.filter((r) => r.success && r.clientItemId).map((r) => r.clientItemId));
+  // A write acknowledgment is not success until the exact transaction identity is read back.
+  const verifyType = String(action).toLowerCase().includes('keluar') ? 'keluar' : String(action).toLowerCase().includes('rusak') ? 'rusak' : 'masuk';
+  const verificationTargets = results.filter((result) => result.success && result.clientItemId);
+  for (let offset = 0; offset < verificationTargets.length; offset += 4) {
+    const chunk = verificationTargets.slice(offset, offset + 4);
+    await Promise.all(chunk.map(async (result) => {
+      const item = normalized.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
+      if (!item) { result.success = false; result.error = 'Identitas item tidak cocok dengan batch asal.'; return; }
+      const verification = result.readBack?.matched === true
+        ? { success: true, readBack: result.readBack, transactionId: result.transactionId || 'TX-' + result.clientItemId }
+        : await verifyPendingItem({ clientItemId: result.clientItemId, type: verifyType, entity: ent, tanggal, kode: item.kode, qty: item.qty, keterangan: item.keterangan });
+      result.readBack = verification.readBack || null;
+      result.readBackConfirmed = verification.success === true && verification.readBack?.matched === true;
+      if (!result.readBackConfirmed) {
+        result.success = false;
+        result.error = verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item dipertahankan di antrean.';
+      } else result.transactionId = verification.transactionId || result.transactionId || 'TX-' + result.clientItemId;
+    }));
+  }
+
+  // Persist only IDs whose exact sheet row/ledger identity was confirmed by read-back.
+  markAppliedMany(results.filter((r) => r.success && r.readBackConfirmed && r.clientItemId).map((r) => r.clientItemId));
   const successCount = results.filter((r) => r.success).length;
   const failCount = results.length - successCount;
   return { success: successCount === normalized.length, successCount, failCount, results, serverExecMs: Number(data?.execMs) || null };
@@ -547,27 +588,40 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
   const originalList = (items || []).map(ensureClientItemId);
   if (!originalList.length) return { success: false, error: 'Tidak ada item' };
 
-  // Read the local APPLIED map once; avoid parsing the full localStorage value per item.
+  // Revalidate older local APPLIED markers. Only exact server read-back can be treated as confirmed.
   const appliedAtStart = getAppliedMap();
   const alreadyApplied = originalList.filter((it) => !!appliedAtStart[it.clientItemId]);
   const list = originalList.filter((it) => !appliedAtStart[it.clientItemId]);
-  const confirmedResults = alreadyApplied.map((it) => ({
-    success: true, skipped: true, status: 'APPLIED', clientItemId: it.clientItemId,
-  }));
-  if (!list.length) {
+  const verifyType = String(action).toLowerCase().includes('keluar') ? 'keluar' : String(action).toLowerCase().includes('rusak') ? 'rusak' : 'masuk';
+  const confirmedResults = [];
+  const unverifiedApplied = [];
+  for (const it of alreadyApplied) {
+    const check = await verifyPendingItem({ clientItemId: it.clientItemId, type: verifyType, entity, tanggal, kode: it.kode, qty: it.qty, keterangan: it.keterangan });
+    if (check.success === true && check.readBack?.matched === true) {
+      confirmedResults.push({ success: true, skipped: true, status: 'APPLIED', clientItemId: it.clientItemId, readBackConfirmed: true, readBack: check.readBack, transactionId: check.transactionId || 'TX-' + it.clientItemId });
+    } else unverifiedApplied.push({ item: it, error: check.error || 'Marker APPLIED lama belum dapat diverifikasi melalui read-back.' });
+  }
+  if (unverifiedApplied.length) {
+    unmarkAppliedMany(unverifiedApplied.map(({ item }) => item.clientItemId));
+  }
+  const listSafe = list.filter((it) => !unverifiedApplied.some(({ item }) => item.clientItemId === it.clientItemId));
+  const queuedUnverified = options.fromQueue ? [] : await enqueue(action, entity, unverifiedApplied.map(({ item }) => item), { tanggal, status: 'PENDING_VERIFY' });
+  const queuedUnverifiedSet = new Set(queuedUnverified);
+  const unresolvedResults = unverifiedApplied.map(({ item, error }) => ({ success: false, uncertain: true, queued: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), queueStored: options.fromQueue || queuedUnverifiedSet.has(item.clientItemId), clientItemId: item.clientItemId, error }));
+  if (!listSafe.length) {
     return {
-      success: true, count: originalList.length, failed: 0, queuedCount: 0, total: originalList.length,
-      results: confirmedResults, clientElapsedMs: Date.now() - clientStartedAt,
+      success: unverifiedApplied.length === 0, count: confirmedResults.length, failed: unverifiedApplied.length, queuedCount: queuedUnverified.length, total: originalList.length,
+      results: [...confirmedResults, ...unresolvedResults], clientElapsedMs: Date.now() - clientStartedAt,
     };
   }
 
   if (!navigator.onLine || !getApiUrl()) {
-    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, list, { tanggal });
+    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, listSafe, { tanggal });
     const queuedSet = new Set(queuedIds);
     return {
-      success: false, queued: queuedIds.length > 0, count: alreadyApplied.length, queuedCount: queuedIds.length,
-      failed: list.length - queuedIds.length, total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-      results: [...confirmedResults, ...list.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId }))],
+      success: false, queued: queuedIds.length > 0, count: confirmedResults.length, queuedCount: queuedIds.length,
+      failed: listSafe.length - queuedIds.length, total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
+      results: [...confirmedResults, ...unresolvedResults, ...listSafe.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId }))],
     };
   }
 
@@ -578,26 +632,26 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
     if (err?.noQueue) {
       const msg = err.message || 'Write ditahan karena konfigurasi backend tidak cocok.';
       return {
-        success: false, count: alreadyApplied.length, failed: list.length, queuedCount: 0,
+        success: false, count: confirmedResults.length, failed: listSafe.length + unverifiedApplied.length, queuedCount: 0,
         total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-        results: [...confirmedResults, ...list.map((it) => ({ success: false, queued: false, queueStored: false, clientItemId: it.clientItemId, code: err.code, error: msg }))],
+        results: [...confirmedResults, ...unresolvedResults, ...listSafe.map((it) => ({ success: false, queued: false, queueStored: false, clientItemId: it.clientItemId, code: err.code, error: msg }))],
       };
     }
-    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, list, { tanggal });
+    const queuedIds = options.fromQueue ? [] : await enqueue(action, entity, listSafe, { tanggal });
     const queuedSet = new Set(queuedIds);
     const msg = err?.message || 'Backend write belum terverifikasi';
     return {
-      success: false, count: alreadyApplied.length, failed: list.length - queuedIds.length, queuedCount: queuedIds.length,
+      success: false, count: confirmedResults.length, failed: listSafe.length - queuedIds.length, queuedCount: queuedIds.length,
       total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
-      results: [...confirmedResults, ...list.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId, error: msg }))],
+      results: [...confirmedResults, ...unresolvedResults, ...listSafe.map(it => ({ success: false, queued: queuedSet.has(it.clientItemId), queueStored: queuedSet.has(it.clientItemId), clientItemId: it.clientItemId, error: msg }))],
     };
   }
 
-  const allResults = [...confirmedResults];
-  let totalSuccess = alreadyApplied.length, totalFail = 0, totalQueued = 0;
+  const allResults = [...confirmedResults, ...unresolvedResults];
+  let totalSuccess = confirmedResults.length, totalFail = unverifiedApplied.length, totalQueued = queuedUnverified.length;
   let totalServerExecMs = 0, measuredServerChunks = 0;
-  for (let i = 0; i < list.length; i += BATCH_CHUNK_SIZE) {
-    const chunk = list.slice(i, i + BATCH_CHUNK_SIZE);
+  for (let i = 0; i < listSafe.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = listSafe.slice(i, i + BATCH_CHUNK_SIZE);
     try {
       const batchRes = await submitBatchChunk(action, entity, chunk, tanggal);
       if (Number.isFinite(Number(batchRes.serverExecMs)) && Number(batchRes.serverExecMs) > 0) {
@@ -629,7 +683,7 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
       continue;
     } catch (err) {
       const msg = String(err?.message || 'Gagal menulis batch');
-      const remainingItems = list.slice(i);
+      const remainingItems = listSafe.slice(i);
       // A timeout is ambiguous: never issue a second write automatically.
       // Keep the same item IDs in the outbox for explicit backend/read-back reconciliation.
       // Timeout/transport failure is ambiguous: reconcile each original identity
@@ -891,7 +945,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     }));
     const processQueue = queue.filter((entry) => entry.status !== 'PROCESSING');
     const targetIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
-    const eligibleIds = new Set(processQueue.flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || '')).filter((id) => id && (!targetIds || targetIds.has(id)))));
+    // Ambiguous writes require read-back first. Never include PENDING_VERIFY in a bulk resend.
+    const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
+      .filter((item) => String(item.queueStatus || '').toUpperCase() !== 'PENDING_VERIFY' && String(entry.status || '').toUpperCase() !== 'PENDING_VERIFY')
+      .map((item) => String(item.clientItemId || ''))
+      .filter((id) => id && (!targetIds || targetIds.has(id))));
+    const eligibleIds = new Set(eligibleItems);
     const groups = new Map();
     const conflictingIds = new Set();
     const identitySignatures = new Map();
@@ -945,7 +1004,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
 
     let synced = 0, failed = 0;
     const appliedAfterSync = getAppliedMap();
-    // Persist history first, but only for IDs that this run actually owns.
+    // Persist confirmed history first. Suppress per-item events so the UI refreshes once per batch.
+    const historyWrittenIds = [];
     for (const entry of queue) {
       for (const item of entry.items || []) {
         const id = String(item.clientItemId || '');
@@ -958,8 +1018,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           clientItemId: id, transactionId: 'TX-' + id, status: 'success',
           readBack: metadata.readBack || null,
           items: [{ kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.item.qty, satuan: metadata.item.satuan || '' }],
-        });
+        }, { silent: true });
+        historyWrittenIds.push(id);
       }
+    }
+    if (historyWrittenIds.length) {
+      try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionIds: historyWrittenIds } })); } catch (_) {}
     }
     // Finalize against the latest queue snapshot under the serialized mutation lock.
     await mutateQueueLocal((currentQueue) => {
@@ -1008,7 +1072,7 @@ export function getLocalHistory() {
     return Array.isArray(raw) ? raw : [];
   } catch (_) { return []; }
 }
-export function saveToHistory(entry) {
+export function saveToHistory(entry, { silent = false } = {}) {
   const list = getTransactionHistory();
   const source = entry || {};
   const clientItemId = String(source.clientItemId || '').trim();
@@ -1051,7 +1115,7 @@ export function saveToHistory(entry) {
   } catch (error) {
     throw new Error('Riwayat belum tersimpan; item tetap harus dipertahankan di antrean. ' + (error?.message || 'Storage error'));
   }
-  try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionId, clientItemId } })); } catch (_) {}
+  if (!silent) { try { window.dispatchEvent(new CustomEvent('gudangai-history-changed', { detail: { transactionId, clientItemId } })); } catch (_) {} }
   return historyEntry;
 }
 export async function fetchRemoteTransactionHistory(days = 7) {

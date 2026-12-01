@@ -273,7 +273,7 @@ function validateBackTransaction(body) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 35) return 'Transaksi harus berisi 1–35 item.';
   if (body.tanggal) {
     const date = String(body.tanggal);
-    if (!/^\\d{4}-(0[1-9]|1[0-2])-([0-2]\\d|3[01])$/.test(date)) return 'Tanggal harus menggunakan format YYYY-MM-DD.';
+    if (!/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(date)) return 'Tanggal harus menggunakan format YYYY-MM-DD.';
     const [year, month, day] = date.split('-').map(Number);
     const parsed = new Date(Date.UTC(year, month - 1, day));
     if (parsed.toISOString().slice(0, 10) !== date) return 'Tanggal kalender tidak valid.';
