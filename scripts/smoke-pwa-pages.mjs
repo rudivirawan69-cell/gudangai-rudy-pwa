@@ -132,7 +132,25 @@ try {
       if (action === 'bulkTransaction' || action === 'addTransaction') transactionWriteCalls += 1;
     }
     let data;
-    if (action === 'ping' || action === 'status') {
+    if (action === 'bulkTransaction' || action === 'addTransaction') {
+      let payload = {};
+      try { payload = JSON.parse(request.postData() || '{}'); } catch (_) {}
+      const transactions = Array.isArray(payload.transactions) ? payload.transactions : (Array.isArray(payload.items) ? payload.items : []);
+      data = {
+        success: true,
+        status: 'OK',
+        successCount: transactions.length,
+        transactions: transactions.map((tx, index) => {
+          const transactionId = String(tx.transactionId || tx.clientTxId || tx.requestId || `CI-TX-${index + 1}`);
+          return {
+            success: true,
+            requestId: String(tx.requestId || tx.clientTxId || transactionId),
+            transactionId,
+            readBack: { matched: true, transactionId },
+          };
+        }),
+      };
+    } else if (action === 'ping' || action === 'status') {
       data = { success: true, status: 'OK', version: '6.6.5+BULK-STABLE', batchSupported: true };
     } else if (action === 'bootstrap') {
       data = { success: true, items, masterVersion: 'E2E-MASTER-1', stockVersion: 'E2E-STOCK-1', snapshotId: 'E2E-1' };
