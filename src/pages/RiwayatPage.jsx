@@ -26,7 +26,7 @@ const TIPE_FILTERS = [
   { id: "keluar", label: "Keluar" },
   { id: "rusak", label: "Rusak" },
 ];
-const STATUS_FILTERS = ["semua", "terkirim", "antrian", "gagal", "lokal"];
+const STATUS_FILTERS = ["semua", "terkirim", "antrian", "gagal", "lokal", "perlu_cek", "dibatalkan"];
 const BATCH = 10;
 const TX_BATCH = 20;
 const EMPTY = [];
