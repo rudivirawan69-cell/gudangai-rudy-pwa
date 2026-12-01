@@ -949,7 +949,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
       .filter((item) => String(item.queueStatus || entry.status || '').toUpperCase() !== 'PENDING_VERIFY')
       .map((item) => String(item.clientItemId || ''))
-      .filter((id) => id && (!targetIds || targetIds.has(id)));
+      .filter((id) => id && (!targetIds || targetIds.has(id))));
     const eligibleIds = new Set(eligibleItems);
     const groups = new Map();
     const conflictingIds = new Set();
