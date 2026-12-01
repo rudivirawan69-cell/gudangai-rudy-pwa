@@ -137,3 +137,11 @@
   .back-quick-action:active{transform:none}
   .back-spin{animation:none}
 }
+
+
+/* WCAG AA secondary text overrides for light BACK surfaces */
+.back-metric small,.back-panel-head p,.back-stock-main small,.back-stock-qty>b small,
+.back-footer,.back-empty,.back-empty span,.back-quick-action small,
+.back-transaction-types small,.back-cart-product small,.back-cart-qty span,
+.back-cart-note span,.back-search-results small,.back-search-empty,
+.back-review-list span,.back-confirm-items small,.back-confirm-warning{color:#526b89}
