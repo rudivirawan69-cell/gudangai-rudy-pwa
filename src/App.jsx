@@ -117,7 +117,6 @@ function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotif
   const photo = (user?.photo && String(user.photo).length > 40) ? user.photo : DEFAULT_PROFILE_PHOTO;
   const connected = hasUrl && online && status !== 'offline' && status !== 'error';
   const onSwitchWarehouse = arguments[0]?.onSwitchWarehouse;
-  const pageTitle = PAGE_TITLES[tab] || 'Gudang Depan';
 
   const handleRefresh = async () => {
     if (refreshing) return;
@@ -142,7 +141,6 @@ function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotif
               title={sheetLabel || undefined}
               aria-live="polite"
             >
-              <span className="mr-1 font-extrabold text-[var(--text-main,#0f172a)]">{pageTitle} ·</span>
               {syncing || status === 'syncing'
                 ? <><span className="sync-dot is-loading" />Memuat data...</>
                  : !hasUrl || !online || status === 'offline' || status === 'error'
