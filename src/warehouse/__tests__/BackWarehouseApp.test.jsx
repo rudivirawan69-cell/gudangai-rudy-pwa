@@ -128,7 +128,7 @@ describe('BackWarehouseApp transaction flow', () => {
     expect(api.submitTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('does not allow more than 35 items in one BACK transaction', async () => {
+  it('shows the 35-item per-request limit', async () => {
     await openTransaction();
     expect(screen.getByText(/maksimal 35 item/i)).toBeInTheDocument();
   });
