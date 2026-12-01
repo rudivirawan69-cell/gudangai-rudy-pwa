@@ -279,6 +279,8 @@ export default function RiwayatPage({ onNavigate }) {
         </div>
       </header>
 
+      <p className="rw-source-note" role="note">Sumber server saat ini: 3 sheet transaksi. Konsolidasi ke “Riwayat Transaksi” belum aktif di backend.</p>
+
       {remoteError && (
         <div className="rw-remote-warning" role="status" aria-live="polite">
           <div>
