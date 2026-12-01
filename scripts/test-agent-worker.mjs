@@ -218,7 +218,7 @@ test('uses Anthropic Claude only when enabled and Workers AI fails', async () =>
     }
     assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
     assert.equal(options.headers['x-api-key'], 'anthropic-test-key');
-    assert.equal(options.headers['anthropic-version'], '2023-06-01');
+    assert.equal(options.headers['anthropic-version'], '2026-10-21');
     captured = JSON.parse(options.body);
     return new Response(JSON.stringify({
       model:'claude-sonnet-5-5',
