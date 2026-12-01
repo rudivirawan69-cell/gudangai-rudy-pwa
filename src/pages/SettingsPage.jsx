@@ -204,7 +204,7 @@ export default function SettingsPage({ onNavigate }) {
 
   const connSubtitle =
     connStatus === 'ok' ? connMessage || 'Terhubung' :
-    connStatus === 'fail' ? 'Gagal — cek URL / secret' :
+    connStatus === 'fail' ? 'Gateway Worker gagal dijangkau — periksa sesi login dan koneksi' :
     connStatus === 'testing' ? 'Menguji...' :
     'Uji koneksi ke Apps Script';
 
@@ -234,7 +234,7 @@ export default function SettingsPage({ onNavigate }) {
           <p className="text-[11px] text-cyan-900/85 leading-relaxed">
             <strong>Supabase</strong> memverifikasi identitas operator (login email/password) dan membuka akses Agent AI.
             <strong> PIN lokal</strong> hanya mengunci perangkat ini — tidak dipakai untuk server, spreadsheet, atau AI.
-            API Secret terpisah untuk koneksi Apps Script.
+            Secret Apps Script dikelola di Worker dan tidak disimpan pada perangkat operator.
           </p>
           <p className="text-[10px] text-cyan-800/75">
             Sesi aktif: {isSupabaseSession ? 'Supabase (email terverifikasi)' : 'Lokal (kompatibilitas PWA lama)'}
