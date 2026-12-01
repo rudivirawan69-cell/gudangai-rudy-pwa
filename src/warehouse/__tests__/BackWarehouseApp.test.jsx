@@ -21,52 +21,6 @@ const stock = [
   { kode: 'PT-0002', nama: 'Kentang Beku', entitas: 'PT', akhir: 4, satuan: 'kg', aman: 5, status: 'DI_BAWAH_AMAN' },
 ];
 
-beforeEach(() => {
-  localStorage.clear();
-  vi.clearAllMocks();
-  api.health.mockResolvedValue({ success: true, data: { serverTime: '2026-12-01T08:00:00+07:00' } });
-  api.getSourceMetadata.mockResolvedValue({ success: true, data: {} });
-  api.getAllStock.mockResolvedValue({ success: true, items: stock, sourceReadAt: '2026-12-01T08:00:00+07:00' });
-  api.getDashboardData.mockResolvedValue({ success: true, data: {} });
-  api.getTransactionHistory.mockResolvedValue({ success: true, items: [] });
-  api.submitTransaction.mockResolvedValue({ success: true, status: 'APPLIED', transactionId: 'back-tx-1' });
-
-  it('reuses the same clientTxId when retrying an unchanged failed payload', async () => {
-    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
-    await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
-    await addChicken('1');
-    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
-    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
-    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
-
-    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
-    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
-    expect(api.submitTransaction.mock.calls[1][0].clientTxId).toBe(firstId);
-  });
-
-  it('rotates clientTxId when an operator edits a failed transaction payload', async () => {
-    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
-    await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
-    await addChicken('1');
-    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
-    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
-    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
-
-    fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
-    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
-    expect(api.submitTransaction.mock.calls[1][0].clientTxId).not.toBe(firstId);
-  });
-
-});
-afterEach(() => cleanup());
-
 async function openTransaction() {
   render(<BackWarehouseApp onBack={vi.fn()} />);
   await screen.findByText('GUDANG BELAKANG');
@@ -79,6 +33,19 @@ async function addChicken(qty = '2') {
   fireEvent.click(await screen.findByRole('button', { name: /Tambah Ayam Fillet/i }));
   fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: qty } });
 }
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  api.health.mockResolvedValue({ success: true, data: { serverTime: '2026-12-01T08:00:00+07:00' } });
+  api.getSourceMetadata.mockResolvedValue({ success: true, data: {} });
+  api.getAllStock.mockResolvedValue({ success: true, items: stock, sourceReadAt: '2026-12-01T08:00:00+07:00' });
+  api.getDashboardData.mockResolvedValue({ success: true, data: {} });
+  api.getTransactionHistory.mockResolvedValue({ success: true, items: [] });
+  api.submitTransaction.mockResolvedValue({ success: true, status: 'APPLIED', transactionId: 'back-tx-1' });
+});
+
+afterEach(() => cleanup());
 
 describe('BackWarehouseApp transaction flow', () => {
   it('shows separate Masuk, Keluar, and Rusak transaction modes', async () => {
@@ -128,8 +95,60 @@ describe('BackWarehouseApp transaction flow', () => {
     expect(api.submitTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the 35-item per-request limit', async () => {
+  it('blocks the 36th item in a single BACK transaction', async () => {
+    const manyItems = Array.from({ length: 36 }, (_, index) => ({
+      kode: 'CV-' + String(index + 1).padStart(4, '0'),
+      nama: 'Barang ' + (index + 1),
+      entitas: 'CV',
+      akhir: 100,
+      satuan: 'kg',
+      status: 'AMAN',
+    }));
+    api.getAllStock.mockResolvedValue({ success: true, items: manyItems });
     await openTransaction();
-    expect(screen.getByText(/maksimal 35 item/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    const search = screen.getByRole('searchbox', { name: /Cari barang/i });
+
+    for (let index = 1; index <= 36; index += 1) {
+      const code = 'CV-' + String(index).padStart(4, '0');
+      fireEvent.change(search, { target: { value: code } });
+      fireEvent.click(await screen.findByRole('button', { name: 'Tambah Barang ' + index }));
+    }
+
+    expect(screen.getByText('Keranjang (35)')).toBeInTheDocument();
+    expect(screen.getByText(/Satu transaksi dapat memuat maksimal 35 item/i)).toBeInTheDocument();
+  });
+
+  it('reuses the same clientTxId when retrying an unchanged failed payload', async () => {
+    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
+    await openTransaction();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    await addChicken('1');
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
+    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
+
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
+    expect(api.submitTransaction.mock.calls[1][0].clientTxId).toBe(firstId);
+  });
+
+  it('rotates clientTxId when an operator edits a failed transaction payload', async () => {
+    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
+    await openTransaction();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    await addChicken('1');
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
+    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
+    expect(api.submitTransaction.mock.calls[1][0].clientTxId).not.toBe(firstId);
   });
 });
