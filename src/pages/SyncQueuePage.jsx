@@ -328,8 +328,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               <div className="flex items-center gap-2">
                 <ClipboardList className="w-5 h-5 text-cyan-700" />
                 <div>
-                  <p className="text-sm font-bold text-cyan-900">Item menunggu sinkronisasi</p>
-                  <p className="text-[11px] text-cyan-800/80">{total} item · belum dikirim ulang ke server</p>
+                  <p className="text-sm font-bold text-cyan-900">Status antrean sinkronisasi</p>
+                  <p className="text-[11px] text-cyan-800/80">{total} item lokal · {rows.filter((row) => String(row.queueStatus).toUpperCase() === 'PENDING_VERIFY').length} perlu verifikasi · {rows.filter((row) => ['FAILED','ERROR','NEEDS_ATTENTION'].includes(String(row.queueStatus).toUpperCase()) || !!row.lastError).length} perlu perhatian</p>
                 </div>
               </div>
             </div>
