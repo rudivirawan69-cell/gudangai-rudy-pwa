@@ -14,6 +14,7 @@ html[data-theme="soft_light"] {
   --text-main: #172b3a; --text-muted: #4b5e6e; --border: #d3dee8;
   --accent: #176c92; --accent-strong: #145d7d; --accent-soft: #e4f1f7; --text-on-accent: #ffffff;
   --success: #12643d; --warning: #815400; --danger: #a52232;
+  --status-safe-bg: #e6f5ed; --status-warning-bg: #fff3d8; --status-danger-bg: #fde9ec; --status-neutral-bg: #edf2f7;
   --stok-aman: #12643d; --stok-waspada: #815400; --stok-kritis: #a52232;
   --po-datang: #12643d; --po-sebagian: #815400; --po-belum: #4b5e6e;
   --nav-bg: #ffffff; --nav-active: #145d7d; --nav-idle: #4b5e6e;
@@ -25,6 +26,7 @@ html[data-theme="deep_ocean"] {
   --text-main: #f4f7fb; --text-muted: #b7c5d5; --border: #42566b;
   --accent: #57c5d2; --accent-strong: #76d4de; --accent-soft: rgb(87 197 210 / 16%); --text-on-accent: #06202b;
   --success: #50d6a1; --warning: #f5c66a; --danger: #ff8c98;
+  --status-safe-bg: rgb(80 214 161 / 14%); --status-warning-bg: rgb(245 198 106 / 14%); --status-danger-bg: rgb(255 140 152 / 14%); --status-neutral-bg: rgb(183 197 213 / 10%);
   --stok-aman: #50d6a1; --stok-waspada: #f5c66a; --stok-kritis: #ff8c98;
   --po-datang: #50d6a1; --po-sebagian: #f5c66a; --po-belum: #b7c5d5;
   --nav-bg: #111f31; --nav-active: #f4f7fb; --nav-idle: #b7c5d5;
@@ -36,6 +38,7 @@ html[data-theme="graphite_titanium"] {
   --text-main: #f4f5f7; --text-muted: #b9c2cc; --border: #49535f;
   --accent: #e0ad57; --accent-strong: #ebc275; --accent-soft: rgb(224 173 87 / 15%); --text-on-accent: #1b1d20;
   --success: #50d6a1; --warning: #f5c66a; --danger: #ff8c98;
+  --status-safe-bg: rgb(80 214 161 / 14%); --status-warning-bg: rgb(245 198 106 / 14%); --status-danger-bg: rgb(255 140 152 / 14%); --status-neutral-bg: rgb(185 194 204 / 10%);
   --stok-aman: #50d6a1; --stok-waspada: #f5c66a; --stok-kritis: #ff8c98;
   --po-datang: #50d6a1; --po-sebagian: #f5c66a; --po-belum: #b9c2cc;
   --nav-bg: #20252c; --nav-active: #ebc275; --nav-idle: #b9c2cc;
@@ -62,6 +65,10 @@ html[data-theme] .app-content :is(.app-header-card,.more-sheet,.modal-surface,.d
 html[data-theme] .app-content :is(.text-cyan-700,.text-cyan-800,.text-blue-700,.text-blue-800) { color: var(--accent-strong) !important; }
 html[data-theme] .app-content :is(button[class*="bg-cyan-700"],button[class*="bg-cyan-600"],button[class*="bg-blue-600"],button[class*="bg-teal-600"]) { background-color: var(--accent-strong) !important; color: var(--text-on-accent) !important; }
 html[data-theme] .app-content :is(.chip-safe,.chip-warning,.chip-danger,.chip-zero,.sk-aman,.sk-waspada,.sk-kritis,.status-aman,.status-waspada,.status-kritis) { border: 1px solid currentColor; font-weight: 700; }
+html[data-theme] .app-content :is(.chip-safe,.sk-aman,.status-aman,.stok-aman) { background: var(--status-safe-bg) !important; }
+html[data-theme] .app-content :is(.chip-warning,.sk-waspada,.status-waspada,.stok-waspada) { background: var(--status-warning-bg) !important; }
+html[data-theme] .app-content :is(.chip-danger,.sk-kritis,.status-kritis,.stok-kritis) { background: var(--status-danger-bg) !important; }
+html[data-theme] .app-content :is(.chip-zero,.po-belum) { background: var(--status-neutral-bg) !important; }
 html[data-theme] .app-content :is(.status-aman,.stok-aman,.sk-aman,.chip-safe) { color: var(--stok-aman) !important; }
 html[data-theme] .app-content :is(.status-waspada,.stok-waspada,.sk-waspada,.chip-warning) { color: var(--stok-waspada) !important; }
 html[data-theme] .app-content :is(.status-kritis,.stok-kritis,.sk-kritis,.chip-danger) { color: var(--stok-kritis) !important; }
