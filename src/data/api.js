@@ -432,8 +432,11 @@ async function submitOneItem(sheetOrAction, entity, it, tanggal) {
   const data = await postJson(payload, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
   if (data && data.code === 'UNAUTHORIZED') return { success: false, unauthorized: true, clientItemId: cid, error: 'Unauthorized' };
   if (data && (data.status === 'DUPLICATE' || data.idempotent === true || data.success === true || data.status === 'APPLIED' || data.status === 'OK')) {
+    const verifyType = sheetOrAction === 'barangKeluar' ? 'keluar' : sheetOrAction === 'barangRusak' ? 'rusak' : 'masuk';
+    const verification = data?.readBack?.matched === true ? { success: true, readBack: data.readBack, transactionId: data.transactionId || 'TX-' + cid } : await verifyPendingItem({ clientItemId: cid, type: verifyType, entity, tanggal, kode: it.kode || it.kodeBarang, qty: it.qty, keterangan: it.keterangan });
+    if (!verification.success || verification.readBack?.matched !== true) return { success: false, clientItemId: cid, error: verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item tidak dianggap sukses.' };
     markApplied(cid);
-    return { success: true, clientItemId: cid, stockAkhir: data.stockAkhir };
+    return { success: true, clientItemId: cid, stockAkhir: data.stockAkhir, readBack: verification.readBack, readBackConfirmed: true, transactionId: verification.transactionId || data.transactionId || 'TX-' + cid };
   }
   return { success: false, error: (data && (data.error || data.message)) || 'Gagal tulis', clientItemId: cid };
 }
@@ -543,8 +546,28 @@ async function submitBatchChunk(action, entity, chunkItems, tanggal) {
     throw new Error(detail || 'Backend tidak mengonfirmasi seluruh batch');
   }
 
-  // Persist all successful item IDs in one localStorage write, not one write per item.
-  markAppliedMany(results.filter((r) => r.success && r.clientItemId).map((r) => r.clientItemId));
+  // A write acknowledgment is not success until the exact transaction identity is read back.
+  const verifyType = action === 'barangKeluar' ? 'keluar' : action === 'barangRusak' ? 'rusak' : 'masuk';
+  for (let index = 0; index < results.length; index += 1) {
+    const result = results[index];
+    if (!result.success || !result.clientItemId) continue;
+    const item = normalized.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
+    if (!item) { result.success = false; result.error = 'Identitas item tidak cocok dengan batch asal.'; continue; }
+    const verification = result.readBack?.matched === true
+      ? { success: true, readBack: result.readBack, transactionId: result.transactionId || 'TX-' + result.clientItemId }
+      : await verifyPendingItem({ clientItemId: result.clientItemId, type: verifyType, entity: ent, tanggal, kode: item.kode, qty: item.qty, keterangan: item.keterangan });
+    result.readBack = verification.readBack || null;
+    result.readBackConfirmed = verification.success === true && verification.readBack?.matched === true;
+    if (!result.readBackConfirmed) {
+      result.success = false;
+      result.error = verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item dipertahankan di antrean.';
+    } else {
+      result.transactionId = verification.transactionId || result.transactionId || 'TX-' + result.clientItemId;
+    }
+  }
+
+  // Persist only IDs whose exact sheet row/ledger identity was confirmed by read-back.
+  markAppliedMany(results.filter((r) => r.success && r.readBackConfirmed && r.clientItemId).map((r) => r.clientItemId));
   const successCount = results.filter((r) => r.success).length;
   const failCount = results.length - successCount;
   return { success: successCount === normalized.length, successCount, failCount, results, serverExecMs: Number(data?.execMs) || null };
