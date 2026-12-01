@@ -68,7 +68,6 @@ const MORE_TABS = [
 ];
 
 const MORE_IDS = new Set(MORE_TABS.map((t) => t.id));
-const PAGE_TITLES = { dashboard: 'Beranda', stok: 'Stok Barang', input: 'Input Transaksi', po: 'Purchase Order', ai: 'Agent Rubee AI', riwayat: 'Riwayat Transaksi', sync: 'Sinkronisasi', notifications: 'Notifikasi', settings: 'Pengaturan' };
 const ACTIVE_WAREHOUSE_KEY = 'gudangai_active_warehouse_v1';
 
 function publishAutoSyncStatus(detail) {
@@ -112,7 +111,7 @@ function MoreSheet({ open, onClose, onNavigate, activeId, pendingCount, unreadNo
   );
 }
 
-function AppHeader({ user, tab, onOpenSettings, onOpenNotifications, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
+function AppHeader({ user, onOpenSettings, onOpenNotifications, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh }) {
   const [refreshing, setRefreshing] = useState(false);
   const photo = (user?.photo && String(user.photo).length > 40) ? user.photo : DEFAULT_PROFILE_PHOTO;
   const connected = hasUrl && online && status !== 'offline' && status !== 'error';
@@ -364,7 +363,7 @@ function AppShell({ onSwitchWarehouse }) {
     <div className="app-shell min-h-screen text-[var(--text-main,#10232b)]">
       <div className="app-bg" aria-hidden="true" />
       <ConnBanner hasUrl={hasUrl} status={status} message={message} />
-      <AppHeader user={user} tab={tab} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} syncing={syncing} sheetLabel={sheetLabel} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
+      <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} syncing={syncing} sheetLabel={sheetLabel} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
       <InstallBanner installPrompt={installPrompt} onInstall={installApp} onDismiss={dismissInstall} />
       <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-6 pt-1">
         <div key={pageKey} className="animate-page-in">
