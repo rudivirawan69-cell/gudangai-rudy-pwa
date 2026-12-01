@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getApiUrl, getApiSecret } from '../data/api';
+import { getApiUrl } from '../data/api';
+import { readStoredSession } from '../data/supabaseAuth';
 
 /**
  * useBootstrap — Master data & stock sync from BACKEND
@@ -60,15 +61,15 @@ async function fetchBootstrapFromBackend() {
   const apiUrl = getApiUrl();
   if (!apiUrl) return null;
 
-  const secret = (typeof getApiSecret === 'function' ? getApiSecret() : '') || '';
+  const session = readStoredSession();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
 
   try {
     // Prefer GET
     const q = new URLSearchParams({ action: 'bootstrap', entitas: 'ALL' });
-    if (secret) q.set('secret', secret);
-    let res = await fetch(apiUrl + '?' + q.toString(), { method: 'GET', redirect: 'follow', signal: controller.signal });
+    const headers = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+    let res = await fetch(apiUrl + '?' + q.toString(), { method: 'GET', redirect: 'follow', headers, signal: controller.signal });
     let text = await res.text();
     let data;
     try { data = JSON.parse(text); } catch { data = null; }
@@ -80,14 +81,13 @@ async function fetchBootstrapFromBackend() {
     // Fallback POST
     const body = JSON.stringify({
       schemaVersion: '1.0',
-      secret: secret || undefined,
       client: { app: 'gudangai-rudy-pwa' },
       action: 'bootstrap',
       entitas: 'ALL',
     });
     res = await fetch(apiUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8', ...headers },
       body,
       redirect: 'follow',
       signal: controller.signal,

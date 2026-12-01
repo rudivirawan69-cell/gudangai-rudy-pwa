@@ -26,7 +26,7 @@
     "GUDANGAI_SHEETS_API_URL": "https://script.google.com/macros/s/AKfycbxYNipdWCeg1800-D4iA0ZDtO0Yy9RxQ0hcjZfJNO15mU0bSjSS6KiwkbSzcbJYhg8VIA/exec",
     "GUDANGAI_FRONT_SPREADSHEET_ID": "1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI",
     "GUDANGAI_BACK_SPREADSHEET_ID": "1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM",
-    "GUDANGAI_BACK_API_URL": "https://script.google.com/macros/s/AKfycbzDi0u7K_QpQxn4NmtXZuZ3ve7Bbvnzz7WrrvEMSBXoTJFpKBcp1agKhcqckn4PhmZ0tg/exec",
+    "GUDANGAI_BACK_API_URL": "https://script.google.com/macros/s/AKfycbx2hBIIduiFM3R8tS6ygIJ_7LCnm9N0r4OcuTdnGsnA1fHGk6IunD64CqaRw_e__4PSlQ/exec",
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
     "ANTHROPIC_FALLBACK_ENABLED": "true",
     "ANTHROPIC_MODEL": "claude-sonnet-5-5",

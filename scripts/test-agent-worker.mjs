@@ -38,16 +38,15 @@ async function withSupabaseAuth(callback, { valid = true } = {}) {
   try { return await callback(); } finally { globalThis.fetch = originalFetch; }
 }
 
-test('health reports Workers AI primary and Anthropic fallback configuration', async () => {
+test('health reports Workers AI primary, auth status and paid fallback disabled', async () => {
   const response = await worker.fetch(makeRequest('/api/agent/health'), {
-    ...validEnv, ANTHROPIC_FALLBACK_ENABLED:'true', AI: { run: async () => ({ response: 'ok' }) },
+    ...validEnv, AI: { run: async () => ({ response: 'ok' }) },
   });
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.primary, 'cloudflare-workers-ai');
   assert.equal(payload.primaryConfigured, true);
-  assert.equal(payload.anthropicFallbackEnabled, true);
-  assert.equal(payload.anthropicConfigured, false);
+  assert.equal(payload.anthropicFallbackEnabled, false);
   assert.equal(payload.authRequired, true);
   assert.equal(payload.authConfigured, true);
   assert.equal(payload.deploymentTarget, ORIGIN);
@@ -81,6 +80,81 @@ test('read-only data gateway proxies allowlisted action without exposing secret'
       assert.equal(JSON.stringify(payload).includes('server-secret'), false);
     } finally { globalThis.fetch = originalFetch; }
   });
+});
+
+test('Front gateway authenticates, injects the server secret, and proxies reads without exposing it', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    assert.equal(String(url), 'https://sheets.example/exec');
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({ success: true, status: 'OK', version: 'V6.7.2', secret: 'echo-me' }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front?action=ping&secret=browser-secret'), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(captured.action, 'ping');
+    assert.equal(captured.secret, 'server-secret');
+    assert.equal(captured.secret === 'browser-secret', false);
+    assert.equal(payload.actor, 'front-operator-1');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway proxies authorized writes with server-only credentials', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    assert.equal(String(url), 'https://sheets.example/exec');
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({ success: true, status: 'APPLIED', transactionId: 'TX-1' }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', {
+      method: 'POST', body: { action: 'addTransaction', sheet: 'Barang masuk', secret: 'browser-secret', kodeBarang: 'CV-0001', qty: 2 },
+    }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(captured.action, 'addTransaction');
+    assert.equal(captured.secret, 'server-secret');
+    assert.equal(captured.kodeBarang, 'CV-0001');
+    assert.equal(payload.transactionId, 'TX-1');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway rejects unallowlisted actions before contacting Apps Script', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    throw new Error('Apps Script must not be called');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', { method: 'POST', body: { action: 'deleteAll' } }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, 'FRONT_ACTION_NOT_ALLOWED');
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('read-only data gateway rejects write action before Apps Script call', async () => {
@@ -206,42 +280,6 @@ test('Anthropic fallback is not called unless explicitly enabled', async () => {
     assert.equal(response.status, 503);
     assert.equal(payload.code, 'WORKERS_AI_UNAVAILABLE');
     assert.equal(anthropicCalls, 0);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test('uses Anthropic Claude only when enabled and Workers AI fails', async () => {
-  const originalFetch = globalThis.fetch;
-  let captured;
-  globalThis.fetch = async (url, options) => {
-    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
-      return new Response(JSON.stringify({ id:'claude-fallback-user' }), { status:200 });
-    }
-    assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
-    assert.equal(options.headers['x-api-key'], 'anthropic-test-key');
-    assert.equal(options.headers['anthropic-version'], '2026-10-21');
-    captured = JSON.parse(options.body);
-    return new Response(JSON.stringify({
-      model:'claude-sonnet-5-5',
-      content:[{ type:'text', text:'Jawaban dari Claude fallback.' }],
-    }), { status:200, headers:{ 'content-type':'application/json' } });
-  };
-  try {
-    const response = await worker.fetch(makeRequest('/api/agent', {
-      method:'POST', body:{ message:'Uji fallback Claude' },
-    }), {
-      ...validEnv,
-      ANTHROPIC_FALLBACK_ENABLED:'true',
-      ANTHROPIC_API_KEY:'anthropic-test-key',
-      ANTHROPIC_MODEL:'claude-sonnet-5-5',
-      AI:{ run:async () => { throw new Error('Workers AI unavailable'); } },
-    });
-    const payload = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(payload.provider, 'anthropic');
-    assert.equal(payload.reply, 'Jawaban dari Claude fallback.');
-    assert.equal(captured.max_tokens, 2000);
-    assert.equal(captured.messages.at(-1).content, 'Uji fallback Claude');
-    assert.equal(JSON.stringify(payload).includes('anthropic-test-key'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
 

@@ -114,9 +114,9 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, sy
           <p className="mt-1 text-[11px] text-amber-800" role="status"><b>Alasan / tindakan:</b> {queueReason(row)}</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Qty: <b className="text-slate-800">{row.qty}</b>{row.keterangan ? ' · ' + row.keterangan : ''}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={verify} disabled={syncing} className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">Verifikasi server</button>
-            {!requiresVerification && <button type="button" onClick={retry} disabled={syncing || !row.clientItemId} className="px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold disabled:opacity-50">Kirim ulang</button>}
-            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Lakukan read-back sebelum menghapus transaksi yang hasilnya belum pasti.' : 'Hapus item yang belum dikirim.'} className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50">{requiresVerification ? 'Verifikasi dulu' : 'Hapus'}</button>
+            <button type="button" onClick={verify} disabled={syncing} className="min-h-11 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">Verifikasi server</button>
+            {!requiresVerification && <button type="button" onClick={retry} disabled={syncing || !row.clientItemId} className="min-h-11 px-3 py-2 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold disabled:opacity-50">Kirim ulang</button>}
+            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Lakukan read-back sebelum menghapus transaksi yang hasilnya belum pasti.' : 'Hapus item yang belum dikirim.'} className="min-h-11 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50">{requiresVerification ? 'Verifikasi dulu' : 'Hapus'}</button>
           </div>
         </div>
       </div>

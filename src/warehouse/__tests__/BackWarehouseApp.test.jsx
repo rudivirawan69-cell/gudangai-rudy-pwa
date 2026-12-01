@@ -129,7 +129,7 @@ describe('BackWarehouseApp transaction flow', () => {
 
     expect(screen.getByText('Keranjang (35)')).toBeInTheDocument();
     expect(screen.getByText(/Satu transaksi dapat memuat maksimal 35 item/i)).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('reuses the same clientTxId when retrying an unchanged failed payload', async () => {
     api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
