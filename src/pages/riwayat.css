@@ -173,3 +173,5 @@
   .rw-empty{gap:10px;padding:20px 12px}
   .rw-empty > .rw-primary{padding:10px 14px}
 }
+
+.rw-source-note{margin:0 0 8px;padding:0 2px;color:var(--rw-mut);font-size:10px;line-height:1.45;overflow-wrap:anywhere}
