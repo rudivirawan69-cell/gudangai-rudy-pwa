@@ -30,6 +30,40 @@ beforeEach(() => {
   api.getDashboardData.mockResolvedValue({ success: true, data: {} });
   api.getTransactionHistory.mockResolvedValue({ success: true, items: [] });
   api.submitTransaction.mockResolvedValue({ success: true, status: 'APPLIED', transactionId: 'back-tx-1' });
+
+  it('reuses the same clientTxId when retrying an unchanged failed payload', async () => {
+    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
+    await openTransaction();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    await addChicken('1');
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
+    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
+
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
+    expect(api.submitTransaction.mock.calls[1][0].clientTxId).toBe(firstId);
+  });
+
+  it('rotates clientTxId when an operator edits a failed transaction payload', async () => {
+    api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
+    await openTransaction();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    await addChicken('1');
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
+    const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
+    expect(api.submitTransaction.mock.calls[1][0].clientTxId).not.toBe(firstId);
+  });
+
 });
 afterEach(() => cleanup());
 
