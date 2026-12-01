@@ -127,6 +127,34 @@ test('BACK rejects item codes that do not belong to the declared entity', async 
   });
 });
 
+test('BACK accepts YYYY-MM-DD and rejects non-ISO date strings', async () => {
+  let upstreamCalls = 0;
+  await withMockFetch(async (input, init) => {
+    upstreamCalls += 1;
+    const target = new URL(String(input));
+    assert.equal(target.searchParams.get('action'), 'submitTransaction');
+    const forwarded = JSON.parse(init.body);
+    assert.equal(forwarded.tanggal, '2026-12-01');
+    return new Response(JSON.stringify({ success: true, status: 'APPLIED' }), { status: 200 });
+  }, async () => {
+    const valid = await worker.fetch(request('/api/back', {
+      method: 'POST',
+      body: { action: 'submitTransaction', type: 'MASUK', entity: 'CV', clientTxId: 'client-tx-iso01', tanggal: '2026-12-01', items: [{ kode: 'CV-0001', qty: 2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED: 'true' });
+    assert.equal(valid.status, 200);
+    assert.equal((await valid.json()).status, 'APPLIED');
+    assert.equal(upstreamCalls, 1);
+
+    const malformed = await worker.fetch(request('/api/back', {
+      method: 'POST',
+      body: { action: 'submitTransaction', type: 'MASUK', entity: 'CV', clientTxId: 'client-tx-iso02', tanggal: '01/12/2026', items: [{ kode: 'CV-0001', qty: 2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED: 'true' });
+    assert.equal(malformed.status, 400);
+    assert.equal((await malformed.json()).code, 'INVALID_BACK_TRANSACTION');
+    assert.equal(upstreamCalls, 1);
+  });
+});
+
 test('BACK rejects invalid calendar dates and oversized JSON bodies', async () => {
   await withMockFetch(async () => { throw new Error('Invalid request must not reach Apps Script'); }, async () => {
     const invalidDate = await worker.fetch(request('/api/back', {
