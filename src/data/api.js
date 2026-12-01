@@ -946,10 +946,11 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const processQueue = queue.filter((entry) => entry.status !== 'PROCESSING');
     const targetIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
     // Ambiguous writes require read-back first. Never include PENDING_VERIFY in a bulk resend.
-    const eligibleIds = new Set(processQueue.flatMap((entry) => (entry.items || [])
+    const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
       .filter((item) => String(item.queueStatus || entry.status || '').toUpperCase() !== 'PENDING_VERIFY')
       .map((item) => String(item.clientItemId || ''))
-      .filter((id) => id && (!targetIds || targetIds.has(id))));
+      .filter((id) => id && (!targetIds || targetIds.has(id)));
+    const eligibleIds = new Set(eligibleItems);
     const groups = new Map();
     const conflictingIds = new Set();
     const identitySignatures = new Map();
