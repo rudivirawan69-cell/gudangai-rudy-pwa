@@ -255,7 +255,7 @@ export default function BackWarehouseApp({ onBack }) {
   };
 
   const submitTransaction = async () => {
-    if (submittingRef.current || !cart.length || cart.length > 35 || cartHasErrors || !transactionDate || status !== 'online') return;
+    if (submittingRef.current || !cart.length || cart.length > 35 || cartHasErrors || !isValidISODate(transactionDate) || status !== 'online') return;
     submittingRef.current = true;
     setSubmitting(true);
     setTransactionError('');
@@ -294,7 +294,7 @@ export default function BackWarehouseApp({ onBack }) {
   return <div className="back-app">
     <header className="back-topbar">
       <div className="back-brand"><span className="back-brand-icon"><Snowflake size={22}/></span><div><strong>GUDANG BELAKANG</strong><small>{title} · Cold Storage</small></div></div>
-      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Memeriksa' : 'Terputus'}</span><button className="back-icon-btn" onClick={() => void load()} disabled={busy} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
+      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Memeriksa' : 'Terputus'}</span><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
     </header>
     <main className="back-main">
       <div className="back-welcome"><div><p className="back-kicker">AREA OPERASIONAL · BACK-2.1.0</p><h1>Gudang Belakang</h1><p>Pemantauan stok dan aktivitas cold storage.</p></div><button className="back-switch" onClick={onBack}><ArrowLeftRight size={15}/> Ganti gudang</button></div>
