@@ -3915,6 +3915,30 @@ function maintenanceCleanup(force) {
 // ============================================================
 // 19. SETUP ENVIRONMENT [V6.3 UNIFIED]
 // ============================================================
+/**
+ * Explicit, guarded target configuration for FRONT December 2026.
+ * Run manually from Apps Script editor; this does not run during web requests.
+ * Validates exact spreadsheet ID and expected title before persisting Script Property.
+ */
+function configureColdStorageDecember2026() {
+  const targetId = "1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI";
+  const ss = SpreadsheetApp.openById(targetId);
+  const title = String(ss.getName() || "");
+  if (!/COLD STORAGE/i.test(title) || !/(DESEMBER|DECEMBER)/i.test(title) || !/26|2026/.test(title)) {
+    throw new Error("Target spreadsheet ID benar, tetapi judul tidak cocok dengan COLD STORAGE DESEMBER '26: " + title);
+  }
+  PropertiesService.getScriptProperties().setProperty("SPREADSHEET_ID", targetId);
+  _cachedSS = ss;
+  _resolvedSpreadsheetId = targetId;
+  return {
+    success: true,
+    spreadsheetId: targetId,
+    spreadsheetName: title,
+    activeMonth: getActiveMonth(),
+    message: "FRONT target Desember 2026 terkonfigurasi. Verifikasi metadata API setelah deploy."
+  };
+}
+
 function setupEnvironment() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) throw new Error("Jalankan dari dalam spreadsheet.");
