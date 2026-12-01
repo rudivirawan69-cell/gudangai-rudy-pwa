@@ -129,6 +129,7 @@ describe('BackWarehouseApp transaction flow', () => {
     await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
     const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
 
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
     await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
