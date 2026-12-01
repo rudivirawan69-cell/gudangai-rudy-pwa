@@ -43,10 +43,10 @@ Turn the already connected Gudang Belakang PWA workspace from a read-only monito
 
 - API adapter: existing `createBackApi().submitTransaction(payload)`; no new route.
 - Payload: `{ type, entity, tanggal, clientTxId, items: [{ kode, qty, keterangan?, clientItemId? }] }`.
-- The UI creates a stable 8–128 character `clientTxId` once per draft and reuses it after failures.
+- The UI creates a stable 8–128 character `clientTxId` for an unchanged draft and reuses it after failures. This is a stable retry reference, not proof of backend idempotency; Apps Script must enforce deduplication before production writes are enabled.
 - After a confirmed successful API response, refresh BACK stock/history and clear the draft.
 - If the Worker returns `BACK_WRITES_DISABLED`, preserve the cart and show the returned message. Never bypass this state.
-- Network/unknown errors preserve the cart and idempotency ID; do not auto-retry.
+- Network/unknown errors preserve the cart and retry reference; do not auto-retry. If a timeout occurs after server acceptance, duplicate prevention depends on Apps Script honoring `clientTxId`.
 - BACK transaction draft storage is namespaced separately from FRONT.
 
 ## Acceptance criteria
@@ -54,7 +54,7 @@ Turn the already connected Gudang Belakang PWA workspace from a read-only monito
 - Operator can prepare and review MASUK, KELUAR, and RUSAK transactions using BACK-only stock.
 - Invalid/mismatched entity SKU, empty cart, zero/negative quantity, >35 lines, and over-balance KELUAR/RUSAK are blocked before submit.
 - Successful submit calls only the BACK API and refreshes BACK data.
-- Failed submit retains the draft and stable transaction ID with an actionable message.
+- Failed submit retains the draft and stable retry reference with an actionable message; backend deduplication must be verified separately.
 - No FRONT queue/API, auth, Worker, Apps Script, spreadsheet, or deployment configuration changes.
 - Responsive layout, accessible labels/focus/touch targets, existing BACK health, stock, and history behavior remain intact.
 - Automated tests, lint, and production build pass in CI before the PR is considered ready.
