@@ -1,0 +1,87 @@
+/* GUDANG69_PRODIS — UI-UX Pro Max contrast and theme consistency
+ * Visual-only override layer. Preserve app data, API, auth, warehouse, and transaction behavior.
+ * WCAG target: normal text >= 4.5:1; large text and meaningful UI boundaries >= 3:1.
+ */
+:root {
+  --ux-surface-level-0: var(--bg-app); --ux-surface-level-1: var(--bg-elevated); --ux-surface-level-2: var(--bg-muted);
+  --ux-text-primary: var(--text-main); --ux-text-secondary: var(--text-muted); --ux-outline: var(--border);
+  --ux-interactive: var(--accent-strong); --ux-interactive-on: var(--text-on-accent);
+  --ux-state-success: var(--success); --ux-state-warning: var(--warning); --ux-state-danger: var(--danger);
+}
+html[data-theme="soft_light"] {
+  color-scheme: light;
+  --bg-app: #f4f7fa; --bg-app-grad: #f4f7fa; --bg-elevated: #ffffff; --bg-muted: #edf2f7; --field-bg: #f8fafc;
+  --text-main: #172b3a; --text-muted: #4b5e6e; --border: #d3dee8;
+  --accent: #176c92; --accent-strong: #145d7d; --accent-soft: #e4f1f7; --text-on-accent: #ffffff;
+  --success: #12643d; --warning: #815400; --danger: #a52232;
+  --stok-aman: #12643d; --stok-waspada: #815400; --stok-kritis: #a52232;
+  --po-datang: #12643d; --po-sebagian: #815400; --po-belum: #4b5e6e;
+  --nav-bg: #ffffff; --nav-active: #145d7d; --nav-idle: #4b5e6e;
+  --focus-ring: 0 0 0 3px rgb(23 108 146 / 28%); --shadow-1: 0 2px 8px rgb(23 43 58 / 7%); --shadow-2: 0 6px 16px rgb(23 43 58 / 10%);
+}
+html[data-theme="deep_ocean"] {
+  color-scheme: dark;
+  --bg-app: #0d1726; --bg-app-grad: #0d1726; --bg-elevated: #17263a; --bg-muted: #20334b; --field-bg: #14243a;
+  --text-main: #f4f7fb; --text-muted: #b7c5d5; --border: #42566b;
+  --accent: #57c5d2; --accent-strong: #76d4de; --accent-soft: rgb(87 197 210 / 16%); --text-on-accent: #06202b;
+  --success: #50d6a1; --warning: #f5c66a; --danger: #ff8c98;
+  --stok-aman: #50d6a1; --stok-waspada: #f5c66a; --stok-kritis: #ff8c98;
+  --po-datang: #50d6a1; --po-sebagian: #f5c66a; --po-belum: #b7c5d5;
+  --nav-bg: #111f31; --nav-active: #f4f7fb; --nav-idle: #b7c5d5;
+  --focus-ring: 0 0 0 3px rgb(87 197 210 / 38%); --shadow-1: 0 2px 8px rgb(0 0 0 / 22%); --shadow-2: 0 6px 18px rgb(0 0 0 / 30%);
+}
+html[data-theme="graphite_titanium"] {
+  color-scheme: dark;
+  --bg-app: #191d23; --bg-app-grad: #191d23; --bg-elevated: #242b33; --bg-muted: #303943; --field-bg: #202730;
+  --text-main: #f4f5f7; --text-muted: #b9c2cc; --border: #49535f;
+  --accent: #e0ad57; --accent-strong: #ebc275; --accent-soft: rgb(224 173 87 / 15%); --text-on-accent: #1b1d20;
+  --success: #50d6a1; --warning: #f5c66a; --danger: #ff8c98;
+  --stok-aman: #50d6a1; --stok-waspada: #f5c66a; --stok-kritis: #ff8c98;
+  --po-datang: #50d6a1; --po-sebagian: #f5c66a; --po-belum: #b9c2cc;
+  --nav-bg: #20252c; --nav-active: #ebc275; --nav-idle: #b9c2cc;
+  --focus-ring: 0 0 0 3px rgb(224 173 87 / 38%); --shadow-1: 0 2px 8px rgb(0 0 0 / 24%); --shadow-2: 0 6px 18px rgb(0 0 0 / 32%);
+}
+html[data-theme] body, html[data-theme] #root, html[data-theme] .app-shell, html[data-theme] .app-bg {
+  background-color: var(--bg-app) !important; color: var(--text-main) !important;
+}
+html[data-theme] .app-bg { background-image: none !important; }
+html[data-theme] .app-content, html[data-theme] .page-content { color: var(--text-main) !important; }
+html[data-theme] .app-content :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,.text-gray-700,.text-black) { color: var(--text-main) !important; }
+html[data-theme] .app-content :is(.text-slate-600,.text-slate-500,.text-slate-400,.text-gray-600,.text-gray-500,.text-gray-400) { color: var(--text-muted) !important; }
+html[data-theme] .app-content :is(.border-slate-100,.border-slate-200,.border-slate-300,.border-gray-100,.border-gray-200,.border-gray-300) { border-color: var(--border) !important; }
+html[data-theme="deep_ocean"] .app-content :is(.bg-white,.bg-slate-50,.bg-gray-50,.bg-slate-100,.bg-gray-100,.rounded-xl.bg-white,.rounded-2xl.bg-white,.rounded-lg.bg-white),
+html[data-theme="graphite_titanium"] .app-content :is(.bg-white,.bg-slate-50,.bg-gray-50,.bg-slate-100,.bg-gray-100,.rounded-xl.bg-white,.rounded-2xl.bg-white,.rounded-lg.bg-white) {
+  background-color: var(--bg-elevated) !important; color: var(--text-main) !important;
+}
+html[data-theme] .app-content :is(.card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,.dashboard-header-card,.menu-group,.po-hub-card,.po-item-card,.stock-metric-surface,.division-status-card,.ops-card,.ops-notes-card,.info-box,.rw-row,.sk-item,.sk-sheet,.more-sheet,.settings-menu-list) {
+  background-color: var(--bg-elevated) !important; color: var(--text-main) !important; border-color: var(--border) !important;
+}
+html[data-theme] .app-content :is(input,select,textarea) { background-color: var(--field-bg) !important; color: var(--text-main) !important; border-color: var(--border) !important; }
+html[data-theme] .app-content :is(input,textarea)::placeholder { color: var(--text-muted) !important; opacity: 1; }
+html[data-theme] .app-content :is(.app-header-card,.more-sheet,.modal-surface,.dialog-surface) { background-color: var(--bg-elevated) !important; color: var(--text-main) !important; border-color: var(--border) !important; }
+html[data-theme] .app-content :is(.text-cyan-700,.text-cyan-800,.text-blue-700,.text-blue-800) { color: var(--accent-strong) !important; }
+html[data-theme] .app-content :is(button[class*="bg-cyan-700"],button[class*="bg-cyan-600"],button[class*="bg-blue-600"],button[class*="bg-teal-600"]) { background-color: var(--accent-strong) !important; color: var(--text-on-accent) !important; }
+html[data-theme] .app-content :is(.chip-safe,.chip-warning,.chip-danger,.chip-zero,.sk-aman,.sk-waspada,.sk-kritis,.status-aman,.status-waspada,.status-kritis) { border: 1px solid currentColor; font-weight: 700; }
+html[data-theme] .app-content :is(.status-aman,.stok-aman,.sk-aman,.chip-safe) { color: var(--stok-aman) !important; }
+html[data-theme] .app-content :is(.status-waspada,.stok-waspada,.sk-waspada,.chip-warning) { color: var(--stok-waspada) !important; }
+html[data-theme] .app-content :is(.status-kritis,.stok-kritis,.sk-kritis,.chip-danger) { color: var(--stok-kritis) !important; }
+html[data-theme] .app-content :is(.chip-zero,.po-belum) { color: var(--po-belum) !important; }
+html[data-theme] .app-content :is(.nav-btn,.nav-fab) { color: var(--nav-idle) !important; }
+html[data-theme] .app-content :is(.nav-btn.is-active,.nav-fab-btn.is-active) { color: var(--nav-active) !important; }
+html[data-theme] .app-content .nav-btn.is-active .nav-icon-wrap { background: var(--accent-soft) !important; }
+html[data-theme] .app-content .nav-underline { background: var(--nav-active) !important; }
+html[data-theme] .app-content :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; box-shadow: var(--focus-ring) !important; }
+html[data-theme] .app-content :is(button:disabled,input:disabled,select:disabled,textarea:disabled) { color: var(--text-muted) !important; opacity: .72; }
+html[data-theme] .app-header-card { background: var(--bg-elevated) !important; border-color: var(--border) !important; color: var(--text-main) !important; box-shadow: var(--shadow-1) !important; }
+html[data-theme] .app-header-card :is(h1,p) { color: var(--text-main) !important; }
+html[data-theme] .app-header-card .app-sync-status { color: var(--text-muted) !important; }
+html[data-theme] .app-header-card button { min-width: 44px; min-height: 44px; background: var(--bg-muted) !important; color: var(--text-main) !important; border-color: var(--border) !important; }
+html[data-theme] .app-header-card button:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+html[data-theme] .app-content :is(.dashboard-chart-wrap,.dashboard-chart-container,.chart-card) { background: var(--bg-elevated) !important; color: var(--text-main) !important; border-color: var(--border) !important; }
+@media (max-width: 430px) {
+  html[data-theme] .app-content, html[data-theme] .page-content { padding-inline: 12px !important; }
+  html[data-theme] .app-content :is(.card,.surface,.dashboard-panel,.stock-card,.po-hub-card) { border-radius: 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] *, html[data-theme] *::before, html[data-theme] *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
