@@ -82,9 +82,15 @@ function summarizeRows(rows) {
   return Array.from(map.values());
 }
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, syncing }) {
+const QUEUE_STATUS_LABEL = { PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
+const queueReason = (row) => row.lastError || (row.queueStatus === 'PENDING_VERIFY' ? 'Status kirim belum pasti. Periksa Riwayat/server sebelum mengirim ulang.' : row.queueStatus === 'FAILED' || row.queueStatus === 'ERROR' ? 'Pengiriman gagal. Periksa koneksi dan alasan kegagalan, lalu kirim ulang jika aman.' : row.queueStatus === 'NEEDS_ATTENTION' ? 'Item perlu ditinjau. Periksa data dan status server sebelum tindakan.' : row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.');
+
+const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
+  const retry = useCallback(() => onRetry(row), [onRetry, row]);
+  const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
+  const requiresVerification = row.queueStatus === 'PENDING_VERIFY';
   return (
     <div className="sq-item rounded-2xl bg-white border border-slate-200 shadow-sm p-3.5">
       <div className="flex items-start gap-3">
@@ -94,13 +100,14 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, syncing }) 
             <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-100">{row.entity || '—'}</span>
             {row.tanggal ? <span className="text-[10px] text-slate-400">{row.tanggal}</span> : null}
-            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${row.queueStatus === 'PENDING_VERIFY' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>{row.queueStatus === 'PENDING_VERIFY' ? 'Perlu verifikasi' : 'Menunggu konfirmasi'}</span>
+            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'bg-amber-100 text-amber-800' : row.queueStatus === 'FAILED' || row.queueStatus === 'ERROR' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
           <p className="text-sm font-bold text-slate-900 mt-1">{row.nama || row.kode}</p>
-          {row.lastError ? <p className="mt-1 text-[11px] text-amber-800" role="status">{row.lastError}</p> : null}
+          <p className="mt-1 text-[11px] text-amber-800" role="status"><b>Alasan / tindakan:</b> {queueReason(row)}</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Qty: <b className="text-slate-800">{row.qty}</b>{row.keterangan ? ' · ' + row.keterangan : ''}</p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={verify} disabled={syncing} className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">Verifikasi server</button>
+            {!requiresVerification && <button type="button" onClick={retry} disabled={syncing || !row.clientItemId} className="px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold disabled:opacity-50">Kirim ulang</button>}
             <button type="button" onClick={remove} disabled={syncing || row.queueStatus === 'PENDING_VERIFY'} title={row.queueStatus === 'PENDING_VERIFY' ? 'Lakukan read-back sebelum menghapus transaksi yang hasilnya belum pasti.' : 'Hapus item yang belum dikirim.'} className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50">{row.queueStatus === 'PENDING_VERIFY' ? 'Verifikasi dulu' : 'Hapus'}</button>
           </div>
         </div>
@@ -217,6 +224,20 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult({ synced: 1, failed: 0, message: 'Item terverifikasi dan dicatat di Riwayat.' });
   }, []);
 
+  const handleRetryOne = useCallback(async (row) => {
+    if (!row?.clientItemId || syncing || row.queueStatus === 'PENDING_VERIFY') return;
+    setSyncing(true); setError(null); setResult(null); setProgress(null);
+    try {
+      const res = await syncPendingQueue({ clientItemIds: [row.clientItemId] });
+      const after = flattenQueue(getPendingQueue());
+      const stillPending = after.some((item) => item.clientItemId === row.clientItemId);
+      setRows(after);
+      setResult({ synced: stillPending ? 0 : 1, failed: stillPending ? 1 : 0, skipped: !!res.skipped, message: stillPending ? 'Belum terverifikasi. Item tetap di antrean; lakukan read-back sebelum mencoba lagi.' : 'Item terkonfirmasi dan dicatat di Riwayat.' });
+      if (!stillPending) window.dispatchEvent(new Event('gudangai-stock-refresh'));
+    } catch (err) { setError(err?.message || 'Pengiriman ulang gagal. Item tetap disimpan.'); refresh(); }
+    finally { setSyncing(false); }
+  }, [syncing, refresh]);
+
   const handleSendAll = useCallback(async () => {
     if (total === 0 || syncing || circuit.open) return;
     setReviewing(false);
@@ -312,7 +333,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               </div>
             </div>
 
-            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRemove={handleRemove} syncing={syncing} />)}
+            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRetry={handleRetryOne} onRemove={handleRemove} syncing={syncing} />)}
             {rows.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({rows.length - limit} tersisa)</button>}
           </div>
 
