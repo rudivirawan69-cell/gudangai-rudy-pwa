@@ -33,10 +33,13 @@ export function normEntitas(v) {
 }
 
 export function normStatus(v, sumber) {
-  const s = String(v ?? "").toLowerCase();
+  const s = String(v ?? "").toLowerCase().trim();
+  if (s.includes("digantikan") || s.includes("replaced") || s.includes("superseded")) return "digantikan";
+  if (s.includes("dibatalkan") || s.includes("cancelled") || s.includes("canceled")) return "dibatalkan";
+  if (s.includes("perlu perhatian") || s.includes("perlu cek") || s.includes("review")) return "perlu_cek";
   if (s.includes("gagal") || s.includes("fail") || s.includes("error")) return "gagal";
   if (s.includes("antrian") || s.includes("queue") || s.includes("pending")) return "antrian";
-  if (s.includes("kirim") || s.includes("sync") || s.includes("ok") || s.includes("success")) return "terkirim";
+  if (s.includes("kirim") || s.includes("sync") || s.includes("ok") || s.includes("success") || s.includes("terkirim")) return "terkirim";
   if (sumber === "spreadsheet") return "terkirim";
   return "lokal";
 }
@@ -75,7 +78,7 @@ export function normalisasiRiwayatServer(rows, sheetName) {
       createdAt,
       waktuPencatatan: row?.waktuPencatatan ?? row?.waktu ?? row?.jam ?? null,
       rowNumber,
-      status: "success",
+      status: normStatus(row?.status ?? row?.statusSync ?? row?.state, "spreadsheet"),
       items: [{
         kode,
         nama: String(row?.nama ?? row?.name ?? "").trim(),
@@ -225,19 +228,35 @@ export function normTx(r, sumber = "lokal") {
     rowNumber: Number(r.rowNumber ?? r.row) || 0,
     adaWaktu,
     jamLabel: jamWIB(ts, adaWaktu),
+    tanggalLabel: hariKey,
     _hay: hay,
   };
 }
 
 export function gabung(lokal = [], server = []) {
   const peta = new Map();
+  const mergeServerRows = (prior, next) => {
+    const seen = new Set((prior.items || []).map((it) => [it.kode, it.nama, it.qty, it.satuan].join("|")));
+    const items = [...(prior.items || [])];
+    for (const item of next.items || []) {
+      const key = [item.kode, item.nama, item.qty, item.satuan].join("|");
+      if (!seen.has(key)) { seen.add(key); items.push(item); }
+    }
+    return { ...prior, ...next, items, jumlahItem: items.length, totalQty: items.reduce((sum, item) => sum + item.qty, 0), anomali: !items.length || items.reduce((sum, item) => sum + item.qty, 0) <= 0 };
+  };
   for (let i = 0; i < lokal.length; i++) {
     const t = normTx(lokal[i], "lokal");
-    peta.set(t.kunci, t);
+    if (t.status !== "digantikan") peta.set(t.kunci, t);
   }
   for (let i = 0; i < server.length; i++) {
     const t = normTx(server[i], "spreadsheet");
-    peta.set(t.kunci, t);
+    if (t.status === "digantikan") continue;
+    const prior = peta.get(t.kunci);
+    if (prior?.sumber === "spreadsheet") peta.set(t.kunci, mergeServerRows(prior, t));
+    else if (prior) {
+      const merged = mergeServerRows(prior, t);
+      peta.set(t.kunci, { ...merged, sumber: "spreadsheet", status: t.status, ts: t.ts ?? prior.ts, jamLabel: t.jamLabel || prior.jamLabel, tanggalLabel: t.tanggalLabel || prior.tanggalLabel });
+    } else peta.set(t.kunci, t);
   }
   const arr = Array.from(peta.values());
   arr.sort((a, b) => {
