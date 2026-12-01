@@ -552,6 +552,50 @@ async function runWorkersAI(env, messages) {
   if (!reply) throw new Error('Workers AI mengembalikan jawaban kosong.');
   return { reply, model, provider:'cloudflare-workers-ai' };
 }
+async function runAnthropic(env, messages) {
+  const apiKey = String(env.ANTHROPIC_API_KEY || '').trim();
+  if (String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() !== 'true' || !apiKey) {
+    throw new Error('Anthropic fallback belum diaktifkan atau API key belum dikonfigurasi.');
+  }
+  const system = messages.find((item) => item.role === 'system')?.content || '';
+  const conversation = messages
+    .filter((item) => item.role === 'user' || item.role === 'assistant')
+    .map((item) => ({ role:item.role, content:item.content }));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{
+        'content-type':'application/json',
+        'x-api-key':apiKey,
+        'anthropic-version':'2026-10-21',
+      },
+      body:JSON.stringify({
+        model:String(env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'),
+        max_tokens:2000,
+        system,
+        messages:conversation,
+      }),
+      signal:controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = String(data?.error?.message || data?.message || `Anthropic HTTP ${response.status}`).slice(0,240);
+      throw new Error(message);
+    }
+    const reply = Array.isArray(data?.content)
+      ? data.content.filter((part) => part?.type === 'text' && typeof part.text === 'string').map((part) => part.text).join('\\n').trim()
+      : '';
+    if (!reply) throw new Error('Anthropic mengembalikan jawaban kosong.');
+    return { reply, model:data.model || String(env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'), provider:'anthropic' };
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('Anthropic request timeout.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function verifySupabaseAccessToken(request, env) {
   const authorization = request.headers.get('Authorization')||'';
   const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -605,25 +649,38 @@ async function handleAgent(request, env, origin) {
   const system = systemPrompt(context, liveDataBlock(live));
   const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,...(code?{code}:{})}));
   const messages = [{ role:'system', content:system }, ...history, { role:'user', content:message }];
-  try {
-    if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
-      try {
-        const result = await runNineRouter(env, messages);
-        return json({ success:true, ...result, mode:'hybrid', dataSources }, 200, origin);
-      } catch (routerError) {
-        try {
-          const fallback = await runWorkersAI(env, messages);
-          return json({ success:true, ...fallback, mode:'hybrid', dataSources, fallbackReason:String(routerError?.message||'9Router unavailable').slice(0,240) }, 200, origin);
-        } catch (primaryError) {
-          return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', error:'9Router dan Workers AI tidak tersedia.', detail:String(primaryError?.message||routerError?.message||'AI gagal').slice(0,240) }, 503, origin);
-        }
-      }
+  const anthropicEnabled = String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() === 'true' && Boolean(String(env.ANTHROPIC_API_KEY || '').trim());
+  let primaryError = null;
+  let routerError = null;
+  if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
+    try {
+      const result = await runNineRouter(env, messages);
+      return json({ success:true, ...result, mode:'hybrid', dataSources }, 200, origin);
+    } catch (error) {
+      routerError = error;
     }
-    const result = await runWorkersAI(env, messages);
-    return json({ success:true, ...result, mode:'hybrid', dataSources }, 200, origin);
-  } catch (primaryError) {
-    return json({ success:false, code:'WORKERS_AI_UNAVAILABLE', error:'Agent Workers AI sedang tidak tersedia.', detail:String(primaryError?.message||'Workers AI gagal').slice(0,240) }, 503, origin);
   }
+  try {
+    const result = await runWorkersAI(env, messages);
+    return json({ success:true, ...result, mode:'hybrid', dataSources,
+      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, 200, origin);
+  } catch (error) {
+    primaryError = error;
+  }
+  if (anthropicEnabled) {
+    try {
+      const result = await runAnthropic(env, messages);
+      return json({ success:true, ...result, mode:'hybrid', dataSources,
+        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, 200, origin);
+    } catch (fallbackError) {
+      return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE',
+        error:'Workers AI dan Anthropic fallback tidak tersedia.',
+        detail:String(fallbackError?.message || primaryError?.message || 'AI gagal').slice(0,240) }, 503, origin);
+    }
+  }
+  return json({ success:false, code:'WORKERS_AI_UNAVAILABLE',
+    error:'Agent Workers AI sedang tidak tersedia dan Anthropic fallback belum siap.',
+    detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
 }
 async function handleReadOnlyData(request, env, origin) {
   const auth = await verifySupabaseAccessToken(request, env);
@@ -651,7 +708,7 @@ export default {
       return json({
         success:true, mode:'hybrid', primary:'cloudflare-workers-ai',
         primaryConfigured:Boolean(env.AI), nineRouterConfigured:Boolean(env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL),
-        model:String(env.AI_MODEL||DEFAULT_MODEL), anthropicFallbackEnabled:false,
+        model:String(env.AI_MODEL||DEFAULT_MODEL), anthropicFallbackEnabled:String(env.ANTHROPIC_FALLBACK_ENABLED||'').toLowerCase()==='true', anthropicConfigured:Boolean(String(env.ANTHROPIC_API_KEY||'').trim()), anthropicModel:String(env.ANTHROPIC_MODEL||'claude-sonnet-5-5'),
         authRequired:true, authConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         dataToolsConfigured:configuredSheets(env), dataToolsMode:'read_only_allowlist',
         agentStage: configuredSheets(env) ? 'read_only_live_data' : 'analysis_only',

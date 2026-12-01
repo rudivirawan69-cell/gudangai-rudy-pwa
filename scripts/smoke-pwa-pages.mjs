@@ -134,7 +134,22 @@ try {
       if (action === 'bulkTransaction' || action === 'addTransaction') transactionWriteCalls += 1;
     }
     let data;
-    if (action === 'ping' || action === 'status') {
+    if (request.method() === 'POST' && action === 'bulkTransaction') {
+      // The smoke test uses a deterministic fake backend. Model the real contract:
+      // acknowledge each submitted identity and include exact read-back confirmation.
+      const payload = JSON.parse(request.postData() || '{}');
+      const transactions = Array.isArray(payload.transactions) ? payload.transactions : (Array.isArray(payload.items) ? payload.items : []);
+      data = {
+        success: transactions.length > 0,
+        successCount: transactions.length,
+        results: transactions.map((transaction) => ({
+          success: true,
+          requestId: transaction.requestId,
+          transactionId: transaction.transactionId,
+          readBack: { matched: true, transactionId: transaction.transactionId },
+        })),
+      };
+    } else if (action === 'ping' || action === 'status') {
       data = { success: true, status: 'OK', version: '6.6.5+BULK-STABLE', batchSupported: true };
     } else if (action === 'bootstrap') {
       data = { success: true, items, masterVersion: 'E2E-MASTER-1', stockVersion: 'E2E-STOCK-1', snapshotId: 'E2E-1' };
