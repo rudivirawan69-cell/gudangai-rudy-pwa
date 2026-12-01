@@ -50,14 +50,14 @@ afterEach(() => cleanup());
 describe('BackWarehouseApp transaction flow', () => {
   it('shows separate Masuk, Keluar, and Rusak transaction modes', async () => {
     await openTransaction();
-    expect(screen.getByRole('button', { name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rusak' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Masuk/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Keluar/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Rusak/ })).toBeInTheDocument();
   });
 
   it('submits a confirmed BACK transaction with a stable idempotency ID and BACK-only items', async () => {
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     await addChicken('2');
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
@@ -76,7 +76,7 @@ describe('BackWarehouseApp transaction flow', () => {
 
   it('accepts comma decimals and sends a numeric quantity to BACK', async () => {
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     await addChicken('1,5');
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
@@ -87,7 +87,7 @@ describe('BackWarehouseApp transaction flow', () => {
 
   it('blocks Keluar quantities above the latest BACK stock balance', async () => {
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Keluar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Keluar/ }));
     await addChicken('11');
     expect(screen.getByText(/melebihi stok tersedia/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tinjau transaksi/i })).toBeDisabled();
@@ -97,7 +97,7 @@ describe('BackWarehouseApp transaction flow', () => {
   it('keeps the draft when the BACK write gate is disabled', async () => {
     api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Transaksi tulis BACK dinonaktifkan.'), { code: 'BACK_WRITES_DISABLED' }));
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     await addChicken('1');
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
@@ -118,7 +118,7 @@ describe('BackWarehouseApp transaction flow', () => {
     }));
     api.getAllStock.mockResolvedValue({ success: true, items: manyItems });
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     const search = screen.getByRole('searchbox', { name: /Cari barang/i });
 
     for (let index = 1; index <= 36; index += 1) {
@@ -134,14 +134,14 @@ describe('BackWarehouseApp transaction flow', () => {
   it('reuses the same clientTxId when retrying an unchanged failed payload', async () => {
     api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     await addChicken('1');
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
     await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
     const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
     await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
@@ -151,7 +151,7 @@ describe('BackWarehouseApp transaction flow', () => {
   it('rotates clientTxId when an operator edits a failed transaction payload', async () => {
     api.submitTransaction.mockRejectedValueOnce(Object.assign(new Error('Gateway timeout'), { code: 'BACK_TIMEOUT' }));
     await openTransaction();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
     await addChicken('1');
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
