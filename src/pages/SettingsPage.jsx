@@ -35,7 +35,8 @@ const PHOTO_QUALITY = 0.72;
 function formatConnLabel(data) {
   if (!data) return 'Terhubung';
   const v = data.version || data.data?.version || '';
-  return v ? `Terhubung · ${v}` : 'Terhubung';
+  const b = data.build || data.data?.build || '';
+  return [ 'Terhubung', v, b ? `build ${b}` : '' ].filter(Boolean).join(' · ');
 }
 
 /** Kompres foto ke dataURL JPEG (max edge 512px) agar localStorage tidak membengkak. */
