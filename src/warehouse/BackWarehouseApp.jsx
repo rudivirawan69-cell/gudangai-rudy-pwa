@@ -49,7 +49,7 @@ const newClientTxId = () => {
 };
 const normalizeEntity = (value) => String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
 const isValidISODate = (value) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ''))) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
   const date = new Date(String(value) + 'T00:00:00.000Z');
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
@@ -72,7 +72,7 @@ const readDraft = () => {
     return {
       type: TX_TYPES.some((type) => type.id === raw.type) ? raw.type : 'KELUAR',
       entity: ENTITIES.some((entity) => entity.id === raw.entity) ? raw.entity : 'CV',
-      tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.tanggal || '')) ? raw.tanggal : todayISO(),
+      tanggal: isValidISODate(raw.tanggal) ? raw.tanggal : todayISO(),
       clientTxId: String(raw.clientTxId || newClientTxId()),
       cart,
     };
