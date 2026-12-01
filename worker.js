@@ -569,7 +569,7 @@ async function runAnthropic(env, messages) {
       headers:{
         'content-type':'application/json',
         'x-api-key':apiKey,
-        'anthropic-version':'2023-06-01',
+        'anthropic-version':'2026-10-21',
       },
       body:JSON.stringify({
         model:String(env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'),
