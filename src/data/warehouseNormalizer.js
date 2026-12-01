@@ -82,13 +82,29 @@ export const normalizeBackStockItem = (raw) => normalizeStockItem(raw, WAREHOUSE
 export function normalizeHistoryEntry(raw, warehouseId = WAREHOUSE.FRONT) {
   if (!raw || typeof raw !== 'object') return null;
   const kode = normalizeItemCode(raw.kode || raw.kodeBarang || raw.code || raw.itemCode);
+  const statusRaw = String(raw.status || raw.state || raw.syncStatus || '').trim();
+  const statusText = statusRaw.toLowerCase();
+  const typeRaw = String(raw.type || raw.tipe || raw.jenis || raw.action || '').trim();
+  const typeText = typeRaw.toLowerCase();
+  const type = typeText.includes('masuk') || typeText === 'in' ? 'MASUK'
+    : typeText.includes('keluar') || typeText === 'out' ? 'KELUAR'
+    : typeText.includes('rusak') || typeText.includes('damage') ? 'RUSAK' : typeRaw;
   return {
     ...raw,
     identity: itemIdentity(warehouseId, raw.entitas || raw.entity || entityOf(kode), kode),
     warehouseId,
     warehouseLabel: WAREHOUSE_LABEL[warehouseId] || warehouseId,
     kode,
+    nama: String(raw.nama || raw.name || raw.namaBarang || raw.itemName || '').trim(),
+    satuan: String(raw.satuan || raw.unit || raw.uom || '').trim(),
     entity: String(raw.entitas || raw.entity || entityOf(kode) || '').toUpperCase(),
+    type,
+    tanggal: raw.tanggal || raw.tanggalTransaksi || raw.date || null,
+    createdAt: raw.createdAt || raw.created_at || raw.timestamp || raw.updatedAt || null,
+    status: statusText.includes('digantikan') || statusText.includes('replaced') ? 'DIGANTIKAN'
+      : statusText.includes('batal') || statusText.includes('cancel') ? 'DIBATALKAN'
+      : statusText.includes('gagal') || statusText.includes('fail') || statusText.includes('error') ? 'GAGAL'
+      : statusText.includes('perlu') || statusText.includes('review') ? 'PERLU CEK' : 'OK',
     qty: toNum(raw.qty ?? raw.jumlah ?? raw.quantity),
     sourceReadAt: raw.sourceReadAt || null,
   };
