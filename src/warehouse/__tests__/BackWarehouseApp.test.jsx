@@ -31,7 +31,7 @@ async function openTransaction() {
 async function addChicken(qty = '2') {
   fireEvent.change(screen.getByRole('searchbox', { name: /Cari barang/i }), { target: { value: 'Ayam' } });
   fireEvent.click(await screen.findByRole('button', { name: /Tambah Ayam Fillet/i }));
-  fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: qty } });
+  fireEvent.change(screen.getByRole('textbox', { name: /Jumlah Ayam Fillet/i }), { target: { value: qty } });
 }
 
 beforeEach(() => {
@@ -71,6 +71,18 @@ describe('BackWarehouseApp transaction flow', () => {
     });
     expect(payload.clientTxId).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
     expect(screen.getByText(/Transaksi berhasil dikirim/i)).toBeInTheDocument();
+  });
+
+
+  it('accepts comma decimals and sends a numeric quantity to BACK', async () => {
+    await openTransaction();
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+    await addChicken('1,5');
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
+
+    await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(1));
+    expect(api.submitTransaction.mock.calls[0][0].items[0].qty).toBe(1.5);
   });
 
   it('blocks Keluar quantities above the latest BACK stock balance', async () => {
@@ -146,7 +158,7 @@ describe('BackWarehouseApp transaction flow', () => {
     await waitFor(() => expect(screen.getByText('Gateway timeout')).toBeInTheDocument());
     const firstId = api.submitTransaction.mock.calls[0][0].clientTxId;
 
-    fireEvent.change(screen.getByRole('spinbutton', { name: /Jumlah Ayam Fillet/i }), { target: { value: '2' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Jumlah Ayam Fillet/i }), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Konfirmasi & kirim/i }));
     await waitFor(() => expect(api.submitTransaction).toHaveBeenCalledTimes(2));
