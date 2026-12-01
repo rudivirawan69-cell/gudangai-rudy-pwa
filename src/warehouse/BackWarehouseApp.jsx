@@ -34,9 +34,27 @@ const unwrap = (payload) => {
 const fmt = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
 const dateLabel = (value) => {
   if (!value) return 'Belum tersedia';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(date) + ' WIB';
+  const raw = String(value).trim();
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? raw : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) + ' · ' + new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(date) + ' WIB';
 };
+const backTxLabel = (value) => {
+  const s = String(value || '').toLowerCase();
+  if (s.includes('masuk') || s.includes('in')) return 'Masuk';
+  if (s.includes('keluar') || s.includes('out')) return 'Keluar';
+  if (s.includes('rusak') || s.includes('damage')) return 'Rusak';
+  return value || 'Transaksi';
+};
+const backHistoryStatus = (value) => {
+  const s = String(value || '').toLowerCase();
+  if (s.includes('digantikan') || s.includes('replaced')) return 'DIGANTIKAN';
+  if (s.includes('dibatalkan') || s.includes('cancel')) return 'DIBATALKAN';
+  if (s.includes('gagal') || s.includes('fail') || s.includes('error')) return 'GAGAL';
+  if (s.includes('perlu') || s.includes('review')) return 'PERLU CEK';
+  return 'OK';
+};
+const isReplacedHistory = (item) => backHistoryStatus(item?.status || item?.state || item?.syncStatus) === 'DIGANTIKAN';
 const todayISO = () => {
   const now = new Date();
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
@@ -130,7 +148,7 @@ export default function BackWarehouseApp({ onBack }) {
       setStock(unwrap(stocks.value).map(normalizeBackStockItem).filter(Boolean));
       setMetadata(meta.status === 'fulfilled' ? meta.value : null);
       setDashboard(dash.status === 'fulfilled' ? dash.value : null);
-      setHistory(logs.status === 'fulfilled' ? unwrap(logs.value).map((item) => normalizeHistoryEntry(item, 'BACK')).filter(Boolean) : []);
+      setHistory(logs.status === 'fulfilled' ? unwrap(logs.value).map((item) => normalizeHistoryEntry(item, 'BACK')).filter((item) => item && !isReplacedHistory(item)) : []);
       setLastRead(stocks.value?.sourceReadAt || stocks.value?.data?.sourceReadAt || health.value?.data?.serverTime || new Date().toISOString());
       setStatus('online');
       const partial = [];
@@ -305,11 +323,11 @@ export default function BackWarehouseApp({ onBack }) {
   return <div className="back-app">
     <header className="back-topbar">
       <div className="back-brand"><span className="back-brand-icon"><Snowflake size={22}/></span><div><strong>GUDANG BELAKANG</strong><small>{title} · Cold Storage</small></div></div>
-      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Memeriksa' : 'Terputus'}</span><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
+      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Menunggu' : 'Gagal · Coba lagi'}</span><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
     </header>
     <main className="back-main">
       <div className="back-welcome"><div><p className="back-kicker">AREA OPERASIONAL · BACK-2.1.0</p><h1>Gudang Belakang</h1><p>Pemantauan stok dan aktivitas cold storage.</p></div><button className="back-switch" onClick={onBack}><ArrowLeftRight size={15}/> Ganti gudang</button></div>
-      {error && <div className={'back-alert ' + (status === 'error' ? 'is-error' : 'is-warning')} role="status"><AlertCircle size={17}/><span>{error}</span></div>}
+      {error && <div className={'back-alert ' + (status === 'error' ? 'is-error' : 'is-warning')} role="status"><AlertCircle size={17}/><span>{error}</span><button type="button" className="back-text-action" onClick={() => void load()} disabled={busy || submitting}>{busy ? 'Memeriksa…' : 'Coba lagi'}</button></div>}
       <section className="back-source-strip"><span><Database size={14}/> Sumber: Spreadsheet Gudang Belakang</span><span><Clock3 size={14}/> Baca: {dateLabel(lastRead)}</span></section>
       <nav className="back-tabs" aria-label="Navigasi Gudang Belakang">
         <button className={tab === 'home' ? 'active' : ''} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => setTab('home')}><LayoutDashboard size={17}/> Ringkasan</button>
@@ -333,7 +351,7 @@ export default function BackWarehouseApp({ onBack }) {
         </section>
         <section className="back-panel"><div className="back-panel-head"><div><h2>Komposisi entitas</h2><p>Jumlah baris item dari sumber Gudang Belakang</p></div><Boxes size={19}/></div><div className="back-entity-grid"><div><b>{fmt(summary.cv)}</b><span>CV</span></div><div><b>{fmt(summary.pt)}</b><span>PT</span></div><div><b>{fmt(summary.bb)}</b><span>Bahan Baku</span></div></div></section>
         <section className="back-panel"><div className="back-panel-head"><div><h2>Status sumber data</h2><p>Hasil pembacaan layanan BACK</p></div><ShieldCheck size={19}/></div><div className="back-source-list"><div><span>Health endpoint</span><b className={status === 'online' ? 'ok' : 'bad'}>{status === 'online' ? 'Terhubung' : status === 'loading' ? 'Memeriksa' : 'Gagal'}</b></div><div><span>Metadata spreadsheet</span><b>{metadata ? 'Terbaca' : 'Belum tersedia'}</b></div><div><span>Dashboard Live</span><b>{dashboard ? 'Terbaca' : 'Belum tersedia'}</b></div><div><span>Riwayat transaksi</span><b>{history.length ? fmt(history.length) + ' baris' : 'Belum ada / belum tersedia'}</b></div></div></section>
-        {history.length > 0 && <section className="back-panel"><div className="back-panel-head"><div><h2>Aktivitas terbaru</h2><p>Riwayat yang dikembalikan API BACK</p></div><button className="back-text-action" onClick={() => setTab('history')}>Lihat semua</button></div><div className="back-stock-list">{history.slice(0, 4).map((item, index) => <article className="back-stock-row" key={item.id || item.clientTxId || item.identity + index}><div className="back-stock-main"><strong>{item.nama || item.jenis || item.type || 'Transaksi'}</strong><small>{item.entity || item.entitas || '—'} · {dateLabel(item.tanggal || item.timestamp || item.createdAt)}</small></div><span className="back-status-pill blue">{String(item.type || item.jenis || 'TERCATAT').toUpperCase()}</span></article>)}</div></section>}
+        {history.length > 0 && <section className="back-panel"><div className="back-panel-head"><div><h2>Aktivitas terbaru</h2><p>Riwayat yang dikembalikan API BACK</p></div><button className="back-text-action" onClick={() => setTab('history')}>Lihat semua</button></div><div className="back-stock-list">{history.slice(0, 4).map((item, index) => <article className="back-stock-row" key={item.id || item.clientTxId || item.identity + index}><div className="back-stock-main"><strong>{item.nama || item.jenis || backTxLabel(item.type) || 'Transaksi'}</strong><small>{item.kode || 'Multi-item'} · {item.entity || item.entitas || '—'} · {dateLabel(item.tanggal || item.createdAt || item.timestamp)}</small></div><span className={'back-status-pill ' + (backHistoryStatus(item.status || item.state || item.syncStatus) === 'DIBATALKAN' ? 'amber' : backHistoryStatus(item.status || item.state || item.syncStatus) === 'GAGAL' ? 'red' : 'green')}>{backHistoryStatus(item.status || item.state || item.syncStatus)}</span></article>)}</div></section>}
       </>}
 
       {tab === 'transaction' && <section className="back-transaction-layout">
@@ -381,7 +399,7 @@ export default function BackWarehouseApp({ onBack }) {
         {filteredStock.length ? <div className="back-stock-list">{filteredStock.map((item) => <article className="back-stock-row" key={item.identity}><div className="back-stock-main"><strong>{item.nama || item.kode}</strong><small>{item.kode} · {item.entity} · {item.divisi || 'Tanpa divisi'}</small></div><div className="back-stock-qty"><b>{fmt(item.akhir)} <small>{item.satuan}</small></b><span className={'back-status-pill ' + (['AMAN','NORMAL'].includes(item.status) ? 'green' : ['HABIS','KRITIS','KOSONG'].includes(item.status) ? 'red' : 'amber')}>{item.status.replaceAll('_',' ')}</span></div></article>)}</div> : <div className="back-empty"><Package size={25}/><b>Belum ada item yang cocok</b><span>Periksa filter atau pastikan API mengembalikan data stok.</span></div>}
       </section>}
 
-      {tab === 'history' && <section className="back-panel"><div className="back-panel-head"><div><h2>Riwayat transaksi</h2><p>Aktivitas yang dikembalikan API Gudang Belakang</p></div><Clock3 size={19}/></div>{history.length ? <div className="back-stock-list">{history.map((item, index) => <article className="back-stock-row" key={item.id || item.clientTxId || item.identity + index}><div className="back-stock-main"><strong>{item.nama || item.jenis || item.type || 'Transaksi'}</strong><small>{item.kode || 'Multi-item'} · {item.entity || item.entitas || '—'} · {dateLabel(item.tanggal || item.timestamp || item.createdAt)}</small></div><div className="back-stock-qty"><b>{fmt(item.qty)}</b><span className="back-status-pill blue">{String(item.type || item.jenis || 'TERCATAT').toUpperCase()}</span></div></article>)}</div> : <div className="back-empty"><Clock3 size={25}/><b>Belum ada riwayat yang ditampilkan</b><span>Endpoint riwayat belum mengembalikan baris transaksi untuk rentang yang diminta.</span></div>}</section>}
+      {tab === 'history' && <section className="back-panel"><div className="back-panel-head"><div><h2>Riwayat transaksi</h2><p>Aktivitas yang dikembalikan API Gudang Belakang</p></div><Clock3 size={19}/></div>{history.length ? <div className="back-stock-list">{history.map((item, index) => <article className="back-stock-row" key={item.id || item.clientTxId || item.identity + index}><div className="back-stock-main"><strong>{item.nama || item.jenis || backTxLabel(item.type)}</strong><small>{item.kode || 'Multi-item'} · {item.entity || item.entitas || '—'} · {dateLabel(item.tanggal || item.createdAt || item.timestamp)}{item.satuan ? ' · ' + item.satuan : ''}</small></div><div className="back-stock-qty"><b>{fmt(item.qty)}</b><span className={'back-status-pill ' + (backHistoryStatus(item.status || item.state || item.syncStatus) === 'DIBATALKAN' ? 'amber' : backHistoryStatus(item.status || item.state || item.syncStatus) === 'GAGAL' ? 'red' : 'green')}>{backHistoryStatus(item.status || item.state || item.syncStatus)}</span></div></article>)}</div> : <div className="back-empty"><Clock3 size={25}/><b>Belum ada riwayat yang ditampilkan</b><span>Endpoint riwayat belum mengembalikan baris transaksi untuk rentang yang diminta.</span></div>}</section>}
 
       <footer className="back-footer"><span>GUDANG69_PRODIS · Gudang Belakang</span><span>Data FRONT tidak digabungkan</span></footer>
     </main>
