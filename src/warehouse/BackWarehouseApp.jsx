@@ -202,6 +202,7 @@ export default function BackWarehouseApp({ onBack }) {
 
   const startTransaction = (type) => {
     setTransactionType(type);
+    setClientTxId(newClientTxId());
     setTransactionError('');
     setTransactionSuccess('');
     setTab('transaction');
@@ -218,6 +219,7 @@ export default function BackWarehouseApp({ onBack }) {
     }
     setTransactionError('');
     setTransactionSuccess('');
+    setClientTxId(newClientTxId());
     setCart((previous) => [...previous, {
       kode: item.kode,
       nama: item.nama || item.kode,
@@ -230,12 +232,14 @@ export default function BackWarehouseApp({ onBack }) {
   };
 
   const updateCartLine = (index, patch) => {
+    setClientTxId(newClientTxId());
     setCart((previous) => previous.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
     setTransactionError('');
     setTransactionSuccess('');
   };
 
   const removeCartLine = (index) => {
+    setClientTxId(newClientTxId());
     setCart((previous) => previous.filter((_, lineIndex) => lineIndex !== index));
     setTransactionError('');
   };
@@ -325,11 +329,11 @@ export default function BackWarehouseApp({ onBack }) {
         <div className="back-panel back-transaction-panel">
           <div className="back-panel-head"><div><h2>Input transaksi</h2><p>Catat pergerakan barang di Gudang Belakang</p></div><ShieldCheck size={19}/></div>
           <div className="back-transaction-types" aria-label="Jenis transaksi">
-            {TX_TYPES.map(({ id, label, detail, icon: Icon }) => <button type="button" key={id} className={transactionType === id ? 'selected tx-' + id.toLowerCase() : ''} aria-pressed={transactionType === id} onClick={() => { setTransactionType(id); setTransactionError(''); }}><Icon size={19}/><span><strong>{label}</strong><small>{detail}</small></span></button>)}
+            {TX_TYPES.map(({ id, label, detail, icon: Icon }) => <button type="button" key={id} className={transactionType === id ? 'selected tx-' + id.toLowerCase() : ''} aria-pressed={transactionType === id} onClick={() => { setTransactionType(id); setClientTxId(newClientTxId()); setTransactionError(''); }}><Icon size={19}/><span><strong>{label}</strong><small>{detail}</small></span></button>)}
           </div>
           <div className="back-form-grid">
-            <label className="back-field"><span>Entitas</span><select value={transactionEntity} onChange={(event) => { setTransactionEntity(event.target.value); setTransactionQuery(''); setTransactionError(''); }}><option value="CV">CV</option><option value="PT">PT</option><option value="BAHAN_BAKU">Bahan Baku</option></select></label>
-            <label className="back-field"><span>Tanggal transaksi</span><input type="date" value={transactionDate} onChange={(event) => setTransactionDate(event.target.value)} /></label>
+            <label className="back-field"><span>Entitas</span><select value={transactionEntity} onChange={(event) => { setTransactionEntity(event.target.value); setClientTxId(newClientTxId()); setTransactionQuery(''); setTransactionError(''); }}><option value="CV">CV</option><option value="PT">PT</option><option value="BAHAN_BAKU">Bahan Baku</option></select></label>
+            <label className="back-field"><span>Tanggal transaksi</span><input type="date" value={transactionDate} onChange={(event) => { setTransactionDate(event.target.value); setClientTxId(newClientTxId()); }} /></label>
           </div>
           <div className="back-field back-item-picker">
             <label htmlFor="back-item-search">Cari barang dari stok Gudang Belakang</label>
