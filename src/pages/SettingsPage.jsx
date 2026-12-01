@@ -11,6 +11,17 @@ import {
   getPendingQueue,
 } from '../data/api';
 
+const DECEMBER_FRONT_SHEET = {
+  id: '1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI',
+  url: 'https://docs.google.com/spreadsheets/d/1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI/edit',
+  title: "COLD STORAGE DESEMBER '26",
+};
+const DECEMBER_BACK_SHEET = {
+  id: '1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM',
+  url: 'https://docs.google.com/spreadsheets/d/1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM/edit',
+  title: "COLSTOR BELAKANG DESEMBER '26",
+};
+
 const THEME_ICONS = {
   soft_light: Sun,
   deep_ocean: Moon,
@@ -319,6 +330,18 @@ export default function SettingsPage({ onNavigate }) {
 
       {panel === 'koneksi' && (
         <div className="section-card p-4 space-y-3">
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2">
+            <p className="text-xs font-bold text-blue-900">Target Spreadsheet · Desember 2026</p>
+            <div className="space-y-1">
+              <a href={DECEMBER_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
+            </div>
+            <div className="border-t border-blue-200 pt-2 space-y-1">
+              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
+            </div>
+            <p className="text-[10px] leading-relaxed text-blue-900/80">ID target ini adalah konfigurasi periode Desember. URL Apps Script dan credential koneksi tetap berbeda; verifikasi metadata backend sebelum transaksi.</p>
+          </div>
           <div>
             <p className="text-xs font-semibold text-slate-600 mb-1">URL Web App Apps Script</p>
             <input value={apiUrl} onChange={(e) => setApiUrlState(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono" placeholder="https://script.google.com/.../exec" />
