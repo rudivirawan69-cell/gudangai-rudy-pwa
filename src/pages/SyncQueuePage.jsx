@@ -234,7 +234,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       const stillPending = after.some((item) => item.clientItemId === row.clientItemId);
       setRows(after);
       setResult({ synced: stillPending ? 0 : 1, failed: stillPending ? 1 : 0, skipped: !!res.skipped, message: stillPending ? 'Belum terverifikasi. Item tetap di antrean; lakukan read-back sebelum mencoba lagi.' : 'Item terkonfirmasi dan dicatat di Riwayat.' });
-      if (!stillPending) window.dispatchEvent(new Event('gudangai-stock-refresh'));
     } catch (err) { setError(err?.message || 'Pengiriman ulang gagal. Item tetap disimpan.'); refresh(); }
     finally { setSyncing(false); }
   }, [syncing, refresh]);
@@ -261,7 +260,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           ? 'Lewati — offline atau sinkronisasi sedang berjalan.'
           : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. Rincian akhir ada di Riwayat.`,
       });
-      if (confirmedCount > 0) window.dispatchEvent(new Event('gudangai-stock-refresh'));
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
       refresh();
