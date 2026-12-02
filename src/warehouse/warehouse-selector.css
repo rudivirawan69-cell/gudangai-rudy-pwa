@@ -145,3 +145,10 @@
   .warehouse-art,.warehouse-choice__action,.warehouse-choice__action svg{animation:none!important;transition:none!important}
   .warehouse-choice:hover .warehouse-art{transform:none}
 }
+
+/* Hover motion takes control from the ambient float animation. */
+.warehouse-choice:hover .warehouse-art{animation:none}
+@media(hover:none){
+  .warehouse-choice:hover{transform:none}
+  .warehouse-choice:hover .warehouse-art{animation:warehouse-art-float 5.8s ease-in-out infinite;transform:perspective(900px) rotateX(2deg)}
+}
