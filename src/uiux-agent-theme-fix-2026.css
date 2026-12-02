@@ -1,0 +1,133 @@
+/* GUDANGAI — Header timestamp and Agent theme alignment.
+   Presentation-only overrides. No API, auth, data, transaction, queue or navigation changes. */
+
+/* Keep the spreadsheet timestamp readable on narrow mobile headers. */
+html[data-theme] .app-header-card .app-sync-status {
+  display: block !important;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  text-overflow: clip !important;
+  line-height: 1.35;
+}
+html[data-theme] .app-header-card .app-sync-status .sync-dot {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+/* Beranda Agent entry: theme-aware CTA with readable text in every palette. */
+html[data-theme] .home-agent-card {
+  background: var(--bg-elevated) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--accent) !important;
+  box-shadow: var(--shadow-1) !important;
+}
+html[data-theme] .home-agent-card .home-agent-icon {
+  color: var(--accent-strong) !important;
+}
+html[data-theme] .home-agent-card .home-agent-title {
+  color: var(--text-main) !important;
+}
+html[data-theme] .home-agent-card .home-agent-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--accent-strong) !important;
+  color: var(--text-on-accent) !important;
+  border: 1px solid var(--accent-strong) !important;
+  font-weight: 800;
+}
+html[data-theme] .home-agent-card:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 3px;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* Agent Rubee page: replace hard-coded light/dark utility colors with theme tokens. */
+html[data-theme] main[data-ui-page="ai"] > div > section[aria-label="Agent Rubee Intelligence"] {
+  color: var(--text-main);
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > header,
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > form {
+  background: var(--bg-elevated) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-1) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > header h2 {
+  color: var(--text-main) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > header p {
+  color: var(--text-muted) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > header button {
+  color: var(--text-muted) !important;
+  background: var(--bg-muted) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button {
+  background: var(--bg-elevated) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button[class*="bg-cyan-50"],
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button[class*="bg-cyan-950"],
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button:focus-visible {
+  background: var(--accent-soft) !important;
+  color: var(--text-main) !important;
+  border-color: var(--accent) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button svg {
+  color: var(--accent-strong) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] {
+  background: var(--bg-muted) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] h3,
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] p {
+  color: var(--text-main);
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] > div > p + p {
+  color: var(--text-muted) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] article {
+  background: var(--bg-elevated) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] article[class*="ml-auto"] {
+  background: var(--accent-strong) !important;
+  color: var(--text-on-accent) !important;
+  border-color: var(--accent-strong) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] article[class*="ml-auto"] p {
+  color: var(--text-on-accent) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] form textarea {
+  background: var(--field-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] form textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] form button[type="submit"],
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] button[class*="absolute"] {
+  background: var(--accent-strong) !important;
+  color: var(--text-on-accent) !important;
+}
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] :is(button,input,textarea):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring) !important;
+}
