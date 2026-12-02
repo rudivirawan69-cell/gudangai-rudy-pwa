@@ -6,6 +6,7 @@ vi.mock("./offlineStore", () => ({ persistQueueBackup: vi.fn(async () => {}), hy
 describe("fetchRemoteTransactionHistory", () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({ access_token: 'test-session-token' }));
   });
 
   afterEach(() => {
@@ -29,7 +30,7 @@ describe("fetchRemoteTransactionHistory", () => {
       }],
     };
     const fetchMock = vi.fn(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'https://app.example');
       const sheet = url.searchParams.get("sheet");
       return new Response(JSON.stringify({
         success: true,
@@ -39,12 +40,18 @@ describe("fetchRemoteTransactionHistory", () => {
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
     vi.stubGlobal("fetch", fetchMock);
+    localStorage.setItem('gudangai_api_url', 'https://script.google.com/macros/s/legacy/exec');
+    localStorage.setItem('gudangai_api_secret', 'legacy-browser-secret');
 
     const result = await fetchRemoteTransactionHistory(31);
 
+    expect(localStorage.getItem('gudangai_api_url')).toBeNull();
+    expect(localStorage.getItem('gudangai_api_secret')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get("authorization")).toBe("Bearer test-session-token");
+    expect(String(fetchMock.mock.calls[0][0])).not.toContain("secret=");
     const requestedSheets = fetchMock.mock.calls
-      .map(([input]) => new URL(String(input)).searchParams.get("sheet"))
+      .map(([input]) => new URL(String(input), 'https://app.example').searchParams.get("sheet"))
       .sort();
     expect(requestedSheets).toEqual(["Barang Rusak", "Barang keluar", "Barang masuk"]);
     expect(result).toHaveLength(3);
@@ -59,7 +66,7 @@ describe("fetchRemoteTransactionHistory", () => {
 
   it("fetches every page for each Spreadsheet sheet without truncating at 500 rows", async () => {
     const fetchMock = vi.fn(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'https://app.example');
       const sheet = url.searchParams.get("sheet");
       const beforeRow = Number(url.searchParams.get("beforeRow") || 999999);
       const page = beforeRow > 999500 ? 500 : 2;
@@ -92,7 +99,7 @@ describe("fetchRemoteTransactionHistory", () => {
 
   it("rejects a full legacy page without pagination metadata instead of silently truncating history", async () => {
     const fetchMock = vi.fn(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'https://app.example');
       const sheet = url.searchParams.get("sheet");
       const data = Array.from({ length: 500 }, (_, index) => ({
         row: 1000 - index, tanggal: "2026-11-26T01:00:00.000Z",

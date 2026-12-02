@@ -2,9 +2,10 @@ import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useStock } from '../hooks/useStock';
 import {
   getPendingQueue, getStatusPO, getDashboardData, getCachedDashboardData, getDashboardDataSignature,
-  confirmPOStatus, getLocalHistory, getApiUrl, getApiSecret,
+  confirmPOStatus, getLocalHistory, getApiUrl,
   getPendingHomeSuccessReceipt, acknowledgeHomeSuccessReceipt,
 } from '../data/api';
+import { readStoredSession } from '../data/supabaseAuth';
 import { classifyStockLevel } from '../data/stockStatus';
 import HomeAgentAssistant from '../components/HomeAgentAssistant';
 import OperationalConnectionManager from '../components/OperationalConnectionManager';
@@ -397,7 +398,7 @@ function getPODataSignature(data) {
 async function fetchDashboardTransactionHistory(days = 7) {
   const apiUrl = getApiUrl();
   if (!apiUrl) throw new Error('URL API belum diatur');
-  const secret = getApiSecret();
+  const session = readStoredSession();
   const sheetNames = ['Barang masuk', 'Barang keluar', 'Barang Rusak'];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -420,13 +421,13 @@ async function fetchDashboardTransactionHistory(days = 7) {
 
   const readSheet = async (sheetName) => {
     const query = new URLSearchParams({ action: 'getTransactionHistory', sheet: sheetName, limit: '500' });
-    if (secret) query.set('secret', secret);
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
     let response;
     try {
       response = await fetch(apiUrl + '?' + query.toString(), {
         method: 'GET', cache: 'no-store', redirect: 'follow', signal: controller.signal,
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
       });
     } finally {
       clearTimeout(timeoutId);

@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   User, Link2, KeyRound, Settings as SettingsIcon, LogOut, Shield,
-  CheckCircle2, XCircle, ChevronRight, Palette, Sun, Moon, Layers, Eye, EyeOff, Mail,
+  CheckCircle2, XCircle, ChevronRight, Palette, Sun, Moon, Layers, Mail,
 } from 'lucide-react';
 import { useAuth, DEFAULT_PROFILE_PHOTO } from '../hooks/useAuth';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { useTheme } from '../hooks/useTheme';
 import {
-  getApiUrl, setApiUrl, getApiSecret, setApiSecret, healthCheck,
+  getApiUrl, healthCheck,
   getPendingQueue,
 } from '../data/api';
 
@@ -115,9 +115,6 @@ function Avatar({ name, photo, size = 'md' }) {
 export default function SettingsPage({ onNavigate }) {
   const { user, updateProfile, changePin, logout } = useAuth();
   const { theme, setTheme, themes, meta } = useTheme();
-  const [apiUrl, setApiUrlState] = useState('');
-  const [apiSecret, setApiSecretState] = useState('');
-  const [showSecret, setShowSecret] = useState(false);
   const [connStatus, setConnStatus] = useState('idle');
   const [connMessage, setConnMessage] = useState('');
   const [username, setUsername] = useState(user?.name || '');
@@ -134,8 +131,7 @@ export default function SettingsPage({ onNavigate }) {
   const bootstrapRevision = useBootstrapRevision();
 
   useEffect(() => {
-    setApiUrlState(getApiUrl());
-    setApiSecretState(getApiSecret());
+    getApiUrl();
     setPendingCount(getPendingQueue().length);
     const onQueue = () => setPendingCount(getPendingQueue().length);
     window.addEventListener('gudangai-queue-changed', onQueue);
@@ -143,16 +139,9 @@ export default function SettingsPage({ onNavigate }) {
   }, [bootstrapRevision]);
 
   const handleTestConnection = useCallback(async () => {
-    if (!apiUrl.trim() && !getApiUrl()) {
-      setConnStatus('fail');
-      setConnMessage('Masukkan URL Apps Script terlebih dahulu.');
-      return;
-    }
     setConnStatus('testing');
-    setConnMessage('Menguji koneksi...');
+    setConnMessage('Menguji gateway aman...');
     try {
-      if (apiUrl.trim()) setApiUrl(apiUrl.trim());
-      if (apiSecret.trim()) setApiSecret(apiSecret.trim());
       const res = await healthCheck();
       if (res?.ok) {
         setConnStatus('ok');
@@ -165,13 +154,7 @@ export default function SettingsPage({ onNavigate }) {
       setConnStatus('fail');
       setConnMessage(e.message || 'Koneksi gagal');
     }
-  }, [apiUrl, apiSecret]);
-
-  const handleSaveUrl = () => {
-    setApiUrl(apiUrl.trim());
-    setApiSecret(apiSecret.trim());
-    setConnMessage('URL & secret disimpan.');
-  };
+  }, []);
 
   const handlePhotoPick = async (e) => {
     const file = e.target.files?.[0];
@@ -221,7 +204,7 @@ export default function SettingsPage({ onNavigate }) {
 
   const connSubtitle =
     connStatus === 'ok' ? connMessage || 'Terhubung' :
-    connStatus === 'fail' ? 'Gagal — cek URL / secret' :
+    connStatus === 'fail' ? 'Gateway Worker gagal dijangkau — periksa sesi login dan koneksi' :
     connStatus === 'testing' ? 'Menguji...' :
     'Uji koneksi ke Apps Script';
 
@@ -251,7 +234,7 @@ export default function SettingsPage({ onNavigate }) {
           <p className="text-[11px] text-cyan-900/85 leading-relaxed">
             <strong>Supabase</strong> memverifikasi identitas operator (login email/password) dan membuka akses Agent AI.
             <strong> PIN lokal</strong> hanya mengunci perangkat ini — tidak dipakai untuk server, spreadsheet, atau AI.
-            API Secret terpisah untuk koneksi Apps Script.
+            Secret Apps Script dikelola di Worker dan tidak disimpan pada perangkat operator.
           </p>
           <p className="text-[10px] text-cyan-800/75">
             Sesi aktif: {isSupabaseSession ? 'Supabase (email terverifikasi)' : 'Lokal (kompatibilitas PWA lama)'}
@@ -341,38 +324,15 @@ export default function SettingsPage({ onNavigate }) {
               <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
               <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
             </div>
-            <p className="text-[10px] leading-relaxed text-blue-900/80">ID target ini adalah konfigurasi periode Desember. URL Apps Script dan credential koneksi tetap berbeda; verifikasi metadata backend sebelum transaksi.</p>
+            <p className="text-[10px] leading-relaxed text-blue-900/80">ID target ini adalah konfigurasi periode Desember. Worker memilih endpoint Apps Script dan menyimpan rahasianya di sisi server; verifikasi metadata backend sebelum transaksi.</p>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-600 mb-1">URL Web App Apps Script</p>
-            <input value={apiUrl} onChange={(e) => setApiUrlState(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono" placeholder="https://script.google.com/.../exec" />
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <p className="text-sm font-semibold text-emerald-950">Gateway server terlindungi</p>
+            <p className="mt-1 text-xs leading-relaxed text-emerald-900">PWA mengirim sesi login ke Worker same-origin. Rahasia Apps Script tidak disimpan atau dikirim dari browser.</p>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-600 mb-1">API Secret</p>
-            <div className="flex gap-2">
-              <input
-                type={showSecret ? 'text' : 'password'}
-                value={apiSecret}
-                onChange={(e) => setApiSecretState(e.target.value)}
-                className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono"
-                placeholder="Secret dari Script Properties"
-                autoComplete="off"
-              />
-              <button
-                type="button"
-                onClick={() => setShowSecret((v) => !v)}
-                aria-pressed={showSecret}
-                aria-label={showSecret ? 'Sembunyikan secret' : 'Tampilkan secret'}
-                className="shrink-0 w-11 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-600 active:scale-95"
-              >
-                {showSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={handleSaveUrl} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold">Simpan</button>
-            <button type="button" onClick={handleTestConnection} className="flex-1 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold">Uji Koneksi</button>
-          </div>
+          <button type="button" onClick={handleTestConnection} disabled={connStatus === 'testing'} className="w-full min-h-11 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">
+            {connStatus === 'testing' ? 'Menguji koneksi…' : 'Uji koneksi aman'}
+          </button>
           {connMessage && <p className={`text-xs ${connStatus === 'ok' ? 'text-emerald-600' : connStatus === 'fail' ? 'text-red-600' : 'text-slate-500'}`}>{connMessage}</p>}
           {pendingCount > 0 && (
             <button type="button" onClick={() => onNavigate?.('sync')} className="w-full py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold">

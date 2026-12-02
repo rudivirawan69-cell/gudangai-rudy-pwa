@@ -80,8 +80,6 @@ try {
         user_metadata: { full_name: 'Operator Uji' },
       },
     }));
-    localStorage.setItem('gudangai_api_url', location.origin + '/mock-api');
-    localStorage.setItem('gudangai_api_secret', 'ci-mock-secret');
     localStorage.setItem('gudangai_input_draft_v1', JSON.stringify(inputDraft));
     localStorage.setItem('gudangai_po_draft_v1', JSON.stringify(poDraft));
     localStorage.setItem('gudangai_history', JSON.stringify([{
@@ -125,7 +123,7 @@ try {
     });
   });
 
-  await page.route('**/mock-api**', async (route) => {
+  await page.route('**/api/front**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     let action = url.searchParams.get('action') || '';
@@ -134,20 +132,23 @@ try {
       if (action === 'bulkTransaction' || action === 'addTransaction') transactionWriteCalls += 1;
     }
     let data;
-    if (request.method() === 'POST' && action === 'bulkTransaction') {
-      // The smoke test uses a deterministic fake backend. Model the real contract:
-      // acknowledge each submitted identity and include exact read-back confirmation.
-      const payload = JSON.parse(request.postData() || '{}');
+    if (action === 'bulkTransaction' || action === 'addTransaction') {
+      let payload = {};
+      try { payload = JSON.parse(request.postData() || '{}'); } catch (_) {}
       const transactions = Array.isArray(payload.transactions) ? payload.transactions : (Array.isArray(payload.items) ? payload.items : []);
       data = {
-        success: transactions.length > 0,
+        success: true,
+        status: 'OK',
         successCount: transactions.length,
-        results: transactions.map((transaction) => ({
-          success: true,
-          requestId: transaction.requestId,
-          transactionId: transaction.transactionId,
-          readBack: { matched: true, transactionId: transaction.transactionId },
-        })),
+        results: transactions.map((tx, index) => {
+          const transactionId = String(tx.transactionId || tx.clientTxId || tx.requestId || `CI-TX-${index + 1}`);
+          return {
+            success: true,
+            requestId: String(tx.requestId || tx.clientTxId || transactionId),
+            transactionId,
+            readBack: { matched: true, transactionId },
+          };
+        }),
       };
     } else if (action === 'ping' || action === 'status') {
       data = { success: true, status: 'OK', version: '6.6.5+BULK-STABLE', batchSupported: true };
@@ -184,7 +185,7 @@ try {
     ['Notifikasi', 'Pusat Notifikasi'],
   ];
   // PO recommendation visual contract: run before unrelated Input-page assertions.
-  const poScreenshotRoot = 'artifacts/visual-phase3';
+  const poScreenshotRoot = '/tmp/v0-workspace/browser/screenshots/visual-phase3';
   await mkdir(poScreenshotRoot, { recursive: true });
   const originalTheme = await page.evaluate(() => localStorage.getItem('gudangai_theme'));
   for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {

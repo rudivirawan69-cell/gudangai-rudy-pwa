@@ -1,4 +1,5 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
+import { readStoredSession } from './supabaseAuth';
 /** GudangAI RUDY — API layer V6.7.2 stable-chunk (BATCH=20) + queue serial fallback + tanggal YYYY-MM-DD */
 /** PRODUCTION-WRITE-RECOVERY-2026-10-05: canonical main build marker; preserve CV/PT write path and 20-item batching. */
 const RETRY_COUNT = 2;
@@ -21,12 +22,8 @@ const APPLIED_KEY = 'gudangai_applied';
 const QUEUE_KEY = 'gudangai_queue';
 const APPLIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTIF_KEY = 'gudangai_notif';
-const LEGACY_DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxVpw0_waeCautJTG0R-jZQKBoxjTLXl5PGYCUBULccKhW8IQAoGRQFEqaCy6MkcnZqlQ/exec';
-// Keep the primary PWA on the same MAIN Sheets deployment configured for the production Worker.
-// This is the Gudang Depan endpoint; Gudang Belakang remains isolated behind /api/back.
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxYNipdWCeg1800-D4iA0ZDtO0Yy9RxQ0hcjZfJNO15mU0bSjSS6KiwkbSzcbJYhg8VIA/exec';
-// Keep the proven V6.6.5 write authentication fallback. Existing localStorage secret still takes precedence.
-const DEFAULT_API_SECRET = 'adadd47759234a7f94acb230c0cc7ff479c4e4f79a674714';
+// Front credentials are injected by the authenticated same-origin Worker proxy, never shipped to browsers.
+const DEFAULT_API_URL = '/api/front';
 let _syncLock = false;
 const _activeSendIds = new Set();
 let _queueRevision = 0;
@@ -34,38 +31,30 @@ let _batchSupported = null;
 let _dashboardLiveSnapshot = null;
 let _dashboardLiveSignature = '';
 let _dashboardLivePromise = null;
+let _legacyClientSettingsCleared = false;
 
 import { hydrateQueueBackup, persistQueueBackup } from './offlineStore';
 import { classifyStockLevel } from './stockStatus';
 function emitConn(detail) { try { window.dispatchEvent(new CustomEvent('gudangai-conn', { detail })); } catch (_) {} }
 export function getApiUrl() {
-  const stored = (localStorage.getItem('gudangai_api_url') || '').trim();
-  // Migrate only the exact former built-in endpoint. Preserve user-supplied custom URLs.
-  if (stored === LEGACY_DEFAULT_API_URL) {
-    localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
-    _safeBackendCache = { ok: false, at: 0, health: null };
-    _batchSupported = null;
-    return DEFAULT_API_URL;
+  if (!_legacyClientSettingsCleared) {
+    try {
+      localStorage.removeItem('gudangai_api_url');
+      localStorage.removeItem('gudangai_api_secret');
+    } catch (_) { /* storage may be unavailable */ }
+    _legacyClientSettingsCleared = true;
   }
-  if (stored) return stored;
-  localStorage.setItem('gudangai_api_url', DEFAULT_API_URL);
   return DEFAULT_API_URL;
 }
-export function setApiUrl(url) {
-  const c = (url || '').trim();
-  const previous = (localStorage.getItem('gudangai_api_url') || '').trim();
-  localStorage.setItem('gudangai_api_url', c || DEFAULT_API_URL);
-  if (previous !== c) {
-    _dashboardLiveSnapshot = null;
-    _dashboardLiveSignature = '';
-  }
+export function setApiUrl() {
+  try {
+    localStorage.removeItem('gudangai_api_url');
+    localStorage.removeItem('gudangai_api_secret');
+  } catch (_) { /* storage may be unavailable */ }
+  _safeBackendCache = { ok: false, at: 0, health: null };
   _batchSupported = null;
-}
-export function getApiSecret() { return (localStorage.getItem('gudangai_api_secret') || '').trim() || DEFAULT_API_SECRET; }
-export function setApiSecret(secret) {
-  const c = (secret || '').trim();
-  if (c) localStorage.setItem('gudangai_api_secret', c);
-  else localStorage.removeItem('gudangai_api_secret');
+  _dashboardLiveSnapshot = null;
+  _dashboardLiveSignature = '';
 }
 function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
 function deviceId() {
@@ -118,7 +107,10 @@ async function fetchWithRetry(url, options = {}, retries = RETRY_COUNT, timeoutM
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, { ...options, cache: 'no-store', signal: controller.signal });
+      const headers = new Headers(options.headers || {});
+      const session = readStoredSession();
+      if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`);
+      const res = await fetch(url, { ...options, headers, cache: 'no-store', signal: controller.signal });
       clearTimeout(timer);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res;
@@ -133,7 +125,7 @@ async function fetchWithRetry(url, options = {}, retries = RETRY_COUNT, timeoutM
 async function postJson(payload, { retries = RETRY_COUNT, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const url = getApiUrl();
   if (!url) throw new Error('URL API belum diatur');
-  const body = JSON.stringify({ schemaVersion: SCHEMA_VERSION, secret: getApiSecret() || undefined, client: { app: 'gudangai-rudy-pwa', deviceId: deviceId() }, ...payload });
+  const body = JSON.stringify({ schemaVersion: SCHEMA_VERSION, client: { app: 'gudangai-rudy-pwa', deviceId: deviceId() }, ...payload });
   const isBatchWrite = payload?.action === 'bulkTransaction';
   const fetchStartedAt = Date.now();
   let res;
@@ -148,7 +140,7 @@ async function postJson(payload, { retries = RETRY_COUNT, timeoutMs = REQUEST_TI
   const text = await res.text();
   let parsed;
   if (!text || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
-    throw new Error('Respons bukan JSON (HTML dari Apps Script). Periksa deploy Web App: Execute as Me, Anyone.');
+    throw new Error('Gateway Gudang Depan mengembalikan respons non-JSON. Periksa konfigurasi Worker dan Apps Script.');
   }
   try { parsed = JSON.parse(text); } catch { throw new Error('Respons bukan JSON: ' + text.slice(0, 120)); }
   if (isBatchWrite) {
@@ -206,9 +198,7 @@ export async function hydrateOfflineQueue() {
 async function getJson(action, extraParams = {}) {
   const url = getApiUrl();
   if (!url) throw new Error('URL API belum diatur');
-  const secret = getApiSecret();
   const q = new URLSearchParams({ action, ...extraParams });
-  if (secret) q.set('secret', secret);
   const res = await fetchWithRetry(url + '?' + q.toString(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
   const text = await res.text();
   try { return JSON.parse(text); } catch { throw new Error('Respons bukan JSON'); }
@@ -301,7 +291,7 @@ export async function fetchStock(entity, options = {}) {
   let data;
   try { data = await getJson('getAllStock', { entitas: entity || 'ALL' }); }
   catch { try { data = await postJson({ action: 'getAllStock', entitas: entity || 'ALL', requestId: newIds().requestId }); } catch { data = null; } }
-  if (data && data.code === 'UNAUTHORIZED') throw new Error('Unauthorized — cek API Secret di Atur');
+  if (data && data.code === 'UNAUTHORIZED') throw new Error('Sesi login tidak valid atau akses gateway ditolak. Silakan login ulang.');
   if (data && data.success === false) throw new Error(data.error || 'Gagal mengambil stok');
   if (data && !Array.isArray(data.items) && (data.cv || data.pt || data.CV || data.PT)) {
     const cv = (data.cv || data.CV || []).map((it) => mapStockItem(it, 'CV'));
