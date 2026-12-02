@@ -4,6 +4,7 @@ import {
   syncPendingQueue,
   resolvePendingItem,
   removePendingByClientIds,
+  saveToHistory,
   getWriteCircuitState,
 } from '../data/api';
 import {
@@ -82,20 +83,22 @@ function summarizeRows(rows) {
   return Array.from(map.values());
 }
 
-const QUEUE_STATUS_LABEL = { PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
+const QUEUE_STATUS_LABEL = { HOLD: 'Ditahan — perlu input manual', PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
 const queueReason = (row) => {
   const status = String(row.queueStatus || '').toUpperCase();
   if (row.lastError) return row.lastError;
+  if (status === 'HOLD') return 'Transaksi ditahan oleh pemeriksaan stok. Jika sudah Anda catat manual di spreadsheet utama, selesaikan antrean melalui konfirmasi manual.';
   if (status === 'PENDING_VERIFY') return 'Status kirim belum pasti. Periksa Riwayat/server sebelum mengirim ulang.';
   if (status === 'FAILED' || status === 'ERROR') return 'Pengiriman gagal. Periksa koneksi dan alasan kegagalan, lalu kirim ulang jika aman.';
   if (status === 'NEEDS_ATTENTION') return 'Item perlu ditinjau. Periksa data dan status server sebelum tindakan.';
   return row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.';
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, syncing }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const retry = useCallback(() => onRetry(row), [onRetry, row]);
+  const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
@@ -115,6 +118,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, sy
           <p className="text-[11px] text-slate-500 mt-0.5">Qty: <b className="text-slate-800">{row.qty}</b>{row.keterangan ? ' · ' + row.keterangan : ''}</p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={verify} disabled={syncing} className="min-h-11 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">Verifikasi server</button>
+            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Gunakan hanya setelah mencocokkan data di spreadsheet utama." className="min-h-11 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200 text-violet-800 text-[11px] font-bold disabled:opacity-50">Sudah input manual</button>
             {!requiresVerification && <button type="button" onClick={retry} disabled={syncing || !row.clientItemId} className="min-h-11 px-3 py-2 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold disabled:opacity-50">Kirim ulang</button>}
             <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Lakukan read-back sebelum menghapus transaksi yang hasilnya belum pasti.' : 'Hapus item yang belum dikirim.'} className="min-h-11 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50">{requiresVerification ? 'Verifikasi dulu' : 'Hapus'}</button>
           </div>
@@ -215,6 +219,42 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     }
   }, [syncing]);
 
+  const handleManualResolve = useCallback(async (row) => {
+    if (!row?.clientItemId || syncing) return;
+    const sheet = ({ masuk: 'Barang masuk', barangMasuk: 'Barang masuk', keluar: 'Barang keluar', barangKeluar: 'Barang keluar', rusak: 'Barang Rusak', barangRusak: 'Barang Rusak' })[row.type] || 'sheet transaksi';
+    const confirmed = window.confirm(
+      'KONFIRMASI PENYELESAIAN MANUAL\\n\\n' +
+      'Pastikan Anda sudah melihat baris transaksi yang benar di spreadsheet UTAMA.\\n' +
+      'Sheet: ' + sheet + '\\nEntitas: ' + (row.entity || '-') + '\\nTanggal: ' + (row.tanggal || '-') +
+      '\\nKode: ' + (row.kode || '-') + '\\nQty: ' + row.qty +
+      '\\n\\nTindakan ini TIDAK mengirim data ke server. Item lokal akan dipindahkan ke Riwayat sebagai selesai manual dan dihapus dari antrean perangkat.\\n\\nLanjutkan hanya jika data sudah benar-benar tercatat.'
+    );
+    if (!confirmed) return;
+    setSyncing(true); setError(null); setResult(null);
+    try {
+      const reconciledAt = new Date().toISOString();
+      saveToHistory({
+        type: row.type, entity: row.entity, kode: row.kode, nama: row.nama,
+        qty: row.qty, keterangan: row.keterangan || '', tanggal: row.tanggal,
+        source: 'manual-spreadsheet-reconciled',
+        reconciliationMethod: 'user-confirmed-main-spreadsheet',
+        reconciliationNote: 'Operator mengonfirmasi pencatatan manual pada spreadsheet utama.',
+        reconciledAt, clientItemId: row.clientItemId,
+        transactionId: 'MANUAL-RECON-' + row.clientItemId,
+        status: 'success',
+        items: [{ kode: row.kode, nama: row.nama, qty: row.qty }],
+      });
+      await removePendingByClientIds([row.clientItemId]);
+      setRows((prev) => prev.filter((item) => item.clientItemId !== row.clientItemId));
+      setResult({ synced: 1, failed: 0, message: 'Selesai manual: item dipindahkan ke Riwayat dengan penanda rekonsiliasi manual. Tidak ada pengiriman ulang.' });
+    } catch (err) {
+      setError(err?.message || 'Rekonsiliasi manual gagal. Item tetap dipertahankan di antrean.');
+      refresh();
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing, refresh]);
+
   const handleMarkSuccess = useCallback(async (row) => {
     if (!row?.clientItemId) return;
     setError(null);
@@ -311,7 +351,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900 leading-relaxed">
           <p className="font-semibold">Cek spreadsheet terlebih dahulu.</p>
           <p className="mt-0.5 text-amber-800/90">
-            Jika item sudah tertulis di sheet, tekan <b>Verifikasi server</b>. Jangan hapus atau kirim ulang tanpa konfirmasi read-back.
+            Jika item sudah tertulis dengan ID transaksi yang sama, tekan <b>Verifikasi server</b>. Jika Anda menyelesaikan input manual dengan transaksi baru, cocokkan sheet, entitas, tanggal, kode, dan qty lalu gunakan <b>Sudah input manual</b>. Tindakan ini hanya mengarsipkan item lokal; tidak mengirim ulang.
           </p>
         </div>
       )}
@@ -339,7 +379,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               </div>
             </div>
 
-            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRetry={handleRetryOne} onRemove={handleRemove} syncing={syncing} />)}
+            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRetry={handleRetryOne} onRemove={handleRemove} onManualResolve={handleManualResolve} syncing={syncing} />)}
             {rows.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({rows.length - limit} tersisa)</button>}
           </div>
 
