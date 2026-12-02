@@ -10,6 +10,7 @@ import './ui-nav-layout.css'
 import './ui-input-transaction-cards.css'
 import './po-page-polish.css'
 import './uiux-pro-max-contrast-2026.css'
+import './uiux-agent-theme-fix-2026.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
