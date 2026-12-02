@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Set true only when an explicitly approved production deployment is intended"
+        description: "Manual override: deploy only after every verification gate passes"
         required: true
         default: false
         type: boolean
@@ -47,11 +47,29 @@ jobs:
         run: npm run lint
       - name: Build verification
         run: npm run build
+      - name: Validate Apps Script candidate syntax
+        run: cp audit-apps-script/Code_GudangAI_V6.6.5_RELEASE_CANDIDATE.gs /tmp/Code_GudangAI_candidate.js && node --check /tmp/Code_GudangAI_candidate.js
+      - name: Validate combined production-fix Code.gs syntax
+        run: cp audit-apps-script/Code_GudangAI_V6.6.5_COMBINED_PRODUCTION_FIXES.gs /tmp/Code_GudangAI_combined.js && node --check /tmp/Code_GudangAI_combined.js
+      - name: Test Dashboard Live inventory contract
+        run: node scripts/test-dashboard-live-summary.mjs
+      - name: Validate root Apps Script backend syntax
+        run: node --check < Code.gs
+      - name: Test combined Code.gs production contracts
+        run: node scripts/test-combined-codegs.mjs
+      - name: Test PDF precision and manual stock sync contracts
+        run: node scripts/test-recovery-contracts.mjs
+      - name: Install Chromium for full PWA smoke tests
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Smoke test all PWA pages and responsive widths
+        run: node scripts/smoke-pwa-pages.mjs
 
   deploy:
     name: Deploy canonical Cloudflare Worker
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy == true
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production
@@ -189,4 +207,3 @@ jobs:
           echo "Deployment commit: ${GITHUB_SHA}"
           echo "Worker: gudangai-rudy-pwa-69"
           echo "Production URL: https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev/"
-# Manual production redeploy trigger for PO weekly-period merge d9478af0d973d40a9816d9442bfd581e65a84eaa
