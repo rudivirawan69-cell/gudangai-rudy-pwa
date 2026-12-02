@@ -681,6 +681,15 @@ async function handleFrontApi(request, env, origin, url) {
     return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
   }
 
+  // Authentication is not write authorization. Default-deny FRONT writes unless the
+  // operator's Supabase user ID is explicitly listed in the Worker secret.
+  if (FRONT_WRITE_ACTIONS.has(action)) {
+    const allowedWriterIds = new Set(String(env.FRONT_WRITE_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean));
+    if (!auth.userId || !allowedWriterIds.has(auth.userId)) {
+      return json({ success:false, code:'FRONT_WRITE_FORBIDDEN', error:'Akun ini belum memiliki izin menulis Gudang Depan.' }, 403, origin);
+    }
+  }
+
   const secret = String(env.GUDANGAI_SHEETS_API_SECRET || '').trim();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90000);

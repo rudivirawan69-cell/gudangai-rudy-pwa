@@ -127,6 +127,7 @@ test('Front gateway proxies authorized writes with server-only credentials', asy
       ...validEnv,
       GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
       GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+      FRONT_WRITE_USER_IDS: 'front-operator-1',
     });
     const payload = await response.json();
     assert.equal(response.status, 200);
@@ -135,6 +136,31 @@ test('Front gateway proxies authorized writes with server-only credentials', asy
     assert.equal(captured.kodeBarang, 'CV-0001');
     assert.equal(payload.transactionId, 'TX-1');
     assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway denies authenticated users without explicit write permission (fail closed)', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    upstreamCalls += 1;
+    throw new Error('Unauthorized write must not reach Apps Script');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', {
+      method: 'POST', body: { action: 'addTransaction', sheet: 'Barang masuk', kodeBarang: 'CV-0001', qty: 2 },
+    }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+      // Deliberately no FRONT_WRITE_USER_IDS: default deny.
+    });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'FRONT_WRITE_FORBIDDEN');
+    assert.equal(upstreamCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
 
