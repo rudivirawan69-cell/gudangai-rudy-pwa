@@ -36,13 +36,13 @@ html[data-theme="graphite_titanium"] {
   color-scheme: dark;
   --bg-app: #191d23; --bg-app-grad: #191d23; --bg-elevated: #242b33; --bg-muted: #303943; --field-bg: #202730;
   --text-main: #f4f5f7; --text-muted: #b9c2cc; --border: #49535f;
-  --accent: #e0ad57; --accent-strong: #ebc275; --accent-soft: rgb(224 173 87 / 15%); --text-on-accent: #1b1d20;
+  --accent: #91b9ad; --accent-strong: #a8cfc4; --accent-soft: rgb(145 185 173 / 15%); --text-on-accent: #17211e;
   --success: #50d6a1; --warning: #f5c66a; --danger: #ff8c98;
   --status-safe-bg: rgb(80 214 161 / 14%); --status-warning-bg: rgb(245 198 106 / 14%); --status-danger-bg: rgb(255 140 152 / 14%); --status-neutral-bg: rgb(185 194 204 / 10%);
   --stok-aman: #50d6a1; --stok-waspada: #f5c66a; --stok-kritis: #ff8c98;
   --po-datang: #50d6a1; --po-sebagian: #f5c66a; --po-belum: #b9c2cc;
-  --nav-bg: #20252c; --nav-active: #ebc275; --nav-idle: #b9c2cc;
-  --focus-ring: 0 0 0 3px rgb(224 173 87 / 38%); --shadow-1: 0 2px 8px rgb(0 0 0 / 24%); --shadow-2: 0 6px 18px rgb(0 0 0 / 32%);
+  --nav-bg: #20252c; --nav-active: #a8cfc4; --nav-idle: #b9c2cc;
+  --focus-ring: 0 0 0 3px rgb(145 185 173 / 38%); --shadow-1: 0 2px 8px rgb(0 0 0 / 24%); --shadow-2: 0 6px 18px rgb(0 0 0 / 32%);
 }
 html[data-theme] body, html[data-theme] #root, html[data-theme] .app-shell, html[data-theme] .app-bg {
   background-color: var(--bg-app) !important; color: var(--text-main) !important;
