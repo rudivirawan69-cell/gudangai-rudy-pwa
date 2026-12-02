@@ -13,6 +13,30 @@ import './uiux-pro-max-contrast-2026.css'
 import './uiux-agent-theme-fix-2026.css'
 import App from './App.jsx'
 
+// Recover once from stale Vite lazy chunks after a production deployment.
+// A short session guard prevents reload loops if the requested chunk is still unavailable.
+const PRELOAD_RECOVERY_KEY = 'gudangai:vite-preload-recovery-at'
+const PRELOAD_RECOVERY_COOLDOWN_MS = 60_000
+
+window.addEventListener('vite:preloadError', (event) => {
+  let lastRecoveryAt = 0
+  try {
+    lastRecoveryAt = Number(sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) || 0
+  } catch (_) {
+    // Session storage may be unavailable in restricted browser contexts.
+  }
+
+  if (Date.now() - lastRecoveryAt < PRELOAD_RECOVERY_COOLDOWN_MS) return
+
+  event.preventDefault()
+  try {
+    sessionStorage.setItem(PRELOAD_RECOVERY_KEY, String(Date.now()))
+  } catch (_) {
+    // The reload still provides a best-effort recovery without session storage.
+  }
+  window.location.reload()
+})
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
