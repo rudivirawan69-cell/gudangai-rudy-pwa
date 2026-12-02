@@ -1035,3 +1035,74 @@ test('agent policy includes audit, source-understanding, and mandatory live dash
   assert.match(prompt, /getDashboardData/);
   assert.deepEqual(detectLiveActions('Tolong ringkasan dashboard gudang'), ['getDashboardData']);
 });
+
+test('hashed asset requests preserve valid JavaScript responses from ASSETS', async () => {
+  const asset = new Response('export default 1;', {
+    status: 200,
+    headers: {
+      'content-type': 'application/javascript; charset=utf-8',
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  });
+  const response = await worker.fetch(makeRequest('/assets/DashboardPage-AbCdEf123456.js'), {
+    ...validEnv,
+    ASSETS: { fetch: async (request) => {
+      assert.equal(new URL(request.url).pathname, '/assets/DashboardPage-AbCdEf123456.js');
+      return asset;
+    } },
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') || '', /javascript/i);
+  assert.match(response.headers.get('cache-control') || '', /immutable/i);
+  assert.equal(await response.text(), 'export default 1;');
+});
+
+test('missing hashed assets never return the SPA HTML fallback', async () => {
+  const response = await worker.fetch(makeRequest('/assets/DashboardPage-Missing123456.js'), {
+    ...validEnv,
+    ASSETS: { fetch: async () => new Response('<!doctype html><html></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }) },
+  });
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('content-type') || '', /text\/plain/i);
+  assert.match(response.headers.get('cache-control') || '', /no-store/i);
+  assert.equal(await response.text(), 'Asset not found');
+});
+
+test('missing asset HTTP errors are normalized to non-cacheable 404 responses', async () => {
+  const response = await worker.fetch(makeRequest('/assets/missing.css'), {
+    ...validEnv,
+    ASSETS: { fetch: async () => new Response('not found', {
+      status: 404,
+      headers: { 'content-type': 'text/plain' },
+    }) },
+  });
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('cache-control') || '', /no-store/i);
+});
+
+test('SPA deep links continue to use the static asset fallback', async () => {
+  const html = '<!doctype html><html><div id="root"></div></html>';
+  const response = await worker.fetch(makeRequest('/dashboard'), {
+    ...validEnv,
+    ASSETS: { fetch: async (request) => {
+      assert.equal(new URL(request.url).pathname, '/dashboard');
+      return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    } },
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') || '', /text\/html/i);
+  assert.equal(await response.text(), html);
+});
+
+test('health API routes are handled by Worker and never fall through to ASSETS', async () => {
+  const response = await worker.fetch(makeRequest('/api/agent/health'), {
+    ...validEnv,
+    AI: { run: async () => ({ response: 'ok' }) },
+    ASSETS: { fetch: async () => { throw new Error('API request must not reach ASSETS'); } },
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).success, true);
+});
