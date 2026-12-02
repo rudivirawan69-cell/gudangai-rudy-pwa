@@ -140,7 +140,7 @@ try {
         success: true,
         status: 'OK',
         successCount: transactions.length,
-        transactions: transactions.map((tx, index) => {
+        results: transactions.map((tx, index) => {
           const transactionId = String(tx.transactionId || tx.clientTxId || tx.requestId || `CI-TX-${index + 1}`);
           return {
             success: true,
