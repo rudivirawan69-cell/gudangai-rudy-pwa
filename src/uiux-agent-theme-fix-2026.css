@@ -77,7 +77,8 @@ html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelli
   color: var(--text-main) !important;
   border-color: var(--border) !important;
 }
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button[aria-pressed="true"],
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button[class*="bg-cyan-50"],
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button[class*="bg-cyan-950"],
 html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button:focus-visible {
   background: var(--accent-soft) !important;
   color: var(--text-main) !important;
@@ -86,16 +87,16 @@ html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelli
 html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] [role="group"][aria-label="Pilih skill"] button svg {
   color: var(--accent-strong) !important;
 }
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > div[role="log"] {
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] {
   background: var(--bg-muted) !important;
   border-color: var(--border) !important;
   color: var(--text-main) !important;
 }
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > div[role="log"] h3,
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > div[role="log"] p {
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] h3,
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] p {
   color: var(--text-main);
 }
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > div[role="log"] > div > p + p {
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] > div > p + p {
   color: var(--text-muted) !important;
 }
 html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] article {
@@ -121,7 +122,7 @@ html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelli
   opacity: 1;
 }
 html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] form button[type="submit"],
-html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] > div[role="log"] button[class*="absolute"] {
+html[data-theme] main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] div[role="log"] button[class*="absolute"] {
   background: var(--accent-strong) !important;
   color: var(--text-on-accent) !important;
 }
