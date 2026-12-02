@@ -785,6 +785,23 @@ export default {
       if (originHeader && !corsOrigin) return json({ success:false, code:'ORIGIN_NOT_ALLOWED' }, 403);
       return json({ success:true }, 200, corsOrigin);
     }
+    // Hashed static assets must never receive the SPA index.html fallback.
+    // Wrangler routes /assets/* through the Worker first so this guard can
+    // normalize missing assets and HTML fallbacks into a real, non-cacheable 404.
+    if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname.startsWith('/assets/')) {
+      const assetResponse = await env.ASSETS.fetch(request);
+      const contentType = assetResponse.headers.get('content-type') || '';
+      if (!assetResponse.ok || /text\/html/i.test(contentType)) {
+        return new Response('Asset not found', {
+          status: 404,
+          headers: {
+            'content-type': 'text/plain; charset=utf-8',
+            'cache-control': 'no-store',
+          },
+        });
+      }
+      return assetResponse;
+    }
     if (url.pathname === '/api/agent/health' || url.pathname === '/api/health') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return json({
