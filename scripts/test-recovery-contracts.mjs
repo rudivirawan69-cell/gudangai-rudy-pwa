@@ -152,8 +152,19 @@ assert.match(validationPage, /stagePendingTransaction/);
 assert.doesNotMatch(validationPage, /submitBarangKeluar\s*\(|saveToHistory\s*\(/,
   'PDF validation must hand off to SyncQueue instead of writing or finalizing directly.');
 assert.match(queueSource, /syncPendingQueue\(\)/);
-assert.doesNotMatch(queueSource, /saveToHistory\s*\(|pushNotification\s*\(/,
-  'SyncQueue UI must delegate final history and notifications to the API history service.');
+const manualResolveStart = queueSource.indexOf('const handleManualResolve = useCallback');
+const manualResolveEnd = queueSource.indexOf('const handleMarkSuccess', manualResolveStart);
+assert.ok(manualResolveStart >= 0 && manualResolveEnd > manualResolveStart,
+  'Manual spreadsheet reconciliation must have a dedicated handler.');
+const manualResolveSource = queueSource.slice(manualResolveStart, manualResolveEnd);
+assert.match(manualResolveSource, /saveToHistory\s*\(/,
+  'Explicitly confirmed manual reconciliation must be recorded in local Riwayat.');
+assert.match(manualResolveSource, /source:\s*'manual-spreadsheet-reconciled'/);
+assert.match(manualResolveSource, /reconciliationMethod:\s*'user-confirmed-main-spreadsheet'/);
+assert.match(manualResolveSource, /removePendingByClientIds\(\[row\.clientItemId\]\)/,
+  'The local queue item may be removed only after its reconciliation record is saved.');
+assert.doesNotMatch(queueSource, /pushNotification\s*\(/,
+  'SyncQueue must not duplicate notifications owned by the API history service.');
 assert.match(poSource, /gudangai_po_draft_v1/);
 assert.match(poSource, /const poDate = localISODate\(\)/);
 assert.match(appSource, /function AppHeader\(\{ user, tab, onOpenSettings, onOpenNotifications, unreadNotifications, online, hasUrl, status, syncing, sheetLabel, onRefresh \}\)/);
