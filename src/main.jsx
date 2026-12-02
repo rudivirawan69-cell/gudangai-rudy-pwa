@@ -23,17 +23,18 @@ window.addEventListener('vite:preloadError', (event) => {
   try {
     lastRecoveryAt = Number(sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) || 0
   } catch (_) {
-    // Session storage may be unavailable in restricted browser contexts.
+    // Without a persistent session guard, leave the original import error visible.
+    return
   }
 
   if (Date.now() - lastRecoveryAt < PRELOAD_RECOVERY_COOLDOWN_MS) return
 
-  event.preventDefault()
   try {
     sessionStorage.setItem(PRELOAD_RECOVERY_KEY, String(Date.now()))
   } catch (_) {
-    // The reload still provides a best-effort recovery without session storage.
+    return
   }
+  event.preventDefault()
   window.location.reload()
 })
 
