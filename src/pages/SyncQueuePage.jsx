@@ -223,11 +223,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     if (!row?.clientItemId || syncing) return;
     const sheet = ({ masuk: 'Barang masuk', barangMasuk: 'Barang masuk', keluar: 'Barang keluar', barangKeluar: 'Barang keluar', rusak: 'Barang Rusak', barangRusak: 'Barang Rusak' })[row.type] || 'sheet transaksi';
     const confirmed = window.confirm(
-      'KONFIRMASI PENYELESAIAN MANUAL\\n\\n' +
-      'Pastikan Anda sudah melihat baris transaksi yang benar di spreadsheet UTAMA.\\n' +
-      'Sheet: ' + sheet + '\\nEntitas: ' + (row.entity || '-') + '\\nTanggal: ' + (row.tanggal || '-') +
-      '\\nKode: ' + (row.kode || '-') + '\\nQty: ' + row.qty +
-      '\\n\\nTindakan ini TIDAK mengirim data ke server. Item lokal akan dipindahkan ke Riwayat sebagai selesai manual dan dihapus dari antrean perangkat.\\n\\nLanjutkan hanya jika data sudah benar-benar tercatat.'
+      'KONFIRMASI PENYELESAIAN MANUAL\n\n' +
+      'Pastikan Anda sudah melihat baris transaksi yang benar di spreadsheet UTAMA.\n' +
+      'Sheet: ' + sheet + '\nEntitas: ' + (row.entity || '-') + '\nTanggal: ' + (row.tanggal || '-') +
+      '\nKode: ' + (row.kode || '-') + '\nQty: ' + row.qty +
+      '\n\nTindakan ini TIDAK mengirim data ke server. Item lokal akan dipindahkan ke Riwayat sebagai selesai manual dan dihapus dari antrean perangkat.\n\nLanjutkan hanya jika data sudah benar-benar tercatat.'
     );
     if (!confirmed) return;
     setSyncing(true); setError(null); setResult(null);
