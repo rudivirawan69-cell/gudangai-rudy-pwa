@@ -129,20 +129,32 @@ export function AuthProvider({ children }) {
     };
   }, [session?.refresh_token, session?.expires_at, applySession]);
 
-  // Cross-tab session sync
+  // Keep local session in sync across tabs / BFCache restores.
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key !== 'gudangai_supabase_session_v1') return;
-      const sharedSession = readStoredSession();
-      if (sharedSession?.access_token) {
-        applySession(sharedSession, 'authenticated');
-      } else if (!sharedSession) {
+      if (!event.newValue) {
         applySession(null, 'signed_out');
+        return;
+      }
+      try {
+        const sharedSession = JSON.parse(event.newValue);
+        if (sharedSession?.access_token) applySession(sharedSession, 'authenticated');
+      } catch (_) { /* ignore */ }
+    };
+    const onPageShow = () => {
+      const sharedSession = readStoredSession();
+      if (sharedSession?.access_token && sharedSession.access_token !== session?.access_token) {
+        applySession(sharedSession, 'authenticated');
       }
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [applySession]);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [session?.access_token, applySession]);
 
   const login = useCallback(async (email, password) => {
     const nextSession = await signInWithPassword(email, password);
@@ -150,55 +162,87 @@ export function AuthProvider({ children }) {
     return nextSession;
   }, [applySession]);
 
-  const logout = useCallback(async () => {
-    try { await signOutSupabase(); } catch (_) { /* ignore */ }
-    clearStoredSession();
-    applySession(null, 'signed_out');
-  }, [applySession]);
-
-  const updateProfile = useCallback((patch) => {
-    const current = readProfile();
-    const next = { ...current, ...patch };
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); } catch (_) {}
-    setUser((prev) => prev ? { ...prev, ...next } : prev);
-  }, []);
-
-  // Local PIN helpers (device lock only)
-  const verifyPin = useCallback((pin) => {
+  const loginLocal = useCallback((pin) => {
     try {
-      const stored = localStorage.getItem('gudangai_pin') || DEFAULT_PIN;
-      return String(pin || '') === String(stored);
+      const expected = localStorage.getItem('gudangai_pin') || DEFAULT_PIN;
+      if (String(pin || '') !== String(expected)) return false;
+      const savedPhoto = localStorage.getItem('gudangai_photo');
+      const localUser = {
+        name: localStorage.getItem('gudangai_username') || 'Rudi Virawan',
+        photo: savedPhoto && savedPhoto.length > 100 ? savedPhoto : DEFAULT_PROFILE_PHOTO,
+        role: 'local_owner',
+        loginAt: new Date().toISOString(),
+      };
+      localStorage.setItem('gudangai_user', JSON.stringify(localUser));
+      setSession(null);
+      setUser({ ...localUser, id: null, email: '', appMetadata: {} });
+      setAuthStatus('legacy_local');
+      return true;
     } catch (_) {
-      return String(pin || '') === DEFAULT_PIN;
+      return false;
     }
   }, []);
 
+  const logout = useCallback(async () => {
+    const token = session?.access_token;
+    try {
+      await signOutSupabase(token);
+    } catch (_) {
+      // Local session is still cleared if the network is unavailable.
+    } finally {
+      if (!token) {
+        try { localStorage.removeItem('gudangai_user'); } catch (_) { /* ignore */ }
+      }
+      clearStoredSession();
+      setSession(null);
+      setUser(null);
+      setAuthStatus('signed_out');
+    }
+  }, [session]);
+
+  const updateProfile = useCallback(({ name, photo }) => {
+    if (!user) return;
+    const profile = {
+      name: name != null ? (name || user.name) : user.name,
+      photo: photo !== undefined ? photo : (user.photo || DEFAULT_PROFILE_PHOTO),
+    };
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) { /* ignore */ }
+    setUser((current) => current ? { ...current, ...profile } : current);
+    if (name != null && name) localStorage.setItem('gudangai_username', name);
+    if (photo !== undefined) {
+      if (photo) localStorage.setItem('gudangai_photo', photo);
+      else localStorage.removeItem('gudangai_photo');
+    }
+  }, [user]);
+
+  // Legacy device PIN setting is retained for UI compatibility only.
+  // It is not used to authenticate users or authorize API requests.
   const changePin = useCallback((newPin) => {
-    const value = String(newPin || '').trim();
-    if (!/^\d{4,6}$/.test(value)) throw new Error('PIN harus 4–6 digit angka.');
-    localStorage.setItem('gudangai_pin', value);
+    if (/^[0-9]{4,6}$/.test(String(newPin || ''))) {
+      localStorage.setItem('gudangai_pin', String(newPin));
+    }
   }, []);
 
-  const value = {
-    user,
-    session,
-    loading,
-    authStatus,
-    login,
-    logout,
-    updateProfile,
-    verifyPin,
-    changePin,
-    isSupabase: isSupabaseConfigured(),
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{
+      user,
+      session,
+      accessToken: session?.access_token || '',
+      loading,
+      authStatus,
+      login,
+      loginLocal,
+      logout,
+      updateProfile,
+      changePin,
+    }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth harus dipakai di dalam AuthProvider');
+  if (!ctx) throw new Error('useAuth must be inside AuthProvider');
   return ctx;
 }
-
-export default useAuth;
