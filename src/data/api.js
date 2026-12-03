@@ -923,6 +923,27 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
   _syncLock = true;
   try {
+    // PENDING_VERIFY is never resent. Reconcile it first using read-only server
+    // status + exact spreadsheet-row verification; unresolved identities stay held.
+    const requestedIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
+    const verificationCandidates = getPendingQueue().flatMap((entry) => (entry.items || [])
+      .filter((item) => String(entry.status || '').toUpperCase() === 'PENDING_VERIFY'
+        || String(item.queueStatus || '').toUpperCase() === 'PENDING_VERIFY')
+      .filter((item) => {
+        const id = String(item.clientItemId || '');
+        return id && (!requestedIds || requestedIds.has(id));
+      })
+      .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal })));
+    let readBackVerified = 0;
+    let verificationPending = 0;
+    for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
+      const batch = verificationCandidates.slice(offset, offset + 4);
+      const outcomes = await Promise.all(batch.map((item) => resolvePendingItem(item)));
+      outcomes.forEach((outcome) => {
+        if (outcome?.success === true && outcome?.removed === true) readBackVerified += 1;
+        else verificationPending += 1;
+      });
+    }
     const rawQueue = getPendingQueue();
     const nowMs = Date.now();
     const queue = await mutateQueueLocal((currentQueue) => currentQueue.map((entry) => {
@@ -1048,7 +1069,15 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         body: `${synced} item terkonfirmasi dan dicatat di Riwayat · ${failed} item masih perlu verifikasi.`,
       });
     }
-    return { synced, failed, groups: groups.size, requests, conflicts: conflictingIds.size };
+    return {
+      synced: synced + readBackVerified,
+      failed: failed + verificationPending,
+      readBackVerified,
+      verificationPending,
+      groups: groups.size,
+      requests,
+      conflicts: conflictingIds.size,
+    };
   } finally {
     _syncLock = false;
   }
