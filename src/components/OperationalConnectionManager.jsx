@@ -68,7 +68,13 @@ function realtimeStatusInfo(realtimeStatus = {}) {
   }
   if (realtimeStatus.state === 'offline') return { status: 'warning', detail: 'Sinkronisasi baca menunggu perangkat online.' };
   if (realtimeStatus.state === 'circuit_open') return { status: 'warning', detail: `Pengaman baca terbuka · coba lagi ${realtimeStatus.retryAfterSec || 0} detik.` };
-  if (realtimeStatus.state === 'error') return { status: 'error', detail: realtimeStatus.error || 'Pembaruan realtime gagal.' };
+  if (realtimeStatus.state === 'error') {
+    const code = realtimeStatus.code || '';
+    if (code === 'AUTH_REQUIRED' || code === 'UNAUTHORIZED' || code === 'INVALID_SESSION') {
+      return { status: 'error', detail: 'Sesi Supabase belum diterima gateway. Login ulang atau tunggu refresh token.' };
+    }
+    return { status: 'error', detail: realtimeStatus.error || 'Pembaruan realtime gagal.' };
+  }
   return { status: 'checking', detail: 'Menunggu heartbeat dan delta spreadsheet.' };
 }
 
@@ -97,6 +103,16 @@ export default function OperationalConnectionManager({
     revalidateOnFocus: false,
     revalidateOnReconnect: true,
   });
+
+  // Ketika sesi Supabase baru aktif, paksa health check spreadsheet agar status tidak tertahan "Memeriksa".
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return undefined;
+    if (typeof onCheckSpreadsheet === 'function') {
+      const t = window.setTimeout(() => { try { onCheckSpreadsheet({ quiet: false }); } catch (_) {} }, 400);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [authStatus, onCheckSpreadsheet]);
 
   useEffect(() => {
     const onQueueChanged = () => { void refreshQueue(); };
@@ -142,7 +158,6 @@ export default function OperationalConnectionManager({
     {pendingCount > 0 && (
       <button type="button" onClick={() => onNavigate?.('sync')} className="ops-queue-action">Tinjau antrean ({pendingCount})</button>
     )}
-  
     </>
   );
 }
