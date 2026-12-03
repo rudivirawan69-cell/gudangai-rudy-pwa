@@ -65,36 +65,89 @@ function noteSuccess() { _failures = []; _circuitOpenUntil = 0; }
 
 async function apiPost(action, params = {}) {
   const endpoint = getEndpoint();
-  const session = readStoredSession();
-  if (!session?.access_token) {
-    const err = new Error('Sesi login diperlukan untuk sinkronisasi.');
-    err.code = 'AUTH_REQUIRED';
-    throw err;
+
+  async function resolveSession() {
+    let session = readStoredSession();
+    if (session?.refresh_token && session?.expires_at && Number(session.expires_at) * 1000 < Date.now() + 30_000) {
+      try {
+        const { refreshSupabaseSession } = await import('./supabaseAuth.js');
+        session = await refreshSupabaseSession(session.refresh_token);
+      } catch (_) { /* keep existing token */ }
+    }
+    if (!session?.access_token) {
+      const err = new Error('Sesi login diperlukan untuk sinkronisasi.');
+      err.code = 'AUTH_REQUIRED';
+      throw err;
+    }
+    return session;
   }
+
+  const buildBody = () => JSON.stringify({
+    action,
+    requestId: 'PWA-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    schemaVersion: '1.0',
+    client: { app: 'gudangai-rudy-pwa', mode: 'realtime_sync' },
+    ...params,
+  });
+
+  let session = await resolveSession();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(endpoint, {
+    let res = await fetch(endpoint, {
       method: 'POST',
       cache: 'no-store',
       headers: {
         'content-type': 'text/plain;charset=utf-8',
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({
-        action,
-        requestId: 'PWA-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-        schemaVersion: '1.0',
-        client: { app: 'gudangai-rudy-pwa', mode: 'realtime_sync' },
-        ...params,
-      }),
+      body: buildBody(),
       signal: controller.signal,
     });
-    const payload = JSON.parse(await res.text());
+
+    // One automatic refresh+retry when gateway rejects expired session.
+    if (res.status === 401) {
+      try {
+        const current = readStoredSession();
+        if (current?.refresh_token) {
+          const { refreshSupabaseSession } = await import('./supabaseAuth.js');
+          session = await refreshSupabaseSession(current.refresh_token);
+          res = await fetch(endpoint, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'content-type': 'text/plain;charset=utf-8',
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: buildBody(),
+            signal: controller.signal,
+          });
+        }
+      } catch (_) { /* fall through */ }
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(await res.text());
+    } catch {
+      noteFailure();
+      const err = new Error('Respons realtime bukan JSON');
+      err.code = 'NON_JSON';
+      throw err;
+    }
     if (payload && payload.success === false) {
       const err = new Error(payload.error || 'Backend menolak permintaan.');
-      err.code = payload.code || 'BACKEND_ERROR';
+      err.code = payload.code || (res.status === 401 ? 'UNAUTHORIZED' : 'BACKEND_ERROR');
       err.payload = payload;
+      if (err.code === 'UNAUTHORIZED' || err.code === 'AUTH_REQUIRED' || err.code === 'INVALID_SESSION') {
+        noteFailure();
+      }
+      throw err;
+    }
+    if (!res.ok) {
+      noteFailure();
+      const err = new Error(payload?.error || `HTTP ${res.status}`);
+      err.code = payload?.code || 'HTTP_ERROR';
       throw err;
     }
     noteSuccess();
