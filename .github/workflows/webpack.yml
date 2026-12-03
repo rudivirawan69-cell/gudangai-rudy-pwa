@@ -176,13 +176,13 @@ jobs:
           const htmlResponse = await fetch(base + '/', { cache: 'no-store' });
           if (!htmlResponse.ok) throw new Error('Production app shell HTTP ' + htmlResponse.status);
           const html = await htmlResponse.text();
-          if (!html.includes('<div id=\"root\">')) throw new Error('Production root element is missing');
-          const assets = (await readdir('dist/assets')).filter((name) => /\\.(?:js|css)$/i.test(name));
-          if (!assets.some((name) => /^DashboardPage-.+\\.js$/i.test(name))) throw new Error('Dashboard lazy chunk missing from build output');
+          if (!html.includes('<div id="root">')) throw new Error('Production root element is missing');
+          const assets = (await readdir('dist/assets')).filter((name) => /\.(?:js|css)$/i.test(name));
+          if (!assets.some((name) => /^DashboardPage-.+\.js$/i.test(name))) throw new Error('Dashboard lazy chunk missing from build output');
           const results = await Promise.all(assets.map(async (name) => {
             const response = await fetch(base + '/assets/' + name, { cache: 'no-store' });
             const type = response.headers.get('content-type') || '';
-            const expected = name.endsWith('.js') ? /(?:javascript|ecmascript)/i : /text\\/css/i;
+            const expected = name.endsWith('.js') ? /(?:javascript|ecmascript)/i : /text\/css/i;
             if (!response.ok || !expected.test(type)) {
               throw new Error(name + ' returned HTTP ' + response.status + ' with Content-Type ' + type);
             }
@@ -196,7 +196,7 @@ jobs:
         run: |
           set -euo pipefail
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
-          response="$(curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors \"$URL/api/agent/health\")"
+          response="$(curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "$URL/api/agent/health")"
           node -e 'const d=JSON.parse(process.argv[1]); if(d.success !== true) throw new Error("Worker health did not return success"); if(d.deploymentTarget !== "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev") throw new Error("Unexpected deployment target: "+d.deploymentTarget); if(d.authConfigured !== true) throw new Error("Supabase Auth runtime configuration is missing"); console.log("Live Worker health OK; Supabase Auth configured; target:", d.deploymentTarget);' "$response"
           headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS --header "Origin: $URL" --header "Access-Control-Request-Method: POST" "$URL/api/agent")"
           printf '%s' "$headers" | grep -qi "access-control-allow-origin: $URL"
