@@ -426,7 +426,7 @@ function WarehouseGate() {
   }
   if (!user) return <LoginPage />;
   if (activeWarehouse === 'back') {
-    return <BackWarehouseApp onSwitchWarehouse={() => selectWarehouse('front')} />;
+    return <BackWarehouseApp onBack={() => selectWarehouse('front')} />;
   }
   if (activeWarehouse === 'front') {
     return <AppShell onSwitchWarehouse={() => selectWarehouse('back')} />;
