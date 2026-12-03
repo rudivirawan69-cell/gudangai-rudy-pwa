@@ -782,3 +782,59 @@ html[data-theme] [data-ui-page="dashboard"] .po-shortcut:focus-visible{
 @media(max-width:360px){
   html[data-theme] [data-ui-page="dashboard"] .po-shortcut-title{font-size:10.5px!important}
 }
+
+
+/* 2026-12-04 — focused header refinement: larger circular avatar and connection status beside brand. */
+html[data-theme] .app-header-card {
+  min-height: 76px !important;
+  height: auto !important;
+  padding: 9px 12px !important;
+}
+html[data-theme] .app-header-card > div {
+  min-height: 56px;
+  gap: 9px !important;
+}
+html[data-theme] .app-header-profile {
+  width: 54px !important;
+  height: 54px !important;
+  flex: 0 0 54px !important;
+  border-radius: 9999px !important;
+}
+html[data-theme] .app-header-identity { min-width: 0; }
+html[data-theme] .app-header-brandline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-theme] .app-header-brandline h1 {
+  min-width: 0;
+  flex: 0 1 auto;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  letter-spacing: .025em !important;
+}
+html[data-theme] .app-header-connection-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ux-panel);
+}
+html[data-theme] .app-header-connection-dot.is-online { background: #22C55E; }
+html[data-theme] .app-header-connection-dot.is-offline { background: #F59E0B; }
+@media (max-width: 390px) {
+  html[data-theme] .app-header-card { padding-inline: 10px !important; }
+  html[data-theme] .app-header-card > div { gap: 7px !important; }
+  html[data-theme] .app-header-profile {
+    width: 50px !important;
+    height: 50px !important;
+    flex-basis: 50px !important;
+  }
+  html[data-theme] .app-header-card > div > button:not(.app-header-profile) {
+    width: 38px !important;
+    height: 40px !important;
+  }
+  html[data-theme] .app-header-brandline h1 { font-size: 12px !important; }
+}
