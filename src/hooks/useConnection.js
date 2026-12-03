@@ -2,65 +2,52 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { getApiUrl, healthCheck } from '../data/api';
 
 /**
- * Connection state — stabil, minim noise di banner.
- * - Tidak emit "retry" di setiap poll
- * - Hanya flag error setelah 2 gagal beruntun
- * - Poll lebih jarang (default 60s)
- *
- * PENTING (anti-duplikat, 12 Sep 2026):
- * JANGAN memanggil syncPendingQueue otomatis di sini.
- * Antrian write hanya boleh dieksekusi setelah user review di
- * Atur → Antrian Sinkronisasi → "Kirim & Eksekusi Semua".
- * Auto-sync setelah batch timeout menyebabkan baris dobel di spreadsheet.
+ * useConnection — status koneksi gateway Spreadsheet via Worker same-origin.
+ * Poll + visibility + event sesi Supabase agar status tidak tertahan "Memeriksa".
  */
-export function useConnection({ pollMs = 90000 } = {}) {
-  const [online, setOnline] = useState(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+export function useConnection({ pollMs = 60000 } = {}) {
+  const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [apiOk, setApiOk] = useState(null);
-  const [lastCheck, setLastCheck] = useState(null);
   const [message, setMessage] = useState('');
+  const [lastCheck, setLastCheck] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const failStreak = useRef(0);
-  const lastOkAt = useRef(0);
-  const hasUrl = Boolean(typeof window !== 'undefined' && getApiUrl());
 
   const emit = useCallback((detail) => {
-    try {
-      window.dispatchEvent(new CustomEvent('gudangai-conn', { detail }));
-    } catch {
-      /* ignore */
-    }
+    try { window.dispatchEvent(new CustomEvent('gudangai-conn', { detail })); } catch (_) {}
   }, []);
 
   const checkHealth = useCallback(async ({ quiet = false } = {}) => {
     if (!getApiUrl()) {
       setApiOk(null);
-      return { ok: false, skipped: true };
+      setMessage('URL API belum diatur');
+      return { ok: false, error: 'URL API belum diatur' };
     }
     if (!navigator.onLine) {
+      setOnline(false);
       setApiOk(false);
-      return { ok: false, offline: true };
+      setMessage('Offline');
+      emit({ state: 'failed', error: 'Offline' });
+      return { ok: false, offline: true, error: 'Offline' };
     }
-    if (quiet && lastOkAt.current && Date.now() - lastOkAt.current < 20000) {
-      return { ok: true, cached: true };
-    }
+    setOnline(true);
+    if (!quiet) setSyncing(true);
     try {
       const result = await healthCheck();
       setLastCheck(new Date());
-      if (result.ok) {
+      if (result?.ok) {
         failStreak.current = 0;
-        lastOkAt.current = Date.now();
         setApiOk(true);
-        setMessage('');
-        if (!quiet) emit({ state: 'recovered' });
-        return result;
-      }
-      failStreak.current += 1;
-      if (failStreak.current >= 2) {
-        setApiOk(false);
-        setMessage(result.error || 'Backend tidak merespons');
-        emit({ state: 'failed', error: result.error || 'Gagal terhubung' });
+        setMessage(result.data?.spreadsheet || result.data?.title || 'Terhubung');
+        emit({ state: 'connected', data: result.data });
+      } else {
+        failStreak.current += 1;
+        const msg = result?.error || 'Gagal terhubung';
+        if (failStreak.current >= 2 || result?.unauthorized) {
+          setApiOk(false);
+          setMessage(msg);
+          emit({ state: 'failed', error: msg });
+        }
       }
       return result;
     } catch (err) {
@@ -72,6 +59,8 @@ export function useConnection({ pollMs = 90000 } = {}) {
         emit({ state: 'failed', error: msg });
       }
       return { ok: false, error: msg };
+    } finally {
+      if (!quiet) setSyncing(false);
     }
   }, [emit]);
 
@@ -106,13 +95,19 @@ export function useConnection({ pollMs = 90000 } = {}) {
         checkHealth({ quiet: true });
       }
     };
+    // Re-check immediately when Supabase session is applied/refreshed after login.
+    const onSession = () => {
+      if (navigator.onLine) checkHealth({ quiet: false });
+    };
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('gudangai-supabase-session', onSession);
     const id = setInterval(() => {
       if (navigator.onLine) checkHealth({ quiet: true });
-    }, Math.min(pollMs, 60000));
+    }, Math.min(pollMs, 30000));
     if (navigator.onLine) checkHealth({ quiet: false });
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('gudangai-supabase-session', onSession);
       clearInterval(id);
     };
   }, [pollMs, checkHealth]);
