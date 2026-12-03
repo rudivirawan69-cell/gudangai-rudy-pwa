@@ -227,4 +227,11 @@ assert.equal(classifyStockLevel(10), 'waspada');
 assert.equal(classifyStockLevel(19), 'waspada');
 assert.equal(classifyStockLevel(20), 'aman');
 
+assert.match(apiSource, /PENDING_VERIFY is never resent/);
+assert.match(apiSource, /const verificationCandidates = getPendingQueue\(\)\.flatMap/);
+assert.match(apiSource, /resolvePendingItem\(item\)/,
+  'Bulk queue sync must reconcile ambiguous writes through read-only read-back before considering new writes.');
+assert.match(apiSource, /readBackVerified/);
+assert.match(apiSource, /verificationPending/);
+
 console.log('PASS: conservative PDF matching + manual stock sync contracts');
