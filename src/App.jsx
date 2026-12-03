@@ -138,12 +138,14 @@ function AppHeader({ user, onOpenSettings, onOpenNotifications, unreadNotificati
     <header className="app-top-header sticky top-0 z-50 px-0 pt-0 pb-2 bg-transparent">
       <div className="app-header-card w-full max-w-none mx-0 rounded-none border px-3 py-2 backdrop-blur-md shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">
-          <button type="button" onClick={onOpenSettings} className="shrink-0 relative rounded-xl overflow-hidden ring-2 ring-cyan-500/30 active:scale-95 transition" aria-label="Profil" title="Pengaturan">
-            <img src={photo} alt={user?.name || 'Profil'} className="w-10 h-10 object-cover block" onError={(e) => { e.currentTarget.src = DEFAULT_PROFILE_PHOTO; }} />
-            <span className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--bg-elevated,#fff)] ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+          <button type="button" onClick={onOpenSettings} className="app-header-profile shrink-0 relative rounded-full overflow-hidden ring-2 ring-cyan-500/30 active:scale-95 transition" aria-label="Profil" title="Pengaturan">
+            <img src={photo} alt={user?.name || 'Profil'} className="w-full h-full object-cover object-center block" onError={(e) => { e.currentTarget.src = DEFAULT_PROFILE_PHOTO; }} />
           </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[13px] font-black tracking-[0.04em] text-[var(--text-main,#0f172a)] truncate leading-tight">GUDANG69_PRODIS</h1>
+          <div className="app-header-identity min-w-0 flex-1">
+            <div className="app-header-brandline">
+              <h1 className="text-[13px] font-black tracking-[0.04em] text-[var(--text-main,#0f172a)] truncate leading-tight">GUDANG69_PRODIS</h1>
+              <span className={`app-header-connection-dot ${connected ? 'is-online' : 'is-offline'}`} role="status" aria-label={connected ? 'Koneksi aktif' : 'Koneksi tidak aktif'} title={connected ? 'Koneksi aktif' : 'Koneksi tidak aktif'} />
+            </div>
             <p className="mt-0.5 text-[10px] font-semibold text-[var(--text-muted,#475569)] truncate leading-tight">{clock}</p>
           </div>
           <button type="button" onClick={onSwitchWarehouse} className="shrink-0 w-10 h-10 rounded-xl bg-[var(--bg-muted,#f8fafc)] border border-[var(--border,#e2e8f0)] flex items-center justify-center active:scale-95" aria-label="Ganti area gudang" title="Ganti area gudang"><ArrowLeftRight className="w-4 h-4 text-[var(--text-muted,#475569)]" /></button>
