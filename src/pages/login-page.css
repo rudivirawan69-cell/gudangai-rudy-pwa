@@ -78,3 +78,30 @@
 @media (prefers-reduced-motion: reduce) {
   .login-input, .login-submit { transition: none; }
 }
+
+.login-modal-backdrop {
+  position: fixed; inset: 0; z-index: 110; display: grid; place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  background: rgba(15, 23, 42, .48); backdrop-filter: blur(5px);
+}
+.login-reset-modal {
+  width: min(100%, 390px); padding: 25px; border: 1px solid #dbe4ec; border-radius: 24px;
+  background: #fff; color: #102033; box-shadow: 0 24px 70px rgba(15, 23, 42, .24);
+  animation: login-modal-in .18s ease-out both;
+}
+.login-reset-modal__mark {
+  width: 43px; height: 43px; display: grid; place-items: center; margin-bottom: 14px;
+  border-radius: 14px; color: #0f766e; background: #e6f5f3;
+}
+.login-reset-modal h2 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: -.025em; }
+.login-reset-modal > p { margin: 7px 0 18px; color: #64748b; font-size: 12px; line-height: 1.55; }
+.login-reset-modal .login-input { padding-left: 14px; }
+.login-reset-modal__actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; margin-top: 19px; }
+.login-reset-modal__actions button {
+  min-height: 46px; border-radius: 12px; padding: 0 12px; font-size: 12px; font-weight: 850;
+}
+.login-reset-modal__actions button:first-child { border: 1px solid #dbe4ec; color: #475569; background: #f8fafc; }
+.login-reset-modal__actions button:last-child { border: 1px solid #0f766e; color: #fff; background: linear-gradient(135deg, #0f766e, #0e7490); }
+.login-reset-modal__actions button:disabled { opacity: .55; cursor: not-allowed; }
+@keyframes login-modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .login-reset-modal { animation: none; } }
