@@ -38,7 +38,7 @@ export default function LoginPage() {
 
   const handleResetPassword = async () => {
     const target = email.trim();
-    if (!target) { setError('Email wajib diisi untuk mengirim tautan reset.'); return; }
+    if (!target) { setResetError('Email wajib diisi untuk mengirim tautan reset.'); return; }
     if (resetState === 'sending' || resetCooldown > 0) return;
     setResetState('sending');
     setResetError('');
