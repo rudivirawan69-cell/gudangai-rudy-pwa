@@ -79,7 +79,7 @@ export default function CurvedMenu({
     <div className="curved-menu" data-open={open ? 'true' : 'false'}>
       {open && <button type="button" className="curved-menu__scrim" aria-label="Tutup navigasi" onClick={() => setOpen(false)} />}
       {open && (
-        <nav ref={panelRef} className={`curved-menu__panel ${panelSide}`} aria-label="Navigasi utama">
+        <nav id="curved-menu-panel" ref={panelRef} className={`curved-menu__panel ${panelSide}`} aria-label="Navigasi utama">
           <div className="curved-menu__panel-head">
             <span>NAVIGASI</span>
             <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu"><X size={17} /></button>
