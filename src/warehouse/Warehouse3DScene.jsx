@@ -328,7 +328,7 @@ function buildScene(type, container, THREE) {
   };
 }
 
-export default function Warehouse3DScene({ type = 'front', className = '' }) {
+export default function Warehouse3DScene({ type = 'front', className = '', onFallback }) {
   const containerRef = useRef(null);
   const [failed, setFailed] = useState(false);
 
@@ -340,18 +340,18 @@ export default function Warehouse3DScene({ type = 'front', className = '' }) {
     try {
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (!gl) { setFailed(true); return undefined; }
-    } catch (_) { setFailed(true); return undefined; }
+      if (!gl) { setFailed(true); onFallback?.(); return undefined; }
+    } catch (_) { setFailed(true); onFallback?.(); return undefined; }
 
     loadThree()
       .then((THREE) => {
         if (cancelled || !containerRef.current) return;
         cleanup = buildScene(type, containerRef.current, THREE);
       })
-      .catch(() => { if (!cancelled) setFailed(true); });
+      .catch(() => { if (!cancelled) { setFailed(true); onFallback?.(); } });
 
     return () => { cancelled = true; if (cleanup) cleanup(); };
-  }, [type]);
+  }, [type, onFallback]);
 
   if (failed) {
     return (
