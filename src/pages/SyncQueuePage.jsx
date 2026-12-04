@@ -323,8 +323,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         </div>
       )}
 
-}
-
       {total === 0 ? (
         <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 text-center space-y-2">
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
