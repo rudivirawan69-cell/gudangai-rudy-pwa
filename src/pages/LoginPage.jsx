@@ -12,6 +12,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resetState, setResetState] = useState('idle');
+  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetCooldown, setResetCooldown] = useState(0);
   const resetTimerRef = useRef(null);
   const configured = isSupabaseConfigured();
@@ -36,7 +37,8 @@ export default function LoginPage() {
 
   const handleResetPassword = async () => {
     const target = email.trim();
-    if (!target || resetState === 'sending' || resetCooldown > 0) return;
+    if (!target) { setError('Email wajib diisi untuk mengirim tautan reset.'); return; }
+    if (resetState === 'sending' || resetCooldown > 0) return;
     setResetState('sending');
     setError('');
     try {
@@ -46,6 +48,7 @@ export default function LoginPage() {
       });
       if (result?.error) throw result.error;
       setResetState('sent');
+      setResetModalOpen(false);
       setResetCooldown(60);
       resetTimerRef.current = window.setInterval(() => {
         setResetCooldown((seconds) => {
@@ -143,8 +146,8 @@ export default function LoginPage() {
 
             <button
               type="button"
-              onClick={handleResetPassword}
-              disabled={!configured || !email.trim() || resetState === 'sending' || resetCooldown > 0}
+              onClick={() => setResetModalOpen(true)}
+              disabled={!configured || resetState === 'sending' || resetCooldown > 0}
               className="login-reset"
             >
               {resetState === 'sending'
@@ -168,6 +171,36 @@ export default function LoginPage() {
             Akses operator terlindungi
           </footer>
         </section>
+
+        {resetModalOpen && (
+          <div className="login-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && resetState !== 'sending') setResetModalOpen(false); }}>
+            <section className="login-reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+              <div className="login-reset-modal__mark"><Mail size={19} aria-hidden="true" /></div>
+              <h2 id="reset-modal-title">Atur ulang password</h2>
+              <p>Masukkan email operator yang terdaftar. Supabase akan mengirimkan tautan untuk membuat password baru.</p>
+              <label className="login-field">
+                <span className="login-field__label">Email operator</span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  autoFocus
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="nama@perusahaan.com"
+                  className="login-input"
+                />
+              </label>
+              {error && <p role="alert" className="login-notice login-notice--error">{error}</p>}
+              <div className="login-reset-modal__actions">
+                <button type="button" onClick={() => setResetModalOpen(false)} disabled={resetState === 'sending'}>Batal</button>
+                <button type="button" onClick={handleResetPassword} disabled={!configured || resetState === 'sending' || resetCooldown > 0}>
+                  {resetState === 'sending' ? 'Mengirim…' : 'Kirim tautan reset'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
 
         <p className="login-page__legal">CV Selera Bogatama · Nasi Goreng 69</p>
       </div>
