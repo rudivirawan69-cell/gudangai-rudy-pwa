@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   AlertCircle,
   ClipboardList,
-  Clock3,
   ShieldCheck,
   ClipboardCheck,
   Trash2,
@@ -86,16 +85,6 @@ function summarizeRows(rows) {
 }
 
 const QUEUE_STATUS_LABEL = { HOLD: 'Ditahan — perlu input manual', PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
-const queueReason = (row) => {
-  const status = String(row.queueStatus || '').toUpperCase();
-  if (row.lastError) return row.lastError;
-  if (status === 'HOLD') return 'Transaksi ditahan oleh pemeriksaan stok. Jika sudah Anda catat manual di spreadsheet utama, selesaikan antrean melalui konfirmasi manual.';
-  if (status === 'PENDING_VERIFY') return 'Status kirim belum pasti. Periksa Riwayat/server sebelum mengirim ulang.';
-  if (status === 'FAILED' || status === 'ERROR') return 'Pengiriman gagal. Periksa koneksi dan alasan kegagalan, lalu kirim ulang jika aman.';
-  if (status === 'NEEDS_ATTENTION') return 'Item perlu ditinjau. Periksa data dan status server sebelum tindakan.';
-  return row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.';
-};
-
 const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
