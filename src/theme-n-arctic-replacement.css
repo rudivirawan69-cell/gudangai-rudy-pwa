@@ -1,0 +1,259 @@
+/* GudangAI — Mode N / Arctic Professional replacement
+ * Visual-only skin. Scoped to the existing soft_light theme ID so theme
+ * selection, persistence, routes, components, and application behavior remain unchanged.
+ */
+html[data-theme="soft_light"] {
+  color-scheme: light;
+  --bg-app: #F8FAFC;
+  --bg-app-grad: linear-gradient(155deg, #F8FAFC 0%, #F2F7FB 54%, #EAF1F7 100%);
+  --bg-elevated: #FFFFFF;
+  --bg-muted: #EAF1F7;
+  --field-bg: #FFFFFF;
+  --text-main: #0F172A;
+  --text-muted: #475569;
+  --text-on-accent: #FFFFFF;
+  --border: #D7E2EC;
+  --accent: #0284C7;
+  --accent-strong: #0369A1;
+  --accent-soft: rgba(2, 132, 199, .12);
+  --success: #0D9488;
+  --warning: #A16207;
+  --danger: #BE123C;
+  --stok-aman: #0F766E;
+  --stok-waspada: #A16207;
+  --stok-kritis: #BE123C;
+  --po-datang: #0F766E;
+  --po-sebagian: #A16207;
+  --po-belum: #64748B;
+  --card-radius: 18px;
+  --shadow-card: 0 5px 16px rgba(15, 42, 66, .065), 0 1px 2px rgba(15, 42, 66, .045);
+  --shadow-1: var(--shadow-card);
+  --shadow-2: 0 10px 26px rgba(15, 42, 66, .09), 0 2px 5px rgba(15, 42, 66, .04);
+  --shadow-press: inset 0 1px 3px rgba(15, 42, 66, .12);
+  --shadow-inset: inset 0 1px 2px rgba(255,255,255,.95), inset 0 -1px 2px rgba(15,42,66,.045);
+  --nav-bg: rgba(255,255,255,.94);
+  --nav-blur: blur(18px) saturate(1.25);
+  --focus-ring: 0 0 0 3px rgba(2,132,199,.22);
+  --surface: #FFFFFF;
+  --ink: #0F172A;
+  --chart-line: #0284C7;
+  --chart-fill: rgba(2,132,199,.14);
+  --panel-dark: #12324A;
+  --panel-dark-text: #F8FAFC;
+}
+
+/* Canvas and page foundation */
+html[data-theme="soft_light"] body,
+html[data-theme="soft_light"] #root,
+html[data-theme="soft_light"] .app-shell {
+  background: var(--bg-app-grad) !important;
+  color: var(--text-main);
+}
+html[data-theme="soft_light"] .app-bg {
+  background:
+    radial-gradient(ellipse 76% 34% at 50% 0%, rgba(2,132,199,.075), transparent 72%),
+    linear-gradient(155deg, #F8FAFC 0%, #F2F7FB 54%, #EAF1F7 100%) !important;
+}
+html[data-theme="soft_light"] .app-bg::before,
+html[data-theme="soft_light"] .app-bg::after {
+  background: linear-gradient(135deg, rgba(255,255,255,.42), transparent 55%, rgba(2,132,199,.025)) !important;
+}
+
+/* Shared cards, panels, tiles and grouped surfaces */
+html[data-theme="soft_light"] .app-content :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
+  .dashboard-total-card,.dashboard-po-card,.dashboard-header-card,
+  .menu-group,.po-hub-card,.po-item-card,.stock-metric-surface,
+  .division-status-card,.ops-card,.ops-notes-card,.info-box,.rw-row,
+  .sk-item,.sk-sheet,.more-sheet,.settings-menu-list,.app-header-card,
+  .settings-profile-summary,.settings-profile-editor,.settings-theme-card
+) {
+  color: var(--text-main) !important;
+  background: linear-gradient(155deg, #FFFFFF 0%, #FBFDFF 100%) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+html[data-theme="soft_light"] .app-content :is(
+  .section-card-header,.menu-row,.info-box,.dashboard-chart-wrap,
+  .dashboard-chart-container,.chart-card,.settings-menu-list .menu-row,
+  .settings-menu-list .settings-menu-row
+) {
+  color: var(--text-main) !important;
+  background: #F2F7FB !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="soft_light"] .app-content :is(
+  .page-title,.page-kicker,.page-subtitle,h1,h2,h3,h4,
+  .metric-value,.card,.surface,.section-card,.stat-tile,.stock-card,
+  .dashboard-total-card,.menu-group
+) { color: var(--text-main); }
+html[data-theme="soft_light"] .app-content :is(
+  .text-slate-400,.text-slate-500,.text-slate-600,
+  .text-gray-400,.text-gray-500,.text-gray-600,
+  .text-muted-crisp,.page-subtitle,.section-label
+) { color: var(--text-muted) !important; }
+
+/* Accent controls and interactive feedback */
+html[data-theme="soft_light"] .app-content :is(
+  .btn-primary,.primary-button,.nav-fab-btn,
+  button[class*="bg-cyan-700"],button[class*="bg-cyan-600"],
+  button[class*="bg-blue-700"],button[class*="bg-blue-600"],
+  button[class*="bg-sky-700"],button[class*="bg-sky-600"]
+) {
+  background: linear-gradient(180deg, #0796D5 0%, #0284C7 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0277B5 !important;
+  box-shadow: 0 3px 0 #036A9F, 0 6px 13px rgba(2,132,199,.16) !important;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+html[data-theme="soft_light"] .app-content :is(
+  .btn-primary,.primary-button,.nav-fab-btn,
+  button[class*="bg-cyan-700"],button[class*="bg-cyan-600"],
+  button[class*="bg-blue-700"],button[class*="bg-blue-600"],
+  button[class*="bg-sky-700"],button[class*="bg-sky-600"]
+):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #036A9F, 0 2px 5px rgba(2,132,199,.12) !important;
+}
+html[data-theme="soft_light"] .app-content :is(
+  .chip-btn,.status-pill-neutral,.chip-zero,.filter-chip,
+  .tab-button:not(.is-active),.secondary-button
+) {
+  background: #EAF1F7 !important;
+  color: #334155 !important;
+  border-color: #D3DFE9 !important;
+}
+html[data-theme="soft_light"] .app-content :is(
+  .chip-btn.is-active,.tab-button.is-active,.filter-chip.is-active
+) {
+  background: #D9EFFB !important;
+  color: #075985 !important;
+  border-color: #7CC7EB !important;
+  box-shadow: inset 0 1px 2px rgba(2,132,199,.08) !important;
+}
+
+/* Form controls: readable, calm, clearly focused */
+html[data-theme="soft_light"] .app-content :is(
+  input,select,textarea,.form-control,.login-input
+) {
+  color: var(--text-main) !important;
+  background: #FFFFFF !important;
+  border: 1px solid #C9D8E5 !important;
+  box-shadow: inset 0 1px 2px rgba(15,42,66,.035) !important;
+  border-radius: 12px;
+}
+html[data-theme="soft_light"] .app-content :is(input,textarea,select)::placeholder {
+  color: #64748B !important;
+  opacity: 1;
+}
+html[data-theme="soft_light"] .app-content :is(input,select,textarea):focus,
+html[data-theme="soft_light"] .app-content :is(input,select,textarea):focus-visible {
+  outline: 2px solid #0284C7 !important;
+  outline-offset: 2px;
+  border-color: #0284C7 !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* Navigation, header and overlay surfaces */
+html[data-theme="soft_light"] .nav-bar {
+  background: rgba(255,255,255,.94) !important;
+  border-color: #D7E2EC !important;
+  box-shadow: 0 -5px 22px rgba(15,42,66,.075) !important;
+  -webkit-backdrop-filter: var(--nav-blur);
+  backdrop-filter: var(--nav-blur);
+}
+html[data-theme="soft_light"] :is(.nav-btn,.nav-fab,.nav-label) {
+  color: #526579 !important;
+}
+html[data-theme="soft_light"] :is(.nav-btn.is-active,.nav-fab-btn.is-active) {
+  color: #0369A1 !important;
+}
+html[data-theme="soft_light"] .app-content .nav-btn.is-active .nav-icon-wrap {
+  color: #0369A1 !important;
+  background: #DDF1FC !important;
+  border: 1px solid #B8E1F4 !important;
+  box-shadow: inset 0 1px 2px rgba(2,132,199,.08) !important;
+}
+html[data-theme="soft_light"] .app-header-card,
+html[data-theme="soft_light"] :is(.page-header,.app-header) {
+  color: var(--text-main) !important;
+  background: linear-gradient(145deg,#FFFFFF,#F3F8FC) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+html[data-theme="soft_light"] .app-header-card :is(h1,p) {
+  color: var(--text-main) !important;
+}
+html[data-theme="soft_light"] .app-header-card .app-sync-status {
+  color: var(--text-muted) !important;
+}
+html[data-theme="soft_light"] .app-header-card button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text-main) !important;
+  background: #EAF1F7 !important;
+  border-color: var(--border) !important;
+}
+
+/* Tables, status labels, charts and loading states */
+html[data-theme="soft_light"] .app-content :is(th,.table-head,.table-header) {
+  color: #475569 !important;
+  background: #F2F7FB !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="soft_light"] .app-content :is(td,.table-cell) {
+  color: var(--text-main);
+  border-color: #E2EAF1 !important;
+}
+html[data-theme="soft_light"] .app-content :is(.chip-safe,.sk-aman,.status-aman,.stok-aman) {
+  color: #0F766E !important;
+  background: #CCFBF1 !important;
+  border-color: #99F6E4 !important;
+}
+html[data-theme="soft_light"] .app-content :is(.chip-warning,.sk-waspada,.status-waspada,.stok-waspada) {
+  color: #92400E !important;
+  background: #FEF3C7 !important;
+  border-color: #FDE68A !important;
+}
+html[data-theme="soft_light"] .app-content :is(.chip-danger,.sk-kritis,.status-kritis,.stok-kritis) {
+  color: #9F1239 !important;
+  background: #FFE4E6 !important;
+  border-color: #FECDD3 !important;
+}
+html[data-theme="soft_light"] .app-content :is(.chip-zero,.po-belum,.status-pill-neutral) {
+  color: #475569 !important;
+  background: #EAF1F7 !important;
+  border-color: #D7E2EC !important;
+}
+html[data-theme="soft_light"] .app-content :is(button,a,[tabindex]):focus-visible {
+  outline: 2px solid #0284C7 !important;
+  outline-offset: 3px;
+  box-shadow: var(--focus-ring) !important;
+}
+html[data-theme="soft_light"] .app-content :is(button:disabled,input:disabled,select:disabled,textarea:disabled) {
+  color: #64748B !important;
+  opacity: .68;
+}
+html[data-theme="soft_light"] .skeleton {
+  background: linear-gradient(90deg,#EAF1F7 20%,#DCEAF4 50%,#EAF1F7 80%) !important;
+  background-size: 200% 100%;
+}
+
+/* Responsive safety: visual-only; preserve all existing dimensions and flow. */
+@media (max-width: 420px) {
+  html[data-theme="soft_light"] .app-content :is(.card,.surface,.section-card,.stock-card,.dashboard-panel) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="soft_light"] *,
+  html[data-theme="soft_light"] *::before,
+  html[data-theme="soft_light"] *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
