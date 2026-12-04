@@ -29,6 +29,7 @@
     "ANTHROPIC_FALLBACK_ENABLED": "true",
     "ANTHROPIC_MODEL": "claude-sonnet-5-5",
     "CACHE_VERSI": "2",
+    "FRONT_WRITE_USER_IDS": "67345910-7ec4-4a63-8a91-f026db40dff9,fb899fa7-7bbe-49d3-846a-e5784be75a4b",
     "GUDANGAI_BACK_API_URL": "https://script.google.com/macros/s/AKfycbx2hBIIduiFM3R8tS6ygIJ_7LCnm9N0r4OcuTdnGsnA1fHGk6IunD64CqaRw_e__4PSlQ/exec",
     "GUDANGAI_BACK_SPREADSHEET_ID": "1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM",
     "GUDANGAI_BACK_WRITES_ENABLED": "false",
