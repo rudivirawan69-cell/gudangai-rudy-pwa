@@ -1,12 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { isSupabaseConfigured, getSupabaseClient } from '../data/supabaseAuth';
-
-const AUTH_BG = 'var(--bg-app, #02030f)';
-const CARD_BG = 'var(--bg-elevated, #1b1e2e)';
-const CARD_BORDER = 'var(--border, rgba(255,255,255,0.1))';
-const TEXT_MAIN = 'var(--text-main, #ffffff)';
-const TEXT_MUTED = 'var(--text-muted, rgba(255,255,255,0.6))';
+import './login-page.css';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -17,7 +13,12 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [resetState, setResetState] = useState('idle');
   const [resetCooldown, setResetCooldown] = useState(0);
+  const resetTimerRef = useRef(null);
   const configured = isSupabaseConfigured();
+
+  useEffect(() => () => {
+    if (resetTimerRef.current) window.clearInterval(resetTimerRef.current);
+  }, []);
 
   const handleSupabaseSubmit = async (event) => {
     event.preventDefault();
@@ -27,7 +28,7 @@ export default function LoginPage() {
     try {
       await login(email.trim(), password);
     } catch (err) {
-      setError(err.message || 'Login Supabase gagal. Periksa akun dan koneksi.');
+      setError(err?.message || 'Login Supabase gagal. Periksa akun dan koneksi.');
     } finally {
       setSubmitting(false);
     }
@@ -43,132 +44,108 @@ export default function LoginPage() {
       const result = await supabase.auth.resetPasswordForEmail(target, {
         redirectTo: window.location.origin,
       });
-      if (result && result.error) throw result.error;
+      if (result?.error) throw result.error;
       setResetState('sent');
       setResetCooldown(60);
-      const timer = setInterval(() => {
-        setResetCooldown((s) => {
-          if (s <= 1) { clearInterval(timer); return 0; }
-          return s - 1;
+      resetTimerRef.current = window.setInterval(() => {
+        setResetCooldown((seconds) => {
+          if (seconds <= 1) {
+            window.clearInterval(resetTimerRef.current);
+            resetTimerRef.current = null;
+            return 0;
+          }
+          return seconds - 1;
         });
       }, 1000);
     } catch (err) {
       setResetState('fail');
-      setError(err.message || 'Gagal mengirim email reset.');
+      setError(err?.message || 'Gagal mengirim email reset.');
     }
   };
 
   return (
-    <div
-      className="min-h-dvh flex items-center justify-center p-4 transition-colors"
-      style={{ backgroundColor: AUTH_BG }}
-    >
-      <main className="relative z-10 w-full max-w-sm">
-        <section
-          className="login-card rounded-2xl border px-5 py-7 shadow-sm"
-          style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}
-        >
-          <div className="text-center mb-7">
-            <div
-              className="login-brand-mark mx-auto mb-4 w-14 h-14 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: 'var(--accent, #0d9488)' }}
-              aria-hidden="true"
-            >
-              <span className="text-white text-2xl font-extrabold tracking-tight select-none">69</span>
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight">
-              <span style={{ color: TEXT_MAIN }}>GUDANG69_PRODIS</span>
-            </h1>
-            <p className="text-xs mt-1.5 font-medium" style={{ color: TEXT_MUTED }}>
-              Cold Storage Control System
-            </p>
-          </div>
+    <main className="login-page">
+      <div className="login-page__content">
+        <header className="login-page__brand">
+          <div className="login-page__brand-mark" aria-hidden="true">69</div>
+          <h1>GUDANG69_PRODIS</h1>
+          <p>Cold Storage Control System</p>
+        </header>
+
+        <section className="login-card" aria-labelledby="login-title">
+          <p className="login-card__eyebrow">AKSES OPERATOR</p>
+          <h2 id="login-title" className="login-card__title">Masuk ke sistem</h2>
+          <p className="login-card__description">
+            Gunakan akun operasional yang terdaftar untuk melanjutkan ke area gudang.
+          </p>
 
           {!configured && (
-            <div className="mb-4 rounded-xl border p-3 text-xs font-medium"
-              style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--warning)', color: 'var(--text-main)' }}>
+            <div className="login-notice login-notice--warning" role="alert">
               Konfigurasi Supabase tidak terdeteksi. Pastikan VITE_SUPABASE_URL dan
               VITE_SUPABASE_PUBLISHABLE_KEY tersedia pada build.
             </div>
           )}
 
-          <form onSubmit={handleSupabaseSubmit} className="space-y-3.5" noValidate={false}>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold" style={{ color: TEXT_MAIN, opacity: 0.8 }}>
-                Email operator
+          <form onSubmit={handleSupabaseSubmit}>
+            <label className="login-field">
+              <span className="login-field__label">Email operator</span>
+              <span className="login-field__control">
+                <Mail className="login-field__icon" aria-hidden="true" />
+                <input
+                  type="email"
+                  autoComplete="username"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck="false"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="nama@perusahaan.com"
+                  className="login-input"
+                />
               </span>
-              <input
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nama@perusahaan.com"
-                className="login-input w-full rounded-xl border px-3.5 py-3 text-sm outline-none focus:ring-2"
-                style={{ backgroundColor: 'var(--field-bg, var(--bg-muted))', borderColor: 'var(--border)', color: 'var(--text-main)' }}
-              />
             </label>
 
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold" style={{ color: TEXT_MAIN, opacity: 0.8 }}>
-                Password
-              </span>
-              <div className="flex gap-2">
+            <label className="login-field">
+              <span className="login-field__label">Password</span>
+              <span className="login-field__control">
+                <LockKeyhole className="login-field__icon" aria-hidden="true" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Password akun Supabase"
-                  className="login-input min-w-0 flex-1 rounded-xl border px-3.5 py-3 text-sm outline-none focus:ring-2"
-                  style={{ backgroundColor: 'var(--field-bg, var(--bg-muted))', borderColor: 'var(--border)', color: 'var(--text-main)' }}
+                  placeholder="Masukkan password akun"
+                  className="login-input"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-pressed={showPassword}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                  className="rounded-xl border px-3 text-xs font-semibold hover:bg-black/5"
-                  style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+                  className="login-password-toggle"
                 >
-                  {showPassword ? 'Sembunyikan' : 'Lihat'}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
-              </div>
+              </span>
             </label>
 
             {error && (
-              <p
-                role="alert"
-                className="rounded-xl border p-3 text-[13px] font-semibold animate-[shakeX_0.35s_ease]"
-                style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--danger)', color: 'var(--danger)' }}
-              >
-                {error}
-              </p>
+              <p role="alert" className="login-notice login-notice--error">{error}</p>
             )}
 
             {resetState === 'sent' && (
-              <p role="status" className="rounded-xl border p-3 text-xs font-medium"
-                style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--success)', color: 'var(--success)' }}>
-                Email reset terkirim ke {email.trim()}. Periksa kotak masuk/spam.
+              <p role="status" className="login-notice login-notice--success">
+                Email reset terkirim ke {email.trim()}. Periksa kotak masuk atau folder spam.
               </p>
             )}
-
-            <button
-              type="submit"
-              disabled={submitting || !configured}
-              className="w-full rounded-xl py-3 text-sm font-extrabold shadow-lg disabled:opacity-45 transition active:scale-[0.99]"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-            >
-              {submitting ? 'Memverifikasi akun…' : 'Masuk dengan Supabase'}
-            </button>
 
             <button
               type="button"
               onClick={handleResetPassword}
               disabled={!configured || !email.trim() || resetState === 'sending' || resetCooldown > 0}
-              className="w-full py-1 text-xs font-semibold underline underline-offset-2 disabled:opacity-50"
-              style={{ color: 'var(--accent-strong)' }}
+              className="login-reset"
             >
               {resetState === 'sending'
                 ? 'Mengirim email…'
@@ -176,13 +153,24 @@ export default function LoginPage() {
                   ? `Kirim ulang dalam ${resetCooldown}s`
                   : 'Lupa password?'}
             </button>
+
+            <button type="submit" disabled={submitting || !configured} className="login-submit">
+              {submitting ? (
+                <><span className="animate-spin" aria-hidden="true">◌</span> Memverifikasi akun…</>
+              ) : (
+                <>Masuk ke GudangAI <ArrowRight size={17} aria-hidden="true" /></>
+              )}
+            </button>
           </form>
 
-          <p className="text-[11px] text-center mt-7 tracking-wide" style={{ color: TEXT_MUTED, opacity: 0.75 }}>
-            Nasi Goreng 69 · Cold Storage · Supabase Auth
-          </p>
+          <footer className="login-card__footer">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Akses operator terlindungi
+          </footer>
         </section>
-      </main>
-    </div>
+
+        <p className="login-page__legal">CV Selera Bogatama · Nasi Goreng 69</p>
+      </div>
+    </main>
   );
 }
