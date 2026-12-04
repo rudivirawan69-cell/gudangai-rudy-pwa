@@ -173,7 +173,7 @@ try {
   await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
   await page.getByRole('button', { name: 'Notifikasi' }).click();
-  await page.getByText('Pusat Notifikasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Notifikasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   await page.locator('nav.nav-bar button').filter({ hasText: 'Beranda' }).first().click();
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
 
@@ -182,7 +182,7 @@ try {
     ['Stok', 'Stok barang'],
     ['Input', 'Draft transaksi dipulihkan'],
     ['Agent', 'Agent Rubee Intelligence'],
-    ['Notifikasi', 'Pusat Notifikasi'],
+    ['Notifikasi', 'Notifikasi'],
   ];
   // PO recommendation visual contract: run before unrelated Input-page assertions.
   const poScreenshotRoot = '/tmp/v0-workspace/browser/screenshots/visual-phase3';
@@ -507,7 +507,7 @@ try {
     ['Riwayat', 'Riwayat Transaksi', 'riwayat'],
     ['Lainnya', 'Agent Rubee AI', 'more'],
     ['Agent', 'Agent Rubee Intelligence', 'agent'],
-    ['Notifikasi', 'Pusat Notifikasi', 'notifications'],
+    ['Notifikasi', 'Notifikasi', 'notifications'],
     ['Pengaturan', 'Mode Tampilan', 'settings'],
     ['Sinkronisasi', 'Sinkronisasi', 'sync'],
   ];
