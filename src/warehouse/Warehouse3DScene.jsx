@@ -1,0 +1,373 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+/**
+ * Warehouse3DScene — scene Three.js ringan untuk kartu pemilihan gudang.
+ * Optimasi: dynamic CDN load, DPR max 1.75, shadow 512, full cleanup, WebGL fallback.
+ */
+
+const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+
+let threePromise = null;
+
+function loadThree() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
+  if (window.THREE) return Promise.resolve(window.THREE);
+  if (threePromise) return threePromise;
+
+  threePromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${THREE_CDN}"]`);
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.THREE));
+      existing.addEventListener('error', () => reject(new Error('three-load-failed')));
+      if (window.THREE) resolve(window.THREE);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = THREE_CDN;
+    script.async = true;
+    script.onload = () => {
+      if (window.THREE) resolve(window.THREE);
+      else reject(new Error('three-global-missing'));
+    };
+    script.onerror = () => reject(new Error('three-script-error'));
+    document.head.appendChild(script);
+  });
+  return threePromise;
+}
+
+function createWallSignTexture(THREE, text, accentColor, bgColor) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = accentColor;
+  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(26, 34, 14, canvas.height - 68);
+  ctx.fillRect(canvas.width - 40, 34, 14, canvas.height - 68);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 52px Inter, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function createGableRoof(THREE, width, height, depth, color) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(0, height);
+  shape.lineTo(width / 2, 0);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    steps: 1, depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1,
+  });
+  geometry.center();
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1 });
+  return new THREE.Mesh(geometry, material);
+}
+
+function disposeObject(obj) {
+  if (!obj) return;
+  if (obj.geometry) obj.geometry.dispose();
+  if (obj.material) {
+    if (Array.isArray(obj.material)) {
+      obj.material.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    } else {
+      if (obj.material.map) obj.material.map.dispose();
+      obj.material.dispose();
+    }
+  }
+  if (obj.children) obj.children.forEach(disposeObject);
+}
+
+function buildScene(type, container, THREE) {
+  const width = container.clientWidth || 320;
+  const height = container.clientHeight || 200;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
+  camera.position.set(0, 2.35, 6.75);
+  camera.lookAt(0, 1.4, 0);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.8);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+  dir.position.set(type === 'front' ? 5 : -5, 8.5, 6.5);
+  dir.castShadow = true;
+  dir.shadow.mapSize.width = 512;
+  dir.shadow.mapSize.height = 512;
+  scene.add(dir);
+  const rim = new THREE.DirectionalLight(type === 'front' ? 0x99f6e4 : 0x93c5fd, 0.35);
+  rim.position.set(type === 'front' ? -5 : 5, 4, -4);
+  scene.add(rim);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  const platform = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.4, 3.55, 0.2, 32),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 })
+  );
+  platform.position.y = -0.1;
+  platform.receiveShadow = true;
+  root.add(platform);
+
+  const innerFloor = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.32, 3.32, 0.04, 32),
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 })
+  );
+  innerFloor.position.y = 0.01;
+  innerFloor.receiveShadow = true;
+  root.add(innerFloor);
+
+  const wallColor = type === 'front' ? 0xe2e8f0 : 0xdbe6f6;
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(4.4, 2.05, 2.7),
+    new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.55 })
+  );
+  wall.position.set(0, 1.025, 0);
+  wall.castShadow = true;
+  wall.receiveShadow = true;
+  root.add(wall);
+
+  const trimColor = type === 'front' ? 0x0f766e : 0x1d4ed8;
+  const baseTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(4.48, 0.18, 2.78),
+    new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.45 })
+  );
+  baseTrim.position.set(0, 0.09, 0);
+  root.add(baseTrim);
+
+  const roofColor = type === 'front' ? 0xdbe4ee : 0xd4e0f4;
+  const roof = createGableRoof(THREE, 4.36, 0.95, 2.68, roofColor);
+  roof.position.set(0, 2.52, 0);
+  root.add(roof);
+
+  const signText = type === 'front' ? 'GUDANG PUSAT 69 DEPAN' : 'GUDANG PUSAT 69 BELAKANG';
+  const accent = type === 'front' ? '#2dd4bf' : '#60a5fa';
+  const bg = type === 'front' ? '#0b252a' : '#172554';
+  const signTex = createWallSignTexture(THREE, signText, accent, bg);
+  const signMat = [
+    new THREE.MeshStandardMaterial({ color: trimColor }),
+    new THREE.MeshStandardMaterial({ color: trimColor }),
+    new THREE.MeshStandardMaterial({ color: trimColor }),
+    new THREE.MeshStandardMaterial({ color: trimColor }),
+    signTex ? new THREE.MeshBasicMaterial({ map: signTex }) : new THREE.MeshStandardMaterial({ color: trimColor }),
+    new THREE.MeshStandardMaterial({ color: type === 'front' ? 0x0b252a : 0x172554 }),
+  ];
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(type === 'front' ? 3.85 : 3.95, 0.62, 0.14), signMat);
+  sign.position.set(0, 1.98, 1.46);
+  root.add(sign);
+
+  let trolleyGroup = null, shutterGroup = null, beacon = null;
+
+  if (type === 'front') {
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5 });
+    const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
+    leftFrame.position.set(-1.05, 0.78, 1.33);
+    root.add(leftFrame);
+    shutterGroup = new THREE.Group();
+    shutterGroup.position.set(-1.05, 0.78, 1.36);
+    const shutterMat = new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.4 });
+    for (let i = 0; i < 6; i++) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.05), shutterMat);
+      slat.position.y = -0.52 + i * 0.21;
+      shutterGroup.add(slat);
+    }
+    root.add(shutterGroup);
+    const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
+    rightFrame.position.set(1.05, 0.78, 1.33);
+    root.add(rightFrame);
+    const rightDoorInner = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.34, 0.06), new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.6 }));
+    rightDoorInner.position.set(1.05, 0.74, 1.35);
+    root.add(rightDoorInner);
+    const boxMat1 = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.65 });
+    const boxMat2 = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 });
+    const cargo1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.48), boxMat1);
+    cargo1.position.set(-1.18, 0.26, 1.72); cargo1.castShadow = true; root.add(cargo1);
+    const cargo2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.46), boxMat2);
+    cargo2.position.set(-0.62, 0.24, 1.74); cargo2.castShadow = true; root.add(cargo2);
+    trolleyGroup = new THREE.Group();
+    const trolleyBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x0d9488, metalness: 0.4, roughness: 0.3 }));
+    trolleyBase.position.y = 0.12; trolleyGroup.add(trolleyBase);
+    const trolleyHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.36), new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.5 }));
+    trolleyHandle.position.set(0.22, 0.44, 0); trolleyGroup.add(trolleyHandle);
+    const trolleyBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.34), boxMat2);
+    trolleyBox.position.set(-0.04, 0.32, 0); trolleyBox.castShadow = true; trolleyGroup.add(trolleyBox);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    [[-0.18, 0.16], [0.18, 0.16], [-0.18, -0.16], [0.18, -0.16]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), wheelMat);
+      wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.06, wz); trolleyGroup.add(wheel);
+    });
+    trolleyGroup.position.set(0.75, 0, 1.82); root.add(trolleyGroup);
+    beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+    beacon.position.set(-1.95, 1.75, 1.38); root.add(beacon);
+  } else {
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.35 });
+    const leftChamber = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.48, 0.12), frameMat);
+    leftChamber.position.set(-1.05, 0.78, 1.33); root.add(leftChamber);
+    const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b82f6, emissiveIntensity: 0.15, roughness: 0.2 }));
+    coldGlass.position.set(-1.05, 0.78, 1.36); root.add(coldGlass);
+    const coldBoxMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+    [[-1.28, 0.55], [-0.82, 0.55], [-1.28, 0.98], [-0.82, 0.98]].forEach(([bx, by]) => {
+      const pkg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.12), coldBoxMat);
+      pkg.position.set(bx, by, 1.38); root.add(pkg);
+    });
+    const rackGroup = new THREE.Group(); rackGroup.position.set(1.05, 0.76, 1.42);
+    const rackBarMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.3 });
+    [-0.58, 0, 0.58].forEach((rx) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.42, 0.24), rackBarMat);
+      post.position.set(rx, 0, 0); rackGroup.add(post);
+    });
+    const chillPackMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.35 });
+    [-0.42, 0.04, 0.48].forEach((ry, idx) => {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.05, 0.28), rackBarMat);
+      shelf.position.set(0, ry, 0); rackGroup.add(shelf);
+      if (idx < 2) {
+        [-0.28, 0.28].forEach((px) => {
+          const chillBox = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.24), chillPackMat);
+          chillBox.position.set(px, ry + 0.17, 0.02); rackGroup.add(chillBox);
+        });
+      }
+    });
+    root.add(rackGroup);
+    const snowflakeGroup = new THREE.Group(); snowflakeGroup.position.set(1.62, 3.05, 1.45);
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 0.3, roughness: 0.2 });
+    for (let a = 0; a < 3; a++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), snowMat);
+      blade.rotation.z = (a * Math.PI) / 3; snowflakeGroup.add(blade);
+    }
+    root.add(snowflakeGroup); root.userData.snowflakeGroup = snowflakeGroup;
+    const mistParticles = [];
+    const mistGeo = new THREE.SphereGeometry(0.04, 6, 6);
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 });
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Mesh(mistGeo, mistMat);
+      p.position.set((Math.random() - 0.5) * 3.4, 0.3 + Math.random() * 1.3, 1.45 + Math.random() * 0.4);
+      p.userData = { speed: 0.25 + Math.random() * 0.35, offset: Math.random() * Math.PI * 2 };
+      root.add(p); mistParticles.push(p);
+    }
+    root.userData.mistParticles = mistParticles;
+  }
+
+  let isDragging = false, prevX = 0, targetRotY = -0.22, autoDir = 1;
+  const onDown = (clientX) => { isDragging = true; prevX = clientX; };
+  const onMove = (clientX) => { if (!isDragging) return; targetRotY += (clientX - prevX) * 0.012; prevX = clientX; };
+  const onUp = () => { isDragging = false; };
+  const onMouseDown = (e) => onDown(e.clientX);
+  const onMouseMove = (e) => onMove(e.clientX);
+  const onTouchStart = (e) => { if (e.touches.length > 0) onDown(e.touches[0].clientX); };
+  const onTouchMove = (e) => { if (e.touches.length > 0) onMove(e.touches[0].clientX); };
+  container.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onUp);
+  container.addEventListener('touchstart', onTouchStart, { passive: true });
+  container.addEventListener('touchmove', onTouchMove, { passive: true });
+  container.addEventListener('touchend', onUp);
+
+  const resizeObserver = new ResizeObserver(() => {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+  });
+  resizeObserver.observe(container);
+
+  let animId = 0;
+  const clock = new THREE.Clock();
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    if (!isDragging) {
+      targetRotY += 0.0018 * autoDir;
+      if (targetRotY > 0.32) autoDir = -1;
+      if (targetRotY < -0.32) autoDir = 1;
+    }
+    root.rotation.y += (targetRotY - root.rotation.y) * 0.1;
+    if (type === 'front') {
+      if (trolleyGroup) trolleyGroup.position.x = 0.75 + Math.sin(t * 1.3) * 0.55;
+      if (shutterGroup) shutterGroup.position.y = 0.78 + Math.sin(t * 1.1) * 0.03;
+      if (beacon) beacon.scale.setScalar(0.9 + Math.sin(t * 4.5) * 0.18);
+    } else {
+      if (root.userData.snowflakeGroup) root.userData.snowflakeGroup.rotation.z = t * 1.4;
+      if (root.userData.mistParticles) {
+        root.userData.mistParticles.forEach((p) => {
+          p.position.y += 0.0035 * p.userData.speed;
+          p.position.x += Math.sin(t * 1.3 + p.userData.offset) * 0.0015;
+          if (p.position.y > 1.8) p.position.y = 0.25;
+        });
+      }
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  return () => {
+    cancelAnimationFrame(animId);
+    resizeObserver.disconnect();
+    container.removeEventListener('mousedown', onMouseDown);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onUp);
+    container.removeEventListener('touchstart', onTouchStart);
+    container.removeEventListener('touchmove', onTouchMove);
+    container.removeEventListener('touchend', onUp);
+    disposeObject(root);
+    renderer.dispose();
+    if (renderer.domElement && renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+  };
+}
+
+export default function Warehouse3DScene({ type = 'front', className = '' }) {
+  const containerRef = useRef(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    let cleanup = null;
+    let cancelled = false;
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (!gl) { setFailed(true); return undefined; }
+    } catch (_) { setFailed(true); return undefined; }
+
+    loadThree()
+      .then((THREE) => {
+        if (cancelled || !containerRef.current) return;
+        cleanup = buildScene(type, containerRef.current, THREE);
+      })
+      .catch(() => { if (!cancelled) setFailed(true); });
+
+    return () => { cancelled = true; if (cleanup) cleanup(); };
+  }, [type]);
+
+  if (failed) {
+    return (
+      <div className={`warehouse-3d-fallback ${className}`} data-type={type}>
+        <span className="text-[10px] font-semibold text-slate-500">3D tidak tersedia</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={`warehouse-3d-canvas ${className}`}
+      data-type={type}
+      style={{ width: '100%', height: '100%', touchAction: 'none', cursor: 'grab' }}
+      aria-hidden="true"
+    />
+  );
+}
