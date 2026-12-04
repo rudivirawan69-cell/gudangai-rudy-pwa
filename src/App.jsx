@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Component, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Component, lazy, Suspense } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider, useAuth, DEFAULT_PROFILE_PHOTO } from './hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
@@ -203,6 +203,7 @@ function AppShell({ onSwitchWarehouse }) {
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
   const menuOpenRef = useRef(false);
+  const handleMenuOpenChange = useCallback((open) => { menuOpenRef.current = open; }, []);
   const [realtimeStatus, setRealtimeStatus] = useState({ state: 'checking' });
   const tabRef = useRef('dashboard');
   const { online, apiOk, hasUrl, status, message, lastCheck, syncing, checkHealth } = useConnection({ pollMs: 90000 });
@@ -351,7 +352,7 @@ function AppShell({ onSwitchWarehouse }) {
         pendingCount={pendingCount}
         unreadNotifications={unreadNotifications}
         onNavigate={goTab}
-        onOpenChange={(open) => { menuOpenRef.current = open; }}
+        onOpenChange={handleMenuOpenChange}
       />
       <DeltaToast />
       <SpeedInsights />
