@@ -1,6 +1,13 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRight, Boxes, Snowflake, ShieldCheck } from 'lucide-react';
+import Warehouse3DScene from './Warehouse3DScene';
 import './warehouse-selector.css';
+
+/**
+ * WarehouseSelector — kartu pemilihan area dengan 3D interaktif (Three.js)
+ * + fallback SVG otomatis jika WebGL/Three gagal atau prefer reduced-motion.
+ * API onSelect tetap sama → aman untuk WarehouseGate.
+ */
 
 function FrontWarehouseArt() {
   return (
@@ -63,7 +70,7 @@ function BackWarehouseArt() {
   );
 }
 
-function WarehouseCard({ title, description, accent, children, onClick, disabled = false }) {
+function WarehouseCard({ title, description, accent, children, onClick, disabled = false, badge }) {
   return (
     <button
       type="button"
@@ -72,35 +79,98 @@ function WarehouseCard({ title, description, accent, children, onClick, disabled
       disabled={disabled}
       aria-label={`Masuk ke ${title}`}
     >
-      <span className="warehouse-choice__art">{children}</span>
+      <span className="warehouse-choice__art relative">
+        {children}
+        {badge && (
+          <span className="pointer-events-none absolute top-2.5 right-3 z-10 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/85 border border-slate-200/80 shadow-sm">
+            <span className={`w-1.5 h-1.5 rounded-full ${accent === 'front' ? 'bg-teal-500' : 'bg-blue-600'} animate-pulse`} />
+            <span className={`text-[9px] font-semibold ${accent === 'front' ? 'text-teal-800' : 'text-blue-800'}`}>
+              {badge}
+            </span>
+          </span>
+        )}
+      </span>
       <span className="warehouse-choice__content">
         <span className="warehouse-choice__eyebrow">AREA OPERASIONAL</span>
         <span className="warehouse-choice__title">{title}</span>
         <span className="warehouse-choice__description">{description}</span>
-        <span className="warehouse-choice__action">Masuk ke area <ArrowRight size={17} aria-hidden="true" /></span>
+        <span className="warehouse-choice__action">
+          Masuk ke area <ArrowRight size={17} aria-hidden="true" />
+        </span>
       </span>
     </button>
   );
 }
 
+function usePrefer3D() {
+  const [prefer3D, setPrefer3D] = useState(true);
+
+  useEffect(() => {
+    try {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setPrefer3D(false);
+        return;
+      }
+      const cores = navigator.hardwareConcurrency || 4;
+      const mem = navigator.deviceMemory || 4;
+      if (cores < 4 || mem < 3) {
+        setPrefer3D(false);
+      }
+    } catch (_) {}
+  }, []);
+
+  return prefer3D;
+}
+
 export default function WarehouseSelector({ onSelect }) {
+  const prefer3D = usePrefer3D();
+
   return (
     <main className="warehouse-selector">
       <section className="warehouse-selector__intro">
-        <div className="warehouse-selector__brand-mark"><Boxes size={22} aria-hidden="true" /></div>
+        <div className="warehouse-selector__brand-mark">
+          <Boxes size={22} aria-hidden="true" />
+        </div>
         <p className="warehouse-selector__eyebrow">GUDANG69_PRODIS</p>
         <h1>Pilih area gudang</h1>
-        <p className="warehouse-selector__lead">Pilih ruang kerja sesuai aktivitas operasional yang akan Anda kelola.</p>
+        <p className="warehouse-selector__lead">
+          Pilih ruang kerja sesuai aktivitas operasional yang akan Anda kelola.
+        </p>
       </section>
+
       <section className="warehouse-selector__grid" aria-label="Pilihan area gudang">
-        <WarehouseCard title="Gudang Depan" description="Gudang utama · penerimaan dan distribusi barang" accent="front" onClick={() => onSelect('front')}>
-          <FrontWarehouseArt />
+        <WarehouseCard
+          title="Gudang Depan"
+          description="Gudang utama · penerimaan dan distribusi barang dengan database terisolasi"
+          accent="front"
+          badge={prefer3D ? '3D • Geser' : null}
+          onClick={() => onSelect('front')}
+        >
+          {prefer3D ? (
+            <Warehouse3DScene type="front" className="w-full h-full min-h-[148px]" />
+          ) : (
+            <FrontWarehouseArt />
+          )}
         </WarehouseCard>
-        <WarehouseCard title="Gudang Belakang" description="Cold storage · penyimpanan dan pengelolaan stok dingin" accent="back" onClick={() => onSelect('back')}>
-          <BackWarehouseArt />
+
+        <WarehouseCard
+          title="Gudang Belakang"
+          description="Cold storage · penyimpanan dan pengelolaan stok dingin dengan database terisolasi"
+          accent="back"
+          badge={prefer3D ? '3D • Geser' : null}
+          onClick={() => onSelect('back')}
+        >
+          {prefer3D ? (
+            <Warehouse3DScene type="back" className="w-full h-full min-h-[148px]" />
+          ) : (
+            <BackWarehouseArt />
+          )}
         </WarehouseCard>
       </section>
-      <p className="warehouse-selector__privacy"><ShieldCheck size={16} aria-hidden="true" /> Akses dan data setiap gudang tetap terpisah.</p>
+
+      <p className="warehouse-selector__privacy">
+        <ShieldCheck size={16} aria-hidden="true" /> Akses dan data setiap gudang tetap terpisah.
+      </p>
     </main>
   );
 }
@@ -110,17 +180,28 @@ export function BackWarehouseUnavailable({ onBack, pageTitle = 'Beranda' }) {
     <div className="back-warehouse-shell">
       <header className="back-warehouse-header">
         <div className="back-warehouse-header__identity">
-          <span className="back-warehouse-header__icon"><Snowflake size={22} aria-hidden="true" /></span>
-          <span><strong>GUDANG BELAKANG</strong><small>{pageTitle}</small></span>
+          <span className="back-warehouse-header__icon">
+            <Snowflake size={22} aria-hidden="true" />
+          </span>
+          <span>
+            <strong>GUDANG BELAKANG</strong>
+            <small>{pageTitle}</small>
+          </span>
         </div>
         <span className="back-warehouse-header__status">Belum terhubung</span>
       </header>
       <main className="back-warehouse-unavailable">
-        <div className="back-warehouse-unavailable__icon"><Snowflake size={34} aria-hidden="true" /></div>
+        <div className="back-warehouse-unavailable__icon">
+          <Snowflake size={34} aria-hidden="true" />
+        </div>
         <p className="warehouse-selector__eyebrow">AREA COLD STORAGE</p>
         <h1>Gudang Belakang</h1>
-        <p>Antarmuka Gudang Belakang sudah dipisahkan dari Gudang Depan. Koneksi data belum tersedia pada versi aplikasi ini, sehingga informasi stok dan transaksi belum ditampilkan.</p>
-        <button type="button" onClick={onBack}>Kembali ke pilihan gudang <ArrowRight size={17} aria-hidden="true" /></button>
+        <p>
+          Antarmuka Gudang Belakang sudah dipisahkan dari Gudang Depan. Koneksi data belum tersedia pada versi aplikasi ini, sehingga informasi stok dan transaksi belum ditampilkan.
+        </p>
+        <button type="button" onClick={onBack}>
+          Kembali ke pilihan gudang <ArrowRight size={17} aria-hidden="true" />
+        </button>
       </main>
     </div>
   );
