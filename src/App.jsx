@@ -202,8 +202,9 @@ function AppShell({ onSwitchWarehouse }) {
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
-  const handleMenuOpenChange = useCallback((open) => { menuOpenRef.current = open; }, []);
+  const handleMenuOpenChange = useCallback((open) => { menuOpenRef.current = open; setMenuOpen(open); }, []);
   const [realtimeStatus, setRealtimeStatus] = useState({ state: 'checking' });
   const tabRef = useRef('dashboard');
   const { online, apiOk, hasUrl, status, message, lastCheck, syncing, checkHealth } = useConnection({ pollMs: 90000 });
@@ -277,6 +278,7 @@ function AppShell({ onSwitchWarehouse }) {
     onNavigateBack: () => {
       if (menuOpenRef.current) {
         menuOpenRef.current = false;
+        setMenuOpen(false);
         return true;
       }
       if (tabRef.current !== 'dashboard') {
@@ -348,6 +350,7 @@ function AppShell({ onSwitchWarehouse }) {
       </main>
 
       <CurvedMenu
+        open={menuOpen}
         activeId={tab}
         pendingCount={pendingCount}
         unreadNotifications={unreadNotifications}
