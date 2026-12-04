@@ -324,7 +324,7 @@ try {
     await openCurvedPage('Beranda', 'Status per Divisi');
 
     for (const [label, marker] of tabs) {
-      await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
+      await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
       const visibleMarker = page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
