@@ -18,22 +18,25 @@ const DESTINATIONS = [
 ];
 
 export default function CurvedMenu({
+  open: controlledOpen,
   activeId,
   pendingCount = 0,
   unreadNotifications = 0,
   onNavigate,
   onOpenChange,
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = typeof controlledOpen === 'boolean' ? controlledOpen : internalOpen;
+  const setOpen = (nextValue) => {
+    const nextOpen = typeof nextValue === 'function' ? nextValue(open) : nextValue;
+    if (typeof controlledOpen !== 'boolean') setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [launcherX, setLauncherX] = useState(null);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(null);
   const movedRef = useRef(false);
   const panelRef = useRef(null);
-
-  useEffect(() => {
-    onOpenChange?.(open);
-  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return undefined;
