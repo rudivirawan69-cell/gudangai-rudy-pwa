@@ -38,6 +38,24 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nrVxMRbrQihkzwFmWEs7QA_PlVFDWOz"
   },
   "previews": {
+    // Preview observability is scoped here; production observability above is untouched.
+    "observability": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "redact_query_string": false,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true,
+        "invocation_logs": true
+      },
+      "traces": {
+        "enabled": false,
+        "persist": true,
+        "head_sampling_rate": 1
+      }
+    },
+    // Keep all preview data paths isolated from live warehouse spreadsheets.
     "vars": {
       "GUDANGAI_SHEETS_API_URL": "https://preview-disabled.invalid/",
       "GUDANGAI_FRONT_SPREADSHEET_ID": "preview-disabled",
