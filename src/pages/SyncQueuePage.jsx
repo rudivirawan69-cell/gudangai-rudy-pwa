@@ -13,8 +13,10 @@ import {
   CheckCircle2,
   AlertCircle,
   ClipboardList,
-  Send,
   Clock3,
+  ShieldCheck,
+  ClipboardCheck,
+  Trash2,
 } from 'lucide-react';
 
 const BATCH = 30;
@@ -94,34 +96,32 @@ const queueReason = (row) => {
   return row.autoSendRequested ? 'Item tersimpan di antrean dan menunggu proses pengiriman.' : 'Item masih tersimpan lokal; belum ada konfirmasi dari server.';
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
-  const retry = useCallback(() => onRetry(row), [onRetry, row]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
   return (
-    <div className="sq-item rounded-2xl bg-white border border-slate-200 shadow-sm p-3.5">
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0"><Clock3 className="w-4 h-4" /></div>
-        <div className="flex-1 min-w-0">
+    <div className="sq-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
+      <div className="flex flex-col items-center text-center gap-2.5">
+        
+        <div className="w-full min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-100">{row.entity || '—'}</span>
             {row.tanggal ? <span className="text-[10px] text-slate-400">{row.tanggal}</span> : null}
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
-          <p className="text-sm font-bold text-slate-900 mt-1">{row.nama || row.kode}</p>
-          <p className="mt-1 text-[11px] text-amber-800" role="status"><b>Alasan / tindakan:</b> {queueReason(row)}</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Qty: <b className="text-slate-800">{row.qty}</b>{row.keterangan ? ' · ' + row.keterangan : ''}</p>
-          <div className="mt-2 flex gap-2">
-            <button type="button" onClick={verify} disabled={syncing} className="min-h-11 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">Verifikasi server</button>
-            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Gunakan hanya setelah mencocokkan data di spreadsheet utama." className="min-h-11 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200 text-violet-800 text-[11px] font-bold disabled:opacity-50">Sudah input manual</button>
-            {!requiresVerification && <button type="button" onClick={retry} disabled={syncing || !row.clientItemId} className="min-h-11 px-3 py-2 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold disabled:opacity-50">Kirim ulang</button>}
-            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Lakukan read-back sebelum menghapus transaksi yang hasilnya belum pasti.' : 'Hapus item yang belum dikirim.'} className="min-h-11 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-50">{requiresVerification ? 'Verifikasi dulu' : 'Hapus'}</button>
-          </div>
+          <p className="mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
+          
+          <p className="mt-1 text-sm font-semibold text-slate-600">Qty: <span className="text-slate-900 tabular-nums">{row.qty}</span></p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button type="button" onClick={verify} disabled={syncing} className="min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
+            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
+            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
+          </div>>
         </div>
       </div>
     </div>
@@ -272,19 +272,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult({ synced: 1, failed: 0, message: 'Item terverifikasi dan dicatat di Riwayat.' });
   }, []);
 
-  const handleRetryOne = useCallback(async (row) => {
-    if (!row?.clientItemId || syncing || row.queueStatus === 'PENDING_VERIFY') return;
-    setSyncing(true); setError(null); setResult(null); setProgress(null);
-    try {
-      const res = await syncPendingQueue({ clientItemIds: [row.clientItemId] });
-      const after = flattenQueue(getPendingQueue());
-      const stillPending = after.some((item) => item.clientItemId === row.clientItemId);
-      setRows(after);
-      setResult({ synced: stillPending ? 0 : 1, failed: stillPending ? 1 : 0, skipped: !!res.skipped, message: stillPending ? 'Belum terverifikasi. Item tetap di antrean; lakukan read-back sebelum mencoba lagi.' : 'Item terkonfirmasi dan dicatat di Riwayat.' });
-    } catch (err) { setError(err?.message || 'Pengiriman ulang gagal. Item tetap disimpan.'); refresh(); }
-    finally { setSyncing(false); }
-  }, [syncing, refresh]);
-
   const handleSendAll = useCallback(async () => {
     if (total === 0 || syncing || circuit.open) return;
     setReviewing(false);
@@ -347,14 +334,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         </div>
       )}
 
-      {total > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900 leading-relaxed">
-          <p className="font-semibold">Cek spreadsheet terlebih dahulu.</p>
-          <p className="mt-0.5 text-amber-800/90">
-            Jika item sudah tertulis dengan ID transaksi yang sama, tekan <b>Verifikasi server</b>. Jika Anda menyelesaikan input manual dengan transaksi baru, cocokkan sheet, entitas, tanggal, kode, dan qty lalu gunakan <b>Sudah input manual</b>. Tindakan ini hanya mengarsipkan item lokal; tidak mengirim ulang.
-          </p>
-        </div>
-      )}
+}
 
       {total === 0 ? (
         <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 text-center space-y-2">
@@ -368,18 +348,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         </div>
       ) : (
         <>
-          <div className="space-y-2">
-            <div className="rounded-2xl border border-cyan-200 bg-cyan-50 px-3.5 py-3">
-              <div className="flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-cyan-700" />
-                <div>
-                  <p className="text-sm font-bold text-cyan-900">Status antrean sinkronisasi</p>
-                  <p className="text-[11px] text-cyan-800/80">{total} item lokal · {rows.filter((row) => String(row.queueStatus).toUpperCase() === 'PENDING_VERIFY').length} perlu verifikasi · {rows.filter((row) => ['FAILED','ERROR','NEEDS_ATTENTION'].includes(String(row.queueStatus).toUpperCase()) || !!row.lastError).length} perlu perhatian</p>
-                </div>
-              </div>
-            </div>
-
-            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRetry={handleRetryOne} onRemove={handleRemove} onManualResolve={handleManualResolve} syncing={syncing} />)}
+          <div className="space-y-3">
+            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRemove={handleRemove} onManualResolve={handleManualResolve} syncing={syncing} />)}
             {rows.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({rows.length - limit} tersisa)</button>}
           </div>
 
