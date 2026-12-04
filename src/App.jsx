@@ -374,7 +374,7 @@ function WarehouseGate() {
         selectWarehouse('front');
         return true;
       },
-      onExitPrompt: () => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT)),
+      onExitPrompt: (detail) => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT, { detail })),
     });
   }, [activeWarehouse]);
   if (loading) {
