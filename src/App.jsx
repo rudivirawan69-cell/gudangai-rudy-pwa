@@ -202,6 +202,7 @@ function AppShell({ onSwitchWarehouse }) {
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState({ state: 'checking' });
   const tabRef = useRef('dashboard');
   const { online, apiOk, hasUrl, status, message, lastCheck, syncing, checkHealth } = useConnection({ pollMs: 90000 });
@@ -273,6 +274,10 @@ function AppShell({ onSwitchWarehouse }) {
 
   useEffect(() => installBackExitGuard({
     onNavigateBack: () => {
+      if (menuOpen) {
+        setMenuOpen(false);
+        return true;
+      }
       if (tabRef.current !== 'dashboard') {
         goTab('dashboard');
         return true;
@@ -280,7 +285,7 @@ function AppShell({ onSwitchWarehouse }) {
       return false;
     },
     onExitPrompt: (detail) => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT, { detail })),
-  }), []);
+  }), [menuOpen]);
 
   if (loading) {
     return (
@@ -346,6 +351,7 @@ function AppShell({ onSwitchWarehouse }) {
         pendingCount={pendingCount}
         unreadNotifications={unreadNotifications}
         onNavigate={goTab}
+        onOpenChange={setMenuOpen}
       />
       <DeltaToast />
       <SpeedInsights />
