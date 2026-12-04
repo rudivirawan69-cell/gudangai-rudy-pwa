@@ -12,6 +12,7 @@ import './po-page-polish.css'
 import './uiux-pro-max-contrast-2026.css'
 import './uiux-agent-theme-fix-2026.css'
 import './theme-s-skeuomorphism.css'
+import './theme-n-arctic-replacement.css'
 import App from './App.jsx'
 
 // Recover once from stale Vite lazy chunks after a production deployment.
