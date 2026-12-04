@@ -13,6 +13,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [resetState, setResetState] = useState('idle');
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetError, setResetError] = useState('');
   const [resetCooldown, setResetCooldown] = useState(0);
   const resetTimerRef = useRef(null);
   const configured = isSupabaseConfigured();
@@ -40,7 +41,7 @@ export default function LoginPage() {
     if (!target) { setError('Email wajib diisi untuk mengirim tautan reset.'); return; }
     if (resetState === 'sending' || resetCooldown > 0) return;
     setResetState('sending');
-    setError('');
+    setResetError('');
     try {
       const supabase = getSupabaseClient();
       const result = await supabase.auth.resetPasswordForEmail(target, {
@@ -62,7 +63,7 @@ export default function LoginPage() {
       }, 1000);
     } catch (err) {
       setResetState('fail');
-      setError(err?.message || 'Gagal mengirim email reset.');
+      setResetError(err?.message || 'Gagal mengirim email reset.');
     }
   };
 
@@ -146,7 +147,7 @@ export default function LoginPage() {
 
             <button
               type="button"
-              onClick={() => setResetModalOpen(true)}
+              onClick={() => { setResetError(''); setResetModalOpen(true); }}
               disabled={!configured || resetState === 'sending' || resetCooldown > 0}
               className="login-reset"
             >
@@ -191,7 +192,7 @@ export default function LoginPage() {
                   className="login-input"
                 />
               </label>
-              {error && <p role="alert" className="login-notice login-notice--error">{error}</p>}
+              {resetError && <p role="alert" className="login-notice login-notice--error">{resetError}</p>}
               <div className="login-reset-modal__actions">
                 <button type="button" onClick={() => setResetModalOpen(false)} disabled={resetState === 'sending'}>Batal</button>
                 <button type="button" onClick={handleResetPassword} disabled={!configured || resetState === 'sending' || resetCooldown > 0}>
