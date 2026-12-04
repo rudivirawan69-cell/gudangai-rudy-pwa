@@ -38,7 +38,7 @@ jobs:
       - name: Check Worker syntax and canonical Wrangler target
         run: |
           node --check worker.js
-          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\s*\/\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true to protect runtime variables'); if(c.vars?.ALLOWED_ORIGINS !== 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app') throw new Error('Unexpected production origins'); if(c.vars?.ANTHROPIC_FALLBACK_ENABLED !== 'true') throw new Error('Anthropic fallback must be enabled'); if(c.vars?.GUDANGAI_BACK_API_URL !== 'https://script.google.com/macros/s/AKfycbx2hBIIduiFM3R8tS6ygIJ_7LCnm9N0r4OcuTdnGsnA1fHGk6IunD64CqaRw_e__4PSlQ/exec') throw new Error('Unexpected BACK Apps Script endpoint'); if(c.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK writes must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_API_URL !== 'https://preview-disabled.invalid/') throw new Error('BACK preview endpoint must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK preview writes must remain disabled');"
+          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\s*\/\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true to protect runtime variables'); if(c.vars?.ALLOWED_ORIGINS !== 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app') throw new Error('Unexpected production origins'); if(c.vars?.ANTHROPIC_FALLBACK_ENABLED !== 'true') throw new Error('Anthropic fallback must be enabled'); if(c.vars?.GUDANGAI_BACK_API_URL !== 'https://script.google.com/macros/s/AKfycbx2hBIIduiFM3R8tS6ygIJ_7LCnm9N0r4OcuTdnGsnA1fHGk6IunD64CqaRw_e__4PSlQ/exec') throw new Error('Unexpected BACK Apps Script endpoint'); if(c.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'true') throw new Error('BACK writes must be explicitly enabled for production'); if(c.previews?.vars?.GUDANGAI_BACK_API_URL !== 'https://preview-disabled.invalid/') throw new Error('BACK preview endpoint must remain disabled'); if(c.previews?.vars?.GUDANGAI_BACK_WRITES_ENABLED !== 'false') throw new Error('BACK preview writes must remain disabled');"
       - name: Test Agent Worker security and routing
         run: npm run test:agent
       - name: Test application behavior and adapters
@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           secret_list="$(npx wrangler@4.156.0 secret list --config wrangler.jsonc)"
-          node -e 'const entries=JSON.parse(process.argv[1]); if(!Array.isArray(entries)) throw new Error("Cloudflare secret list response is invalid"); if(entries.some((entry)=>entry.name === "GUDANGAI_BACK_TOKEN")) { console.log("BACK runtime secret is present (value not displayed)."); } else { console.log("BACK remains safely unavailable: GUDANGAI_BACK_TOKEN is not configured. FRONT deployment may proceed; /api/back will fail closed until the secret is configured."); }' "$secret_list"
+          node -e 'const entries=JSON.parse(process.argv[1]); if(!Array.isArray(entries)) throw new Error("Cloudflare secret list response is invalid"); if(!entries.some((entry)=>entry.name === "GUDANGAI_BACK_TOKEN")) { console.error("GUDANGAI_BACK_TOKEN is missing; refusing production deploy because BACK writes cannot authenticate to Apps Script."); process.exit(1); } console.log("BACK runtime secret is present (value not displayed).");' "$secret_list"
 
       - name: Deploy Worker and static assets
         env:
@@ -201,16 +201,16 @@ jobs:
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
           response=$(curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "$URL/api/agent/health")
           echo "$response" | python3 -c '
-import sys, json
-d = json.load(sys.stdin)
-if d.get("success") is not True:
-    raise SystemExit("Worker health did not return success")
-if d.get("deploymentTarget") != "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev":
-    raise SystemExit("Unexpected deployment target: " + str(d.get("deploymentTarget")))
-if d.get("authConfigured") is not True:
-    raise SystemExit("Supabase Auth runtime configuration is missing")
-print("Live Worker health OK; Supabase Auth configured; target:", d.get("deploymentTarget"))
-'
+          import sys, json
+          d = json.load(sys.stdin)
+          if d.get("success") is not True:
+              raise SystemExit("Worker health did not return success")
+          if d.get("deploymentTarget") != "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev":
+              raise SystemExit("Unexpected deployment target: " + str(d.get("deploymentTarget")))
+          if d.get("authConfigured") is not True:
+              raise SystemExit("Supabase Auth runtime configuration is missing")
+          print("Live Worker health OK; Supabase Auth configured; target:", d.get("deploymentTarget"))
+          '
           headers=$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS --header "Origin: $URL" --header "Access-Control-Request-Method: POST" "$URL/api/agent")
           echo "$headers" | grep -qi "access-control-allow-origin: $URL"
           echo "Worker CORS preflight OK for canonical production origin."
