@@ -10,8 +10,7 @@ import { useBootstrap } from './hooks/useBootstrap';
 import { startRealtimeSync, syncNow } from './data/realTimeSync';
 import { getPendingQueue, getDashboardData, claimPendingAutoSend, syncPendingQueue, unreadNotificationCount } from './data/api';
 import {
-  LayoutDashboard, Package, PackagePlus, Clock, Settings, ClipboardList,
-  AlertTriangle, Loader2, RefreshCw, BrainCircuit, MoreHorizontal, X, Bell, ArrowLeftRight,
+  AlertTriangle, Loader2, RefreshCw, X, Bell, ArrowLeftRight
 } from 'lucide-react';
 import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
@@ -280,7 +279,7 @@ function AppShell({ onSwitchWarehouse }) {
       }
       return false;
     },
-    onExitPrompt: () => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT)),
+    onExitPrompt: (detail) => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT, { detail })),
   }), []);
 
   if (loading) {
