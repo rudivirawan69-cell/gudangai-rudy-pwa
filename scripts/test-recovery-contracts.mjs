@@ -171,8 +171,16 @@ assert.match(appSource, /function AppHeader\(\{ user, onOpenSettings, onOpenNoti
 assert.match(appSource, /case 'notifications': page = <NotificationsPage \/>/);
 assert.match(appSource, /onOpenNotifications=\{\(\) => goTab\('notifications'\)\}/);
 assert.match(appSource, /unreadNotifications > 0/);
-assert.match(appSource, /function MoreSheet\(\{ open, onClose, onNavigate, activeId, pendingCount, unreadNotifications \}\)/);
-assert.match(appSource, /pendingCount=\{pendingCount\} unreadNotifications=\{unreadNotifications\}/);
+const curvedMenuSource = readFileSync(new URL('../src/components/CurvedMenu.jsx', import.meta.url), 'utf8');
+assert.match(appSource, /<CurvedMenu/);
+assert.doesNotMatch(appSource, /function MoreSheet|nav-bar/,
+  'The legacy bottom navigation and MoreSheet must be removed from the application shell.');
+assert.match(curvedMenuSource, /DESTINATIONS = \[/);
+for (const label of ['Beranda', 'Stok', 'Input', 'PO', 'Agent Rubee AI', 'Riwayat', 'Sinkronisasi', 'Notifikasi', 'Pengaturan']) {
+  assert.ok(curvedMenuSource.includes(`label: '${label}'`), `Curved navigation is missing ${label}.`);
+}
+assert.match(curvedMenuSource, /pendingCount/);
+assert.match(curvedMenuSource, /unreadNotifications/);
 assert.doesNotMatch(inputPage, /input-notification-btn|openNotif|showNotif/, 'Input page must not own notification UI.');
 assert.match(appSource, /function formatHeaderClock\(/);
 assert.match(appSource, /<p className="mt-0.5 text-\[10px\] font-semibold text-\[var\(--text-muted,#475569\)\] truncate leading-tight">\{clock\}<\/p>/);

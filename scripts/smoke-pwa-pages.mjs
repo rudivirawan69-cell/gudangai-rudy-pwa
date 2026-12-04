@@ -170,12 +170,34 @@ try {
   });
 
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
-  await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
+  const openCurvedPage = async (label, marker = null) => {
+    const panel = page.locator('.curved-menu__panel');
+    if (!(await panel.isVisible().catch(() => false))) await page.locator('.curved-menu__launcher').click();
+    const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
+    await menuButton.waitFor({ state: 'visible', timeout: 10000 });
+    await menuButton.click();
+    if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  };
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
-  await page.getByRole('button', { name: 'Notifikasi' }).click();
-  await page.getByText('Notifikasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  await page.locator('nav.nav-bar button').filter({ hasText: 'Beranda' }).first().click();
+  await openCurvedPage('Notifikasi', 'Notifikasi');
+  await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+
+  // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
+  // and root -> explicit exit confirmation that can be safely canceled.
+  await openCurvedPage('Stok', 'Stok barang');
+  await page.evaluate(() => history.back());
+  await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.curved-menu__launcher').click();
+  await page.locator('.curved-menu__panel').waitFor({ state: 'visible', timeout: 5000 });
+  await page.evaluate(() => history.back());
+  await page.locator('.curved-menu__panel').waitFor({ state: 'hidden', timeout: 10000 });
+  await page.evaluate(() => history.back());
+  const exitDialog = page.getByRole('alertdialog');
+  await exitDialog.waitFor({ state: 'visible', timeout: 5000 });
+  await exitDialog.getByRole('button', { name: 'Tetap di aplikasi' }).click();
+  assert.equal(await page.locator('main[data-ui-page="dashboard"]').count(), 1, 'Canceling exit must keep the operator on Beranda.');
 
   const tabs = [
     ['Beranda', 'Status per Divisi'],
@@ -191,8 +213,8 @@ try {
   for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
     await page.evaluate((value) => localStorage.setItem('gudangai_theme', value), theme);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
-    await page.locator('nav.nav-bar button').filter({ hasText: 'PO' }).first().click();
+    await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+    await openCurvedPage('PO', 'Purchase order');
     await page.getByText('Purchase order', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
     for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await page.setViewportSize(viewport);
@@ -236,28 +258,9 @@ try {
     else localStorage.removeItem('gudangai_theme');
   }, originalTheme);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
 
-  const openMorePage = async (label, marker) => {
-    const sheet = page.locator('.more-sheet');
-    // The previous visual scenario may intentionally leave the More menu open.
-    // Do not click the underlying nav button while the backdrop intercepts it.
-    if (!(await sheet.isVisible().catch(() => false))) {
-      const moreButton = page.locator('nav.nav-bar button').filter({ hasText: 'Lainnya' }).first();
-      await moreButton.waitFor({ state: 'visible', timeout: 5000 });
-      await moreButton.click({ force: true });
-    }
-    try {
-      await sheet.waitFor({ state: 'visible', timeout: 10000 });
-    } catch (error) {
-      throw new Error(`More menu failed to open before navigating to "${label}". Cause: ${error.message}`);
-    }
-    const menuButton = sheet.locator('button').filter({ hasText: label }).first();
-    await menuButton.waitFor({ state: 'visible', timeout: 5000 });
-    await menuButton.scrollIntoViewIfNeeded();
-    await menuButton.evaluate((element) => element.click());
-    await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  };
+  const openMorePage = openCurvedPage;
 
   const viewports = [
     { width: 360, height: 800 },
@@ -280,56 +283,48 @@ try {
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
         header: rect('.app-header-card'),
-        nav: rect('.nav-bar'),
-        navInner: rect('.nav-bar > div'),
+        launcher: rect('.curved-menu__launcher'),
+        menuPanel: rect('.curved-menu__panel'),
       };
     });
     assert.ok(
       dimensions.document <= dimensions.viewport + 2 && dimensions.body <= dimensions.viewport + 2,
       `Horizontal overflow on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
-    // Header and navigation shell must be truly edge-to-edge. The inner
-    // navigation row may retain the intentional 4px horizontal safety inset
-    // used by the app shell; verify that inset is small and symmetrical rather
-    // than incorrectly requiring the inner row itself to touch the viewport.
-    for (const edge of ['header', 'nav']) {
-      assert.ok(
-        dimensions[edge] && dimensions[edge].left <= 1 && dimensions[edge].right >= dimensions.viewport - 1,
-        `Full-screen ${edge} is not edge-to-edge on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
-      );
+    assert.ok(
+      dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
+      `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+    );
+    assert.ok(
+      dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
+      `Curved menu launcher exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+    );
+    if (dimensions.menuPanel) {
+      assert.ok(dimensions.menuPanel.left >= 0 && dimensions.menuPanel.right <= dimensions.viewport + 1,
+        `Curved menu panel exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`);
     }
-    assert.ok(dimensions.navInner && dimensions.navInner.left >= dimensions.nav.left - 1 &&
-      dimensions.navInner.right <= dimensions.nav.right + 1,
-    `Navigation inner row must remain inside the full-width navigation shell on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`);
-    const navInsetLeft = dimensions.navInner.left - dimensions.nav.left;
-    const navInsetRight = dimensions.nav.right - dimensions.navInner.right;
-    const centered = Math.abs(navInsetLeft - navInsetRight) <= 1.5;
-    const withinDesktopMaxWidth = dimensions.navInner.width <= 760.5;
-    const mobileSafetyInset = viewport.width > 768 ||
-      (navInsetLeft >= -1 && navInsetRight >= -1 &&
-       navInsetLeft <= 5.5 && navInsetRight <= 5.5);
-    assert.ok(centered && withinDesktopMaxWidth && mobileSafetyInset,
-    `Navigation inner row must be centered, respect its 760px max-width, and use a small mobile safety inset on ${label} at ${viewport.width}px: ${JSON.stringify({ ...dimensions, navInsetLeft, navInsetRight, centered, withinDesktopMaxWidth, mobileSafetyInset })}`);
   };
 
   // Every primary page is opened at every target viewport.
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    const navAudit = await page.locator('nav.nav-bar').evaluate((nav) => ({
-      height: nav.getBoundingClientRect().height,
-      labels: [...nav.querySelectorAll('.nav-label')].map((node) => ({
-        text: node.textContent.trim(),
+    await page.locator('.curved-menu__launcher').click();
+    const navAudit = await page.locator('.curved-menu__panel').evaluate((panel) => ({
+      width: panel.getBoundingClientRect().width,
+      labels: [...panel.querySelectorAll('.curved-menu__item')].map((node) => ({
+        text: node.querySelector('.curved-menu__label')?.textContent.trim(),
         visible: node.getBoundingClientRect().height > 0 && getComputedStyle(node).visibility !== 'hidden',
-        fits: node.scrollWidth <= node.clientWidth + 1,
+        width: node.getBoundingClientRect().width,
+        height: node.getBoundingClientRect().height,
       })),
     }));
-    assert.ok(navAudit.height >= 64, `Bottom navigation is shorter than 64px: ${JSON.stringify(navAudit)}`);
-    assert.deepEqual(navAudit.labels.map((node) => node.text), ['Beranda', 'Stok', 'Input', 'PO', 'Lainnya']);
-    assert.ok(navAudit.labels.every((node) => node.visible && node.fits), `Navigation labels are clipped: ${JSON.stringify(navAudit)}`);
+    assert.deepEqual(navAudit.labels.map((node) => node.text), ['Beranda', 'Stok', 'Input', 'PO', 'Agent Rubee AI', 'Riwayat', 'Sinkronisasi', 'Notifikasi', 'Pengaturan']);
+    assert.ok(navAudit.width <= viewport.width && navAudit.labels.every((node) => node.visible && node.width >= 44 && node.height >= 44),
+      `Curved navigation items are clipped or too small: ${JSON.stringify(navAudit)}`);
+    await openCurvedPage('Beranda', 'Status per Divisi');
+
     for (const [label, marker] of tabs) {
-      if (label === 'Agent') await openMorePage('Agent Rubee AI', marker);
-      else if (label === 'Notifikasi') await openMorePage('Notifikasi', marker);
-      else await page.locator('nav.nav-bar button').filter({ hasText: label }).first().click();
+      await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
       const visibleMarker = page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
@@ -392,7 +387,7 @@ try {
       await assertNoHorizontalOverflow(label, viewport);
     }
 
-    // Hidden destinations are reached through the actual 5th navigation item.
+    // All destinations are reached through the curved nine-item menu.
     await page.setViewportSize({ width: 412, height: 915 });
     await openMorePage('Riwayat', 'Transaksi');
     await assertNoHorizontalOverflow('Riwayat', { width: 412, height: 915 });
@@ -435,7 +430,7 @@ try {
 
   // Verify the restored Data Stock page keeps CV/PT selection and division expansion.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('nav.nav-bar button').filter({ hasText: 'Stok' }).first().click();
+  await openCurvedPage('Stok', 'Stok barang');
   await page.getByText('Stok barang', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   await page.getByRole('tab', { name: 'CV', exact: true }).waitFor({ state: 'visible' });
   await page.getByRole('tab', { name: 'PT', exact: true }).click();
@@ -452,10 +447,10 @@ try {
       localStorage.setItem('gudangai_theme', value);
     }, theme);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
     for (const [label, marker] of [['Beranda', 'Status per Divisi'], ['Stok', 'Stok barang'], ['Input', 'Draft transaksi dipulihkan'], ['Agent', 'Agent Rubee Intelligence']]) {
-      if (label === 'Agent') await openMorePage('Agent Rubee AI', marker);
-      else await page.locator('nav.nav-bar button').filter({ hasText: label }).first().click();
+      if (label === 'Agent') await openCurvedPage('Agent Rubee AI', marker);
+      else await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
       await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
@@ -468,7 +463,7 @@ try {
       if (theme === 'graphite_titanium') {
         assert.equal(themeState.accent, '#91b9ad', `Graphite theme accent must match the active operator refinement token on ${label}.`);
         if (label === 'Beranda') {
-          const fabBackground = await page.locator('.nav-fab-btn').evaluate((el) => getComputedStyle(el).backgroundImage);
+          const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
           const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
           assert.ok(!fabBackground.includes('16, 185, 129'), 'Graphite Input FAB must not retain the green legacy gradient.');
           assert.notEqual(agentBorder, 'rgb(214, 154, 72)', 'Graphite Agent shortcut border must not remain amber.');
@@ -505,7 +500,6 @@ try {
     ['Input', 'Draft transaksi dipulihkan', 'input'],
     ['PO', 'Purchase order', 'po'],
     ['Riwayat', 'Riwayat Transaksi', 'riwayat'],
-    ['Lainnya', 'Agent Rubee AI', 'more'],
     ['Agent', 'Agent Rubee Intelligence', 'agent'],
     ['Notifikasi', 'Notifikasi', 'notifications'],
     ['Pengaturan', 'Mode Tampilan', 'settings'],
@@ -539,20 +533,8 @@ try {
     for (const viewport of visualViewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const [label, markerText, slug] of visualPages) {
-        if (label === 'PO') {
-          await page.locator('nav.nav-bar button').filter({ hasText: 'Beranda' }).first().click();
-          await page.locator('nav.nav-bar button').filter({ hasText: 'PO' }).first().click();
-        } else if (label === 'Lainnya') {
-          await page.locator('nav.nav-bar button').filter({ hasText: 'Lainnya' }).first().click();
-          await page.locator('.more-sheet').waitFor({ state: 'visible', timeout: 10000 });
-        } else if (['Riwayat', 'Pengaturan', 'Sinkronisasi', 'Agent', 'Notifikasi'].includes(label)) {
-          await openMorePage(label === 'Agent' ? 'Agent Rubee AI' : label === 'Sinkronisasi' ? 'Sinkronisasi' : label, markerText);
-        } else {
-          await page.locator('nav.nav-bar button').filter({ hasText: label }).first().click();
-        }
-        if (label !== 'Lainnya') {
-          await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-        }
+        await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
+        await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
         if (label === 'Stok') {
           await page.locator('main[data-ui-page="stok"] .sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
           const stockFilters = await page.evaluate(() => {
@@ -677,8 +659,8 @@ try {
   for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
     await page.evaluate((value) => localStorage.setItem('gudangai_theme', value), theme);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('nav.nav-bar').waitFor({ state: 'visible', timeout: 15000 });
-    await page.locator('nav.nav-bar button').filter({ hasText: 'Stok' }).first().click();
+    await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+    await openCurvedPage('Stok', 'Stok barang');
     await page.getByText('Stok barang', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
     for (const viewport of [{ width: 360, height: 800 }, { width: 412, height: 915 }]) {
       await page.setViewportSize(viewport);
@@ -723,10 +705,10 @@ try {
   }
 
   // Drafts must survive page unmount/remount caused by bottom navigation.
-  await page.locator('nav.nav-bar button').filter({ hasText: 'Input' }).first().click();
+  await openCurvedPage('Input', 'Draft transaksi dipulihkan');
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
-  await page.locator('nav.nav-bar button').filter({ hasText: 'Stok' }).first().click();
-  await page.locator('nav.nav-bar button').filter({ hasText: 'Input' }).first().click();
+  await openCurvedPage('Stok', 'Stok barang');
+  await openCurvedPage('Input', 'Draft transaksi dipulihkan');
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /Kirim 1 item/i }).click();
   await page.getByText('Sinkronisasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });

@@ -97,17 +97,23 @@ describe('GudangAI Metode C UI contract', () => {
     expect(css).toContain('var(--stok-aman)');
   });
 
-  it('keeps bottom navigation flush, safe-area aware, and reserves content space', () => {
-    const navCss = readFileSync(resolve(process.cwd(), 'src/ui-nav-layout.css'), 'utf8');
+  it('uses the draggable curved nine-destination menu with safe-area spacing', () => {
+    const nav = readFileSync(resolve(process.cwd(), 'src/components/CurvedMenu.jsx'), 'utf8');
+    const navCss = readFileSync(resolve(process.cwd(), 'src/components/curved-menu.css'), 'utf8');
     const app = readFileSync(appPath, 'utf8');
-    const main = readFileSync(mainPath, 'utf8');
-    expect(navCss).toContain('min-height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));');
-    expect(navCss).toContain('padding-bottom: env(safe-area-inset-bottom, 0px);');
-    expect(navCss).toContain('body:has(.nav-bar) { padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)); }');
-    expect(navCss).toContain('width: 28px;');
-    expect(navCss).toContain('white-space: nowrap;');
-    expect(main).toContain("import './ui-nav-layout.css'");
-    expect(app).toContain('className="nav-bar fixed bottom-0 left-0 right-0 z-40"');
+    expect(nav).toContain("id: 'dashboard'");
+    expect(nav).toContain("id: 'notifications'");
+    expect(nav).toContain("id: 'settings'");
+    expect(nav).toContain('onPointerDown');
+    expect(nav).toContain('onPointerMove');
+    expect(nav).toContain('event.detail === 0');
+    expect(nav).toContain('onOpenChange?.(nextOpen)');
+    expect(nav).toContain('open: controlledOpen');
+    expect(navCss).toContain('.curved-menu__launcher');
+    expect(navCss).toContain('.curved-menu__panel');
+    expect(navCss).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(app).toContain('<CurvedMenu');
+    expect(app).not.toContain('nav-bar');
   });
 
   it('removes duplicate dashboard and page helper headings while keeping the primary titles', () => {
@@ -192,12 +198,13 @@ describe('GudangAI Metode C UI contract', () => {
     const input = readFileSync(resolve(process.cwd(), 'src/pages/InputPage.jsx'), 'utf8');
     const history = readFileSync(resolve(process.cwd(), 'src/pages/RiwayatPage.jsx'), 'utf8');
     const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
+    const nav = readFileSync(resolve(process.cwd(), 'src/components/CurvedMenu.jsx'), 'utf8');
 
     expect(app).not.toContain('TAB_SUBTITLE');
     expect(app).not.toContain('Ringkasan operasional gudang');
-    expect(app).toContain("label: 'Riwayat'");
-    expect(app).toContain("label: 'Sinkronisasi'");
-    expect(app).toContain("label: 'Pengaturan'");
+    expect(nav).toContain("label: 'Riwayat'");
+    expect(nav).toContain("label: 'Sinkronisasi'");
+    expect(nav).toContain("label: 'Pengaturan'");
     expect(dashboard).not.toContain('po-shortcut-subtitle');
     expect(dashboard).not.toContain('Angka = persentase dari total');
     expect(dashboard).not.toContain('Outlet terlayani');

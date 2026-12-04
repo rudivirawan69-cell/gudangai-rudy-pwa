@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowRight, Boxes, Snowflake, ShieldCheck } from 'lucide-react';
 import Warehouse3DScene from './Warehouse3DScene';
 import './warehouse-selector.css';
@@ -123,7 +123,10 @@ function usePrefer3D() {
 }
 
 export default function WarehouseSelector({ onSelect }) {
-  const prefer3D = usePrefer3D();
+  const deviceSupports3D = usePrefer3D();
+  const [forceSvgFallback, setForceSvgFallback] = useState(false);
+  const prefer3D = deviceSupports3D && !forceSvgFallback;
+  const useSvgFallback = useCallback(() => setForceSvgFallback(true), []);
 
   return (
     <main className="warehouse-selector">
@@ -147,7 +150,7 @@ export default function WarehouseSelector({ onSelect }) {
           onClick={() => onSelect('front')}
         >
           {prefer3D ? (
-            <Warehouse3DScene type="front" className="w-full h-full min-h-[148px]" />
+            <Warehouse3DScene type="front" className="w-full h-full min-h-[148px]" onFallback={useSvgFallback} />
           ) : (
             <FrontWarehouseArt />
           )}
@@ -161,7 +164,7 @@ export default function WarehouseSelector({ onSelect }) {
           onClick={() => onSelect('back')}
         >
           {prefer3D ? (
-            <Warehouse3DScene type="back" className="w-full h-full min-h-[148px]" />
+            <Warehouse3DScene type="back" className="w-full h-full min-h-[148px]" onFallback={useSvgFallback} />
           ) : (
             <BackWarehouseArt />
           )}
