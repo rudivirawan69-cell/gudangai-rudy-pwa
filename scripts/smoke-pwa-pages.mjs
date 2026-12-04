@@ -184,6 +184,21 @@ try {
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
 
+  // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
+  // and root -> explicit exit confirmation that can be safely canceled.
+  await openCurvedPage('Stok', 'Stok barang');
+  await page.evaluate(() => history.back());
+  await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.curved-menu__launcher').click();
+  await page.locator('.curved-menu__panel').waitFor({ state: 'visible', timeout: 5000 });
+  await page.evaluate(() => history.back());
+  await page.locator('.curved-menu__panel').waitFor({ state: 'hidden', timeout: 5000 });
+  await page.evaluate(() => history.back());
+  const exitDialog = page.getByRole('alertdialog');
+  await exitDialog.waitFor({ state: 'visible', timeout: 5000 });
+  await exitDialog.getByRole('button', { name: 'Tetap di aplikasi' }).click();
+  assert.equal(await page.locator('main[data-ui-page="dashboard"]').count(), 1, 'Canceling exit must keep the operator on Beranda.');
+
   const tabs = [
     ['Beranda', 'Status per Divisi'],
     ['Stok', 'Stok barang'],
