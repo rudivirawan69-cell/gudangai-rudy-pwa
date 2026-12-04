@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCheck, Circle, Clock3, Inbox, ArrowUpRight, Check } from 'lucide-react';
+import { Bell, CheckCheck, Circle, Clock3, Inbox, ArrowUpRight, Check, ChevronRight } from 'lucide-react';
 import { getNotifications, markNotificationRead, markNotificationsRead, unreadNotificationCount } from '../data/api';
 
 function formatTime(value) {
@@ -48,6 +48,7 @@ export default function NotificationsPage() {
   }, [refresh]);
 
   const markAllRead = () => {
+    if (unread === 0) return;
     markNotificationsRead();
     refresh();
   };
@@ -69,27 +70,47 @@ export default function NotificationsPage() {
   );
 
   return (
-    <section className="notifications-page pb-28 space-y-4" aria-label="Pusat notifikasi">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-extrabold flex items-center gap-2 text-[var(--text-main)]"><Bell className="w-5 h-5 text-cyan-500" /> Pusat Notifikasi</h1>
-          <p className="text-sm text-[var(--text-muted)] mt-1">Notifikasi terhubung dengan tindakan dan halaman terkait.</p>
-        </div>
-        {unread > 0 && <button type="button" onClick={markAllRead} className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-main)] inline-flex items-center gap-1.5"><CheckCheck className="w-4 h-4" /> Baca semua</button>}
+    <section className="notifications-page pb-28 space-y-4" aria-label="Notifikasi">
+      <header className="flex items-center gap-2">
+        <Bell className="w-5 h-5 text-cyan-500" aria-hidden="true" />
+        <h1 className="text-xl font-extrabold text-[var(--text-main)]">Notifikasi</h1>
       </header>
+
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 flex items-center gap-3">
-        <span className="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center"><Inbox className="w-5 h-5" /></span>
-        <div className="min-w-0 flex-1"><p className="font-bold text-[var(--text-main)]">Ringkasan</p><p className="text-sm text-[var(--text-muted)]">{notifications.length} notifikasi · {unread} belum dibaca</p></div>
+        <span className="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center"><Inbox className="w-5 h-5" aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-[var(--text-main)]">Ringkasan</p>
+          <p className="text-sm text-[var(--text-muted)]">{notifications.length} notifikasi · {unread} belum dibaca</p>
+        </div>
       </div>
-      <div className="flex gap-2" role="group" aria-label="Filter notifikasi">
-        <button type="button" onClick={() => setFilter('all')} aria-pressed={filter === 'all'} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] bg-[var(--bg-elevated)]" style={filter === 'all' ? { borderColor: 'var(--accent, #06b6d4)', boxShadow: 'inset 0 0 0 1px var(--accent, #06b6d4)' } : undefined}>Semua ({notifications.length})</button>
-        <button type="button" onClick={() => setFilter('unread')} aria-pressed={filter === 'unread'} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] bg-[var(--bg-elevated)]" style={filter === 'unread' ? { borderColor: 'var(--accent, #06b6d4)', boxShadow: 'inset 0 0 0 1px var(--accent, #06b6d4)' } : undefined}>Belum dibaca ({unread})</button>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter notifikasi">
+        <button type="button" onClick={() => setFilter('all')} aria-pressed={filter === 'all'} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] bg-[var(--bg-elevated)]" style={filter === 'all' ? { borderColor: 'var(--accent, #06b6d4)', boxShadow: 'inset 0 0 0 1px var(--accent, #06b6d4)' } : undefined}>Semua ({notifications.length})</button>
+        <button type="button" onClick={() => setFilter('unread')} aria-pressed={filter === 'unread'} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] bg-[var(--bg-elevated)]" style={filter === 'unread' ? { borderColor: 'var(--accent, #06b6d4)', boxShadow: 'inset 0 0 0 1px var(--accent, #06b6d4)' } : undefined}>Belum dibaca ({unread})</button>
       </div>
+
+      {unread > 0 && (
+        <button
+          type="button"
+          onClick={markAllRead}
+          aria-label={`Tandai semua sudah dibaca, ${unread} notifikasi`}
+          className="w-full min-h-[76px] rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 flex items-center gap-3 text-left transition active:scale-[0.99] hover:border-cyan-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500"
+        >
+          <span className="w-11 h-11 shrink-0 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+            <CheckCheck className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-[var(--text-main)]">Tandai semua sudah dibaca</span>
+            <span className="block mt-0.5 text-sm text-[var(--text-muted)]">{unread} notifikasi belum dibaca</span>
+          </span>
+          <ChevronRight className="w-5 h-5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+        </button>
+      )}
+
       {visibleNotifications.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-8 text-center">
-          <Bell className="w-9 h-9 mx-auto text-[var(--text-muted)] opacity-60" />
+          <Bell className="w-9 h-9 mx-auto text-[var(--text-muted)] opacity-60" aria-hidden="true" />
           <p className="mt-3 font-bold text-[var(--text-main)]">{notifications.length === 0 ? 'Belum ada notifikasi' : 'Semua notifikasi sudah dibaca'}</p>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">{notifications.length === 0 ? 'Status sinkronisasi, transaksi, dan informasi penting akan tampil di sini.' : 'Tidak ada notifikasi baru pada filter ini.'}</p>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -98,11 +119,11 @@ export default function NotificationsPage() {
             const canNavigate = !!tab && tab !== 'notifications';
             return (
               <button key={notification.id} type="button" onClick={() => openNotification(notification)} aria-label={`Buka notifikasi: ${notification.title || 'Notifikasi GudangAI'}`} className={`w-full text-left rounded-2xl border border-[var(--border)] p-3.5 flex gap-3 transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500 ${notification.read ? 'bg-[var(--bg-elevated)]' : 'bg-cyan-500/5'}`}>
-                <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-[var(--bg-muted)] flex items-center justify-center text-cyan-500"><Bell className="w-4 h-4" /></span>
+                <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-[var(--bg-muted)] flex items-center justify-center text-cyan-500"><Bell className="w-4 h-4" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1 block">
                   <span className="flex items-start gap-2"><span className="font-bold text-sm text-[var(--text-main)] flex-1">{notification.title || 'Notifikasi GudangAI'}</span>{!notification.read ? <Circle className="w-2.5 h-2.5 mt-1 shrink-0 fill-cyan-500 text-cyan-500" aria-label="Belum dibaca" /> : <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--text-muted)]" aria-label="Sudah dibaca" />}</span>
                   <span className="mt-1 block text-sm text-[var(--text-muted)] whitespace-pre-wrap break-words">{notification.body || notification.message || 'Informasi terbaru.'}</span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1"><Clock3 className="w-3 h-3" />{formatTime(notification.at || notification.createdAt)}</span>{canNavigate && <span className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400"><ArrowUpRight className="w-3 h-3" />Buka {tab === 'sync' ? 'Sinkronisasi' : tab === 'riwayat' ? 'Riwayat' : tab === 'stok' ? 'Stok' : tab === 'po' ? 'PO' : tab === 'settings' ? 'Pengaturan' : 'halaman terkait'}</span>}</span>
+                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1"><Clock3 className="w-3 h-3" aria-hidden="true" />{formatTime(notification.at || notification.createdAt)}</span>{canNavigate && <span className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400"><ArrowUpRight className="w-3 h-3" aria-hidden="true" />Buka {tab === 'sync' ? 'Sinkronisasi' : tab === 'riwayat' ? 'Riwayat' : tab === 'stok' ? 'Stok' : tab === 'po' ? 'PO' : tab === 'settings' ? 'Pengaturan' : 'halaman terkait'}</span>}</span>
                 </span>
               </button>
             );

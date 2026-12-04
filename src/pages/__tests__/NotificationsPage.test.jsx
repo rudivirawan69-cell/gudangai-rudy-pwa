@@ -38,12 +38,21 @@ describe('Notification Center interactions', () => {
     expect(spy.mock.calls.some(([event]) => event.type === 'gudangai-navigate')).toBe(false);
     spy.mockRestore();
   });
-  it('invokes mark-all-read and filters unread items', () => {
+  it('marks all unread notifications with the bulk action card', () => {
+    render(<NotificationsPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Tandai semua sudah dibaca, 1 notifikasi/i }));
+    expect(api.markNotificationsRead).toHaveBeenCalledTimes(1);
+    expect(api.getNotifications).toHaveBeenCalled();
+  });
+  it('keeps the bulk action hidden when there are no unread notifications', () => {
+    api.unreadNotificationCount.mockReturnValue(0);
+    render(<NotificationsPage />);
+    expect(screen.queryByRole('button', { name: /Tandai semua sudah dibaca/i })).not.toBeInTheDocument();
+  });
+  it('filters unread notifications', () => {
     render(<NotificationsPage />);
     fireEvent.click(screen.getByRole('button', { name: /Belum dibaca \(1\)/i }));
     expect(screen.getByText('Sinkronisasi perlu dilanjutkan')).toBeInTheDocument();
     expect(screen.queryByText('Info GudangAI')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Baca semua/i }));
-    expect(api.markNotificationsRead).toHaveBeenCalledTimes(1);
   });
 });
