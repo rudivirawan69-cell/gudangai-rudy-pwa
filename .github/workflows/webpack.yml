@@ -179,7 +179,7 @@ jobs:
             echo "Production root element is missing"
             exit 1
           fi
-          for pattern in "DashboardPage-" "App-" "index-"; do
+          for pattern in "DashboardPage-" "src-" "index-"; do
             file=$(find dist/assets -name "${pattern}*.js" | head -1)
             if [ -z "$file" ]; then
               echo "Expected lazy chunk matching $pattern not found in dist/assets"
