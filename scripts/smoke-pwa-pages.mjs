@@ -309,7 +309,7 @@ try {
     await openCurvedPage('Beranda', 'Status per Divisi');
 
     for (const [label, marker] of tabs) {
-      await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
+      await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
       const visibleMarker = page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
@@ -521,10 +521,7 @@ try {
         if (label === 'PO') {
           await openCurvedPage('Beranda', 'Status per Divisi');
           await openCurvedPage('PO', 'Purchase order');
-        } else if (label === 'Lainnya') {
-          await page.locator('.curved-menu__launcher').click();
-          await page.locator('.curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
-        } else if (['Riwayat', 'Pengaturan', 'Sinkronisasi', 'Agent', 'Notifikasi'].includes(label)) {
+        }        } else if (['Riwayat', 'Pengaturan', 'Sinkronisasi', 'Agent', 'Notifikasi'].includes(label)) {
           await openMorePage(label === 'Agent' ? 'Agent Rubee AI' : label === 'Sinkronisasi' ? 'Sinkronisasi' : label, markerText);
         } else {
           await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
