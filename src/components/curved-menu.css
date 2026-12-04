@@ -1,0 +1,54 @@
+.curved-menu { position: relative; z-index: 70; }
+.curved-menu__scrim {
+  position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%;
+  border: 0; background: rgba(2, 8, 23, .28); backdrop-filter: blur(2px);
+}
+.curved-menu__launcher {
+  position: fixed; z-index: 72; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  display: inline-flex; min-width: 66px; height: 62px; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #0e7490) 45%, white);
+  border-radius: 22px; color: #fff; background: linear-gradient(145deg, var(--accent, #0e7490), color-mix(in srgb, var(--accent, #0e7490) 68%, #0b1724));
+  box-shadow: 0 12px 30px rgba(2, 8, 23, .28), inset 0 1px 0 rgba(255,255,255,.24);
+  touch-action: none; user-select: none; cursor: grab; transition: box-shadow .18s ease, transform .18s ease;
+}
+.curved-menu__launcher span { font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+.curved-menu__launcher.is-open { border-radius: 50%; min-width: 58px; width: 58px; height: 58px; }
+.curved-menu__launcher.is-dragging { cursor: grabbing; transform: scale(1.06); }
+.curved-menu__launcher-dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border: 1.5px solid white; border-radius: 50%; background: #f97316; }
+.curved-menu__panel {
+  position: fixed; z-index: 71; bottom: calc(env(safe-area-inset-bottom, 0px) + 91px);
+  width: min(344px, calc(100vw - 24px)); padding: 18px 14px 15px;
+  border: 1px solid var(--border, rgba(148,163,184,.35));
+  border-radius: 42px 42px 25px 25px;
+  background: var(--bg-elevated, #fff); color: var(--text-main, #10232b);
+  box-shadow: 0 22px 58px rgba(2,8,23,.24), inset 0 1px 0 rgba(255,255,255,.75);
+  animation: curved-menu-in .2s cubic-bezier(.2,.8,.2,1) both;
+}
+.curved-menu__panel--right { right: 12px; }
+.curved-menu__panel--left { left: 12px; }
+.curved-menu__panel-head { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; color:var(--text-muted,#64748b); font-size:10px; font-weight:900; letter-spacing:.16em; }
+.curved-menu__panel-head button { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--border,#dbe4ec); border-radius:10px; background:var(--bg-muted,#f1f5f9); color:inherit; }
+.curved-menu__grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.curved-menu__item {
+  position:relative; display:flex; min-width:0; min-height:82px; flex-direction:column;
+  align-items:center; justify-content:center; gap:7px; padding:8px 4px;
+  border:1px solid var(--border,rgba(148,163,184,.3)); border-radius:19px;
+  background:var(--bg-muted,rgba(148,163,184,.08)); color:var(--text-main,#10232b);
+  transition:transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.curved-menu__item:active { transform:scale(.96); }
+.curved-menu__item.is-active { border-color:var(--accent,#0e7490); background:var(--accent-soft,rgba(14,116,144,.12)); color:var(--accent,#0e7490); box-shadow:inset 0 0 0 1px var(--accent,#0e7490); }
+.curved-menu__icon { display:grid; place-items:center; width:37px; height:37px; border-radius:14px; background:color-mix(in srgb,var(--accent,#0e7490) 12%,transparent); }
+.curved-menu__label { max-width:100%; overflow-wrap:anywhere; text-align:center; font-size:10px; line-height:1.2; font-weight:800; }
+.curved-menu__badge { position:absolute; top:5px; right:6px; min-width:17px; height:17px; display:grid; place-items:center; padding:0 4px; border-radius:99px; color:#fff; background:#e11d48; font-size:9px; font-weight:900; }
+@keyframes curved-menu-in { from { opacity:0; transform:translateY(10px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (max-width:380px) {
+  .curved-menu__panel { width:calc(100vw - 20px); padding:15px 10px 11px; border-radius:34px 34px 22px 22px; }
+  .curved-menu__grid { gap:6px; }
+  .curved-menu__item { min-height:74px; border-radius:16px; }
+  .curved-menu__label { font-size:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .curved-menu__panel,.curved-menu__item,.curved-menu__launcher { animation:none; transition:none; }
+}
