@@ -12,6 +12,7 @@
   box-shadow: 0 12px 30px rgba(2, 8, 23, .28), inset 0 1px 0 rgba(255,255,255,.24);
   touch-action: none; user-select: none; cursor: grab; transition: box-shadow .18s ease, transform .18s ease;
 }
+.curved-menu__launcher:focus-visible,.curved-menu__item:focus-visible,.curved-menu__panel-head button:focus-visible { outline:3px solid var(--accent,#0e7490); outline-offset:3px; }
 .curved-menu__launcher span { font-size: 9px; font-weight: 900; letter-spacing: .12em; }
 .curved-menu__launcher.is-open { border-radius: 50%; min-width: 58px; width: 58px; height: 58px; }
 .curved-menu__launcher.is-dragging { cursor: grabbing; transform: scale(1.06); }
