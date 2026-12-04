@@ -16,6 +16,7 @@ import {
 import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
 import { BACK_EXIT_PROMPT_EVENT, installBackExitGuard } from './utils/backExitGuard';
+import CurvedMenu from './components/CurvedMenu';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
@@ -52,23 +53,6 @@ class ErrorBoundary extends Component {
   }
 }
 
-const MAIN_TABS = [
-  { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, chip: 'bg-cyan-500/25' },
-  { id: 'stok', label: 'Stok', icon: Package, chip: 'bg-blue-500/25' },
-  { id: 'input', label: 'Input', icon: PackagePlus, chip: 'bg-emerald-500/25', fab: true },
-  { id: 'po', label: 'PO', icon: ClipboardList, chip: 'bg-violet-500/25' },
-  { id: 'more', label: 'Lainnya', icon: MoreHorizontal, chip: 'bg-slate-500/25' },
-];
-
-const MORE_TABS = [
-  { id: 'ai', label: 'Agent Rubee AI', icon: BrainCircuit, chip: 'bg-orange-500/25' },
-  { id: 'riwayat', label: 'Riwayat', icon: Clock, chip: 'bg-amber-500/25' },
-  { id: 'sync', label: 'Sinkronisasi', icon: RefreshCw, chip: 'bg-teal-500/25' },
-  { id: 'notifications', label: 'Notifikasi', icon: Bell, chip: 'bg-cyan-500/25' },
-  { id: 'settings', label: 'Pengaturan', icon: Settings, chip: 'bg-slate-500/25' },
-];
-
-const MORE_IDS = new Set(MORE_TABS.map((t) => t.id));
 const ACTIVE_WAREHOUSE_KEY = 'gudangai_active_warehouse_v1';
 
 function publishAutoSyncStatus(detail) {
@@ -82,31 +66,6 @@ function ConnBanner({ hasUrl, status, message }) {
   return (
     <div className="px-3 py-1.5 bg-rose-700 text-white text-[11px] font-semibold flex items-center gap-2">
       <AlertTriangle className="w-3.5 h-3.5" /> {message || 'Backend tidak merespons'}
-    </div>
-  );
-}
-
-function MoreSheet({ open, onClose, onNavigate, activeId, pendingCount, unreadNotifications }) {
-  if (!open) return null;
-  return (
-    <div className="more-sheet-backdrop" onClick={onClose}>
-      <div className="more-sheet" role="dialog" aria-label="Menu lainnya" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" aria-hidden="true" />
-        {MORE_TABS.map((t) => {
-          const Icon = t.icon;
-          const isActive = activeId === t.id;
-          return (
-            <button key={t.id} type="button" onClick={() => { onNavigate(t.id); onClose(); }} className={`more-row${isActive ? ' is-active' : ''}`}>
-              <span className={`more-row-icon ${t.chip}`}><Icon className="w-5 h-5" strokeWidth={2.25} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-[var(--text-main,#0f172a)]">{t.label}</span>
-              </span>
-              {t.id === 'sync' && pendingCount > 0 && <span className="more-row-badge">{pendingCount}</span>}
-              {t.id === 'notifications' && unreadNotifications > 0 && <span className="more-row-badge">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -244,7 +203,6 @@ function AppShell({ onSwitchWarehouse }) {
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState({ state: 'checking' });
   const tabRef = useRef('dashboard');
   const { online, apiOk, hasUrl, status, message, lastCheck, syncing, checkHealth } = useConnection({ pollMs: 90000 });
@@ -316,10 +274,6 @@ function AppShell({ onSwitchWarehouse }) {
 
   useEffect(() => installBackExitGuard({
     onNavigateBack: () => {
-      if (moreOpen) {
-        setMoreOpen(false);
-        return true;
-      }
       if (tabRef.current !== 'dashboard') {
         goTab('dashboard');
         return true;
@@ -327,7 +281,7 @@ function AppShell({ onSwitchWarehouse }) {
       return false;
     },
     onExitPrompt: () => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT)),
-  }), [moreOpen]);
+  }), []);
 
   if (loading) {
     return (
@@ -372,8 +326,6 @@ function AppShell({ onSwitchWarehouse }) {
     );
   }
 
-  const navTab = MORE_IDS.has(tab) ? 'more' : tab;
-
   return (
     <div className="app-shell min-h-screen text-[var(--text-main,#10232b)]">
       <div className="app-bg" aria-hidden="true" />
@@ -390,32 +342,12 @@ function AppShell({ onSwitchWarehouse }) {
         </div>
       </main>
 
-      <nav className="nav-bar fixed bottom-0 left-0 right-0 z-40">
-        <div className="nav-bar-inner flex items-end justify-between max-w-none mx-auto px-1">
-          {MAIN_TABS.map((t) => {
-            const Icon = t.icon;
-            const isActive = navTab === t.id;
-            if (t.fab) {
-              return (
-                <button key={t.id} type="button" onClick={() => goTab(t.id)} aria-current={isActive ? 'page' : undefined} aria-label="Input barang" className="nav-fab flex-1 flex flex-col items-center relative min-w-0">
-                  <span className={`nav-fab-btn ${isActive ? 'is-active' : ''}`} aria-hidden="true"><Icon className="w-6 h-6" strokeWidth={2.4} /></span>
-                  <span className={`nav-label ${isActive ? 'is-active' : 'is-inactive'}`}>{t.label}</span>
-                </button>
-              );
-            }
-            const onClick = t.id === 'more' ? () => setMoreOpen(true) : () => goTab(t.id);
-            return (
-              <button key={t.id} type="button" onClick={onClick} aria-current={isActive ? 'page' : undefined} className={`nav-btn flex-1 flex flex-col items-center pt-2 pb-2 relative min-w-0 ${isActive ? 'is-active' : 'is-inactive'}`}>
-                <div className={`nav-icon-wrap p-1 rounded-xl ${isActive ? t.chip : ''}`}><Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.5 : 2.15} /></div>
-                <span className={`nav-label ${isActive ? 'is-active' : 'is-inactive'}`}>{t.label}</span>
-                {t.id === 'more' && pendingCount > 0 && <span className="nav-badge">{pendingCount > 99 ? '99+' : pendingCount}</span>}
-                {isActive && t.id !== 'more' && <span className="nav-underline absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full" />}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} onNavigate={goTab} activeId={tab} pendingCount={pendingCount} unreadNotifications={unreadNotifications} />
+      <CurvedMenu
+        activeId={tab}
+        pendingCount={pendingCount}
+        unreadNotifications={unreadNotifications}
+        onNavigate={goTab}
+      />
       <DeltaToast />
       <SpeedInsights />
     </div>
@@ -464,31 +396,38 @@ function WarehouseGate() {
 }
 
 function BackExitNotice() {
-  const [visible, setVisible] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(null);
 
   useEffect(() => {
-    let timer;
-    const showNotice = () => {
-      setVisible(true);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setVisible(false), 1800);
+    const showDialog = (event) => {
+      const callback = event?.detail?.confirmExit;
+      if (typeof callback === 'function') setConfirmExit(() => callback);
     };
-    window.addEventListener(BACK_EXIT_PROMPT_EVENT, showNotice);
-    return () => {
-      window.removeEventListener(BACK_EXIT_PROMPT_EVENT, showNotice);
-      window.clearTimeout(timer);
-    };
+    window.addEventListener(BACK_EXIT_PROMPT_EVENT, showDialog);
+    return () => window.removeEventListener(BACK_EXIT_PROMPT_EVENT, showDialog);
   }, []);
 
-  if (!visible) return null;
+  if (!confirmExit) return null;
+  const stay = () => setConfirmExit(null);
+  const leave = () => {
+    const confirm = confirmExit;
+    setConfirmExit(null);
+    confirm();
+  };
+
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed left-1/2 z-[100] -translate-x-1/2 rounded-full border border-slate-700 bg-slate-950 px-4 py-3 text-center text-xs font-bold text-white shadow-2xl"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5.5rem)' }}
-    >
-      Tekan kembali sekali lagi untuk keluar
+    <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) stay(); }}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="back-exit-title" aria-describedby="back-exit-description" className="w-full max-w-sm rounded-3xl border border-[var(--border,#dbe4ec)] bg-[var(--bg-elevated,#fff)] p-5 shadow-2xl">
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent-soft,rgba(14,116,144,.12))] text-[var(--accent,#0e7490)]">
+          <ArrowLeftRight className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <h2 id="back-exit-title" className="text-center text-lg font-extrabold text-[var(--text-main,#10232b)]">Keluar dari GudangAI?</h2>
+        <p id="back-exit-description" className="mt-2 text-center text-sm leading-relaxed text-[var(--text-muted,#64748b)]">Pastikan semua input sudah tersimpan dan antrean sinkronisasi tidak tertinggal.</p>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={stay} className="min-h-11 rounded-xl border border-[var(--border,#cbd5e1)] bg-[var(--bg-muted,#f1f5f9)] px-3 text-sm font-bold text-[var(--text-main,#334155)]">Tetap di aplikasi</button>
+          <button type="button" onClick={leave} className="min-h-11 rounded-xl bg-[var(--accent,#0e7490)] px-3 text-sm font-bold text-white shadow-lg">Ya, Keluar</button>
+        </div>
+      </section>
     </div>
   );
 }
