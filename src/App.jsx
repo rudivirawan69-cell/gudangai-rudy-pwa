@@ -138,9 +138,11 @@ function AppHeader({ user, onOpenSettings, onOpenNotifications, unreadNotificati
     <header className="app-top-header sticky top-0 z-50 px-0 pt-0 pb-2 bg-transparent">
       <div className="app-header-card w-full max-w-none mx-0 rounded-none border px-3 py-2 backdrop-blur-md shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">
-          <button type="button" onClick={onOpenSettings} className="shrink-0 relative rounded-xl overflow-hidden ring-2 ring-cyan-500/30 active:scale-95 transition" aria-label="Profil" title="Pengaturan">
-            <img src={photo} alt={user?.name || 'Profil'} className="w-10 h-10 object-cover block" onError={(e) => { e.currentTarget.src = DEFAULT_PROFILE_PHOTO; }} />
-            <span className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--bg-elevated,#fff)] ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+          <button type="button" onClick={onOpenSettings} className="shrink-0 relative w-12 h-12 rounded-xl ring-2 ring-cyan-500/30 active:scale-95 transition overflow-visible" aria-label="Profil" title="Pengaturan">
+            <span className="absolute inset-0 rounded-xl overflow-hidden bg-[var(--bg-muted,#f8fafc)] flex items-center justify-center">
+              <img src={photo} alt={user?.name || 'Profil'} className="w-full h-full object-contain block" onError={(e) => { e.currentTarget.src = DEFAULT_PROFILE_PHOTO; }} />
+            </span>
+            <span className={`absolute -bottom-1 -right-1 z-10 w-3 h-3 rounded-full border-2 border-[var(--bg-elevated,#fff)] ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`} aria-label={connected ? 'Terhubung' : 'Tidak terhubung'} />
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="text-[13px] font-black tracking-[0.04em] text-[var(--text-main,#0f172a)] truncate leading-tight">GUDANG69_PRODIS</h1>
