@@ -22,6 +22,7 @@ export default function CurvedMenu({
   pendingCount = 0,
   unreadNotifications = 0,
   onNavigate,
+  onOpenChange,
 }) {
   const [open, setOpen] = useState(false);
   const [launcherX, setLauncherX] = useState(null);
@@ -29,6 +30,10 @@ export default function CurvedMenu({
   const dragRef = useRef(null);
   const movedRef = useRef(false);
   const panelRef = useRef(null);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return undefined;
