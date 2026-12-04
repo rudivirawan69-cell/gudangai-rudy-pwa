@@ -21,7 +21,7 @@ function resolveNotificationTab(notification) {
   if (/sinkron|sync|antrian|antrean|queue|perlu dilanjutkan|masuk antrian|masuk antrean/.test(text)) return 'sync';
   if (/riwayat|transaksi|barang masuk|barang keluar|barang rusak|hasil pengiriman/.test(text)) return 'riwayat';
   if (/stok|stock|persediaan|kritis|waspada|aman/.test(text)) return 'stok';
-  if (/purchase order|\\bpo\\b|kedatangan|pembelian/.test(text)) return 'po';
+  if (/purchase order|\bpo\b|kedatangan|pembelian/.test(text)) return 'po';
   if (/koneksi|sistem operasional|status sistem|pengaturan/.test(text)) return 'settings';
   return null;
 }
