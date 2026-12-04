@@ -337,7 +337,7 @@ function AppShell({ onSwitchWarehouse }) {
       <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
       <ConnBanner hasUrl={hasUrl} status={status} message={message} />
       <InstallBanner installPrompt={installPrompt} onInstall={installApp} onDismiss={dismissInstall} />
-      <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-6 pt-1">
+      <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-24 pt-1">
         <div key={pageKey} className="animate-page-in">
           <ErrorBoundary>
             <Suspense fallback={<div className="flex justify-center py-20"><Loader2 className="w-7 h-7 text-cyan-500 animate-spin" /></div>}>
