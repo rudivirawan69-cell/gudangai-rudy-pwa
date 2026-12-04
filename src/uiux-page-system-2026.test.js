@@ -107,7 +107,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(navCss).toContain('width: 28px;');
     expect(navCss).toContain('white-space: nowrap;');
     expect(main).toContain("import './ui-nav-layout.css'");
-    expect(app).toContain('className="nav-bar fixed bottom-0 left-0 right-0 safe-bottom z-40"');
+    expect(app).toContain('className="nav-bar fixed bottom-0 left-0 right-0 z-40"');
   });
 
   it('removes duplicate dashboard and page helper headings while keeping the primary titles', () => {
