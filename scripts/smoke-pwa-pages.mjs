@@ -518,17 +518,8 @@ try {
     for (const viewport of visualViewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const [label, markerText, slug] of visualPages) {
-        if (label === 'PO') {
-          await openCurvedPage('Beranda', 'Status per Divisi');
-          await openCurvedPage('PO', 'Purchase order');
-        }        } else if (['Riwayat', 'Pengaturan', 'Sinkronisasi', 'Agent', 'Notifikasi'].includes(label)) {
-          await openMorePage(label === 'Agent' ? 'Agent Rubee AI' : label === 'Sinkronisasi' ? 'Sinkronisasi' : label, markerText);
-        } else {
-          await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
-        }
-        if (label !== 'Lainnya') {
-          await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-        }
+        await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
+        await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
         if (label === 'Stok') {
           await page.locator('main[data-ui-page="stok"] .sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
           const stockFilters = await page.evaluate(() => {
