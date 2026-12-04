@@ -128,7 +128,10 @@ export default function CurvedMenu({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onClick={(event) => { if (movedRef.current) { event.preventDefault(); movedRef.current = false; } }}
+        onClick={(event) => {
+          if (event.detail === 0) setOpen((value) => !value);
+          if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
+        }}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
         <span>{open ? 'TUTUP' : 'MENU'}</span>
