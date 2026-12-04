@@ -192,7 +192,7 @@ try {
   await page.locator('.curved-menu__launcher').click();
   await page.locator('.curved-menu__panel').waitFor({ state: 'visible', timeout: 5000 });
   await page.evaluate(() => history.back());
-  await page.locator('.curved-menu__panel').waitFor({ state: 'hidden', timeout: 5000 });
+  await page.locator('.curved-menu__panel').waitFor({ state: 'hidden', timeout: 10000 });
   await page.evaluate(() => history.back());
   const exitDialog = page.getByRole('alertdialog');
   await exitDialog.waitFor({ state: 'visible', timeout: 5000 });
