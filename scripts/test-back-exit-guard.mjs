@@ -9,10 +9,12 @@ class FakeWindow extends EventTarget {
     this.history = {
       state: null,
       entries: [],
+      backCalls: 0,
       pushState: (state) => {
         this.history.state = state;
         this.history.entries.push(state);
       },
+      back: () => { this.history.backCalls += 1; },
     };
   }
 
@@ -22,22 +24,43 @@ class FakeWindow extends EventTarget {
   }
 }
 
-test('root back action asks for confirmation, second press is allowed', () => {
+test('root back action opens an explicit confirmation and cancel keeps the guard', () => {
   const fakeWindow = new FakeWindow();
-  let prompts = 0;
+  let prompt = null;
   const cleanup = installBackExitGuard({
     windowRef: fakeWindow,
-    onExitPrompt: () => { prompts += 1; },
+    onExitPrompt: (value) => { prompt = value; },
   });
 
   assert.equal(fakeWindow.history.entries.length, 1);
   fakeWindow.pressBack();
-  assert.equal(prompts, 1);
+  assert.equal(typeof prompt?.confirmExit, 'function');
   assert.equal(fakeWindow.history.entries.length, 2);
+  assert.equal(fakeWindow.history.backCalls, 0);
+
+  // Cancel is a UI action: not invoking confirmExit leaves the guard installed.
+  fakeWindow.pressBack();
+  assert.equal(typeof prompt?.confirmExit, 'function');
+  assert.equal(fakeWindow.history.entries.length, 3);
+  assert.equal(fakeWindow.history.backCalls, 0);
+  cleanup();
+});
+
+test('explicit confirmation disarms the guard and requests one browser back', () => {
+  const fakeWindow = new FakeWindow();
+  let prompt = null;
+  const cleanup = installBackExitGuard({
+    windowRef: fakeWindow,
+    onExitPrompt: (value) => { prompt = value; },
+  });
 
   fakeWindow.pressBack();
-  assert.equal(prompts, 1);
-  assert.equal(fakeWindow.history.entries.length, 2);
+  prompt.confirmExit();
+  prompt.confirmExit();
+
+  assert.equal(fakeWindow.history.backCalls, 1);
+  fakeWindow.pressBack();
+  assert.equal(fakeWindow.history.backCalls, 1);
   cleanup();
 });
 
