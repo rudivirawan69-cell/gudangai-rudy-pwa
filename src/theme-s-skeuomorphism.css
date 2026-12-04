@@ -12,10 +12,10 @@ html[data-theme="graphite_titanium"] {
   --text-muted: #bbc5cb;
   --text-on-accent: #1b2831;
   --border: #53636d;
-  --accent: #c79c55;
-  --accent-strong: #b88943;
-  --accent-soft: rgba(199, 156, 85, .18);
-  --focus-ring: 0 0 0 3px rgba(199, 156, 85, .34);
+  --accent: #91b9ad;
+  --accent-strong: #b0d2c8;
+  --accent-soft: rgba(145, 185, 173, .13);
+  --focus-ring: 0 0 0 3px rgba(145, 185, 173, .25);
   --surface: linear-gradient(145deg, #344653, #26343f);
   --ink: #f5f0e7;
   --shadow-card: inset 0 1px rgba(96,113,123,.85), 0 5px 12px rgba(17,27,35,.72), 0 1px 0 #0d151b;
@@ -25,13 +25,13 @@ html[data-theme="graphite_titanium"] {
   --shadow-inset: inset 3px 3px 7px #1a252e, inset -2px -2px 6px #3d4e5a;
   --nav-bg: rgba(32,44,54,.97);
   --nav-blur: blur(14px) saturate(1.1);
-  --chart-line: #c79c55;
-  --chart-fill: rgba(199,156,85,.2);
+  --chart-line: #91b9ad;
+  --chart-fill: rgba(145,185,173,.16);
   --panel-dark: #202c36;
   --panel-dark-text: #f5f0e7;
-  --nav-active: #f0c77f;
+  --nav-active: #b0d2c8;
   --nav-idle: #bbc5cb;
-  --nav-fab-bg: #c79c55;
+  --nav-fab-bg: #91b9ad;
 }
 html[data-theme="graphite_titanium"] body,
 html[data-theme="graphite_titanium"] #root {
@@ -39,7 +39,7 @@ html[data-theme="graphite_titanium"] #root {
   color: #f5f0e7;
 }
 html[data-theme="graphite_titanium"] .app-bg {
-  background: radial-gradient(ellipse at 18% 0%, rgba(199,156,85,.10), transparent 38%),
+  background: radial-gradient(ellipse at 18% 0%, rgba(145,185,173,.10), transparent 38%),
               linear-gradient(145deg, #344653 0%, #202c36 58%, #26343f 100%);
 }
 html[data-theme="graphite_titanium"] .app-bg::after {
@@ -48,7 +48,7 @@ html[data-theme="graphite_titanium"] .app-bg::after {
 html[data-theme="graphite_titanium"] :is(.card,.surface,.stat-tile,.stock-card,.section-card,.page-header,.menu-group,.ops-card,.ops-notes-card,.dashboard-total-card,.home-agent-card) {
   color: #f5f0e7 !important;
   background: linear-gradient(145deg, #344653, #26343f) !important;
-  border-color: #53636d !important;
+  border-color: var(--accent) !important;
   box-shadow: inset 0 1px rgba(96,113,123,.85), 0 5px 12px rgba(17,27,35,.62), 0 1px 0 #0d151b !important;
 }
 html[data-theme="graphite_titanium"] :is(.section-card-header,.menu-row,.info-box,.stat-tile.is-active) {
@@ -66,10 +66,10 @@ html[data-theme="graphite_titanium"] :is(button,.btn-primary,.chip-btn,.form-con
   border-color: #53636d;
 }
 html[data-theme="graphite_titanium"] :is(.btn-primary,.app-content button[class*="bg-indigo-"],.app-content button[class*="bg-blue-"]) {
-  background: linear-gradient(145deg, #d4ad6a, #b88943) !important;
+  background: linear-gradient(145deg, #b0d2c8, #91b9ad) !important;
   color: #1b2831 !important;
-  border: 1px solid #e0bd80 !important;
-  box-shadow: inset 0 1px #f4dcae, 0 4px 0 #765b31, 0 7px 12px rgba(0,0,0,.42) !important;
+  border: 1px solid #c5e0d8 !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.38), 0 4px 0 #45665f, 0 7px 12px rgba(0,0,0,.42) !important;
 }
 html[data-theme="graphite_titanium"] :is(.btn-primary,.app-content button[class*="bg-indigo-"],.app-content button[class*="bg-blue-"]):active {
   transform: translateY(2px);
@@ -88,9 +88,9 @@ html[data-theme="graphite_titanium"] .nav-bar {
   box-shadow: 0 -5px 14px rgba(0,0,0,.32) !important;
 }
 html[data-theme="graphite_titanium"] :is(.nav-btn,.nav-fab,.nav-label) { color: #bbc5cb; }
-html[data-theme="graphite_titanium"] :is(.nav-btn.is-active,.nav-fab-btn.is-active) { color: #f0c77f !important; }
+html[data-theme="graphite_titanium"] :is(.nav-btn.is-active,.nav-fab-btn.is-active) { color: #b0d2c8 !important; }
 html[data-theme="graphite_titanium"] .nav-icon-wrap { background: #273641; border: 1px solid #53636d; box-shadow: var(--shadow-inset); }
-html[data-theme="graphite_titanium"] .nav-btn.is-active .nav-icon-wrap { color: #f0c77f; background: #344653; border-color: #c79c55; }
+html[data-theme="graphite_titanium"] .nav-btn.is-active .nav-icon-wrap { color: #b0d2c8; background: #344653; border-color: #91b9ad; }
 html[data-theme="graphite_titanium"] :is(.page-header,.app-header) {
   background: linear-gradient(145deg, #344653, #26343f) !important;
   color: #f5f0e7 !important;
