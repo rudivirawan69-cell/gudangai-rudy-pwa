@@ -1,0 +1,112 @@
+/* GudangAI — Mode S Skeuomorphism
+ * Visual-only theme skin adapted from the approved GudangAI Visual Experience.
+ * Scoped exclusively to graphite_titanium; no layout, routing, data, or behavior changes.
+ */
+html[data-theme="graphite_titanium"] {
+  color-scheme: dark;
+  --bg-app: #202c36;
+  --bg-app-grad: linear-gradient(145deg, #344653 0%, #202c36 58%, #26343f 100%);
+  --bg-elevated: #2d3d49;
+  --bg-muted: #273641;
+  --text-main: #f5f0e7;
+  --text-muted: #bbc5cb;
+  --text-on-accent: #1b2831;
+  --border: #53636d;
+  --accent: #c79c55;
+  --accent-strong: #b88943;
+  --accent-soft: rgba(199, 156, 85, .18);
+  --focus-ring: 0 0 0 3px rgba(199, 156, 85, .34);
+  --surface: linear-gradient(145deg, #344653, #26343f);
+  --ink: #f5f0e7;
+  --shadow-card: inset 0 1px rgba(96,113,123,.85), 0 5px 12px rgba(17,27,35,.72), 0 1px 0 #0d151b;
+  --shadow-1: var(--shadow-card);
+  --shadow-2: var(--shadow-card);
+  --shadow-press: inset 0 2px 5px rgba(0,0,0,.42);
+  --shadow-inset: inset 3px 3px 7px #1a252e, inset -2px -2px 6px #3d4e5a;
+  --nav-bg: rgba(32,44,54,.97);
+  --nav-blur: blur(14px) saturate(1.1);
+  --chart-line: #c79c55;
+  --chart-fill: rgba(199,156,85,.2);
+  --panel-dark: #202c36;
+  --panel-dark-text: #f5f0e7;
+  --nav-active: #f0c77f;
+  --nav-idle: #bbc5cb;
+  --nav-fab-bg: #c79c55;
+}
+html[data-theme="graphite_titanium"] body,
+html[data-theme="graphite_titanium"] #root {
+  background: #202c36;
+  color: #f5f0e7;
+}
+html[data-theme="graphite_titanium"] .app-bg {
+  background: radial-gradient(ellipse at 18% 0%, rgba(199,156,85,.10), transparent 38%),
+              linear-gradient(145deg, #344653 0%, #202c36 58%, #26343f 100%);
+}
+html[data-theme="graphite_titanium"] .app-bg::after {
+  background: linear-gradient(145deg, rgba(255,255,255,.035), transparent 45%, rgba(0,0,0,.12));
+}
+html[data-theme="graphite_titanium"] :is(.card,.surface,.stat-tile,.stock-card,.section-card,.page-header,.menu-group,.ops-card,.ops-notes-card,.dashboard-total-card,.home-agent-card) {
+  color: #f5f0e7 !important;
+  background: linear-gradient(145deg, #344653, #26343f) !important;
+  border-color: #53636d !important;
+  box-shadow: inset 0 1px rgba(96,113,123,.85), 0 5px 12px rgba(17,27,35,.62), 0 1px 0 #0d151b !important;
+}
+html[data-theme="graphite_titanium"] :is(.section-card-header,.menu-row,.info-box,.stat-tile.is-active) {
+  color: #f5f0e7 !important;
+  background: #273641 !important;
+  border-color: #53636d !important;
+}
+html[data-theme="graphite_titanium"] :is(.page-title,.page-kicker,.page-subtitle,.section-label,.metric-value,.app-content h1,.app-content h2,.app-content h3,.card,.surface,.stat-tile,.stock-card,.section-card,.menu-group) {
+  color: #f5f0e7;
+}
+html[data-theme="graphite_titanium"] :is(.text-slate-400,.text-slate-500,.text-slate-600,.text-gray-500,.text-gray-600,.text-muted-crisp,.page-subtitle,.section-label) {
+  color: #bbc5cb !important;
+}
+html[data-theme="graphite_titanium"] :is(button,.btn-primary,.chip-btn,.form-control,.app-content input,.app-content select,.app-content textarea,.nav-bar) {
+  border-color: #53636d;
+}
+html[data-theme="graphite_titanium"] :is(.btn-primary,.app-content button[class*="bg-indigo-"],.app-content button[class*="bg-blue-"]) {
+  background: linear-gradient(145deg, #d4ad6a, #b88943) !important;
+  color: #1b2831 !important;
+  border: 1px solid #e0bd80 !important;
+  box-shadow: inset 0 1px #f4dcae, 0 4px 0 #765b31, 0 7px 12px rgba(0,0,0,.42) !important;
+}
+html[data-theme="graphite_titanium"] :is(.btn-primary,.app-content button[class*="bg-indigo-"],.app-content button[class*="bg-blue-"]):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.42) !important;
+}
+html[data-theme="graphite_titanium"] :is(.chip-btn,.form-control,.app-content input,.app-content select,.app-content textarea) {
+  color: #f5f0e7 !important;
+  background: #202c36 !important;
+  border-color: #53636d !important;
+  box-shadow: inset 2px 2px 5px rgba(15,23,30,.55), inset -1px -1px 4px rgba(76,94,106,.28);
+}
+html[data-theme="graphite_titanium"] :is(input,textarea,select)::placeholder { color: #bbc5cb !important; opacity: .82; }
+html[data-theme="graphite_titanium"] .nav-bar {
+  background: rgba(32,44,54,.97) !important;
+  border-color: #53636d !important;
+  box-shadow: 0 -5px 14px rgba(0,0,0,.32) !important;
+}
+html[data-theme="graphite_titanium"] :is(.nav-btn,.nav-fab,.nav-label) { color: #bbc5cb; }
+html[data-theme="graphite_titanium"] :is(.nav-btn.is-active,.nav-fab-btn.is-active) { color: #f0c77f !important; }
+html[data-theme="graphite_titanium"] .nav-icon-wrap { background: #273641; border: 1px solid #53636d; box-shadow: var(--shadow-inset); }
+html[data-theme="graphite_titanium"] .nav-btn.is-active .nav-icon-wrap { color: #f0c77f; background: #344653; border-color: #c79c55; }
+html[data-theme="graphite_titanium"] :is(.page-header,.app-header) {
+  background: linear-gradient(145deg, #344653, #26343f) !important;
+  color: #f5f0e7 !important;
+  border-color: #53636d !important;
+  box-shadow: var(--shadow-card) !important;
+}
+html[data-theme="graphite_titanium"] :is(.status-pill-neutral,.chip-zero) {
+  color: #e4e9e9 !important;
+  background: #273641 !important;
+  border-color: #53636d !important;
+}
+html[data-theme="graphite_titanium"] :is(button,a,[tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring) !important;
+}
+html[data-theme="graphite_titanium"] .skeleton {
+  background: linear-gradient(90deg, #273641 25%, #3a4c58 50%, #273641 75%);
+  background-size: 200% 100%;
+}
