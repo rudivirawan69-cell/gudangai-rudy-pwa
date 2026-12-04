@@ -106,7 +106,8 @@ describe('GudangAI Metode C UI contract', () => {
     expect(nav).toContain("id: 'settings'");
     expect(nav).toContain('onPointerDown');
     expect(nav).toContain('onPointerMove');
-    expect(nav).toContain('onOpenChange?.(open)');
+    expect(nav).toContain('onOpenChange?.(nextOpen)');
+    expect(nav).toContain('open: controlledOpen');
     expect(navCss).toContain('.curved-menu__launcher');
     expect(navCss).toContain('.curved-menu__panel');
     expect(navCss).toContain('env(safe-area-inset-bottom, 0px)');
