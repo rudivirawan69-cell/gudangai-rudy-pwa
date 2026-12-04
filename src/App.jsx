@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
+import { BACK_EXIT_PROMPT_EVENT, installBackExitGuard } from './utils/backExitGuard';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
@@ -313,6 +314,21 @@ function AppShell({ onSwitchWarehouse }) {
     return () => window.removeEventListener('gudangai-navigate', onNav);
   }, []);
 
+  useEffect(() => installBackExitGuard({
+    onNavigateBack: () => {
+      if (moreOpen) {
+        setMoreOpen(false);
+        return true;
+      }
+      if (tabRef.current !== 'dashboard') {
+        goTab('dashboard');
+        return true;
+      }
+      return false;
+    },
+    onExitPrompt: () => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT)),
+  }), [moreOpen]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-muted,#eef3f8)]">
@@ -419,6 +435,17 @@ function WarehouseGate() {
     try { sessionStorage.setItem(ACTIVE_WAREHOUSE_KEY, warehouse); } catch (_) {}
     setActiveWarehouse(warehouse);
   };
+
+  useEffect(() => {
+    if (activeWarehouse !== 'back') return undefined;
+    return installBackExitGuard({
+      onNavigateBack: () => {
+        selectWarehouse('front');
+        return true;
+      },
+      onExitPrompt: () => window.dispatchEvent(new CustomEvent(BACK_EXIT_PROMPT_EVENT)),
+    });
+  }, [activeWarehouse]);
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-muted,#eef3f8)]">
@@ -436,11 +463,44 @@ function WarehouseGate() {
   return <WarehouseSelector onSelect={selectWarehouse} />;
 }
 
+function BackExitNotice() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    let timer;
+    const showNotice = () => {
+      setVisible(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setVisible(false), 1800);
+    };
+    window.addEventListener(BACK_EXIT_PROMPT_EVENT, showNotice);
+    return () => {
+      window.removeEventListener(BACK_EXIT_PROMPT_EVENT, showNotice);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  if (!visible) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed left-1/2 z-[100] -translate-x-1/2 rounded-full border border-slate-700 bg-slate-950 px-4 py-3 text-center text-xs font-bold text-white shadow-2xl"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5.5rem)' }}
+    >
+      Tekan kembali sekali lagi untuk keluar
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <WarehouseGate />
+        <>
+          <WarehouseGate />
+          <BackExitNotice />
+        </>
       </AuthProvider>
     </ThemeProvider>
   );
