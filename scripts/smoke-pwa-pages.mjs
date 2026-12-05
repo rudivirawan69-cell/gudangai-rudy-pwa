@@ -202,9 +202,31 @@ try {
             pointerEvents: style.pointerEvents,
           };
         };
+        const matchedPointerRules = [];
+        const inspectRules = (rules) => {
+          for (const rule of rules) {
+            if (rule.cssRules) {
+              inspectRules(rule.cssRules);
+              continue;
+            }
+            if (!rule.selectorText || !rule.style?.getPropertyValue('pointer-events')) continue;
+            try {
+              if (element.matches(rule.selectorText)) {
+                matchedPointerRules.push({
+                  selector: rule.selectorText,
+                  value: rule.style.getPropertyValue('pointer-events'),
+                  important: rule.style.getPropertyPriority('pointer-events'),
+                });
+              }
+            } catch {}
+          }
+        };
+        for (const sheet of document.styleSheets) {
+          try { inspectRules(sheet.cssRules); } catch {}
+        }
         const ancestors = [];
-        for (let node = element; node && ancestors.length < 5; node = node.parentElement) ancestors.push(describe(node));
-        return { target: describe(element), hit: describe(hit), ancestors };
+        for (let node = element; node && ancestors.length < 8; node = node.parentElement) ancestors.push(describe(node));
+        return { target: describe(element), hit: describe(hit), ancestors, matchedPointerRules };
       });
       console.log('[PO SHORTCUT HIT TEST]', JSON.stringify(hitTest));
     }
