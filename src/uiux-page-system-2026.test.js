@@ -269,7 +269,7 @@ describe('GudangAI Metode C UI contract', () => {
       'POPage.jsx', 'RiwayatPage.jsx', 'SettingsPage.jsx', 'StokPage.jsx', 'SyncQueuePage.jsx',
     ]) {
       const source = readFileSync(resolve(process.cwd(), 'src/pages', file), 'utf8');
-      expect(source, \`\${file} must render the shared page-title icon\`).toContain('page-title-icon');
+      expect(source, file + ' must render the shared page-title icon').toContain('page-title-icon');
     }
   });
 
