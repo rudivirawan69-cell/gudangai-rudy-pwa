@@ -70,18 +70,14 @@ function BackWarehouseArt() {
   );
 }
 
-function WarehouseCard({ title, accent, children, onClick, badge }) {
+function WarehouseCard({ buttonLabel, accent, children, onClick }) {
   return (
     <article className={`warehouse-choice warehouse-choice--${accent}`}>
-      <div className="warehouse-choice__art">
-        {children}
-        {badge && <span className="warehouse-choice__badge"><span className={`warehouse-choice__badge-dot warehouse-choice__badge-dot--${accent}`} />{badge}</span>}
-      </div>
-      <div className="warehouse-choice__content">
-        <h2 className="warehouse-choice__title">{title}</h2>
-        <p className="warehouse-choice__eyebrow">AREA OPERASIONAL {accent === 'front' ? 'GUDANG DEPAN' : 'GUDANG BELAKANG'}</p>
-        <button type="button" className="warehouse-choice__action" onClick={onClick}>Masuk ke area <ArrowRight size={18} aria-hidden="true" /></button>
-      </div>
+      <div className="warehouse-choice__art">{children}</div>
+      <button type="button" className="warehouse-choice__action" onClick={onClick} aria-label={buttonLabel}>
+        {buttonLabel}
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
     </article>
   );
 }
@@ -123,9 +119,8 @@ export default function WarehouseSelector({ onSelect }) {
 
       <section className="warehouse-selector__grid" aria-label="Pilihan area gudang">
         <WarehouseCard
-          title="Gudang Depan"
+          buttonLabel="Masuk Gudang Depan"
           accent="front"
-          badge={prefer3D ? '3D • Geser' : null}
           onClick={() => onSelect('front')}
         >
           {prefer3D ? (
@@ -136,9 +131,8 @@ export default function WarehouseSelector({ onSelect }) {
         </WarehouseCard>
 
         <WarehouseCard
-          title="Gudang Belakang"
+          buttonLabel="Masuk Gudang Belakang"
           accent="back"
-          badge={prefer3D ? '3D • Geser' : null}
           onClick={() => onSelect('back')}
         >
           {prefer3D ? (

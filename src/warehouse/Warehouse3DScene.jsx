@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 /**
  * Warehouse3DScene — scene Three.js ringan untuk kartu pemilihan gudang.
- * Optimasi: dynamic CDN load, DPR max 1.75, shadow 512, full cleanup, WebGL fallback.
+ * Optimasi: dynamic CDN load, HD DPR cap 2, tone mapping matte, cleanup, WebGL fallback.
  */
 
 const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
@@ -70,7 +70,7 @@ function createGableRoof(THREE, width, height, depth, color) {
     steps: 1, depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1,
   });
   geometry.center();
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1 });
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02 });
   return new THREE.Mesh(geometry, material);
 }
 
@@ -93,10 +93,10 @@ function createOperator(THREE, type, activity, x, z, phase) {
   const worker = new THREE.Group();
   const cold = type === 'back';
   const uniform = new THREE.MeshStandardMaterial({ color: cold ? 0x1e40af : 0x0f766e, roughness: 0.72 });
-  const vest = new THREE.MeshStandardMaterial({ color: cold ? 0x7dd3fc : 0xf59e0b, roughness: 0.68 });
+  const vest = new THREE.MeshStandardMaterial({ color: cold ? 0x7dd3fc : 0xf59e0b, roughness: 0.82, metalness: 0.01 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xd7a27d, roughness: 0.82 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x263548, roughness: 0.8 });
-  const helmet = new THREE.MeshStandardMaterial({ color: cold ? 0x93c5fd : 0xf8fafc, roughness: 0.45 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263548, roughness: 0.9, metalness: 0.01 });
+  const helmet = new THREE.MeshStandardMaterial({ color: cold ? 0x93c5fd : 0xf8fafc, roughness: 0.82, metalness: 0.02 });
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.43, 0.22), uniform);
   torso.position.y = 0.69; torso.castShadow = true; worker.add(torso);
   const safetyVest = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.25, 0.232), vest);
@@ -128,7 +128,7 @@ function createOperator(THREE, type, activity, x, z, phase) {
     worker.add(leg); legs.push(leg);
   });
   worker.position.set(x, 0.02, z);
-  worker.scale.setScalar(0.48);
+  worker.scale.setScalar(0.52);
   worker.userData = { activity, phase, arms, legs, baseY: 0.02 };
   return worker;
 }
@@ -137,14 +137,14 @@ function addOperators(THREE, root, type) {
   const operators = new THREE.Group();
   const jobs = type === 'front'
     ? [
-      { activity: 'walk', x: -1.85, z: 2.05, phase: 0 },
-      { activity: 'scan', x: -0.05, z: 2.28, phase: 2.1 },
-      { activity: 'lift', x: 1.72, z: 2.02, phase: 4.2 },
+      { activity: 'walk', x: -1.55, z: 2.12, phase: 0 },
+      { activity: 'scan', x: -0.48, z: 2.2, phase: 2.1 },
+      { activity: 'lift', x: 0.58, z: 2.12, phase: 4.2 },
     ]
     : [
-      { activity: 'stock', x: -1.82, z: 2.06, phase: 0.8 },
-      { activity: 'check', x: -0.05, z: 2.3, phase: 2.8 },
-      { activity: 'move', x: 1.72, z: 2.04, phase: 4.8 },
+      { activity: 'stock', x: -1.55, z: 2.12, phase: 0.8 },
+      { activity: 'check', x: -0.48, z: 2.2, phase: 2.8 },
+      { activity: 'move', x: 0.58, z: 2.12, phase: 4.8 },
     ];
   jobs.forEach((job) => operators.add(createOperator(THREE, type, job.activity, job.x, job.z, job.phase)));
   root.add(operators);
@@ -184,25 +184,30 @@ function buildScene(type, container, THREE) {
   const width = container.clientWidth || 320;
   const height = container.clientHeight || 200;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-  camera.position.set(0, 2.35, 6.75);
-  camera.lookAt(0, 1.4, 0);
+  const camera = new THREE.PerspectiveCamera(37, width / height, 0.1, 100);
+  camera.position.set(0, 2.72, 8.1);
+  camera.lookAt(0, 1.48, 0);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.88;
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.8);
+  const ambient = new THREE.AmbientLight(0x8995a5, 0.24);
+  scene.add(ambient);
+  const hemi = new THREE.HemisphereLight(0xdce4ed, 0x536174, 0.62);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+  const dir = new THREE.DirectionalLight(0xf4f0e8, 0.68);
   dir.position.set(type === 'front' ? 5 : -5, 8.5, 6.5);
   dir.castShadow = true;
   dir.shadow.mapSize.width = 512;
   dir.shadow.mapSize.height = 512;
   scene.add(dir);
-  const rim = new THREE.DirectionalLight(type === 'front' ? 0x99f6e4 : 0x93c5fd, 0.35);
+  const rim = new THREE.DirectionalLight(type === 'front' ? 0xc49a62 : 0x7898b4, 0.18);
   rim.position.set(type === 'front' ? -5 : 5, 4, -4);
   scene.add(rim);
 
@@ -212,7 +217,7 @@ function buildScene(type, container, THREE) {
 
   const platform = new THREE.Mesh(
     new THREE.CylinderGeometry(3.4, 3.55, 0.2, 32),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 })
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88, metalness: 0.01 })
   );
   platform.position.y = -0.1;
   platform.receiveShadow = true;
@@ -229,7 +234,7 @@ function buildScene(type, container, THREE) {
   const wallColor = type === 'front' ? 0xe2e8f0 : 0xdbe6f6;
   const wall = new THREE.Mesh(
     new THREE.BoxGeometry(4.4, 2.05, 2.7),
-    new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.55 })
+    new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82, metalness: 0.01 })
   );
   wall.position.set(0, 1.025, 0);
   wall.castShadow = true;
@@ -268,13 +273,13 @@ function buildScene(type, container, THREE) {
   let trolleyGroup = null, shutterGroup = null, beacon = null;
 
   if (type === 'front') {
-    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5 });
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.84, metalness: 0.02 });
     const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
     leftFrame.position.set(-1.05, 0.78, 1.33);
     root.add(leftFrame);
     shutterGroup = new THREE.Group();
     shutterGroup.position.set(-1.05, 0.78, 1.36);
-    const shutterMat = new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.4 });
+    const shutterMat = new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.78, metalness: 0.03 });
     for (let i = 0; i < 6; i++) {
       const slat = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.05), shutterMat);
       slat.position.y = -0.52 + i * 0.21;
@@ -294,7 +299,7 @@ function buildScene(type, container, THREE) {
     const cargo2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.46), boxMat2);
     cargo2.position.set(-0.62, 0.24, 1.74); cargo2.castShadow = true; root.add(cargo2);
     trolleyGroup = new THREE.Group();
-    const trolleyBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x0d9488, metalness: 0.4, roughness: 0.3 }));
+    const trolleyBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x0d9488, metalness: 0.06, roughness: 0.82 }));
     trolleyBase.position.y = 0.12; trolleyGroup.add(trolleyBase);
     const trolleyHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.36), new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.5 }));
     trolleyHandle.position.set(0.22, 0.44, 0); trolleyGroup.add(trolleyHandle);
@@ -309,10 +314,10 @@ function buildScene(type, container, THREE) {
     beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
     beacon.position.set(-1.95, 1.75, 1.38); root.add(beacon);
   } else {
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.35 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.82, metalness: 0.04 });
     const leftChamber = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.48, 0.12), frameMat);
     leftChamber.position.set(-1.05, 0.78, 1.33); root.add(leftChamber);
-    const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b82f6, emissiveIntensity: 0.15, roughness: 0.2 }));
+    const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b82f6, emissiveIntensity: 0.06, roughness: 0.78 }));
     coldGlass.position.set(-1.05, 0.78, 1.36); root.add(coldGlass);
     const coldBoxMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
     [[-1.28, 0.55], [-0.82, 0.55], [-1.28, 0.98], [-0.82, 0.98]].forEach(([bx, by]) => {
@@ -320,7 +325,7 @@ function buildScene(type, container, THREE) {
       pkg.position.set(bx, by, 1.38); root.add(pkg);
     });
     const rackGroup = new THREE.Group(); rackGroup.position.set(1.05, 0.76, 1.42);
-    const rackBarMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.3 });
+    const rackBarMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.06, roughness: 0.82 });
     [-0.58, 0, 0.58].forEach((rx) => {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.42, 0.24), rackBarMat);
       post.position.set(rx, 0, 0); rackGroup.add(post);
@@ -338,7 +343,7 @@ function buildScene(type, container, THREE) {
     });
     root.add(rackGroup);
     const snowflakeGroup = new THREE.Group(); snowflakeGroup.position.set(1.62, 3.05, 1.45);
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 0.3, roughness: 0.2 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 0.08, roughness: 0.76 });
     for (let a = 0; a < 3; a++) {
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), snowMat);
       blade.rotation.z = (a * Math.PI) / 3; snowflakeGroup.add(blade);
