@@ -330,10 +330,27 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">Tidak ada item tertunda</p>
           <p className="text-xs text-slate-500">Tidak ada transaksi yang menunggu sinkronisasi di perangkat ini.</p>
-          <button type="button" onClick={onBack}
-            className="mt-2 px-4 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold">
-            Kembali
-          </button>
+          <div className="mt-3 flex flex-col sm:flex-row items-center justify-center gap-2">
+            <button type="button" onClick={() => onNavigate?.('riwayat')}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold"
+              aria-label="Buka Riwayat">
+              Buka Riwayat
+            </button>
+            <button type="button" onClick={onBack}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold">
+              Kembali
+            </button>
+          </div>
+          {result && (
+            <div className={`mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
+              <p className="font-semibold">{result.message}</p>
+            </div>
+          )}
+          {error && (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-left text-xs text-red-900" role="alert">
+              <p>{error}</p>
+            </div>
+          )}
         </div>
       ) : (
         <>
