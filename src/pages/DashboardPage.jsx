@@ -869,7 +869,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         onNavigate={onNavigate}
         onSelect={setActivePOView}
         activeView={activePOView}
-        currentCount={items.length}
+        currentCount={items.length > 0 ? 1 : 0}
         previousCount={previousItems.length}
         confirmCount={items.filter((it) => it.status !== 'Selesai').length}
       />
