@@ -252,5 +252,26 @@ describe('GudangAI Metode C UI contract', () => {
     expect(settings).not.toContain('t.description');
   });
 
+
+  it('uses the active theme accent for every primary page title icon', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const tokens = readFileSync(resolve(process.cwd(), 'src/theme-tokens.css'), 'utf8');
+    const iconRule = css.match(/\.page-title-icon\s*\{([^}]+)\}/)?.[1] || '';
+    expect(iconRule).toMatch(/color:\s*var\(--accent/);
+
+    for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
+      const themeBlock = tokens.match(new RegExp(\`html\\[data-theme="\${theme}"\\][^{]*\\{([^}]+)\\}\`))?.[1] || '';
+      expect(themeBlock).toMatch(/--accent:\s*#[0-9a-f]{6}/i);
+    }
+
+    for (const file of [
+      'AIAssistantPage.jsx', 'InputPage.jsx', 'NotificationsPage.jsx',
+      'POPage.jsx', 'RiwayatPage.jsx', 'SettingsPage.jsx', 'StokPage.jsx', 'SyncQueuePage.jsx',
+    ]) {
+      const source = readFileSync(resolve(process.cwd(), 'src/pages', file), 'utf8');
+      expect(source, \`\${file} must render the shared page-title icon\`).toContain('page-title-icon');
+    }
+  });
+
 });
 
