@@ -1,38 +1,52 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WarehouseSelector from './WarehouseSelector';
 
 afterEach(() => cleanup());
 
 describe('WarehouseSelector', () => {
-  it('renders the brand and warehouse-specific operational labels without redundant intro copy', () => {
+  it('keeps the brand and renders only a scene plus one action in each warehouse card', () => {
     render(<WarehouseSelector onSelect={() => {}} />);
     expect(screen.getByText('GUDANG69_PRODIS')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Pilih area gudang' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Gudang Depan' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Gudang Belakang' })).toBeInTheDocument();
-    expect(screen.getByText('AREA OPERASIONAL GUDANG DEPAN')).toBeInTheDocument();
-    expect(screen.getByText('AREA OPERASIONAL GUDANG BELAKANG')).toBeInTheDocument();
-    expect(screen.queryByText(/database terisolasi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AREA OPERASIONAL/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/database terisolasi/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Gudang Depan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Gudang Belakang')).not.toBeInTheDocument();
+    const cards = document.querySelectorAll('article.warehouse-choice');
+    expect(cards).toHaveLength(2);
+    cards.forEach((card) => {
+      expect(card.children).toHaveLength(2);
+      expect(card.children[0]).toHaveClass('warehouse-choice__art');
+      expect(card.children[1]).toHaveClass('warehouse-choice__action');
+      expect(card.children[1].tagName).toBe('BUTTON');
+      expect(within(card).queryByText(/AREA OPERASIONAL|3D\s*[•·]|database terisolasi/i)).not.toBeInTheDocument();
+    });
   });
 
-  it('selects only the warehouse whose explicit action is activated', () => {
+  it('provides the two explicitly named native entry buttons and routes to the matching warehouse', () => {
     const onSelect = vi.fn();
     render(<WarehouseSelector onSelect={onSelect} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /Masuk ke area/ })[0]);
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith('front');
-    expect(onSelect).not.toHaveBeenCalledWith('back');
+    const front = screen.getByRole('button', { name: 'Masuk Gudang Depan' });
+    const back = screen.getByRole('button', { name: 'Masuk Gudang Belakang' });
+    expect(front).toHaveAttribute('type', 'button');
+    expect(back).toHaveAttribute('type', 'button');
+    expect(front.querySelector('svg')).toBeInTheDocument();
+    expect(back.querySelector('svg')).toBeInTheDocument();
+    fireEvent.click(front);
+    expect(onSelect).toHaveBeenNthCalledWith(1, 'front');
+    fireEvent.click(back);
+    expect(onSelect).toHaveBeenNthCalledWith(2, 'back');
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps both entry actions keyboard-focusable native buttons', () => {
+  it('keeps both entry buttons keyboard-focusable', () => {
     render(<WarehouseSelector onSelect={() => {}} />);
-    const actions = screen.getAllByRole('button', { name: /Masuk ke area/ });
-    expect(actions).toHaveLength(2);
-    actions[0].focus();
-    expect(actions[0]).toHaveFocus();
-    actions[1].focus();
-    expect(actions[1]).toHaveFocus();
+    const front = screen.getByRole('button', { name: 'Masuk Gudang Depan' });
+    const back = screen.getByRole('button', { name: 'Masuk Gudang Belakang' });
+    front.focus();
+    expect(front).toHaveFocus();
+    back.focus();
+    expect(back).toHaveFocus();
   });
 });
