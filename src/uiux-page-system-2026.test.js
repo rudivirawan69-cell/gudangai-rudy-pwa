@@ -260,7 +260,8 @@ describe('GudangAI Metode C UI contract', () => {
     expect(iconRule).toMatch(/color:\s*var\(--accent/);
 
     for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
-      const themeBlock = tokens.match(new RegExp(\`html\\[data-theme="\${theme}"\\][^{]*\\{([^}]+)\\}\`))?.[1] || '';
+      const themePattern = 'html\\[data-theme="' + theme + '"\\][^{]*\\{([^}]+)\\}';
+      const themeBlock = tokens.match(new RegExp(themePattern))?.[1] || '';
       expect(themeBlock).toMatch(/--accent:\s*#[0-9a-f]{6}/i);
     }
 
