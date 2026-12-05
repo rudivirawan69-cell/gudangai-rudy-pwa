@@ -264,7 +264,11 @@ function AppShell({ onSwitchWarehouse }) {
 
   const goTab = (id, options = {}) => {
     setPoInitialHub(id === 'po' ? options?.hub : undefined);
-    if (tabRef.current === id) { setPageKey((k) => k + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (tabRef.current === id) {
+      if (id === 'po' && options?.hub !== undefined) setPageKey((k) => k + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     tabRef.current = id;
     setTab(id);
     setPageKey((k) => k + 1);
