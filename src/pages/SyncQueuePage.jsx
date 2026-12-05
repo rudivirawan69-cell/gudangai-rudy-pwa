@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
 
 const BATCH = 30;
@@ -302,7 +303,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-base font-bold text-slate-900">Sinkronisasi</h1>
+          <h1 className="flex items-center gap-2 text-base font-bold text-slate-900"><span className="page-title-icon"><RefreshCw className="h-4 w-4" aria-hidden="true" /></span>Sinkronisasi</h1>
           <p className="text-[11px] text-slate-500">
             {total === 0 ? 'Tidak ada item tertunda' : `${total} item dalam antrean`}
           </p>

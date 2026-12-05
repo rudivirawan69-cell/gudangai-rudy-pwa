@@ -184,6 +184,24 @@ try {
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
 
+  // Verify the dashboard shortcuts and the PO cards navigate to their intended existing pages.
+  const quickActions = page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card');
+  assert.deepEqual(await quickActions.allTextContents().then((items) => items.map((item) => item.trim().replace(/\\s+/g, ' '))), ['Cek Stok', 'Input', 'Sinkronisasi']);
+  await quickActions.filter({ hasText: 'Input' }).click();
+  await page.locator('main[data-ui-page="input"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  await page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card').filter({ hasText: 'Sinkronisasi' }).click();
+  await page.locator('main[data-ui-page="sync"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  const poShortcuts = page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button');
+  assert.equal(await poShortcuts.count(), 2, 'Beranda must show exactly two PO shortcut cards.');
+  await poShortcuts.filter({ hasText: 'PO Aktif' }).click();
+  await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  await page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button').filter({ hasText: 'Minggu ini' }).click();
+  await page.getByText('Status PO Minggu Ini', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+
+
   // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
   // and root -> explicit exit confirmation that can be safely canceled.
   await openCurvedPage('Stok', 'Stok barang');
@@ -203,8 +221,12 @@ try {
     ['Beranda', 'Status per Divisi'],
     ['Stok', 'Stok barang'],
     ['Input', 'Draft transaksi dipulihkan'],
+    ['PO', 'Purchase order'],
     ['Agent', 'Agent Rubee Intelligence'],
+    ['Riwayat', 'Riwayat Transaksi'],
+    ['Sinkronisasi', 'Sinkronisasi'],
     ['Notifikasi', 'Notifikasi'],
+    ['Pengaturan', 'Pengaturan'],
   ];
   // PO recommendation visual contract: run before unrelated Input-page assertions.
   const poScreenshotRoot = '/tmp/v0-workspace/browser/screenshots/visual-phase3';
@@ -334,6 +356,9 @@ try {
       }
       const boundaryErrors = await page.getByText('Halaman gagal dimuat', { exact: false }).count();
       assert.equal(boundaryErrors, 0, `Error boundary shown on ${label}`);
+      if (label !== 'Beranda') {
+        assert.ok(await page.locator('main[data-ui-page] .page-title-icon').count() > 0, `Page title icon missing on ${label} at ${viewport.width}px`);
+      }
       if (label === 'Stok') {
         await page.locator('.sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
         const stockCards = await page.evaluate(() => {

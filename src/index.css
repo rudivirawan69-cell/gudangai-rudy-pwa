@@ -1065,3 +1065,14 @@ html[data-theme="graphite_titanium"] .po-page .po-recommendation-metrics > div {
   contain: layout style paint; content-visibility: auto; contain-intrinsic-size: auto 90px;
 }
 .po-page .po-item-list, .sq-page { min-width: 0; -webkit-overflow-scrolling: touch; }
+
+
+/* Shared page-title icon: inherits the active theme accent on all three modes. */
+.page-title-icon {
+  display: inline-flex; width: 2.5rem; height: 2.5rem; flex: 0 0 auto;
+  align-items: center; justify-content: center; border-radius: 0.875rem;
+  color: var(--accent, #0ea5e9);
+  background: color-mix(in srgb, var(--accent, #0ea5e9) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #0ea5e9) 28%, transparent);
+}
+.page-title-icon svg { flex: 0 0 auto; }

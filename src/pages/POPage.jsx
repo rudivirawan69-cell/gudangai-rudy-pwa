@@ -4,7 +4,7 @@ import { useStock } from '../hooks/useStock';
 import {
   FileText, Trash2, Plus, Minus, Download, ShoppingCart,
   CheckCircle, Snowflake, ChefHat, Loader2, CloudUpload,
-  FilePlus2, CalendarDays, CalendarClock, ClipboardCheck, ChevronLeft,
+  FilePlus2, CalendarDays, CalendarClock, ClipboardCheck, ChevronLeft, ShoppingBag,
 } from 'lucide-react';
 import { submitPO } from '../data/api';
 import { StatusPOHubPanel } from '../components/StatusPOHub';
@@ -203,10 +203,10 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
   );
 });
 
-export default function POPage({ onNavigate }) {
+export default function POPage({ onNavigate, initialHub = null }) {
   const [initialDraft] = useState(loadPODraft);
   const [density, setDensity] = useState(() => localStorage.getItem('gudangai_density') || 'comfortable');
-  const [hub, setHub] = useState(initialDraft.hub ?? null);
+  const [hub, setHub] = useState(initialHub ?? initialDraft.hub ?? null);
   const [limit, setLimit] = useState(BATCH);
   const gapClass = density === 'compact' ? 'space-y-2' : 'space-y-2.5';
   const stockCV = useStock('CV');
@@ -343,7 +343,7 @@ export default function POPage({ onNavigate }) {
     <div className="pb-28 animate-fade-in po-page">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="min-w-0">
-          <h2 className="text-[22px] leading-7 font-extrabold text-slate-900">Purchase order</h2>
+          <h1 className="flex items-center gap-2 text-[22px] leading-7 font-extrabold text-slate-900"><span className="page-title-icon"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></span>Purchase order</h1>
         </div>
         {hub && (
           <button type="button" onClick={() => setHub(null)} className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm shrink-0 flex items-center gap-1">

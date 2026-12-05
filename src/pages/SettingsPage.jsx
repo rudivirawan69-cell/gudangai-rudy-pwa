@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  User, Link2, KeyRound, Settings as SettingsIcon, LogOut, Shield,
+  User, Link2, KeyRound, Settings as SettingsIcon, LogOut, Shield, SlidersHorizontal,
   CheckCircle2, XCircle, ChevronRight, Palette, Sun, Moon, Layers, Mail,
 } from 'lucide-react';
 import { useAuth, DEFAULT_PROFILE_PHOTO } from '../hooks/useAuth';
@@ -212,6 +212,7 @@ export default function SettingsPage({ onNavigate }) {
 
   return (
     <div className="settings-page space-y-3 pb-6">
+      <h1 className="flex items-center gap-2 text-xl font-extrabold text-[var(--text-main)]"><span className="page-title-icon"><SlidersHorizontal className="h-5 w-5" aria-hidden="true" /></span>Pengaturan</h1>
       <div className="settings-profile-summary flex items-center gap-3 rounded-2xl bg-white/95 border border-slate-200 shadow-sm px-3.5 py-3">
         <Avatar name={user?.name || 'Rudi'} photo={user?.photo} size="lg" />
         <div className="flex-1 min-w-0">

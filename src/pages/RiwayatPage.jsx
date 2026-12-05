@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useDeferredValue, useRef, startTransition } from "react";
 import "./riwayat.css";
 import "./riwayat-filter-size.css";
-import { ArrowLeftRight, Building2, CircleCheck, CalendarDays, ChevronDown } from "lucide-react";
+import { ArrowLeftRight, Building2, CircleCheck, CalendarDays, ChevronDown, ClipboardList } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
   gabung, filterTx, kelompokkan, keCSV, ringkasanTeks, ringkasKatalog,
@@ -260,7 +260,7 @@ export default function RiwayatPage({ onNavigate }) {
     <div className="rw-page">
       <header className="rw-head">
         <div>
-          <h1>Riwayat Transaksi</h1>
+          <h1 className="flex items-center gap-2"><span className="page-title-icon"><ClipboardList className="h-5 w-5" aria-hidden="true" /></span>Riwayat Transaksi</h1>
           {totalValid > 0 && (
             <p className="rw-sub">
               {fmtCount(totalValid)} transaksi{anomali > 0 ? ` · ${fmtCount(anomali)} invalid` : ""}

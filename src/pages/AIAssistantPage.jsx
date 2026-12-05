@@ -201,8 +201,8 @@ export default function AIAssistantPage({ onNavigate }) {
     >
       <header className="shrink-0 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-700 text-white shadow">
-            <Bot className="h-5 w-5" />
+          <div className="page-title-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl">
+            <Bot className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-black text-slate-900 dark:text-white">Agent Rubee Intelligence</h2>
