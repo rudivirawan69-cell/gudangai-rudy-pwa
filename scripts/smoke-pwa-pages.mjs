@@ -182,53 +182,8 @@ try {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
     const isPOShortcut = await locator.evaluate((element) => element.matches('.po-shortcut')).catch(() => false);
     if (isPOShortcut) {
-      const hitTest = await locator.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        const hit = document.elementFromPoint(x, y);
-        const describe = (node) => {
-          if (!node) return null;
-          const style = getComputedStyle(node);
-          const box = node.getBoundingClientRect();
-          return {
-            tag: node.tagName,
-            id: node.id,
-            className: typeof node.className === 'string' ? node.className : '',
-            rect: { x: box.x, y: box.y, width: box.width, height: box.height },
-            position: style.position,
-            zIndex: style.zIndex,
-            transform: style.transform,
-            pointerEvents: style.pointerEvents,
-          };
-        };
-        const matchedPointerRules = [];
-        const inspectRules = (rules) => {
-          for (const rule of rules) {
-            if (rule.cssRules) {
-              inspectRules(rule.cssRules);
-              continue;
-            }
-            if (!rule.selectorText || !rule.style?.getPropertyValue('pointer-events')) continue;
-            try {
-              if (element.matches(rule.selectorText)) {
-                matchedPointerRules.push({
-                  selector: rule.selectorText,
-                  value: rule.style.getPropertyValue('pointer-events'),
-                  important: rule.style.getPropertyPriority('pointer-events'),
-                });
-              }
-            } catch {}
-          }
-        };
-        for (const sheet of document.styleSheets) {
-          try { inspectRules(sheet.cssRules); } catch {}
-        }
-        const ancestors = [];
-        for (let node = element; node && ancestors.length < 8; node = node.parentElement) ancestors.push(describe(node));
-        return { target: describe(element), hit: describe(hit), ancestors, matchedPointerRules };
-      });
-      console.log('[PO SHORTCUT HIT TEST]', JSON.stringify(hitTest));
+      const pointerEvents = await locator.evaluate((element) => getComputedStyle(element).pointerEvents);
+      assert.equal(pointerEvents, 'auto', 'PO shortcut cards must remain pointer-interactive.');
     }
     await locator.click();
   };
