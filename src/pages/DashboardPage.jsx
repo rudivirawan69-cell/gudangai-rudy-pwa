@@ -673,34 +673,20 @@ function formatPOPeriod(startValue, endValue, weekKey) {
   return String(weekKey || 'Periode tidak tersedia');
 }
 
-function POQuickActions({ onNavigate, onSelect, activeView, currentCount = 0, previousCount = 0, confirmCount = 0 }) {
+function POQuickActions({ onNavigate, currentCount = 0 }) {
   const actions = [
-    { id: 'generate', title: 'PO', Icon: FilePlus2, count: null, action: () => onNavigate?.('po') },
-    { id: 'current', title: 'Status PO Minggu Ini', Icon: CalendarDays, count: currentCount, action: () => onSelect?.('current') },
-    { id: 'previous', title: 'Status PO Minggu Lalu', Icon: CalendarClock, count: previousCount, action: () => onSelect?.('previous') },
-    { id: 'confirm', title: 'Konfirmasi PO', Icon: ClipboardCheck, count: confirmCount, action: () => onSelect?.('confirm') },
+    { id: 'active', title: 'PO Aktif', detail: `${currentCount} PO Aktif`, Icon: ClipboardCheck, action: () => onNavigate?.('po') },
+    { id: 'current', title: 'Status PO', detail: 'Minggu ini', Icon: CalendarDays, action: () => onNavigate?.('po', { hub: 'current' }) },
   ];
   return (
     <div className="po-shortcuts-grid" aria-label="Akses cepat PO">
-      {actions.map(({ id, title, Icon, count, action }) => {
-        const selected = id !== 'generate' && activeView === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={action}
-            aria-pressed={id === 'generate' ? undefined : selected}
-            className={`po-shortcut dashboard-3d-card ${selected ? 'is-selected' : ''}`}
-          >
-            <span className={`po-shortcut-icon po-shortcut-icon-${id}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
-            <span className="po-shortcut-copy"><span className="po-shortcut-title">{title}</span></span>
-            <span className="po-shortcut-footer">
-              {count !== null ? <span className="po-shortcut-count tabular-nums">{count} item</span> : null}
-              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </span>
-          </button>
-        );
-      })}
+      {actions.map(({ id, title, detail, Icon, action }) => (
+        <button key={id} type="button" onClick={action} className="po-shortcut dashboard-3d-card">
+          <span className={`po-shortcut-icon po-shortcut-icon-${id}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
+          <span className="po-shortcut-copy"><span className="po-shortcut-title">{title}</span><span className="po-shortcut-count">{detail}</span></span>
+          <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+      ))}
     </div>
   );
 }
@@ -883,7 +869,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         onNavigate={onNavigate}
         onSelect={setActivePOView}
         activeView={activePOView}
-        currentCount={items.length}
+        currentCount={items.length > 0 ? 1 : 0}
         previousCount={previousItems.length}
         confirmCount={items.filter((it) => it.status !== 'Selesai').length}
       />
@@ -1404,8 +1390,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Akses cepat halaman">
           {[
             { label: 'Cek Stok', Icon: Package, target: 'stok', iconClass: 'dashboard-quick-icon-stock' },
-            { label: 'Riwayat', Icon: FileText, target: 'riwayat', iconClass: 'dashboard-quick-icon-history' },
-            { label: 'PO', Icon: FilePlus2, target: 'po', iconClass: 'dashboard-quick-icon-po' },
+            { label: 'Input', Icon: FilePlus2, target: 'input', iconClass: 'dashboard-quick-icon-input' },
+            { label: 'Sinkronisasi', Icon: RefreshCw, target: 'sync', iconClass: 'dashboard-quick-icon-sync' }
           ].map(({ label, Icon, target, iconClass }) => (
             <button
               key={target}

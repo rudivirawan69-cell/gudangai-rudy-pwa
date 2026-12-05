@@ -1,5 +1,6 @@
 import { memo, useMemo, useState, useEffect, useCallback, useDeferredValue } from "react";
 import "./stok.css";
+import { PackageSearch } from "lucide-react";
 import { useStock } from "../hooks/useStock";
 import { ENTITAS, TIDAK_TERKLASIFIKASI, normalizeAll } from "../data/stokAdapter.js";
 
@@ -238,7 +239,7 @@ export default function StokPage() {
   return (
     <div className="sk-page">
       <header className="sk-head">
-        <h1>Stok Barang</h1>
+        <h1 className="flex items-center gap-2"><span className="page-title-icon"><PackageSearch className="h-5 w-5" aria-hidden="true" /></span>Stok Barang</h1>
       </header>
 
       <section className="sk-filter-block sk-entity-block" aria-label="Pilih entitas">

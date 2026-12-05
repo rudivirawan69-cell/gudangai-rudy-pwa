@@ -178,11 +178,49 @@ try {
     await menuButton.click();
     if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   };
+  const clickVisible = async (locator) => {
+    await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
+    const isPOShortcut = await locator.evaluate((element) => element.matches('.po-shortcut')).catch(() => false);
+    if (isPOShortcut) {
+      const pointerEvents = await locator.evaluate((element) => getComputedStyle(element).pointerEvents);
+      assert.equal(pointerEvents, 'auto', 'PO shortcut cards must remain pointer-interactive.');
+    }
+    await locator.click();
+  };
   await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+
+  // Verify the dashboard shortcuts and the PO cards navigate to their intended existing pages.
+  const quickActions = page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card');
+  assert.deepEqual(await quickActions.allTextContents().then((items) => items.map((item) => item.trim().replace(/\s+/g, ' '))), ['Cek Stok', 'Input', 'Sinkronisasi']);
+  await clickVisible(quickActions.filter({ hasText: 'Cek Stok' }));
+  await page.locator('main[data-ui-page="stok"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  await clickVisible(page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card').filter({ hasText: 'Input' }));
+  await page.locator('main[data-ui-page="input"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  await clickVisible(page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card').filter({ hasText: 'Sinkronisasi' }));
+  await page.locator('main[data-ui-page="sync"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  const dashboardPOSection = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
+  if (!(await dashboardPOSection.evaluate((element) => element.open))) await dashboardPOSection.locator('summary').click();
+  await dashboardPOSection.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
+  const poShortcuts = page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button');
+  assert.equal(await poShortcuts.count(), 2, 'Beranda must show exactly two PO shortcut cards.');
+  const activePOShortcut = poShortcuts.filter({ hasText: 'PO Aktif' });
+  assert.match(await activePOShortcut.innerText(), /\d+\s*PO Aktif/, 'PO Aktif card must expose the live active-PO count.');
+  await clickVisible(activePOShortcut);
+  await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
+  const secondDashboardPO = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
+  if (!(await secondDashboardPO.evaluate((element) => element.open))) await secondDashboardPO.locator('summary').click();
+  await secondDashboardPO.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
+  await clickVisible(page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button').filter({ hasText: 'Minggu ini' }));
+  await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Status PO Minggu Ini', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
 
   // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
   // and root -> explicit exit confirmation that can be safely canceled.
@@ -203,8 +241,12 @@ try {
     ['Beranda', 'Status per Divisi'],
     ['Stok', 'Stok barang'],
     ['Input', 'Draft transaksi dipulihkan'],
+    ['PO', 'Purchase order'],
     ['Agent', 'Agent Rubee Intelligence'],
+    ['Riwayat', 'Riwayat Transaksi'],
+    ['Sinkronisasi', 'Sinkronisasi'],
     ['Notifikasi', 'Notifikasi'],
+    ['Pengaturan', 'Pengaturan'],
   ];
   // PO recommendation visual contract: run before unrelated Input-page assertions.
   const poScreenshotRoot = '/tmp/v0-workspace/browser/screenshots/visual-phase3';
@@ -334,6 +376,9 @@ try {
       }
       const boundaryErrors = await page.getByText('Halaman gagal dimuat', { exact: false }).count();
       assert.equal(boundaryErrors, 0, `Error boundary shown on ${label}`);
+      if (label !== 'Beranda') {
+        assert.ok(await page.locator('main[data-ui-page] .page-title-icon').count() > 0, `Page title icon missing on ${label} at ${viewport.width}px`);
+      }
       if (label === 'Stok') {
         await page.locator('.sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
         const stockCards = await page.evaluate(() => {
@@ -712,9 +757,12 @@ try {
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /Kirim 1 item/i }).click();
   await page.getByText('Sinkronisasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByText(/1 item terkonfirmasi/).waitFor({ state: 'visible', timeout: 15000 });
+  const writeDeadline = Date.now() + 15000;
+  while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
   assert.equal(transactionWriteCalls, 1, 'Input handoff must trigger one background write owned by SyncQueue.');
-  await page.getByRole('button', { name: 'Buka Riwayat' }).click();
+  await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
+  await openCurvedPage('Riwayat', 'Riwayat Transaksi');
   await page.locator('.rw-day-summary').first().waitFor({ state: 'visible', timeout: 10000 });
   const historyEntries = await page.evaluate(() => JSON.parse(localStorage.getItem('gudangai_history') || '[]'));
   assert.equal(historyEntries.filter((entry) => entry.clientItemId === 'CI-E2E-INPUT-001').length, 1,

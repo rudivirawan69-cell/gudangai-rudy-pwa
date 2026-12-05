@@ -124,9 +124,14 @@ describe('GudangAI Metode C UI contract', () => {
     expect(dashboard).not.toContain('Status PO · Purchase Order');
     expect(dashboard).toContain('Status per Divisi');
     expect(dashboard).toContain('Status PO</span>');
-    expect(stock).toContain('<h1>Stok Barang</h1>');
+    expect(dashboard).toContain("target: 'input'");
+    expect(dashboard).toContain("target: 'sync'");
+    expect(dashboard).toContain("title: 'PO Aktif'");
+    expect(dashboard).toContain("onNavigate?.('po', { hub: 'current' })");
+
+    expect(stock).toContain('>Stok Barang</h1>');
     expect(stock).not.toContain('sk-head-subtitle');
-    expect(po).toContain('Purchase order</h2>');
+    expect(po).toContain('Purchase order</h1>');
     expect(po).not.toContain("'Generate, pantau, dan konfirmasi PO'");
   });
 
@@ -201,6 +206,9 @@ describe('GudangAI Metode C UI contract', () => {
     const nav = readFileSync(resolve(process.cwd(), 'src/components/CurvedMenu.jsx'), 'utf8');
 
     expect(app).not.toContain('TAB_SUBTITLE');
+    expect(app).toContain('poInitialHub');
+    expect(app).toContain('initialHub={poInitialHub}');
+
     expect(app).not.toContain('Ringkasan operasional gudang');
     expect(nav).toContain("label: 'Riwayat'");
     expect(nav).toContain("label: 'Sinkronisasi'");
@@ -212,7 +220,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(dashboard).not.toContain('JARINGAN</span>');
     expect(dashboard).not.toContain('SKU aktif · Dashboard Live');
     expect(dashboard).not.toContain('po-shortcut-count">Buka');
-    expect(stock).toContain('<h1>Stok Barang</h1>');
+    expect(stock).toContain('>Stok Barang</h1>');
     expect(stock).not.toContain('sk-section-label">Divisi');
     expect(stock).not.toContain('sk-section-label">Kondisi stok');
     expect(history).not.toContain('className="rw-filters"');
@@ -244,4 +252,27 @@ describe('GudangAI Metode C UI contract', () => {
     expect(settings).not.toContain('t.description');
   });
 
+
+  it('uses the active theme accent for every primary page title icon', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const tokens = readFileSync(resolve(process.cwd(), 'src/theme-tokens.css'), 'utf8');
+    const iconRule = css.match(/\.page-title-icon\s*\{([^}]+)\}/)?.[1] || '';
+    expect(iconRule).toMatch(/color:\s*var\(--accent/);
+
+    for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
+      const themePattern = 'html\\[data-theme="' + theme + '"\\][^{]*\\{([^}]+)\\}';
+      const themeBlock = tokens.match(new RegExp(themePattern))?.[1] || '';
+      expect(themeBlock).toMatch(/--accent:\s*#[0-9a-f]{6}/i);
+    }
+
+    for (const file of [
+      'AIAssistantPage.jsx', 'InputPage.jsx', 'NotificationsPage.jsx',
+      'POPage.jsx', 'RiwayatPage.jsx', 'SettingsPage.jsx', 'StokPage.jsx', 'SyncQueuePage.jsx',
+    ]) {
+      const source = readFileSync(resolve(process.cwd(), 'src/pages', file), 'utf8');
+      expect(source, file + ' must render the shared page-title icon').toContain('page-title-icon');
+    }
+  });
+
 });
+

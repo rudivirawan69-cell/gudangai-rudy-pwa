@@ -202,6 +202,7 @@ function AppShell({ onSwitchWarehouse }) {
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
+  const [poInitialHub, setPoInitialHub] = useState(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
   const handleMenuOpenChange = useCallback((open) => { menuOpenRef.current = open; setMenuOpen(open); }, []);
@@ -261,8 +262,13 @@ function AppShell({ onSwitchWarehouse }) {
     return () => { stop(); delete window.__gudangai_syncNow; };
   }, []);
 
-  const goTab = (id) => {
-    if (tabRef.current === id) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const goTab = (id, options = {}) => {
+    setPoInitialHub(id === 'po' ? options?.hub : undefined);
+    if (tabRef.current === id) {
+      if (id === 'po' && options?.hub !== undefined) setPageKey((k) => k + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     tabRef.current = id;
     setTab(id);
     setPageKey((k) => k + 1);
@@ -314,7 +320,7 @@ function AppShell({ onSwitchWarehouse }) {
     ); break;
     case 'stok': page = <StokPage />; break;
     case 'input': page = <InputPage onNavigate={goTab} />; break;
-    case 'po': page = <POPage onNavigate={goTab} />; break;
+    case 'po': page = <POPage onNavigate={goTab} initialHub={poInitialHub} />; break;
     case 'ai': page = <AIAssistantPage onNavigate={goTab} />; break;
     case 'riwayat': page = <RiwayatPage onNavigate={goTab} />; break;
     case 'settings': page = <SettingsPage onNavigate={goTab} />; break;
