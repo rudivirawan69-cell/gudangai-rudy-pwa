@@ -1076,3 +1076,17 @@ html[data-theme="graphite_titanium"] .po-page .po-recommendation-metrics > div {
   border: 1px solid color-mix(in srgb, var(--accent, #0ea5e9) 28%, transparent);
 }
 .page-title-icon svg { flex: 0 0 auto; }
+
+
+/* Keep the two Status PO actions above the expandable PO detail region.
+   The shared card uses 3D stacking contexts; explicit local layers keep
+   shortcut buttons reachable even when the detail list is long. */
+.dashboard-po-card .po-shortcuts-grid {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+}
+.dashboard-po-card #po-detail-list {
+  position: relative;
+  z-index: 0;
+}
