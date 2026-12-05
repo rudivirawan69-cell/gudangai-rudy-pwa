@@ -263,26 +263,51 @@ function buildScene(type, container, THREE) {
     root.userData.mistParticles = mistParticles;
   }
 
-  let isDragging = false, prevX = 0, targetRotY = -0.22, autoDir = 1;
-  const onDown = (clientX) => { isDragging = true; prevX = clientX; };
-  const onMove = (clientX) => { if (!isDragging) return; targetRotY += (clientX - prevX) * 0.012; prevX = clientX; };
-  const onUp = () => { isDragging = false; };
-  const onMouseDown = (e) => onDown(e.clientX);
-  const onMouseMove = (e) => onMove(e.clientX);
-  const onTouchStart = (e) => { if (e.touches.length > 0) onDown(e.touches[0].clientX); };
-  const onTouchMove = (e) => { if (e.touches.length > 0) onMove(e.touches[0].clientX); };
-  container.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onUp);
-  container.addEventListener('touchstart', onTouchStart, { passive: true });
-  container.addEventListener('touchmove', onTouchMove, { passive: true });
-  container.addEventListener('touchend', onUp);
+  let isDragging = false, hasDragged = false, startX = 0, prevX = 0, targetRotY = -0.22, autoDir = 1;
+  const canvas = renderer.domElement;
+  canvas.classList.add('warehouse-3d-renderer');
+  canvas.style.touchAction = 'none';
+  const onPointerDown = (event) => {
+    isDragging = true;
+    hasDragged = false;
+    startX = prevX = event.clientX;
+    canvas.dataset.dragged = 'false';
+    try { canvas.setPointerCapture?.(event.pointerId); } catch (_) {}
+  };
+  const onPointerMove = (event) => {
+    if (!isDragging) return;
+    if (Math.abs(event.clientX - startX) > 6) {
+      hasDragged = true;
+      canvas.dataset.dragged = 'true';
+    }
+    targetRotY += (event.clientX - prevX) * 0.012;
+    prevX = event.clientX;
+  };
+  const onPointerUp = () => {
+    isDragging = false;
+    if (hasDragged) {
+      canvas.dataset.dragged = 'true';
+      window.setTimeout(() => { canvas.dataset.dragged = 'false'; }, 350);
+    }
+  };
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('lostpointercapture', onPointerUp);
 
-  const resizeObserver = new ResizeObserver(() => {
+  const resizeRenderer = () => {
     const w = container.clientWidth, h = container.clientHeight;
     if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
-  });
-  resizeObserver.observe(container);
+  };
+  let resizeObserver = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(resizeRenderer);
+    resizeObserver.observe(container);
+  } else {
+    window.addEventListener('resize', resizeRenderer);
+  }
+  resizeRenderer();
 
   let animId = 0;
   const clock = new THREE.Clock();
@@ -315,13 +340,13 @@ function buildScene(type, container, THREE) {
 
   return () => {
     cancelAnimationFrame(animId);
-    resizeObserver.disconnect();
-    container.removeEventListener('mousedown', onMouseDown);
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onUp);
-    container.removeEventListener('touchstart', onTouchStart);
-    container.removeEventListener('touchmove', onTouchMove);
-    container.removeEventListener('touchend', onUp);
+    if (resizeObserver) resizeObserver.disconnect();
+    else window.removeEventListener('resize', resizeRenderer);
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerUp);
+    canvas.removeEventListener('lostpointercapture', onPointerUp);
     disposeObject(root);
     renderer.dispose();
     if (renderer.domElement && renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
@@ -330,6 +355,8 @@ function buildScene(type, container, THREE) {
 
 export default function Warehouse3DScene({ type = 'front', className = '', onFallback }) {
   const containerRef = useRef(null);
+  const onFallbackRef = useRef(onFallback);
+  onFallbackRef.current = onFallback;
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -340,18 +367,18 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
     try {
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (!gl) { setFailed(true); onFallback?.(); return undefined; }
-    } catch (_) { setFailed(true); onFallback?.(); return undefined; }
+      if (!gl) { setFailed(true); onFallbackRef.current?.(); return undefined; }
+    } catch (_) { setFailed(true); onFallbackRef.current?.(); return undefined; }
 
     loadThree()
       .then((THREE) => {
         if (cancelled || !containerRef.current) return;
         cleanup = buildScene(type, containerRef.current, THREE);
       })
-      .catch(() => { if (!cancelled) { setFailed(true); onFallback?.(); } });
+      .catch(() => { threePromise = null; if (!cancelled) { setFailed(true); onFallbackRef.current?.(); } });
 
     return () => { cancelled = true; if (cleanup) cleanup(); };
-  }, [type, onFallback]);
+  }, [type]);
 
   if (failed) {
     return (

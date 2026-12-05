@@ -79,7 +79,16 @@ function WarehouseCard({ title, description, accent, children, onClick, disabled
       disabled={disabled}
       aria-label={`Masuk ke ${title}`}
     >
-      <span className="warehouse-choice__art relative">
+      <span
+        className="warehouse-choice__art relative"
+        onClickCapture={(event) => {
+          const canvas = event.currentTarget.querySelector('canvas');
+          if (canvas?.dataset?.dragged === 'true') {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
         {children}
         {badge && (
           <span className="pointer-events-none absolute top-2.5 right-3 z-10 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/85 border border-slate-200/80 shadow-sm">

@@ -160,7 +160,7 @@ export default function LoginPage() {
 
             <button type="submit" disabled={submitting || !configured} className="login-submit">
               {submitting ? (
-                <><span className="animate-spin" aria-hidden="true">◌</span> Memverifikasi akun…</>
+                <><span className="login-spin" aria-hidden="true">◌</span> Memverifikasi akun…</>
               ) : (
                 <>Masuk ke GudangAI <ArrowRight size={17} aria-hidden="true" /></>
               )}
