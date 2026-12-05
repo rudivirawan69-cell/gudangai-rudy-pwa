@@ -167,6 +167,11 @@ function animateOperators(operators, time) {
       arms[1].rotation.x = -0.42 + Math.sin(t * 1.5) * 0.1;
       arms[1].rotation.z = -0.22;
       legs.forEach((leg) => { leg.rotation.x = Math.sin(t * 1.1) * 0.035; });
+    } else if (activity === 'stock') {
+      arms[0].rotation.x = -1.05 + Math.sin(t * 1.25) * 0.12;
+      arms[1].rotation.x = -0.35 + Math.sin(t * 1.7) * 0.1;
+      arms[0].rotation.z = 0.18;
+      legs.forEach((leg) => { leg.rotation.x = Math.sin(t * 1.1) * 0.035; });
     } else {
       arms[0].rotation.x = -0.95 + Math.sin(t * 1.5) * 0.2;
       arms[1].rotation.x = -0.95 - Math.sin(t * 1.5) * 0.2;
