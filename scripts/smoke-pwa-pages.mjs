@@ -762,7 +762,7 @@ try {
   assert.equal(transactionWriteCalls, 1, 'Input handoff must trigger one background write owned by SyncQueue.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
-  await page.getByRole('button', { name: 'Buka Riwayat' }).click();
+  await openCurvedPage('Riwayat', 'Riwayat Transaksi');
   await page.locator('.rw-day-summary').first().waitFor({ state: 'visible', timeout: 10000 });
   const historyEntries = await page.evaluate(() => JSON.parse(localStorage.getItem('gudangai_history') || '[]'));
   assert.equal(historyEntries.filter((entry) => entry.clientItemId === 'CI-E2E-INPUT-001').length, 1,
