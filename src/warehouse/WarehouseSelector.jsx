@@ -70,44 +70,19 @@ function BackWarehouseArt() {
   );
 }
 
-function WarehouseCard({ title, description, accent, children, onClick, disabled = false, badge }) {
+function WarehouseCard({ title, accent, children, onClick, badge }) {
   return (
-    <button
-      type="button"
-      className={`warehouse-choice warehouse-choice--${accent}`}
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={`Masuk ke ${title}`}
-    >
-      <span
-        className="warehouse-choice__art relative"
-        onClickCapture={(event) => {
-          const canvas = event.currentTarget.querySelector('canvas');
-          if (canvas?.dataset?.dragged === 'true') {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
-      >
+    <article className={`warehouse-choice warehouse-choice--${accent}`}>
+      <div className="warehouse-choice__art">
         {children}
-        {badge && (
-          <span className="pointer-events-none absolute top-2.5 right-3 z-10 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/85 border border-slate-200/80 shadow-sm">
-            <span className={`w-1.5 h-1.5 rounded-full ${accent === 'front' ? 'bg-teal-500' : 'bg-blue-600'} animate-pulse`} />
-            <span className={`text-[9px] font-semibold ${accent === 'front' ? 'text-teal-800' : 'text-blue-800'}`}>
-              {badge}
-            </span>
-          </span>
-        )}
-      </span>
-      <span className="warehouse-choice__content">
-        <span className="warehouse-choice__eyebrow">AREA OPERASIONAL</span>
-        <span className="warehouse-choice__title">{title}</span>
-        <span className="warehouse-choice__description">{description}</span>
-        <span className="warehouse-choice__action">
-          Masuk ke area <ArrowRight size={17} aria-hidden="true" />
-        </span>
-      </span>
-    </button>
+        {badge && <span className="warehouse-choice__badge"><span className={`warehouse-choice__badge-dot warehouse-choice__badge-dot--${accent}`} />{badge}</span>}
+      </div>
+      <div className="warehouse-choice__content">
+        <h2 className="warehouse-choice__title">{title}</h2>
+        <p className="warehouse-choice__eyebrow">AREA OPERASIONAL {accent === 'front' ? 'GUDANG DEPAN' : 'GUDANG BELAKANG'}</p>
+        <button type="button" className="warehouse-choice__action" onClick={onClick}>Masuk ke area <ArrowRight size={18} aria-hidden="true" /></button>
+      </div>
+    </article>
   );
 }
 
@@ -144,16 +119,11 @@ export default function WarehouseSelector({ onSelect }) {
           <Boxes size={22} aria-hidden="true" />
         </div>
         <p className="warehouse-selector__eyebrow">GUDANG69_PRODIS</p>
-        <h1>Pilih area gudang</h1>
-        <p className="warehouse-selector__lead">
-          Pilih ruang kerja sesuai aktivitas operasional yang akan Anda kelola.
-        </p>
       </section>
 
       <section className="warehouse-selector__grid" aria-label="Pilihan area gudang">
         <WarehouseCard
           title="Gudang Depan"
-          description="Gudang utama · penerimaan dan distribusi barang dengan database terisolasi"
           accent="front"
           badge={prefer3D ? '3D • Geser' : null}
           onClick={() => onSelect('front')}
@@ -167,7 +137,6 @@ export default function WarehouseSelector({ onSelect }) {
 
         <WarehouseCard
           title="Gudang Belakang"
-          description="Cold storage · penyimpanan dan pengelolaan stok dingin dengan database terisolasi"
           accent="back"
           badge={prefer3D ? '3D • Geser' : null}
           onClick={() => onSelect('back')}
