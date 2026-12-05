@@ -88,6 +88,93 @@ function disposeObject(obj) {
   if (obj.children) obj.children.forEach(disposeObject);
 }
 
+
+function createOperator(THREE, type, activity, x, z, phase) {
+  const worker = new THREE.Group();
+  const cold = type === 'back';
+  const uniform = new THREE.MeshStandardMaterial({ color: cold ? 0x1e40af : 0x0f766e, roughness: 0.72 });
+  const vest = new THREE.MeshStandardMaterial({ color: cold ? 0x7dd3fc : 0xf59e0b, roughness: 0.68 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd7a27d, roughness: 0.82 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263548, roughness: 0.8 });
+  const helmet = new THREE.MeshStandardMaterial({ color: cold ? 0x93c5fd : 0xf8fafc, roughness: 0.45 });
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.43, 0.22), uniform);
+  torso.position.y = 0.69; torso.castShadow = true; worker.add(torso);
+  const safetyVest = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.25, 0.232), vest);
+  safetyVest.position.set(0, 0.69, 0.012); worker.add(safetyVest);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), skin);
+  head.position.y = 1.02; head.castShadow = true; worker.add(head);
+  const hardHat = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), helmet);
+  hardHat.position.y = 1.08; worker.add(hardHat);
+  const arms = [];
+  [-1, 1].forEach((side) => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.22, 0.84, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.29, 7), uniform);
+    upper.position.y = -0.15; upper.rotation.z = side * -0.12; arm.add(upper);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.25, 7), vest);
+    forearm.position.set(side * -0.025, -0.38, 0.035); arm.add(forearm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 6), skin);
+    hand.position.set(side * -0.025, -0.52, 0.045); arm.add(hand);
+    worker.add(arm); arms.push(arm);
+  });
+  const legs = [];
+  [-1, 1].forEach((side) => {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.095, 0.49, 0);
+    const trouser = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.34, 7), dark);
+    trouser.position.y = -0.17; leg.add(trouser);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.2), dark);
+    boot.position.set(0, -0.36, 0.045); leg.add(boot);
+    worker.add(leg); legs.push(leg);
+  });
+  worker.position.set(x, 0.02, z);
+  worker.scale.setScalar(0.48);
+  worker.userData = { activity, phase, arms, legs, baseY: 0.02 };
+  return worker;
+}
+
+function addOperators(THREE, root, type) {
+  const operators = new THREE.Group();
+  const jobs = type === 'front'
+    ? [
+      { activity: 'walk', x: -1.85, z: 2.05, phase: 0 },
+      { activity: 'scan', x: -0.05, z: 2.28, phase: 2.1 },
+      { activity: 'lift', x: 1.72, z: 2.02, phase: 4.2 },
+    ]
+    : [
+      { activity: 'stock', x: -1.82, z: 2.06, phase: 0.8 },
+      { activity: 'check', x: -0.05, z: 2.3, phase: 2.8 },
+      { activity: 'move', x: 1.72, z: 2.04, phase: 4.8 },
+    ];
+  jobs.forEach((job) => operators.add(createOperator(THREE, type, job.activity, job.x, job.z, job.phase)));
+  root.add(operators);
+  return operators;
+}
+
+function animateOperators(operators, time) {
+  if (!operators) return;
+  operators.children.forEach((worker) => {
+    const { activity, phase, arms, legs } = worker.userData;
+    const t = time + phase;
+    const wave = Math.sin(t * 2.2);
+    worker.position.y = worker.userData.baseY + Math.abs(Math.sin(t * 2.2)) * (activity === 'walk' || activity === 'move' ? 0.035 : 0.012);
+    worker.rotation.y = activity === 'scan' || activity === 'check' ? Math.sin(t * 0.65) * 0.12 : Math.sin(t * 0.45) * 0.08;
+    if (activity === 'walk' || activity === 'move') {
+      legs[0].rotation.x = wave * 0.48; legs[1].rotation.x = -wave * 0.48;
+      arms[0].rotation.x = -wave * 0.32; arms[1].rotation.x = wave * 0.32;
+    } else if (activity === 'scan' || activity === 'check') {
+      arms[0].rotation.x = -0.72 + Math.sin(t * 1.8) * 0.08;
+      arms[1].rotation.x = -0.42 + Math.sin(t * 1.5) * 0.1;
+      arms[1].rotation.z = -0.22;
+      legs.forEach((leg) => { leg.rotation.x = Math.sin(t * 1.1) * 0.035; });
+    } else {
+      arms[0].rotation.x = -0.95 + Math.sin(t * 1.5) * 0.2;
+      arms[1].rotation.x = -0.95 - Math.sin(t * 1.5) * 0.2;
+      legs.forEach((leg) => { leg.rotation.x = Math.sin(t * 1.4) * 0.07; });
+    }
+  });
+}
+
 function buildScene(type, container, THREE) {
   const width = container.clientWidth || 320;
   const height = container.clientHeight || 200;
@@ -116,6 +203,7 @@ function buildScene(type, container, THREE) {
 
   const root = new THREE.Group();
   scene.add(root);
+  const operators = addOperators(THREE, root, type);
 
   const platform = new THREE.Mesh(
     new THREE.CylinderGeometry(3.4, 3.55, 0.2, 32),
@@ -320,6 +408,7 @@ function buildScene(type, container, THREE) {
       if (targetRotY < -0.32) autoDir = 1;
     }
     root.rotation.y += (targetRotY - root.rotation.y) * 0.1;
+    animateOperators(operators, t);
     if (type === 'front') {
       if (trolleyGroup) trolleyGroup.position.x = 0.75 + Math.sin(t * 1.3) * 0.55;
       if (shutterGroup) shutterGroup.position.y = 0.78 + Math.sin(t * 1.1) * 0.03;
