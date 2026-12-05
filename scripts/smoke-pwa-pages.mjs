@@ -186,18 +186,24 @@ try {
 
   // Verify the dashboard shortcuts and the PO cards navigate to their intended existing pages.
   const quickActions = page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card');
-  assert.deepEqual(await quickActions.allTextContents().then((items) => items.map((item) => item.trim().replace(/\\s+/g, ' '))), ['Cek Stok', 'Input', 'Sinkronisasi']);
+  assert.deepEqual(await quickActions.allTextContents().then((items) => items.map((item) => item.trim().replace(/\s+/g, ' '))), ['Cek Stok', 'Input', 'Sinkronisasi']);
   await quickActions.filter({ hasText: 'Input' }).click();
   await page.locator('main[data-ui-page="input"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card').filter({ hasText: 'Sinkronisasi' }).click();
   await page.locator('main[data-ui-page="sync"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Beranda', 'Status per Divisi');
+  const dashboardPOSection = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
+  if (!(await dashboardPOSection.evaluate((element) => element.open))) await dashboardPOSection.locator('summary').click();
+  await dashboardPOSection.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
   const poShortcuts = page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button');
   assert.equal(await poShortcuts.count(), 2, 'Beranda must show exactly two PO shortcut cards.');
   await poShortcuts.filter({ hasText: 'PO Aktif' }).click();
   await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Beranda', 'Status per Divisi');
+  const secondDashboardPO = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
+  if (!(await secondDashboardPO.evaluate((element) => element.open))) await secondDashboardPO.locator('summary').click();
+  await secondDashboardPO.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
   await page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button').filter({ hasText: 'Minggu ini' }).click();
   await page.getByText('Status PO Minggu Ini', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
 

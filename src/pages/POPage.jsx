@@ -203,10 +203,10 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
   );
 });
 
-export default function POPage({ onNavigate, initialHub = null }) {
+export default function POPage({ onNavigate, initialHub }) {
   const [initialDraft] = useState(loadPODraft);
   const [density, setDensity] = useState(() => localStorage.getItem('gudangai_density') || 'comfortable');
-  const [hub, setHub] = useState(initialHub ?? initialDraft.hub ?? null);
+  const [hub, setHub] = useState(initialHub !== undefined ? initialHub : (initialDraft.hub ?? null));
   const [limit, setLimit] = useState(BATCH);
   const gapClass = density === 'compact' ? 'space-y-2' : 'space-y-2.5';
   const stockCV = useStock('CV');
