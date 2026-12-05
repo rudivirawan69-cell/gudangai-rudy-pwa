@@ -333,6 +333,16 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             className="mt-2 px-4 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold">
             Kembali
           </button>
+          {result && (
+            <div className={`mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
+              <p className="font-semibold">{result.message}</p>
+            </div>
+          )}
+          {error && (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-left text-xs text-red-900" role="alert">
+              <p>{error}</p>
+            </div>
+          )}
         </div>
       ) : (
         <>
