@@ -220,7 +220,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(dashboard).not.toContain('JARINGAN</span>');
     expect(dashboard).not.toContain('SKU aktif · Dashboard Live');
     expect(dashboard).not.toContain('po-shortcut-count">Buka');
-    expect(stock).toContain('<h1>Stok Barang</h1>');
+    expect(stock).toContain('>Stok Barang</h1>');
     expect(stock).not.toContain('sk-section-label">Divisi');
     expect(stock).not.toContain('sk-section-label">Kondisi stok');
     expect(history).not.toContain('className="rw-filters"');
