@@ -124,9 +124,14 @@ describe('GudangAI Metode C UI contract', () => {
     expect(dashboard).not.toContain('Status PO · Purchase Order');
     expect(dashboard).toContain('Status per Divisi');
     expect(dashboard).toContain('Status PO</span>');
-    expect(stock).toContain('<h1>Stok Barang</h1>');
+    expect(dashboard).toContain("target: 'input'");
+    expect(dashboard).toContain("target: 'sync'");
+    expect(dashboard).toContain("title: 'PO Aktif'");
+    expect(dashboard).toContain("onNavigate?.('po', { hub: 'current' })");
+
+    expect(stock).toContain('>Stok Barang</h1>');
     expect(stock).not.toContain('sk-head-subtitle');
-    expect(po).toContain('Purchase order</h2>');
+    expect(po).toContain('Purchase order</h1>');
     expect(po).not.toContain("'Generate, pantau, dan konfirmasi PO'");
   });
 
@@ -201,6 +206,9 @@ describe('GudangAI Metode C UI contract', () => {
     const nav = readFileSync(resolve(process.cwd(), 'src/components/CurvedMenu.jsx'), 'utf8');
 
     expect(app).not.toContain('TAB_SUBTITLE');
+    expect(app).toContain('poInitialHub');
+    expect(app).toContain('initialHub={poInitialHub}');
+
     expect(app).not.toContain('Ringkasan operasional gudang');
     expect(nav).toContain("label: 'Riwayat'");
     expect(nav).toContain("label: 'Sinkronisasi'");
