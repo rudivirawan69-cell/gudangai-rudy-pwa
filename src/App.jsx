@@ -202,7 +202,7 @@ function AppShell({ onSwitchWarehouse }) {
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
   const [pageKey, setPageKey] = useState(0);
-  const [poInitialHub, setPoInitialHub] = useState(null);
+  const [poInitialHub, setPoInitialHub] = useState(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
   const handleMenuOpenChange = useCallback((open) => { menuOpenRef.current = open; setMenuOpen(open); }, []);
@@ -263,7 +263,7 @@ function AppShell({ onSwitchWarehouse }) {
   }, []);
 
   const goTab = (id, options = {}) => {
-    setPoInitialHub(id === 'po' ? (options?.hub || null) : null);
+    setPoInitialHub(id === 'po' ? options?.hub : undefined);
     if (tabRef.current === id) { setPageKey((k) => k + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     tabRef.current = id;
     setTab(id);
