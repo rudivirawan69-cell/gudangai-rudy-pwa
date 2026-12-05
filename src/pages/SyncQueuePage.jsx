@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Trash2,
+  Send,
   RefreshCw,
 } from 'lucide-react';
 
@@ -369,14 +370,12 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                     <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan.
                   </div>
                   {visibleSummaryRows.map((row) => (
-                    <div key={row.key} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex items-start gap-2.5">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-slate-900">{row.nama}</p>
-                          <div className="mt-1 flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] font-bold rounded-lg px-2 py-1 bg-cyan-100 text-cyan-800">{row.entity || '—'}</span>
-                            <span className="text-[10px] font-semibold rounded-lg px-2 py-1 bg-slate-200 text-slate-700">{TYPE_LABEL[row.type] || row.type}</span>
-                          </div>
+                    <div key={row.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 truncate">{row.nama}</p>
+                          <p className="text-[11px] text-slate-500">{TYPE_LABEL[row.type] || row.type} · {row.entity} · {row.tanggal || '—'}</p>
+                          {row.count > 1 && <p className="text-[10px] text-slate-400">{row.count} baris digabung</p>}
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-lg font-black text-slate-900 tabular-nums">{row.qty}</p>
@@ -401,24 +400,20 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               </div>
             </div>
           )}
-        </>
-      )}
 
-      {result && (
-        <div className={`rounded-2xl border p-3 text-xs ${
-          result.failed || result.skipped
-            ? 'bg-amber-50 text-amber-800 border-amber-100'
-            : 'bg-emerald-50 text-emerald-800 border-emerald-100'
-        }`}>
-          <p>{result.message}</p>
-          {result.synced > 0 && <button type="button" onClick={() => onNavigate?.('riwayat')} className="mt-2 font-bold underline underline-offset-2">Buka Riwayat</button>}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-2xl border border-red-100 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
+          {result && (
+            <div className={`rounded-2xl border px-3 py-2.5 text-xs ${result.failed > 0 || result.skipped ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+              <p className="font-semibold">{result.message}</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900 flex gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>{error}</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
