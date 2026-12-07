@@ -52,6 +52,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
   const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript) });
+  useEffect(() => { if (voiceStartNonce > 0) voice.startListening(); }, [voiceStartNonce, voice.startListening]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -224,7 +225,7 @@ export default function AIAssistantPage({ onNavigate }) {
             <BookOpen className="h-4 w-4" />
           </button>
           <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] text-teal-50 flex items-center justify-center" aria-label="Mulai bicara ke Rubee" title="Mulai bicara"><Mic className="h-5 w-5" /></button>
-          <button type="button" onClick={voice.stopSpeaking} className="min-h-12 min-w-12 rounded-xl border border-teal-800 bg-[#102d35] text-teal-100 flex items-center justify-center" aria-label="Stop atau mute suara" title="Stop suara"><Square className="h-4 w-4" /></button>
+          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="min-h-12 min-w-12 rounded-xl border border-teal-800 bg-[#102d35] text-teal-100 flex items-center justify-center" aria-label="Stop atau mute suara" title="Stop suara"><Square className="h-4 w-4" /></button>
           <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 min-w-12 rounded-xl border border-slate-200 p-2.5 text-slate-600 dark:border-slate-700 dark:text-teal-200" aria-label={voice.autoRead ? 'Matikan baca otomatis' : 'Aktifkan baca otomatis'} title="Baca otomatis">{voice.autoRead ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
           <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
