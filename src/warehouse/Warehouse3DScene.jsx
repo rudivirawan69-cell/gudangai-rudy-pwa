@@ -513,6 +513,8 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
       .then((THREE) => {
         if (cancelled || !containerRef.current) return;
         cleanup = buildScene(type, containerRef.current, THREE, reducedMotion, () => {
+          cleanup?.();
+          cleanup = null;
           if (!cancelled) { setFailed(true); onFallbackRef.current?.(); }
         });
       })
@@ -536,7 +538,8 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
       className={`warehouse-3d-canvas ${className}`}
       data-type={type}
       style={{ width: '100%', height: '100%', touchAction: 'none', cursor: 'grab' }}
-      aria-hidden="true"
+      role="group"
+      aria-label={type === 'back' ? 'Tampilan 3D Gudang Belakang' : 'Tampilan 3D Gudang Depan'}
     />
   );
 }
