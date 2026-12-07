@@ -7,13 +7,20 @@ describe('shared Three.js loader', () => {
   it('shares one in-flight ESM import between consumers', async () => {
     const module = { Scene: class Scene {} };
     const importer = vi.fn().mockResolvedValue(module);
-    const loadThree = createThreeLoader(importer);
+    const loadThree = createThreeLoader(importer, () => true);
     const first = loadThree();
     const second = loadThree();
 
     expect(first).toBe(second);
     await expect(first).resolves.toBe(module);
     expect(importer).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects server-side use without invoking the importer', async () => {
+    const importer = vi.fn();
+    const loadThree = createThreeLoader(importer, () => false);
+    await expect(loadThree()).rejects.toThrow('no-window');
+    expect(importer).not.toHaveBeenCalled();
   });
 
   it('caches a successful module and retries after a failed import', async () => {
