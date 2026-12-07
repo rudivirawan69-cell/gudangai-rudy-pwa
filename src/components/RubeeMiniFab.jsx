@@ -1,3 +1,4 @@
+import React from 'react';
 import './RubeeMiniFab.css';
 
 export default function RubeeMiniFab({ onClick, label = 'Buka Rubee Voice AI' }) {
