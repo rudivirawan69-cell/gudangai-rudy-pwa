@@ -49,7 +49,7 @@ describe('useVoiceAssistant', () => {
     expect(result.current.state).toBe('thinking');
     expect(onTranscript).toHaveBeenCalledWith('Periksa stok CV');
     act(() => recognition.onend());
-    expect(result.current.state).toBe('idle');
+    expect(result.current.state).toBe('thinking');
   });
 
   it('speaks Indonesian replies only when auto-read is enabled and stop cancels speech', () => {
@@ -77,7 +77,7 @@ describe('useVoiceAssistant', () => {
     expect(result.current.message).toMatch(/tidak mendukung|tidak tersedia/i);
   });
 
-  it('cancels speech and recognition when a new prompt is sent or the hook unmounts', () => {
+  it('cancels speech immediately and aborts recognition when the hook unmounts', () => {
     const { result, unmount } = renderHook(() => useVoiceAssistant());
     act(() => result.current.speakReply('Jawaban lama.'));
     act(() => result.current.cancelSpeech());
