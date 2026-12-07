@@ -1094,3 +1094,11 @@ html[data-theme] [data-ui-page="dashboard"] .dashboard-po-layout .po-shortcut {
   position: relative;
   z-index: 0;
 }
+
+/* Global document scroll ownership for all operational pages. */
+html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll-behavior-y:auto}
+#root{height:auto;min-height:100dvh;overflow:visible}
+.app-shell{min-height:100dvh!important;height:auto!important;overflow:visible!important;overflow-x:clip!important}
+.app-content,.page-content{height:auto!important;max-height:none!important;overflow:visible!important;overscroll-behavior: auto!important;touch-action:pan-y}
+.rubee-back-agent-overlay{position:fixed;inset:0;z-index:100;overflow:auto;background:var(--bg-main,#f8fafc);padding:env(safe-area-inset-top) 12px calc(16px + env(safe-area-inset-bottom))}
+.rubee-back-agent-close{position:sticky;top:6px;z-index:3;display:block;margin:4px 0 8px auto;min-height:48px;padding:0 14px;border-radius:12px;background:#073b43;color:#eafffb;font-weight:800}
