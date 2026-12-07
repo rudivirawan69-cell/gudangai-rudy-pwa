@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginPage from '../LoginPage';
 
@@ -21,6 +21,7 @@ vi.mock('./LoginLampControl', () => ({
 }));
 
 beforeEach(() => { vi.clearAllMocks(); });
+afterEach(cleanup);
 
 describe('LoginPage Rubee visual integration', () => {
   it('starts the lamp ON at every mount and keeps the login form available', () => {
