@@ -1335,8 +1335,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         <StockComparison cv={stats.cv} pt={stats.pt} />
       </section>
 
-      <details className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
+      <details className="dashboard-greeting-layout group">
+        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
               <Layers3 className="h-4 w-4" aria-hidden="true" />
@@ -1347,7 +1347,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
             <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
           </div>
         </summary>
-        <div className="border-t border-slate-100 px-3.5 py-3 sm:px-4 sm:py-4">
+        <div className="pt-2">
           <div className="mb-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-semibold">
               <span className="text-emerald-600"><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />Aman</span>
@@ -1360,8 +1360,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </details>
 
-      <details className="dashboard-greeting-card group scroll-mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
+      <details className="dashboard-greeting-layout group scroll-mt-4">
+        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-orange h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -1372,7 +1372,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
             <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
           </div>
         </summary>
-        <div className="border-t border-slate-100 px-3.5 py-3 sm:px-4 sm:py-4">
+        <div className="pt-2">
           <section aria-label="Purchase Order">
             <StatusPOCard
               data={poData}
