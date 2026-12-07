@@ -56,8 +56,14 @@ describe('WarehouseSelector', () => {
     const back = screen.getByRole('button', { name: 'Masuk Gudang Belakang' });
     expect(front).toHaveClass('warehouse-choice__action');
     expect(back).toHaveClass('warehouse-choice__action');
-    expect(Number.parseFloat(getComputedStyle(front).minHeight)).toBeGreaterThanOrEqual(48);
-    expect(Number.parseFloat(getComputedStyle(back).minHeight)).toBeGreaterThanOrEqual(48);
+    // jsdom + vitest css:false does not apply stylesheet rules to getComputedStyle
+    // (minHeight comes back empty → NaN). Assert class presence + stylesheet contract instead.
+    const css = require('node:fs').readFileSync(
+      require('node:path').resolve('src/warehouse/warehouse-selector.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px/s);
+    expect(css).toMatch(/min-height\s*:\s*48px\s*!important/);
     expect(document.querySelector('.warehouse-choice--front')).toBeInTheDocument();
     expect(document.querySelector('.warehouse-choice--back')).toBeInTheDocument();
   });
