@@ -53,7 +53,6 @@ export default function AIAssistantPage({ onNavigate }) {
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
   const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript) });
-  useEffect(() => { if (voiceStartNonce > 0) voice.startListening(); }, [voiceStartNonce, voice.startListening]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
