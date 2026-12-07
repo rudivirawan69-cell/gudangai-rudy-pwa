@@ -6,7 +6,7 @@ import RubeeMiniFab from './RubeeMiniFab';
 describe('Rubee voice visual components', () => {
   afterEach(() => vi.restoreAllMocks());
   it('renders an accessible static avatar when reduced motion is preferred', () => {
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
     render(<RubeeVoiceAvatar state="speaking" />);
     expect(screen.getByRole('img', { name: 'Ilustrasi robot Rubee 69' })).toBeInTheDocument();
   });
