@@ -77,3 +77,12 @@ test('PO arrival identity parser accepts both the legacy and current writer form
   assert.equal(pattern.exec('DATANG PO PO-2026-12-07 [ITEM : 03]')?.[1], '03');
   assert.equal(buildPattern(''), null);
 });
+
+test('fallback PO identity matching rejects prefix collisions such as PO-1 versus PO-10', () => {
+  const helper = block('hasPOIdentity_');
+  const hasIdentity = new Function(helper + '\\nreturn hasPOIdentity_;')();
+  assert.equal(hasIdentity('DATANG PO PO-10 [ITEM : 01]', 'PO-1'), false);
+  assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', 'PO-1'), true);
+  assert.equal(hasIdentity('No : PO-1 [ ITEM : 01 ]', 'PO-1'), true);
+  assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', ''), false);
+});
