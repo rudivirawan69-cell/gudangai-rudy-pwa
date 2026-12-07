@@ -323,6 +323,16 @@ export default function LoginRobot3D({ lampOn = true }) {
           robotParts.targetPitch = Math.max(-.28, Math.min(.28, robotParts.targetPitch + dy * .006));
         });
         const endDrag = () => { pointerDown = null; };
+        canvas.addEventListener('keydown', (event) => {
+          const step = event.shiftKey ? .3 : .16;
+          if (event.key === 'ArrowLeft') robotParts.targetYaw -= step;
+          else if (event.key === 'ArrowRight') robotParts.targetYaw += step;
+          else if (event.key === 'ArrowUp') robotParts.targetPitch = Math.max(-.65, robotParts.targetPitch - step);
+          else if (event.key === 'ArrowDown') robotParts.targetPitch = Math.min(.65, robotParts.targetPitch + step);
+          else return;
+          event.preventDefault();
+          if (reducedMotion) renderFrame();
+        });
         canvas.addEventListener('pointerup', endDrag);
         canvas.addEventListener('pointercancel', endDrag);
         canvas.addEventListener('lostpointercapture', endDrag);
