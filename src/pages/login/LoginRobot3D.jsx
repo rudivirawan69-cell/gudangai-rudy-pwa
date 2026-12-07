@@ -236,16 +236,18 @@ export default function LoginRobot3D({ lampOn = true }) {
     const renderFrame = (time = 0) => {
       if (disposed || !renderer || !scene) return;
       const seconds = time * .001;
-      if (robotParts && !reducedMotion) {
-        robotParts.robot.position.y = -.18 + Math.sin(seconds * 1.15) * .075;
+      if (robotParts) {
         robotParts.robot.rotation.y += (robotParts.targetYaw - robotParts.robot.rotation.y) * .075;
         robotParts.robot.rotation.x += (robotParts.targetPitch - robotParts.robot.rotation.x) * .075;
-        robotParts.head.rotation.x = Math.sin(seconds * .8) * .035;
-        robotParts.head.rotation.z = Math.sin(seconds * .55) * .025;
-        robotParts.armPivots[0].rotation.z = Math.sin(seconds * 1.4) * .07;
-        robotParts.armPivots[1].rotation.z = -Math.sin(seconds * 1.4) * .07;
-        robotParts.legPivots[0].rotation.x = Math.sin(seconds * 1.15) * .035;
-        robotParts.legPivots[1].rotation.x = -Math.sin(seconds * 1.15) * .035;
+        if (!reducedMotion) {
+          robotParts.robot.position.y = -.18 + Math.sin(seconds * 1.15) * .075;
+          robotParts.head.rotation.x = Math.sin(seconds * .8) * .035;
+          robotParts.head.rotation.z = Math.sin(seconds * .55) * .025;
+          robotParts.armPivots[0].rotation.z = Math.sin(seconds * 1.4) * .07;
+          robotParts.armPivots[1].rotation.z = -Math.sin(seconds * 1.4) * .07;
+          robotParts.legPivots[0].rotation.x = Math.sin(seconds * 1.15) * .035;
+          robotParts.legPivots[1].rotation.x = -Math.sin(seconds * 1.15) * .035;
+        }
       }
       renderer.render(scene, camera);
     };
