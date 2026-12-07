@@ -198,3 +198,13 @@
 @media (prefers-reduced-motion: reduce) {
   .login-input, .login-submit { transition: none; }
 }
+
+/* Final responsive standby layout — single authoritative override. */
+.login-page{box-sizing:border-box;width:100%;min-height:100svh;min-height:100dvh;padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;place-items:center;overflow-x:clip;overflow-y:auto;overscroll-behavior-y:contain}
+.login-page__content{width:min(100%,440px);min-width:0;margin:auto}
+.login-visual{max-height:clamp(150px,30dvh,250px);height:clamp(150px,30dvh,250px)}
+.login-card,.login-page__brand,.login-page__legal{min-width:0}
+.login-card{overflow-wrap:anywhere}
+@media(max-height:720px){.login-page{place-items:start center}.login-page__content{margin-block:auto}.login-visual{height:clamp(112px,21dvh,168px);max-height:168px}.login-page__brand{margin-bottom:10px}.login-card{padding:clamp(16px,4vw,22px)}.login-card__description{margin-bottom:12px}.login-field{margin-top:10px}.login-submit{margin-top:14px}.login-card__footer{margin-top:14px}}
+@media(max-width:360px){.login-page{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}.login-visual{height:clamp(112px,24dvh,170px)}}
+@media(prefers-reduced-motion:reduce){.login-page *{scroll-behavior:auto!important}}
