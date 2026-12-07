@@ -25,7 +25,10 @@ function normalizeStatusPO(raw) {
       ((toQty(it.poCV) || 0) + (toQty(it.poPT) || 0))
     );
     const qtyDatang = toQty(it.qtyDatang ?? it.datang ?? it.received ?? it.qtyReceived ?? 0);
-    let status = statusRaw || (qtyPO > 0 && qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu');
+    const quantityStatus = qtyPO > 0
+      ? (qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu')
+      : '';
+    let status = quantityStatus || statusRaw || 'Menunggu';
     const low = status.toLowerCase();
     if (low.includes('sebagian') || low.includes('progress') || low.includes('partial')) status = 'Sebagian';
     else if (low.includes('selesai') || low === 'datang' || low.includes('complete') || low.includes('received')) status = 'Selesai';
