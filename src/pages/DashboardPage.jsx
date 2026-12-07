@@ -7,6 +7,7 @@ import {
 } from '../data/api';
 import { readStoredSession } from '../data/supabaseAuth';
 import { classifyStockLevel } from '../data/stockStatus';
+import { formatStockComparisonValue } from './dashboardHelpersA';
 import HomeAgentAssistant from '../components/HomeAgentAssistant';
 import OperationalConnectionManager from '../components/OperationalConnectionManager';
 import {
@@ -566,7 +567,7 @@ function Movement7Days({ history }) {
   );
 }
 
-function StockComparison({ cv, pt }) {
+export function StockComparison({ cv, pt }) {
   const total = Math.max(1, (cv?.unit || 0) + (pt?.unit || 0));
   const cvPct = Math.round(((cv?.unit || 0) / total) * 100);
   const ptPct = 100 - cvPct;
@@ -592,7 +593,7 @@ function StockComparison({ cv, pt }) {
             </div>
           </div>
           <p className="text-xs font-extrabold text-slate-800 mt-2">CV</p>
-          <p className="text-[10px] text-slate-500 tabular-nums">{(cv?.unit || 0).toLocaleString('id-ID')} unit</p>
+          <p className="text-[10px] text-slate-500 tabular-nums">{formatStockComparisonValue(cv?.unit)} unit</p>
         </div>
         <div className="dashboard-stock-entity dashboard-stock-entity-pt rounded-xl border p-3 text-center">
           <div className="mx-auto w-16 h-16 rounded-full p-[6px]" style={{ background: `conic-gradient(#f59e0b ${ptPct * 3.6}deg, var(--border) 0deg)` }}>
@@ -601,7 +602,7 @@ function StockComparison({ cv, pt }) {
             </div>
           </div>
           <p className="text-xs font-extrabold text-slate-800 mt-2">PT</p>
-          <p className="text-[10px] text-slate-500 tabular-nums">{(pt?.unit || 0).toLocaleString('id-ID')} unit</p>
+          <p className="text-[10px] text-slate-500 tabular-nums">{formatStockComparisonValue(pt?.unit)} unit</p>
         </div>
       </div>
     </div>
