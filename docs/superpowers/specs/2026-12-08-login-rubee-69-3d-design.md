@@ -17,7 +17,7 @@ Replace the static 69 brand tile on the existing Supabase login page with a ligh
 - Do not add a new runtime dependency unless the existing Three.js loading strategy proves insufficient.
 
 ## Approaches considered
-1. **Three.js scene built from primitives (selected):** reuse the repository's existing Three.js r128 CDN-loading convention and create the robot from focused geometry/material groups. Gives real depth and interactive rotation without introducing a new package or model asset.
+1. **Three.js scene built from primitives (selected):** load the pinned Three.js 0.185.1 ESM build from jsDelivr and create the robot from focused geometry/material groups. Gives real depth and interactive rotation without introducing a new package or model asset.
 2. Static animated image/CSS: smaller and easier, but cannot deliver true free 3D rotation and is not faithful to the request.
 3. External GLB model: potentially closest to the reference, but introduces asset licensing, download, bundle/network, and model optimization dependencies not currently present.
 
@@ -32,7 +32,7 @@ Replace the static 69 brand tile on the existing Supabase login page with a ligh
 
 ## Constraints
 - Preserve current page's email/password fields and every existing handler exactly unless a minimal wrapper is required.
-- Reuse the app's current React/Vite stack and Three.js r128 loader pattern.
+- Reuse the app's React/Vite stack; load a pinned Three.js 0.185.1 ESM module with a runtime fallback if the CDN is unavailable.
 - Do not change package.json or package-lock unless implementation evidence requires it.
 - Keep the visual module isolated under src/pages/login/.
 - Production rollout remains behind the existing PR/CI/deploy workflow; do not push directly to main.
