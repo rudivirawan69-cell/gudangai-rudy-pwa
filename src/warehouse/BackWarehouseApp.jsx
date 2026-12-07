@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import {
   Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Boxes,
   CheckCircle2, ChevronDown, Clock3, Database, LayoutDashboard, Package,
