@@ -813,7 +813,7 @@ export default function InputPage({ onNavigate }) {
       )}
 
       {pdfReview.length > 0 && (
-        <div className="rounded-2xl bg-white border border-amber-200 shadow-sm p-3 space-y-3">
+        <div className="space-y-3">
           <div>
             <p className="text-sm font-bold text-slate-900">Validasi {reviewSourceLabel} — {pdfReview.length} baris perlu dicocokkan</p>
             <p className="text-[11px] text-slate-500 mt-0.5">
