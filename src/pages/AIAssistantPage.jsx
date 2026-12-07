@@ -225,9 +225,6 @@ export default function AIAssistantPage({ onNavigate }) {
           <button type="button" onClick={() => setMemoryOpen(true)} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
           </button>
-          <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] text-teal-50 flex items-center justify-center" aria-label="Mulai bicara ke Rubee" title="Mulai bicara"><Mic className="h-5 w-5" /></button>
-          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="min-h-12 min-w-12 rounded-xl border border-teal-800 bg-[#102d35] text-teal-100 flex items-center justify-center" aria-label="Stop atau mute suara" title="Stop suara"><Square className="h-4 w-4" /></button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 min-w-12 rounded-xl border border-slate-200 p-2.5 text-slate-600 dark:border-slate-700 dark:text-teal-200" aria-label={voice.autoRead ? 'Matikan baca otomatis' : 'Aktifkan baca otomatis'} title="Baca otomatis">{voice.autoRead ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
           <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
           </button>
@@ -238,7 +235,11 @@ export default function AIAssistantPage({ onNavigate }) {
         <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
         <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? 'Siap membantu' : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
         {voice.message && <p role="status" className="mx-auto mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
-        <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="mt-2 min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50">{voice.autoRead ? 'Baca jawaban otomatis: ON' : 'Baca jawaban otomatis: OFF'}</button>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] px-4 text-xs font-extrabold text-white" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
+          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="min-h-12 min-w-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+        </div>
       </div>
       <AgentMemoryPanel
         open={memoryOpen}
