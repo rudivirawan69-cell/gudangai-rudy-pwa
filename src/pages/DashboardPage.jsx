@@ -569,9 +569,11 @@ function Movement7Days({ history }) {
 }
 
 export function StockComparison({ cv, pt }) {
-  const total = Math.max(1, (cv?.unit || 0) + (pt?.unit || 0));
-  const cvPct = Math.round(((cv?.unit || 0) / total) * 100);
-  const ptPct = 100 - cvPct;
+  const cvValue = Math.max(0, Number(cv?.unit) || 0);
+  const ptValue = Math.max(0, Number(pt?.unit) || 0);
+  const total = Math.max(1, cvValue + ptValue);
+  const cvPct = Math.round((cvValue / total) * 100);
+  const ptPct = Math.round((ptValue / total) * 100);
   return (
     <div>
       <div className="flex items-start justify-between mb-3">
