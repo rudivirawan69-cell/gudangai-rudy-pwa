@@ -4291,6 +4291,16 @@ function canUsePONameFallback_(noPO, nameKey, nameCounts) {
   return Boolean(poIdentity && key && Number(nameCounts && nameCounts[key]) === 1);
 }
 
+function hasPOIdentity_(description, noPO) {
+  const value = String(noPO || "").trim();
+  if (!value) return false;
+  const escaped = value.split("").map(function(ch) {
+    return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+  }).join("");
+  const pattern = new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "(?![A-Za-z0-9])", "i");
+  return pattern.test(String(description || ""));
+}
+
 function getStatusPO(body) {
   body = body || {};
   const ss = getSS();
@@ -4350,7 +4360,7 @@ function getStatusPO(body) {
         }
       }
       // Fallback nama hanya aman bila identitas PO ada dan nama item unik dalam PO.
-      if (!noPO || ket.toLowerCase().indexOf(String(noPO).toLowerCase()) < 0) return;
+      if (!hasPOIdentity_(ket, noPO)) return;
       if (namaMasuk) {
         const key = normalizePONameKey_(namaMasuk);
         if (canUsePONameFallback_(noPO, key, poNameCounts)) {
