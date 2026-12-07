@@ -73,10 +73,14 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const pageErrors = [];
   const consoleErrors = [];
+  const failedRequests = [];
+  const badResponses = [];
   let mainFrameNavigations = 0;
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) mainFrameNavigations += 1; });
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(`${message.text()} ${message.location()?.url || ''}`); });
+  page.on('requestfailed', (request) => failedRequests.push(`${request.url()} :: ${request.failure()?.errorText || 'failed'}`));
+  page.on('response', (response) => { if (response.status() >= 400) badResponses.push(`${response.status()} ${response.url()}`); });
 
   await page.addInitScript(({ inputDraft, poDraft }) => {
     localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
@@ -213,7 +217,8 @@ try {
   if (!(await rubeeMic.count())) {
     const visibleButtons = await page.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ text: node.innerText, label: node.getAttribute('aria-label'), hidden: node.getAttribute('aria-hidden') })));
     const bodyText = (await page.locator('body').innerText()).slice(0, 2500);
-    throw new Error(`Rubee controls were not mounted. Browser errors: ${pageErrors.join(' | ')}. Console errors: ${consoleErrors.join(' | ')}. Body: ${bodyText}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
+    const aiMarkup = await page.locator('main[data-ui-page="ai"]').innerHTML().catch(() => 'no-ai-main');
+    throw new Error(`Rubee controls were not mounted. Browser errors: ${pageErrors.join(' | ')}. Console errors: ${consoleErrors.join(' | ')}. Failed requests: ${failedRequests.join(' | ')}. Bad responses: ${badResponses.join(' | ')}. AI markup: ${aiMarkup.slice(0, 1200)}. Body: ${bodyText}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
   }
   await rubeeMic.waitFor({ state: 'visible', timeout: 10000 });
   await page.locator('button[aria-label="Stop atau mute suara"]').waitFor({ state: 'visible', timeout: 10000 });
