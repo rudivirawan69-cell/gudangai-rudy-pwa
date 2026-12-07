@@ -173,6 +173,7 @@ export default function AIAssistantPage({ onNavigate }) {
       voice.speakReply(reply);
     } catch (err) {
       if (err.name !== 'AbortError') {
+        voice.setIdle();
         setError(err.message || 'Gagal menghubungi Worker AI.');
         setMessages((current) => current.filter((item) => !item.pending));
       }
@@ -180,7 +181,7 @@ export default function AIAssistantPage({ onNavigate }) {
       if (controllerRef.current === controller) controllerRef.current = null;
       setLoading(false);
     }
-  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.setThinking, voice.speakReply]);
+  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
