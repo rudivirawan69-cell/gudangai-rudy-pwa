@@ -584,7 +584,7 @@ function StockComparison({ cv, pt }) {
         </div>
         <Package className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="dashboard-stock-comparison-grid">
         <div className="dashboard-stock-entity dashboard-stock-entity-cv rounded-xl border p-3 text-center">
           <div className="mx-auto w-16 h-16 rounded-full p-[6px]" style={{ background: `conic-gradient(#06b6d4 ${cvPct * 3.6}deg, var(--border) 0deg)` }}>
             <div className="dashboard-ring-center w-full h-full rounded-full flex items-center justify-center">
