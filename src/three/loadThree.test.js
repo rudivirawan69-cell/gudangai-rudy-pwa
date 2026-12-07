@@ -28,7 +28,7 @@ describe('shared Three.js loader', () => {
     const importer = vi.fn()
       .mockRejectedValueOnce(new Error('network unavailable'))
       .mockResolvedValueOnce(module);
-    const loadThree = createThreeLoader(importer);
+    const loadThree = createThreeLoader(importer, () => true);
 
     await expect(loadThree()).rejects.toThrow('network unavailable');
     await expect(loadThree()).resolves.toBe(module);
