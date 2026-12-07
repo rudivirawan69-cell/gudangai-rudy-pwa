@@ -7,7 +7,7 @@ describe('LoginRobot3D', () => {
   it('keeps an accessible static robot fallback when WebGL is unavailable', async () => {
     render(<LoginRobot3D lampOn />);
     expect(await screen.findByTestId('login-robot-fallback')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Rubee 69/i })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Rubee 69/i })).toBeInTheDocument();
   });
 
   it('reflects the lamp state on the visual stage', () => {
