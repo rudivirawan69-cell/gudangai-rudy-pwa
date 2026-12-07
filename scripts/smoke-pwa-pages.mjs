@@ -768,6 +768,48 @@ try {
   assert.equal(historyEntries.filter((entry) => entry.clientItemId === 'CI-E2E-INPUT-001').length, 1,
     'A confirmed queue item must appear exactly once in final history.');
 
+  // Unauthenticated login-page visual regression: robot stage, pull-cord state, and mobile overflow.
+  const loginPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const loginPageErrors = [];
+  loginPage.on('pageerror', (error) => loginPageErrors.push(error.message));
+  await loginPage.route('**/auth/v1/user', async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No active CI session' }) });
+  });
+  await loginPage.goto(HOST, { waitUntil: 'domcontentloaded' });
+  await loginPage.locator('.login-page').waitFor({ state: 'visible', timeout: 15000 });
+  await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
+  const lampControl = loginPage.locator('.login-lamp__cord-control');
+  await lampControl.waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await lampControl.getAttribute('aria-pressed'), 'true', 'Login lamp must start ON on a fresh page mount.');
+  await lampControl.click();
+  assert.equal(await lampControl.getAttribute('aria-pressed'), 'false', 'Lamp tap must switch the light OFF.');
+  await loginPage.reload({ waitUntil: 'domcontentloaded' });
+  await loginPage.locator('.login-lamp__cord-control').waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await loginPage.locator('.login-lamp__cord-control').getAttribute('aria-pressed'), 'true',
+    'Reloading the login page must reset the lamp to ON rather than persisting OFF.');
+  assert.ok(await loginPage.locator('input[type="email"]').count(), 'Login email field must remain available.');
+  assert.ok(await loginPage.locator('input[type="password"]').count(), 'Login password field must remain available.');
+  const loginInputFontSize = await loginPage.locator('input[type="email"]').evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+  assert.ok(loginInputFontSize >= 16, `Login input must use at least 16px text on mobile; received ${loginInputFontSize}px.`);
+  for (const viewport of [
+    { width: 320, height: 720 }, { width: 360, height: 800 }, { width: 375, height: 812 },
+    { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 768, height: 1024 },
+    { width: 1024, height: 768 }, { width: 1440, height: 900 },
+  ]) {
+    await loginPage.setViewportSize(viewport);
+    const bounds = await loginPage.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    assert.ok(bounds.document <= bounds.viewport + 2 && bounds.body <= bounds.viewport + 2,
+      `Login horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+  }
+  await loginPage.getByRole('button', { name: 'Lupa password?' }).click();
+  await loginPage.getByRole('dialog', { name: 'Atur ulang password' }).waitFor({ state: 'visible', timeout: 5000 });
+  assert.deepEqual(loginPageErrors, [], 'Uncaught browser errors were detected on the unauthenticated login page.');
+  await loginPage.close();
+
   assert.deepEqual(pageErrors, [], 'Uncaught browser errors were detected during page smoke tests.');
   console.log('PASS: independent Stok/Riwayat cards, three-theme responsive pages, Input → SyncQueue → Riwayat single-writer flow, and draft recovery.');
 } finally {
