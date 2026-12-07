@@ -207,8 +207,13 @@ try {
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).click();
   await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByRole('button', { name: 'Mulai bicara ke Rubee' }).waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByRole('button', { name: 'Stop atau mute suara' }).waitFor({ state: 'visible', timeout: 10000 });
+  const rubeeMic = page.locator('button[aria-label="Mulai bicara ke Rubee"]');
+  if (!(await rubeeMic.count())) {
+    const visibleButtons = await page.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ text: node.innerText, label: node.getAttribute('aria-label'), hidden: node.getAttribute('aria-hidden') })));
+    throw new Error(`Rubee controls were not mounted. Browser errors: ${pageErrors.join(' | ')}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
+  }
+  await rubeeMic.waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('button[aria-label="Stop atau mute suara"]').waitFor({ state: 'visible', timeout: 10000 });
   const autoReadControl = page.getByRole('button', { name: /Auto-baca ON/ });
   await autoReadControl.click();
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
