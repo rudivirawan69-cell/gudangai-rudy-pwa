@@ -1,3 +1,4 @@
+import React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { loadThree } from '../three/loadThree';
 import './RubeeVoiceAvatar.css';
