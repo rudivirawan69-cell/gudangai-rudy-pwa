@@ -1,30 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './login-robot.css';
 
-const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const THREE_MODULE_URL = 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js';
 let threePromise = null;
 
 function loadThree() {
   if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
-  if (window.THREE) return Promise.resolve(window.THREE);
-  if (threePromise) return threePromise;
-  threePromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${THREE_CDN}"]`);
-    const script = existing || document.createElement('script');
-    const onLoad = () => window.THREE ? resolve(window.THREE) : reject(new Error('three-global-missing'));
-    const onError = () => reject(new Error('three-load-failed'));
-    if (window.THREE) { resolve(window.THREE); return; }
-    script.addEventListener('load', onLoad, { once: true });
-    script.addEventListener('error', onError, { once: true });
-    if (!existing) {
-      script.src = THREE_CDN;
-      script.async = true;
-      document.head.appendChild(script);
-    }
-  }).catch((error) => {
-    threePromise = null;
-    throw error;
-  });
+  if (!threePromise) {
+    threePromise = import(/* @vite-ignore */ THREE_MODULE_URL).catch((error) => {
+      threePromise = null;
+      throw error;
+    });
+  }
   return threePromise;
 }
 
