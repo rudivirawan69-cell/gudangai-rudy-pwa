@@ -93,8 +93,10 @@ export function useVoiceAssistant({ onTranscript } = {}) {
 
   const speakReply = useCallback((text) => {
     const content = String(text || '').trim();
-    if (!content || !autoRead) return false;
+    if (!content) return false;
+    if (!autoRead) { if (mountedRef.current) setState('idle'); return false; }
     if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      if (mountedRef.current) setState('idle');
       if (mountedRef.current) setMessage('Browser ini tidak dapat membacakan suara. Jawaban Rubee tetap tersedia dalam bentuk teks.');
       return false;
     }
