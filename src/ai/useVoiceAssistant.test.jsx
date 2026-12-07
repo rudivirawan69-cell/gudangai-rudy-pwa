@@ -46,6 +46,7 @@ describe('useVoiceAssistant', () => {
     expect(result.current.state).toBe('listening');
     expect(recognition.lang).toBe('id-ID');
     act(() => recognition.onresult({ results: [[{ transcript: 'Periksa stok CV' }]] }));
+    expect(result.current.state).toBe('thinking');
     expect(onTranscript).toHaveBeenCalledWith('Periksa stok CV');
     act(() => recognition.onend());
     expect(result.current.state).toBe('idle');
@@ -56,11 +57,15 @@ describe('useVoiceAssistant', () => {
     act(() => result.current.speakReply('Stok aman.'));
     expect(utterances[0].lang).toBe('id-ID');
     expect(synthesis.speak).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toBe('speaking');
+    act(() => utterances[0].onend());
+    expect(result.current.state).toBe('idle');
+    act(() => result.current.speakReply('Suara kedua.'));
     act(() => result.current.stopSpeaking());
     expect(synthesis.cancel).toHaveBeenCalled();
     act(() => result.current.setAutoRead(false));
     act(() => result.current.speakReply('Tidak dibacakan.'));
-    expect(synthesis.speak).toHaveBeenCalledTimes(1);
+    expect(synthesis.speak).toHaveBeenCalledTimes(2);
   });
 
   it('shows a friendly fallback when speech APIs are unsupported', () => {
