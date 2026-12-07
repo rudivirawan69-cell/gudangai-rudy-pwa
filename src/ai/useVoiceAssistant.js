@@ -7,6 +7,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   const [message, setMessage] = useState(INITIAL_MESSAGE);
   const [autoRead, setAutoReadState] = useState(true);
   const recognitionRef = useRef(null);
+  const utteranceRef = useRef(null);
   const mountedRef = useRef(true);
   const onTranscriptRef = useRef(onTranscript);
   const stateRef = useRef(state);
@@ -14,6 +15,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   onTranscriptRef.current = onTranscript;
 
   const cancelSpeech = useCallback(() => {
+    utteranceRef.current = null;
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
     } catch (_) {}
@@ -55,6 +57,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       recognition.interimResults = false;
       recognition.onstart = () => { if (mountedRef.current) setState('listening'); };
       recognition.onresult = (event) => {
+        if (recognitionRef.current !== recognition) return;
         const transcript = String(event?.results?.[0]?.[0]?.transcript || '').trim();
         if (transcript && mountedRef.current) {
           setState('thinking');
@@ -84,6 +87,9 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   const setThinking = useCallback(() => {
     if (mountedRef.current) setState('thinking');
   }, []);
+  const setIdle = useCallback(() => {
+    if (mountedRef.current) setState('idle');
+  }, []);
 
   const speakReply = useCallback((text) => {
     const content = String(text || '').trim();
@@ -91,10 +97,11 @@ export function useVoiceAssistant({ onTranscript } = {}) {
     try {
       window.speechSynthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(content);
+      utteranceRef.current = utterance;
       utterance.lang = 'id-ID';
-      utterance.onstart = () => { if (mountedRef.current) setState('speaking'); };
-      utterance.onend = () => { if (mountedRef.current) setState('idle'); };
-      utterance.onerror = () => { if (mountedRef.current) setState('idle'); };
+      utterance.onstart = () => { if (mountedRef.current && utteranceRef.current === utterance) setState('speaking'); };
+      utterance.onend = () => { if (mountedRef.current && utteranceRef.current === utterance) { utteranceRef.current = null; setState('idle'); } };
+      utterance.onerror = () => { if (mountedRef.current && utteranceRef.current === utterance) { utteranceRef.current = null; setState('idle'); } };
       setState('speaking');
       window.speechSynthesis.speak(utterance);
       return true;
@@ -118,7 +125,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   return {
     state, message, autoRead,
     setAutoRead, startListening, stopListening, stopSpeaking,
-    speakReply, cancelSpeech, setThinking,
+    speakReply, cancelSpeech, setThinking, setIdle,
     supported: typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) && Boolean(window.speechSynthesis),
   };
 }
