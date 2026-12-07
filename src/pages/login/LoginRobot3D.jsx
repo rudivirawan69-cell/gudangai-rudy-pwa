@@ -408,7 +408,7 @@ export default function LoginRobot3D({ lampOn = true }) {
     <div
       className={`login-robot-stage ${lampOn ? 'lamp-on' : 'lamp-off'}`}
       data-lamp-state={lampOn ? 'on' : 'off'}
-      role="img"
+      role="group"
       aria-label="Rubee 69, robot maskot GudangAI tiga dimensi"
     >
       <div className="login-robot-stage__beam" aria-hidden="true" />
