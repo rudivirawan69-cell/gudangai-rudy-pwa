@@ -1,39 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { loadThree } from '../three/loadThree.js';
 
 /**
  * Warehouse3DScene — scene Three.js ringan untuk kartu pemilihan gudang.
  * Optimasi: dynamic CDN load, HD DPR cap 2, tone mapping matte, cleanup, WebGL fallback.
  */
 
-const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-
-let threePromise = null;
-
-function loadThree() {
-  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
-  if (window.THREE) return Promise.resolve(window.THREE);
-  if (threePromise) return threePromise;
-
-  threePromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${THREE_CDN}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.THREE));
-      existing.addEventListener('error', () => reject(new Error('three-load-failed')));
-      if (window.THREE) resolve(window.THREE);
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = THREE_CDN;
-    script.async = true;
-    script.onload = () => {
-      if (window.THREE) resolve(window.THREE);
-      else reject(new Error('three-global-missing'));
-    };
-    script.onerror = () => reject(new Error('three-script-error'));
-    document.head.appendChild(script);
-  });
-  return threePromise;
-}
 
 function createWallSignTexture(THREE, text, accentColor, bgColor) {
   const canvas = document.createElement('canvas');
@@ -180,7 +152,7 @@ function animateOperators(operators, time) {
   });
 }
 
-function buildScene(type, container, THREE) {
+function buildScene(type, container, THREE, reducedMotion = false, onFallback = null) {
   const width = container.clientWidth || 320;
   const height = container.clientHeight || 200;
   const scene = new THREE.Scene();
@@ -192,7 +164,7 @@ function buildScene(type, container, THREE) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.88;
-  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
@@ -364,7 +336,10 @@ function buildScene(type, container, THREE) {
   let isDragging = false, hasDragged = false, startX = 0, prevX = 0, targetRotY = -0.22, autoDir = 1;
   const canvas = renderer.domElement;
   canvas.classList.add('warehouse-3d-renderer');
-  canvas.style.touchAction = 'none';
+  canvas.style.touchAction = 'pan-y';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('tabindex', '0');
+  canvas.setAttribute('aria-label', type === 'front' ? 'Ilustrasi 3D Gudang Depan. Geser atau gunakan tombol panah untuk memutar.' : 'Ilustrasi 3D cold storage Gudang Belakang. Geser atau gunakan tombol panah untuk memutar.');
   const onPointerDown = (event) => {
     isDragging = true;
     hasDragged = false;
@@ -380,12 +355,14 @@ function buildScene(type, container, THREE) {
     }
     targetRotY += (event.clientX - prevX) * 0.012;
     prevX = event.clientX;
+    if (reducedMotion) renderFrame();
   };
   const onPointerUp = () => {
     isDragging = false;
     if (hasDragged) {
       canvas.dataset.dragged = 'true';
       window.setTimeout(() => { canvas.dataset.dragged = 'false'; }, 350);
+      renderFrame();
     }
   };
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -408,37 +385,91 @@ function buildScene(type, container, THREE) {
   resizeRenderer();
 
   let animId = 0;
+  let disposed = false;
   const clock = new THREE.Clock();
-  function animate() {
-    animId = requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
-    if (!isDragging) {
+  const renderFrame = () => {
+    if (disposed) return;
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
+    if (!isDragging && !reducedMotion) {
       targetRotY += 0.0018 * autoDir;
       if (targetRotY > 0.32) autoDir = -1;
       if (targetRotY < -0.32) autoDir = 1;
     }
-    root.rotation.y += (targetRotY - root.rotation.y) * 0.1;
-    animateOperators(operators, t);
-    if (type === 'front') {
-      if (trolleyGroup) trolleyGroup.position.x = 0.75 + Math.sin(t * 1.3) * 0.55;
-      if (shutterGroup) shutterGroup.position.y = 0.78 + Math.sin(t * 1.1) * 0.03;
-      if (beacon) beacon.scale.setScalar(0.9 + Math.sin(t * 4.5) * 0.18);
-    } else {
-      if (root.userData.snowflakeGroup) root.userData.snowflakeGroup.rotation.z = t * 1.4;
-      if (root.userData.mistParticles) {
-        root.userData.mistParticles.forEach((p) => {
-          p.position.y += 0.0035 * p.userData.speed;
-          p.position.x += Math.sin(t * 1.3 + p.userData.offset) * 0.0015;
-          if (p.position.y > 1.8) p.position.y = 0.25;
-        });
+    root.rotation.y += (targetRotY - root.rotation.y) * (reducedMotion ? 1 : 0.1);
+    if (!reducedMotion) {
+      animateOperators(operators, t);
+      if (type === 'front') {
+        if (trolleyGroup) trolleyGroup.position.x = 0.75 + Math.sin(t * 1.3) * 0.55;
+        if (shutterGroup) shutterGroup.position.y = 0.78 + Math.sin(t * 1.1) * 0.03;
+        if (beacon) beacon.scale.setScalar(0.9 + Math.sin(t * 4.5) * 0.18);
+      } else {
+        if (root.userData.snowflakeGroup) root.userData.snowflakeGroup.rotation.z = t * 1.4;
+        if (root.userData.mistParticles) {
+          root.userData.mistParticles.forEach((p) => {
+            p.position.y += 0.0035 * p.userData.speed;
+            p.position.x += Math.sin(t * 1.3 + p.userData.offset) * 0.0015;
+            if (p.position.y > 1.8) p.position.y = 0.25;
+          });
+        }
       }
     }
     renderer.render(scene, camera);
+  };
+  function animate() {
+    animId = 0;
+    if (disposed || document.hidden || reducedMotion) return;
+    renderFrame();
+    animId = requestAnimationFrame(animate);
   }
-  animate();
+  const startLoop = () => {
+    if (!reducedMotion && !document.hidden && !animId && !disposed) {
+      animId = requestAnimationFrame(animate);
+    }
+  };
+  const stopLoop = () => {
+    if (animId) cancelAnimationFrame(animId);
+    animId = 0;
+  };
+  const onVisibilityChange = () => {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  };
+  const onPointerEnter = () => {
+    if (!reducedMotion) targetRotY = Math.max(-0.2, Math.min(0.2, targetRotY));
+    startLoop();
+    renderFrame();
+  };
+  const onPointerLeave = () => { if (reducedMotion) renderFrame(); };
+  const onKeyDown = (event) => {
+    const step = event.shiftKey ? 0.3 : 0.16;
+    if (event.key === 'ArrowLeft') targetRotY -= step;
+    else if (event.key === 'ArrowRight') targetRotY += step;
+    else return;
+    event.preventDefault();
+    renderFrame();
+  };
+  const onContextLost = (event) => {
+    event.preventDefault();
+    stopLoop();
+    disposed = true;
+    onFallback?.();
+  };
+  canvas.addEventListener('pointerenter', onPointerEnter);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('keydown', onKeyDown);
+  canvas.addEventListener('webglcontextlost', onContextLost, false);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  renderFrame();
+  startLoop();
 
   return () => {
-    cancelAnimationFrame(animId);
+    disposed = true;
+    stopLoop();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    canvas.removeEventListener('pointerenter', onPointerEnter);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.removeEventListener('keydown', onKeyDown);
+    canvas.removeEventListener('webglcontextlost', onContextLost, false);
     if (resizeObserver) resizeObserver.disconnect();
     else window.removeEventListener('resize', resizeRenderer);
     canvas.removeEventListener('pointerdown', onPointerDown);
@@ -448,7 +479,8 @@ function buildScene(type, container, THREE) {
     canvas.removeEventListener('lostpointercapture', onPointerUp);
     disposeObject(root);
     renderer.dispose();
-    if (renderer.domElement && renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+    renderer.forceContextLoss?.();
+    if (renderer.domElement?.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
   };
 }
 
@@ -463,6 +495,7 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
     if (!container) return undefined;
     let cleanup = null;
     let cancelled = false;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     try {
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
@@ -472,17 +505,20 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
     loadThree()
       .then((THREE) => {
         if (cancelled || !containerRef.current) return;
-        cleanup = buildScene(type, containerRef.current, THREE);
+        cleanup = buildScene(type, containerRef.current, THREE, reducedMotion, () => {
+          if (!cancelled) { setFailed(true); onFallbackRef.current?.(); }
+        });
       })
-      .catch(() => { threePromise = null; if (!cancelled) { setFailed(true); onFallbackRef.current?.(); } });
+      .catch(() => { if (!cancelled) { setFailed(true); onFallbackRef.current?.(); } });
 
     return () => { cancelled = true; if (cleanup) cleanup(); };
   }, [type]);
 
   if (failed) {
     return (
-      <div className={`warehouse-3d-fallback ${className}`} data-type={type}>
-        <span className="text-[10px] font-semibold text-slate-500">3D tidak tersedia</span>
+      <div className={`warehouse-3d-fallback ${className}`} data-type={type} data-testid="warehouse-3d-fallback" role="img" aria-label={type === 'back' ? 'Ilustrasi cold storage' : 'Ilustrasi gudang depan'}>
+        <svg viewBox="0 0 180 100" aria-hidden="true" focusable="false"><path d="M16 40 90 10l74 30v49H16z" fill="none" stroke="currentColor" strokeWidth="3"/><path d="m10 41 80-34 80 34" fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round"/><path d="M34 52h43v37H34zM100 52h47v37h-47z" fill="currentColor" opacity=".18" stroke="currentColor" strokeWidth="2"/><path d="M42 61h27M42 70h27M42 79h27M108 62h30M108 72h30M108 82h30" stroke="currentColor" strokeWidth="2"/></svg>
+        <span>{type === 'back' ? 'Ilustrasi cold storage' : 'Ilustrasi gudang depan'}</span>
       </div>
     );
   }
