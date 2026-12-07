@@ -573,7 +573,7 @@ export function StockComparison({ cv, pt }) {
   const ptValue = Math.max(0, Number(pt?.unit) || 0);
   const total = Math.max(1, cvValue + ptValue);
   const cvPct = Math.round((cvValue / total) * 100);
-  const ptPct = Math.round((ptValue / total) * 100);
+  const ptPct = 100 - cvPct;
   return (
     <div>
       <div className="flex items-start justify-between mb-3">
