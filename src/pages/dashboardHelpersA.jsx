@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMemo } from 'react';
 import { DIVISIONS } from '../data/master';
 import { classifyStockLevel } from '../data/stockStatus';
