@@ -66,7 +66,7 @@ html[data-theme] .app-header-card {
 html[data-theme] .app-header-card h1 { font-size: 13px !important; letter-spacing: .11em !important; }
 html[data-theme] .page-content { max-width: 920px !important; margin-inline: auto !important; padding: 12px 15px 24px !important; }
 html[data-theme] .page-content > div { display: grid; gap: 15px; }
-html[data-theme] .page-content :is(.card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,.dashboard-header-card,.menu-group,.po-hub-card,.po-item-card,.stock-metric-surface,.division-status-card,.ops-card,.ops-notes-card) {
+html[data-theme] .page-content :is(.card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,.dashboard-po-summary,.dashboard-po-details,.dashboard-header-card,.menu-group,.po-hub-card,.po-item-card,.stock-metric-surface,.division-status-card,.ops-card,.ops-notes-card) {
   border: 1px solid var(--ux-line) !important; border-radius: var(--ux-radius-lg) !important;
   background: var(--ux-panel) !important; color: var(--ux-ink) !important;
   box-shadow: var(--ux-shadow) !important; text-shadow: none !important;
@@ -94,7 +94,10 @@ html[data-theme] [data-ui-page="dashboard"] .dashboard-header-card { border-radi
 html[data-theme] [data-ui-page="dashboard"] .dashboard-total-card { min-height: 98px; padding: 16px !important; }
 html[data-theme] [data-ui-page="dashboard"] .dashboard-quick-card { border-radius: 16px !important; min-height: 112px; background: var(--ux-panel) !important; border-color: var(--ux-line) !important; color: var(--ux-ink) !important; box-shadow: var(--ux-shadow) !important; }
 html[data-theme] [data-ui-page="dashboard"] .dashboard-quick-card-label { color: var(--ux-ink) !important; }
-html[data-theme] [data-ui-page="dashboard"] .dashboard-panel { padding: 16px !important; }
+html[data-theme] [data-ui-page="dashboard"] .dashboard-panel {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  box-shadow: none !important; padding: 0 !important;
+}
 html[data-theme] [data-ui-page="dashboard"] .po-shortcut { border-radius: 16px !important; min-height: 132px; }
 html:is([data-theme="deep_ocean"],[data-theme="graphite_titanium"]) [data-ui-page="dashboard"] .dashboard-chart-wrap > .relative.h-36 {
   background: var(--ux-panel-2) !important;
@@ -143,7 +146,7 @@ html[data-theme] [data-ui-page="input"] button[class*="bg-teal"],
 html[data-theme] [data-ui-page="input"] button[type="submit"] { min-height: 48px; border-radius: 14px; font-weight: 800; }
 
 /* PURCHASE ORDER — clear summary blocks and grouped order cards */
-html[data-theme] [data-ui-page="po"] :is(.po-hub-card,.po-item-card,.po-shortcut,.dashboard-panel) { border-radius: 17px !important; }
+html[data-theme] [data-ui-page="po"] :is(.po-hub-card,.po-item-card,.po-shortcut) { border-radius: 17px !important; }
 html[data-theme] [data-ui-page="po"] input { font-variant-numeric: tabular-nums; }
 
 /* RIWAYAT — transaction rows with strong type/status hierarchy */
@@ -480,10 +483,10 @@ html[data-theme] [data-ui-page="dashboard"] .dashboard-stock-entity .text-slate-
 /* Remove ornamental package/box watermark overlays from Beranda and Atur surfaces.
    Functional icons inside cards remain visible. */
 html[data-theme] [data-ui-page="dashboard"] :is(
-  .dashboard-panel,.dashboard-total-card,.dashboard-po-card,.dashboard-overview-grid
+  .dashboard-panel,.dashboard-total-card,.dashboard-po-summary,.dashboard-po-details,.dashboard-overview-grid
 )::before,
 html[data-theme] [data-ui-page="dashboard"] :is(
-  .dashboard-panel,.dashboard-total-card,.dashboard-po-card,.dashboard-overview-grid
+  .dashboard-panel,.dashboard-total-card,.dashboard-po-summary,.dashboard-po-details,.dashboard-overview-grid
 )::after,
 html[data-theme] [data-ui-page="settings"] .settings-page::before,
 html[data-theme] [data-ui-page="settings"] .settings-page::after,
