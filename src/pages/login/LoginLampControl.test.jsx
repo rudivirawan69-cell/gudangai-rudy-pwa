@@ -1,7 +1,19 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import LoginLampControl from './LoginLampControl';
+
+beforeAll(() => {
+  if (!window.PointerEvent) {
+    window.PointerEvent = class PointerEvent extends MouseEvent {
+      constructor(type, init = {}) {
+        super(type, init);
+        Object.defineProperty(this, 'pointerId', { value: init.pointerId ?? 1 });
+      }
+    };
+  }
+});
+afterEach(cleanup);
 
 describe('LoginLampControl', () => {
   it('announces the current lamp state accessibly and toggles by tap', () => {
@@ -20,8 +32,8 @@ describe('LoginLampControl', () => {
     const onToggle = vi.fn();
     render(<LoginLampControl isOn onToggle={onToggle} />);
     const control = screen.getByRole('button', { name: 'Matikan lampu' });
-    fireEvent.pointerDown(control, { pointerId: 7, clientY: 100 });
-    fireEvent.pointerUp(control, { pointerId: 7, clientY: 140 });
+    fireEvent.pointerDown(control, { pointerId: 7, clientY: 100, button: 0 });
+    fireEvent.pointerUp(control, { pointerId: 7, clientY: 140, button: 0 });
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -29,10 +41,10 @@ describe('LoginLampControl', () => {
     const onToggle = vi.fn();
     render(<LoginLampControl isOn onToggle={onToggle} />);
     const control = screen.getByRole('button', { name: 'Matikan lampu' });
-    fireEvent.pointerDown(control, { pointerId: 7, clientY: 100 });
-    fireEvent.pointerUp(control, { pointerId: 7, clientY: 112 });
-    fireEvent.pointerDown(control, { pointerId: 8, clientY: 100 });
-    fireEvent.pointerCancel(control, { pointerId: 8, clientY: 150 });
+    fireEvent.pointerDown(control, { pointerId: 7, clientY: 100, button: 0 });
+    fireEvent.pointerUp(control, { pointerId: 7, clientY: 112, button: 0 });
+    fireEvent.pointerDown(control, { pointerId: 8, clientY: 100, button: 0 });
+    fireEvent.pointerCancel(control, { pointerId: 8, clientY: 150, button: 0 });
     expect(onToggle).not.toHaveBeenCalled();
   });
 });
