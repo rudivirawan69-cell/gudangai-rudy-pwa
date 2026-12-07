@@ -132,3 +132,7 @@ html[data-theme="ocean_glass"] .po-action-save {
     transition: none !important;
   }
 }
+
+/* Long validation lists must participate in the document scroll, not create paint traps. */
+.po-item-list{transform:none!important;will-change:auto!important;contain:none!important;overflow:visible!important;content-visibility:visible!important;-webkit-overflow-scrolling:auto!important}
+.po-item-list>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
