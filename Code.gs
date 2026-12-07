@@ -4279,7 +4279,9 @@ function recordPOArrival(body) {
 function buildPOItemArrivalPattern_(noPO) {
   const value = String(noPO || "").trim();
   if (!value) return null;
-  const escaped = value.replace(/[.*+?^\${}()|[\]\\]/g, '\\function getStatusPO(body) {');
+  const escaped = value.split("").map(function(ch) {
+    return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+  }).join("");
   return new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "\\s*\\[\\s*ITEM\\s*:\\s*([0-9]+)\\s*\\]", "i");
 }
 
