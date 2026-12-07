@@ -435,11 +435,14 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     else startLoop();
   };
   const onPointerEnter = () => {
-    if (!reducedMotion) targetRotY = Math.max(-0.2, Math.min(0.2, targetRotY));
+    if (!reducedMotion) targetRotY += 0.12;
     startLoop();
     renderFrame();
   };
-  const onPointerLeave = () => { if (reducedMotion) renderFrame(); };
+  const onPointerLeave = () => {
+    if (!reducedMotion) targetRotY = 0;
+    renderFrame();
+  };
   const onKeyDown = (event) => {
     const step = event.shiftKey ? 0.3 : 0.16;
     if (event.key === 'ArrowLeft') targetRotY -= step;
@@ -456,6 +459,8 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   };
   canvas.addEventListener('pointerenter', onPointerEnter);
   canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('focus', onPointerEnter);
+  canvas.addEventListener('blur', onPointerLeave);
   canvas.addEventListener('keydown', onKeyDown);
   canvas.addEventListener('webglcontextlost', onContextLost, false);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -468,6 +473,8 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     document.removeEventListener('visibilitychange', onVisibilityChange);
     canvas.removeEventListener('pointerenter', onPointerEnter);
     canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.removeEventListener('focus', onPointerEnter);
+    canvas.removeEventListener('blur', onPointerLeave);
     canvas.removeEventListener('keydown', onKeyDown);
     canvas.removeEventListener('webglcontextlost', onContextLost, false);
     if (resizeObserver) resizeObserver.disconnect();
