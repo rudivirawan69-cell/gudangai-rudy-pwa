@@ -101,7 +101,11 @@ export function normalizeStatusPO(raw) {
     nama: String(it.nama || it.Nama || it.name || '—'),
     qtyPO: Number(it.qtyPO || it.totalPO || it.qty || 0) || 0,
     qtyDatang: Number(it.qtyDatang || it.datang || 0) || 0,
-    status: String(it.status || 'Menunggu'),
+    status: (Number(it.qtyPO ?? it.totalPO ?? it.qty ?? 0) > 0
+      ? (Number(it.qtyDatang ?? it.datang ?? 0) >= Number(it.qtyPO ?? it.totalPO ?? it.qty ?? 0)
+        ? 'Selesai'
+        : Number(it.qtyDatang ?? it.datang ?? 0) > 0 ? 'Sebagian' : 'Menunggu')
+      : String(it.status || 'Menunggu')),
     id: it.id || ('po-' + idx),
   }));
   let menunggu = 0, sebagian = 0, selesai = 0;
