@@ -64,3 +64,23 @@ test('name fallback is disabled without a PO identity and when PO item names are
   assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 1 }), true);
   assert.match(block('getStatusPO'), /canUsePONameFallback_\(/);
 });
+
+
+test('name fallback is disabled without a PO identity and when PO item names are ambiguous', () => {
+  const helper = block('canUsePONameFallback_');
+  const canUse = new Function(helper + '\nreturn canUsePONameFallback_;')();
+  assert.equal(canUse('', 'ayam fillet', { 'ayam fillet': 1 }), false);
+  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 2 }), false);
+  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 1 }), true);
+  assert.match(block('getStatusPO'), /canUsePONameFallback_\(/);
+});
+
+test('PO arrival identity parser accepts both the legacy and current writer formats', () => {
+  const helper = block('buildPOItemArrivalPattern_');
+  const buildPattern = new Function(helper + '\nreturn buildPOItemArrivalPattern_;')();
+  const pattern = buildPattern('PO-2026-12-07');
+  assert.ok(pattern instanceof RegExp);
+  assert.equal(pattern.exec('No : PO-2026-12-07 [ ITEM : 03 ]')?.[1], '03');
+  assert.equal(pattern.exec('DATANG PO PO-2026-12-07 [ITEM : 03]')?.[1], '03');
+  assert.equal(buildPattern(''), null);
+});
