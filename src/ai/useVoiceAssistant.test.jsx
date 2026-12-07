@@ -64,7 +64,9 @@ describe('useVoiceAssistant', () => {
     act(() => result.current.stopSpeaking());
     expect(synthesis.cancel).toHaveBeenCalled();
     act(() => result.current.setAutoRead(false));
+    act(() => result.current.setThinking());
     act(() => result.current.speakReply('Tidak dibacakan.'));
+    expect(result.current.state).toBe('idle');
     expect(synthesis.speak).toHaveBeenCalledTimes(2);
   });
 
