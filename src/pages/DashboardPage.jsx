@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useStock } from '../hooks/useStock';
 import {
