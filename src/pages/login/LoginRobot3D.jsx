@@ -1,19 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './login-robot.css';
+import { loadThree } from '../../three/loadThree.js';
 
-const THREE_MODULE_URL = 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js';
-let threePromise = null;
-
-function loadThree() {
-  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
-  if (!threePromise) {
-    threePromise = import(/* @vite-ignore */ THREE_MODULE_URL).catch((error) => {
-      threePromise = null;
-      throw error;
-    });
-  }
-  return threePromise;
-}
 
 function makeBadgeTexture(THREE) {
   const canvas = document.createElement('canvas');
