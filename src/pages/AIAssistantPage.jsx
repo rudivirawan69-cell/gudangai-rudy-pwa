@@ -3,7 +3,9 @@ import useSWR from 'swr';
 import { useAuth } from '../hooks/useAuth';
 import AgentMemoryPanel from '../components/AgentMemoryPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
-import { AlarmClock, ArrowDown, ArrowRight, BookOpen, Bot, Boxes, ClipboardList, FileCode2, FileSearch, PackageCheck, Presentation, Send, ShieldCheck, Sparkles, Thermometer, Trash2, X } from 'lucide-react';
+import { AlarmClock, ArrowDown, ArrowRight, BookOpen, Bot, Boxes, ClipboardList, FileCode2, FileSearch, Mic, PackageCheck, Presentation, Send, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { useVoiceAssistant } from '../ai/useVoiceAssistant';
+import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
 const AGENT_API = (import.meta.env.VITE_GUDANGAI_AI_API_BASE || import.meta.env.VITE_GUDANGAI_AGENT_API || 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev').replace(/\/$/, '');
 const MAX_HISTORY = 8;
@@ -48,6 +50,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const controllerRef = useRef(null);
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
+  const sendMessageRef = useRef(null);
+  const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript) });
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -115,6 +119,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const sendMessage = useCallback(async (rawText) => {
     const message = String(rawText || '').trim();
     if (!message || loading || !online) return;
+    voice.cancelSpeech();
+    voice.setThinking();
     setError('');
     setDraft('');
     stickRef.current = true;
@@ -163,6 +169,7 @@ export default function AIAssistantPage({ onNavigate }) {
         next[next.length - 1] = { role: 'assistant', content: reply, model: payload.model, provider: payload.provider };
         return next;
       });
+      voice.speakReply(reply);
     } catch (err) {
       if (err.name !== 'AbortError') {
         setError(err.message || 'Gagal menghubungi Worker AI.');
@@ -172,7 +179,8 @@ export default function AIAssistantPage({ onNavigate }) {
       if (controllerRef.current === controller) controllerRef.current = null;
       setLoading(false);
     }
-  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online]);
+  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.setThinking, voice.speakReply]);
+  sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
     setActiveSkill(skill.id);
@@ -180,6 +188,7 @@ export default function AIAssistantPage({ onNavigate }) {
   };
 
   const clearChat = () => {
+    voice.cancelSpeech();
     if (loading) controllerRef.current?.abort();
     controllerRef.current = null;
     setMessages([]);
@@ -214,12 +223,21 @@ export default function AIAssistantPage({ onNavigate }) {
           <button type="button" onClick={() => setMemoryOpen(true)} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
           </button>
+          <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] text-teal-50 flex items-center justify-center" aria-label="Mulai bicara ke Rubee" title="Mulai bicara"><Mic className="h-5 w-5" /></button>
+          <button type="button" onClick={voice.stopSpeaking} className="min-h-12 min-w-12 rounded-xl border border-teal-800 bg-[#102d35] text-teal-100 flex items-center justify-center" aria-label="Stop atau mute suara" title="Stop suara"><Square className="h-4 w-4" /></button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 min-w-12 rounded-xl border border-slate-200 p-2.5 text-slate-600 dark:border-slate-700 dark:text-teal-200" aria-label={voice.autoRead ? 'Matikan baca otomatis' : 'Aktifkan baca otomatis'} title="Baca otomatis">{voice.autoRead ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>
           <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </header>
 
+      <div className="shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-center text-teal-50">
+        <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
+        <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? 'Siap membantu' : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
+        {voice.message && <p role="status" className="mx-auto mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
+        <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="mt-2 min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50">{voice.autoRead ? 'Baca jawaban otomatis: ON' : 'Baca jawaban otomatis: OFF'}</button>
+      </div>
       <AgentMemoryPanel
         open={memoryOpen}
         onClose={() => setMemoryOpen(false)}
