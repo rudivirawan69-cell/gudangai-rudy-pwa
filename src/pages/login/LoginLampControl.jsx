@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { shouldToggleLamp } from './lampState';
+import './login-lamp-control.css';
 
 export default function LoginLampControl({ isOn, onToggle }) {
   const pointerStart = useRef(null);
