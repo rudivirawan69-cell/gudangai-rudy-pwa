@@ -98,7 +98,7 @@
 .login-reset-modal .login-input { padding-left: 14px; }
 .login-reset-modal__actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; margin-top: 19px; }
 .login-reset-modal__actions button {
-  min-height: 46px; border-radius: 12px; padding: 0 12px; font-size: 12px; font-weight: 850;
+  min-height: 48px; border-radius: 12px; padding: 0 12px; font-size: 12px; font-weight: 850;
 }
 .login-reset-modal__actions button:first-child { border: 1px solid #dbe4ec; color: #475569; background: #f8fafc; }
 .login-reset-modal__actions button:last-child { border: 1px solid #0f766e; color: #fff; background: linear-gradient(135deg, #0f766e, #0e7490); }
@@ -150,9 +150,9 @@
 }
 .login-input::placeholder { color: #6e8990; }
 .login-input:focus { border-color: #3ddbc6; background: rgba(3, 19, 29, .94); box-shadow: 0 0 0 3px rgba(45, 212, 191, .15); }
-.login-password-toggle { width: 44px; height: 44px; right: 4px; color: #9bb8bc; }
+.login-password-toggle { width: 48px; height: 48px; right: 4px; color: #9bb8bc; }
 .login-password-toggle:hover { color: #8ffff0; background: rgba(45, 212, 191, .12); }
-.login-reset { min-height: 44px; padding: 8px 0; color: #73e6d4; font-size: 12px; }
+.login-reset { min-height: 48px; padding: 8px 0; color: #73e6d4; font-size: 12px; }
 .login-submit {
   min-height: 52px; border-color: #21b9aa; border-radius: 14px;
   color: #032326; background: linear-gradient(135deg, #8df7e5, #28c6b6 58%, #0e8991);
