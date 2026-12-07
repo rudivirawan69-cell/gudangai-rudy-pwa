@@ -158,3 +158,93 @@
 .back-history-qty{font-size:13px;font-weight:850;color:#173b70;font-variant-numeric:tabular-nums}
 .back-history-note{margin:0;padding-top:7px;border-top:1px solid #edf2f8;color:#526b89;font-size:11px;overflow-wrap:anywhere}
 @media(max-width:420px){.back-history-card{padding:11px}.back-history-main small{line-height:1.4}}
+
+
+/* Gudang Belakang — shared LoginPage dark-teal foundation, ice-blue identity. */
+.back-app{
+  --back-bg:#06151b;--back-surface:#0b2028;--back-raised:#102b34;
+  --back-text:#f1faf9;--back-muted:#b5cdd0;--back-accent:#8bd8ff;
+  background:var(--back-bg);color:var(--back-text);
+}
+.back-topbar{background:rgba(11,32,40,.96);border-bottom-color:#1c414b;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.back-brand strong{color:#e8f8f8}.back-brand small{color:#b5cdd0}
+.back-brand-icon{background:#103744;color:#8bd8ff;border:1px solid rgba(139,216,255,.28)}
+.back-main{color:var(--back-text)}
+.back-welcome h1{color:#f1faf9}.back-welcome p:last-child{color:#b5cdd0}
+.back-kicker{color:#8bd8ff}
+.back-source-strip{background:#102b34;border-color:#244b55;color:#c1d7d8}
+.back-tabs{background:#0b2028;border:1px solid #24434c}
+.back-tabs button{color:#b5cdd0;min-height:48px}
+.back-tabs button.active{background:#16414c;color:#eafaff;box-shadow:inset 0 0 0 1px rgba(139,216,255,.4)}
+.back-metric,.back-panel{background:#0b2028;border-color:#24434c;color:#eaf5f4}
+.back-metric>span,.back-metric strong,.back-panel-head h2,.back-section-heading h2,
+.back-cart-head h3,.back-review-list strong,.back-history-main strong,.back-history-qty,
+.back-stock-main strong,.back-stock-qty>b{color:#f1faf9}
+.back-metric small,.back-panel-head p,.back-stock-main small,.back-stock-qty>b small,
+.back-footer,.back-empty,.back-empty span,.back-quick-action small,.back-transaction-types small,
+.back-cart-product small,.back-cart-qty span,.back-cart-note span,.back-search-results small,
+.back-search-empty,.back-review-list span,.back-confirm-items small,.back-confirm-warning,
+.back-welcome p:last-child{color:#b5cdd0}
+.back-metric-primary{background:linear-gradient(145deg,#0b3944,#075985);border-color:#267b9a}
+.back-metric-primary>span,.back-metric-primary strong,.back-metric-primary small{color:#fff}
+.back-entity-grid>div{background:#102b34}
+.back-entity-grid b{color:#8bd8ff}.back-entity-grid span{color:#c1d7d8}
+.back-source-list>div{border-color:#24434c;color:#c1d7d8}
+.back-source-list b{color:#e4f4f4}
+.back-quick-action,.back-transaction-types button,.back-history-card{
+  background:#102b34;border-color:#2b505a;color:#eaf5f4
+}
+.back-quick-action strong,.back-transaction-types strong{color:#f1faf9}
+.back-quick-icon{background:#123c4b;color:#8bd8ff}
+.back-quick-action.tx-masuk .back-quick-icon{background:#103b39;color:#70e7d4}
+.back-quick-action.tx-rusak .back-quick-icon{background:#49351e;color:#f4c56a}
+.back-text-action{color:#8bd8ff;min-height:48px}
+.back-transaction-types button.selected{background:#123c4b;border-color:#8bd8ff;color:#eafaff}
+.back-form-grid .back-field>span,.back-field>label{color:#c1d7d8}
+.back-field input,.back-field select,.back-search,.back-cart-qty input,.back-cart-note input{
+  background:#071b23;border-color:#31545d;color:#f1faf9;min-height:48px
+}
+.back-search input{color:#f1faf9}
+.back-search input::placeholder,.back-field input::placeholder,.back-cart-note input::placeholder{color:#9db8bd}
+.back-search-results{background:#0b2028;border-color:#31545d}
+.back-search-results button{background:#0b2028;border-color:#24434c;color:#8bd8ff}
+.back-search-results strong,.back-cart-product strong,.back-review-list strong{color:#f1faf9}
+.back-cart-head{border-color:#24434c}
+.back-cart-row{background:#102b34;border-color:#2b505a}
+.back-cart-count{background:#123c4b;color:#dff6ff}
+.back-remove-line,.back-icon-btn,.back-switch,.back-secondary-action{
+  min-width:48px;min-height:48px;border-color:#31545d;background:#102b34;color:#d7edf0
+}
+.back-primary-action{min-height:48px;background:#075985;color:#fff}
+.back-transaction-actions .back-secondary-action{min-height:48px}
+.back-aside-note{background:#123744;color:#d8f3ff}
+.back-safety-list{color:#c1d7d8}
+.back-status-pill.green{background:#123b2e;color:#a7f3d0}
+.back-status-pill.amber{background:#493719;color:#fde68a}
+.back-status-pill.red{background:#4b2025;color:#fecdd3}
+.back-status-pill.blue{background:#123b50;color:#c5edff}
+.back-history-type{color:#8bd8ff}
+.back-history-main small,.back-history-note{color:#b5cdd0}
+.back-confirm-dialog{background:#0b2028;border-color:#31545d;color:#f1faf9}
+.back-confirm-head h2,.back-confirm-items>div>span,.back-confirm-items strong{color:#f1faf9}
+.back-confirm-summary{background:#123744;color:#d8f3ff}
+.back-confirm-summary strong{color:#c1d7d8}
+.back-confirm-items>div{border-color:#24434c}
+.back-transaction-feedback.is-error{background:#421e27;color:#fecdd3;border-color:#8f3449}
+.back-transaction-feedback.is-success{background:#123b2e;color:#a7f3d0;border-color:#23795b}
+.back-transaction-feedback.is-warning{background:#493719;color:#fde68a;border-color:#8b6727}
+.back-app button:focus-visible,.back-app input:focus-visible,.back-app select:focus-visible{
+  outline:3px solid #f4c56a;outline-offset:3px
+}
+.back-app button,.back-app input,.back-app select{scroll-margin-block:12px}
+.back-tabs button,.back-quick-action,.back-transaction-types button,.back-primary-action,
+.back-secondary-action,.back-remove-line,.back-icon-btn,.back-switch,.back-text-action{min-height:48px}
+@media(max-width:700px){
+  .back-tabs button{min-height:48px}
+  .back-field input,.back-field select{min-height:48px}
+  .back-remove-line{width:48px;height:48px}
+  .back-transaction-actions{background:rgba(11,32,40,.97);border-color:#31545d}
+}
+@media(prefers-reduced-motion:reduce){
+  .back-app *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

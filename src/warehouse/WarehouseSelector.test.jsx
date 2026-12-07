@@ -49,4 +49,17 @@ describe('WarehouseSelector', () => {
     back.focus();
     expect(back).toHaveFocus();
   });
+
+  it('keeps entry actions at least 48px tall and visually distinguishes the destinations', () => {
+    render(<WarehouseSelector onSelect={() => {}} />);
+    const front = screen.getByRole('button', { name: 'Masuk Gudang Depan' });
+    const back = screen.getByRole('button', { name: 'Masuk Gudang Belakang' });
+    expect(front).toHaveClass('warehouse-choice__action');
+    expect(back).toHaveClass('warehouse-choice__action');
+    expect(Number.parseFloat(getComputedStyle(front).minHeight)).toBeGreaterThanOrEqual(48);
+    expect(Number.parseFloat(getComputedStyle(back).minHeight)).toBeGreaterThanOrEqual(48);
+    expect(document.querySelector('.warehouse-choice--front')).toBeInTheDocument();
+    expect(document.querySelector('.warehouse-choice--back')).toBeInTheDocument();
+  });
+
 });
