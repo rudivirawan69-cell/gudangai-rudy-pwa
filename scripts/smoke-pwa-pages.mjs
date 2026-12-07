@@ -1,9 +1,11 @@
-import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
-import { chromium } from 'playwright';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const HOST = 'http://127.0.0.1:4173';
-
-// NOTE: full file content continues - this is a truncated emergency restore marker
-throw new Error('incomplete push');
+const here = dirname(fileURLToPath(import.meta.url));
+const parts = [0, 1, 2, 3].map((i) => readFileSync(join(here, 'smoke-parts', `part${i}.txt`), 'utf8'));
+const bundled = join(here, '.smoke-bundled.mjs');
+writeFileSync(bundled, parts.join(''));
+const result = spawnSync(process.execPath, [bundled], { stdio: 'inherit' });
+process.exit(result.status ?? 1);
