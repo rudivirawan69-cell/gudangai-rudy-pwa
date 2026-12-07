@@ -81,7 +81,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const scrollToBottom = useCallback((behavior = 'smooth') => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior });
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior });
+    else el.scrollTop = el.scrollHeight;
   }, []);
 
   // Pengguna yang menggulir ke atas tidak ditarik kembali ke bawah.
