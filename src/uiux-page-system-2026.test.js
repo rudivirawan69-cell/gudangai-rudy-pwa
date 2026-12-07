@@ -276,3 +276,44 @@ describe('GudangAI Metode C UI contract', () => {
 
 });
 
+
+
+describe('Independent card surface contract', () => {
+  it('keeps Dashboard PO summary, shortcuts, and detail list as independent sibling surfaces', () => {
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+    const css = readFileSync(cssPath, 'utf8');
+    expect(dashboard).toContain('<div className="dashboard-po-layout space-y-4">');
+    expect(dashboard).toContain('<section className="dashboard-po-summary rounded-2xl');
+    expect(dashboard).toContain('<POQuickActions');
+    expect(dashboard).toContain('<section id="po-detail-list" className="dashboard-po-details rounded-2xl');
+    expect(dashboard).not.toContain('dashboard-po-card');
+    expect(css).toContain('.dashboard-po-summary,.dashboard-po-details');
+  });
+
+  it('uses layout-only wrappers where individual Settings and Input cards already exist', () => {
+    const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
+    const input = readFileSync(resolve(process.cwd(), 'src/pages/InputPage.jsx'), 'utf8');
+    const connection = settings.slice(settings.indexOf("{panel === 'koneksi'"), settings.indexOf("{panel === 'pin'"));
+    const review = input.slice(input.indexOf('{pdfReview.length > 0 && ('), input.indexOf('{cart.length > 0 && ('));
+    expect(connection).toContain('settings-connection-layout space-y-3');
+    expect(connection).not.toContain('section-card');
+    expect(review).toContain('<div className="space-y-3">');
+    expect(review).toContain('<PdfReviewRow');
+    expect(review).not.toContain('rounded-2xl bg-white border border-amber-200');
+  });
+
+  it('keeps collapsible Dashboard groups as layout wrappers when they contain independent cards', () => {
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+    const css = readFileSync(cssPath, 'utf8');
+    expect(dashboard).toContain('className="dashboard-greeting-layout group"');
+    expect(dashboard).toContain('className="dashboard-greeting-layout group scroll-mt-4"');
+    expect(css).toContain('.dashboard-greeting-layout {');
+  });
+
+  it('keeps the Sync empty state free of an enclosing card around status alerts', () => {
+    const sync = readFileSync(resolve(process.cwd(), 'src/pages/SyncQueuePage.jsx'), 'utf8');
+    const emptyState = sync.slice(sync.indexOf('{total === 0 ? ('), sync.indexOf(') : (', sync.indexOf('{total === 0 ? (')));
+    expect(emptyState).toContain('<div className="py-6 text-center space-y-2">');
+    expect(emptyState).not.toContain('rounded-2xl bg-white border');
+  });
+});
