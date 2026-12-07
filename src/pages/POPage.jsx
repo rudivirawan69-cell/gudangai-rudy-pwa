@@ -1,3 +1,4 @@
+import React from 'react';
 import { useState, useMemo, useEffect, useRef, useCallback, memo, startTransition } from 'react';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { useStock } from '../hooks/useStock';
