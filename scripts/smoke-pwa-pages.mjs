@@ -840,6 +840,7 @@ try {
   // WarehouseSelector standby layout: authenticated session, deliberately no active warehouse session key.
   const selectorPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await selectorPage.addInitScript(() => {
+    localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
     localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
       access_token: 'ci-mock-access-token', refresh_token: 'ci-mock-refresh-token',
       token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
