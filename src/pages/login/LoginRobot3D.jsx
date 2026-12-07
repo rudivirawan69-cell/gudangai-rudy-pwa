@@ -167,17 +167,22 @@ function buildRubee(THREE, scene) {
 }
 
 function disposeTree(root) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
   root.traverse((object) => {
-    object.geometry?.dispose?.();
-    if (Array.isArray(object.material)) object.material.forEach((material) => {
-      material.map?.dispose?.();
-      material.dispose?.();
+    if (object.geometry) geometries.add(object.geometry);
+    const attached = Array.isArray(object.material) ? object.material : [object.material];
+    attached.filter(Boolean).forEach((material) => {
+      materials.add(material);
+      Object.values(material).forEach((value) => {
+        if (value?.isTexture) textures.add(value);
+      });
     });
-    else if (object.material) {
-      object.material.map?.dispose?.();
-      object.material.dispose?.();
-    }
   });
+  geometries.forEach((geometry) => geometry.dispose());
+  textures.forEach((texture) => texture.dispose());
+  materials.forEach((material) => material.dispose());
 }
 
 function RobotFallback() {
@@ -322,7 +327,7 @@ export default function LoginRobot3D({ lampOn = true }) {
           pointerDown.x = event.clientX;
           pointerDown.y = event.clientY;
           robotParts.targetYaw += dx * .009;
-          robotParts.targetPitch = Math.max(-.28, Math.min(.28, robotParts.targetPitch + dy * .006));
+          robotParts.targetPitch = Math.max(-.65, Math.min(.65, robotParts.targetPitch + dy * .006));
         });
         const endDrag = () => { pointerDown = null; };
         canvas.addEventListener('keydown', (event) => {
@@ -341,7 +346,12 @@ export default function LoginRobot3D({ lampOn = true }) {
         contextLostHandler = (event) => {
           event.preventDefault();
           stopLoop();
-          setSceneStatus('fallback');
+          const lostRenderer = renderer;
+          renderer = null;
+          sceneApiRef.current = null;
+          lostRenderer?.dispose?.();
+          lostRenderer?.domElement?.remove?.();
+          if (!disposed) setSceneStatus('fallback');
         };
         canvas.addEventListener('webglcontextlost', contextLostHandler, false);
 
