@@ -80,6 +80,7 @@ try {
     localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
     // Select Gudang Depan explicitly: WarehouseGate now requires this session-scoped choice before mounting AppShell.
     sessionStorage.setItem('gudangai_active_warehouse_v1', 'front');
+    localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
     localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
       access_token: 'ci-mock-access-token',
       refresh_token: 'ci-mock-refresh-token',
@@ -202,7 +203,18 @@ try {
     await locator.click();
   };
   await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).waitFor({ state: 'visible', timeout: 10000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
+  await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).click();
+  await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: 'Mulai bicara ke Rubee' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: 'Stop atau mute suara' }).waitFor({ state: 'visible', timeout: 10000 });
+  const autoReadControl = page.getByRole('button', { name: /Auto-baca ON/ });
+  await autoReadControl.click();
+  await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
+  await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
+  await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -794,6 +806,7 @@ try {
   });
   await loginPage.goto(HOST, { waitUntil: 'domcontentloaded' });
   await loginPage.locator('.login-page').waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await loginPage.locator('.rubee-mini-fab').count(), 0, 'LoginPage must not display the operational Rubee FAB.');
   await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
   const lampControl = loginPage.locator('.login-lamp__cord-control');
   await lampControl.waitFor({ state: 'visible', timeout: 10000 });
@@ -842,6 +855,7 @@ try {
   });
   await selectorPage.goto(HOST, { waitUntil: 'domcontentloaded' });
   await selectorPage.locator('.warehouse-selector').waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await selectorPage.locator('.rubee-mini-fab').count(), 0, 'WarehouseSelector must not display the operational Rubee FAB.');
   for (const viewport of [
     { width: 320, height: 720 }, { width: 360, height: 800 }, { width: 390, height: 844 },
     { width: 430, height: 932 }, { width: 768, height: 1024 }, { width: 1024, height: 768 },
