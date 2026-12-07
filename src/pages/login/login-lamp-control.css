@@ -1,0 +1,57 @@
+.login-lamp {
+  --lamp-glow: rgba(70, 255, 222, .34);
+  position: absolute; z-index: 5; top: 0; left: 80%; width: 118px; height: 190px;
+  transform: translateX(-50%); pointer-events: none;
+}
+.login-lamp__mount {
+  position: absolute; top: 0; left: 50%; width: 38px; height: 7px;
+  border: 1px solid rgba(179,228,226,.48); border-radius: 0 0 7px 7px;
+  background: linear-gradient(180deg,#cbd5e1,#526a76); transform: translateX(-50%);
+  box-shadow: 0 2px 12px rgba(0,0,0,.45);
+}
+.login-lamp__shade {
+  position: absolute; top: 24px; left: 50%; width: 54px; height: 34px;
+  border: 1px solid rgba(205,255,249,.55); border-radius: 50% 50% 12px 12px;
+  background: linear-gradient(145deg,#d9f5f0,#668d8d 58%,#183e49);
+  transform: translateX(-50%); box-shadow: 0 0 22px var(--lamp-glow),inset 0 2px 5px rgba(255,255,255,.45);
+}
+.login-lamp__bulb {
+  position: absolute; left: 50%; bottom: -7px; width: 22px; height: 13px; border-radius: 50%;
+  background: #b8fff2; transform: translateX(-50%);
+  box-shadow: 0 0 9px 4px rgba(89,255,226,.7),0 0 32px 13px var(--lamp-glow);
+}
+.login-lamp__cord-control {
+  position: absolute; top: 53px; left: 50%; display: flex; width: 88px; height: 128px;
+  flex-direction: column; align-items: center; padding: 0; border: 0; border-radius: 18px;
+  background: transparent; color: #d9f8f3; cursor: grab; pointer-events: auto;
+  touch-action: none; transform: translateX(-50%); -webkit-tap-highlight-color: transparent;
+}
+.login-lamp__cord-control:active { cursor: grabbing; }
+.login-lamp__cord-control:active .login-lamp__pull { transform: translateY(8px); }
+.login-lamp__cord-control:focus-visible { outline: 2px solid #67e8d5; outline-offset: 2px; }
+.login-lamp__cord {
+  display: block; width: 2px; height: 66px; border-radius: 2px;
+  background: linear-gradient(90deg,#526c70,#e0f4ef 48%,#60787a);
+  box-shadow: 0 0 5px rgba(134,255,236,.3);
+}
+.login-lamp__pull {
+  display: block; width: 15px; height: 25px; margin-top: -1px;
+  border: 1px solid rgba(211,255,249,.65); border-radius: 8px 8px 10px 10px;
+  background: linear-gradient(120deg,#b7e8df,#356e70 65%,#173c46);
+  box-shadow: 0 3px 10px rgba(0,0,0,.45),0 0 12px var(--lamp-glow);
+}
+.login-lamp__hint {
+  margin-top: 7px; color: rgba(204,242,236,.72); font-size: 7px; font-weight: 900;
+  letter-spacing: .09em; white-space: nowrap; text-shadow: 0 1px 4px #001017;
+}
+.login-lamp__state {
+  position: absolute; top: 183px; left: 50%; color: rgba(199,235,230,.62);
+  font-size: 9px; font-weight: 700; white-space: nowrap; transform: translateX(-50%);
+}
+.login-lamp.is-off { --lamp-glow: rgba(70,255,222,.035); }
+.login-lamp.is-off .login-lamp__bulb { background: #52666c; box-shadow: 0 0 3px rgba(89,255,226,.12); }
+.login-lamp.is-off .login-lamp__shade { filter: saturate(.45) brightness(.58); box-shadow: none; }
+.login-lamp.is-off .login-lamp__cord { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .login-lamp__bulb,.login-lamp__shade { transition: filter .28s ease,box-shadow .28s ease,background .28s ease; }
+}

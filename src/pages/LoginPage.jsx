@@ -1,11 +1,16 @@
+import React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { isSupabaseConfigured, getSupabaseClient } from '../data/supabaseAuth';
 import './login-page.css';
+import LoginRobot3D from './login/LoginRobot3D';
+import LoginLampControl from './login/LoginLampControl';
+import { INITIAL_LAMP_STATE } from './login/lampState';
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const [lampOn, setLampOn] = useState(INITIAL_LAMP_STATE);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -70,8 +75,11 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-page__content">
+        <div className="login-visual" aria-label="Maskot dan lampu interaktif GudangAI">
+          <LoginRobot3D lampOn={lampOn} />
+          <LoginLampControl isOn={lampOn} onToggle={() => setLampOn((current) => !current)} />
+        </div>
         <header className="login-page__brand">
-          <div className="login-page__brand-mark" aria-hidden="true">69</div>
           <h1>GUDANG69_PRODIS</h1>
           <p>Cold Storage Control System</p>
         </header>

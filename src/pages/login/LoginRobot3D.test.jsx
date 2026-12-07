@@ -1,0 +1,20 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import LoginRobot3D from './LoginRobot3D';
+
+describe('LoginRobot3D', () => {
+  it('keeps an accessible static robot fallback when WebGL is unavailable', async () => {
+    render(<LoginRobot3D lampOn />);
+    expect(await screen.findByTestId('login-robot-fallback')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Rubee 69/i })).toBeInTheDocument();
+  });
+
+  it('reflects the lamp state on the visual stage', () => {
+    const { rerender, container } = render(<LoginRobot3D lampOn />);
+    const stage = container.querySelector('.login-robot-stage');
+    expect(stage).toHaveAttribute('data-lamp-state', 'on');
+    rerender(<LoginRobot3D lampOn={false} />);
+    expect(stage).toHaveAttribute('data-lamp-state', 'off');
+  });
+});
