@@ -67,6 +67,7 @@ async function waitForServer() {
 
 const browser = await chromium.launch({ headless: true });
 let transactionWriteCalls = 0;
+let useLongPOFixture = false;
 try {
   await waitForServer();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -168,7 +169,7 @@ try {
       data = { success: true, items, masterVersion: 'E2E-MASTER-1', stockVersion: 'E2E-STOCK-1', snapshotId: 'E2E-1' };
     } else if (action === 'getAllStock') {
       const entity = url.searchParams.get('entitas') || 'ALL';
-      const source = localStorage.getItem('ci_po_long_list') === '1' ? longPOItems : items;
+      const source = useLongPOFixture ? longPOItems : items;
       data = { success: true, items: entity === 'ALL' ? source : source.filter((it) => it.entitas === entity) };
     } else if (action === 'getDashboard') {
       data = { success: true, statusPerDivisi: [{ divisi: 'CS', total: 1, aman: 1, waspada: 0, kritis: 0 }, { divisi: 'PRODUKSI', total: 1, aman: 0, waspada: 0, kritis: 1 }] };
@@ -858,6 +859,7 @@ try {
   await selectorPage.close();
 
   // Real long-list smoke: 500 validation candidates, 40-item progressive batches, both CS and Produksi.
+  useLongPOFixture = true;
   await page.evaluate(() => {
     localStorage.setItem('ci_po_long_list', '1');
     localStorage.setItem('gudangai_po_draft_v1', JSON.stringify({
