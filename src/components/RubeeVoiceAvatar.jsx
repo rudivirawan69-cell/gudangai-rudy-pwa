@@ -23,6 +23,8 @@ export default function RubeeVoiceAvatar({ state = 'idle' }) {
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
         camera.position.z = 5;
+        camera.aspect = 320 / 230;
+        camera.updateProjectionMatrix();
         renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(320, 230, false);
@@ -48,7 +50,7 @@ export default function RubeeVoiceAvatar({ state = 'idle' }) {
         render();
       } catch (_) { setFallback(true); }
     }).catch(() => { if (active) setFallback(true); });
-    return () => { active = false; cancelAnimationFrame(frame); renderer?.dispose?.(); renderer?.domElement?.remove?.(); };
+    return () => { active = false; cancelAnimationFrame(frame); scene?.traverse?.((node) => { node.geometry?.dispose?.(); if (Array.isArray(node.material)) node.material.forEach((material) => material.dispose?.()); else node.material?.dispose?.(); }); renderer?.dispose?.(); renderer?.domElement?.remove?.(); };
   }, []);
   return <div className="rubee-avatar" aria-label={`Rubee 69, status ${state}`}>
     <div ref={mountRef} className="rubee-avatar__webgl" hidden={fallback} />
