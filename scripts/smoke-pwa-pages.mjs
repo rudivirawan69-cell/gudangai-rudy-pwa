@@ -36,6 +36,18 @@ const items = [
   { kode: 'BB-0001', nama: 'Tepung Bumbu', entitas: 'Bahan Baku', entity: 'Bahan Baku', stok: 18, stockAkhir: 18, stockAman: 24, satuan: 'Pail', divisi: 'BAHAN BAKU' },
 ];
 
+const longPOItems = Array.from({ length: 500 }, (_, index) => {
+  const isCS = index < 250;
+  const entity = isCS ? 'CV' : 'PT';
+  const ordinal = String((index % 250) + 1).padStart(3, '0');
+  return {
+    kode: `${entity}-E2E-${ordinal}`,
+    nama: `E2E PO ${isCS ? 'CS' : 'Produksi'} Item ${ordinal}`,
+    entitas: entity, entity, stok: 1, stockAkhir: 1, stockAman: 100, aman: 100,
+    satuan: 'Pack', divisi: isCS ? 'CS' : 'PRODUKSI',
+  };
+});
+
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: 'ignore',
   env: { ...process.env, CI: '1' },
@@ -156,7 +168,8 @@ try {
       data = { success: true, items, masterVersion: 'E2E-MASTER-1', stockVersion: 'E2E-STOCK-1', snapshotId: 'E2E-1' };
     } else if (action === 'getAllStock') {
       const entity = url.searchParams.get('entitas') || 'ALL';
-      data = { success: true, items: entity === 'ALL' ? items : items.filter((it) => it.entitas === entity) };
+      const source = localStorage.getItem('ci_po_long_list') === '1' ? longPOItems : items;
+      data = { success: true, items: entity === 'ALL' ? source : source.filter((it) => it.entitas === entity) };
     } else if (action === 'getDashboard') {
       data = { success: true, statusPerDivisi: [{ divisi: 'CS', total: 1, aman: 1, waspada: 0, kritis: 0 }, { divisi: 'PRODUKSI', total: 1, aman: 0, waspada: 0, kritis: 1 }] };
     } else if (action === 'getStatusPO') {
@@ -807,6 +820,95 @@ try {
   }
   await loginPage.getByRole('button', { name: 'Lupa password?' }).click();
   await loginPage.getByRole('dialog', { name: 'Atur ulang password' }).waitFor({ state: 'visible', timeout: 5000 });
+  // WarehouseSelector standby layout: authenticated session, deliberately no active warehouse session key.
+  const selectorPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await selectorPage.addInitScript(() => {
+    localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
+      access_token: 'ci-mock-access-token', refresh_token: 'ci-mock-refresh-token',
+      token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'ci-auth-user-001', email: 'operator@example.test', app_metadata: { role: 'owner' }, user_metadata: { full_name: 'Operator Uji' } },
+    }));
+    sessionStorage.removeItem('gudangai_active_warehouse_v1');
+  });
+  await selectorPage.route('**/auth/v1/user', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'ci-auth-user-001', email: 'operator@example.test',
+      app_metadata: { role: 'owner' }, user_metadata: { full_name: 'Operator Uji' },
+    }) });
+  });
+  await selectorPage.goto(HOST, { waitUntil: 'domcontentloaded' });
+  await selectorPage.locator('.warehouse-selector').waitFor({ state: 'visible', timeout: 15000 });
+  for (const viewport of [
+    { width: 320, height: 720 }, { width: 360, height: 800 }, { width: 390, height: 844 },
+    { width: 430, height: 932 }, { width: 768, height: 1024 }, { width: 1024, height: 768 },
+    { width: 1280, height: 800 }, { width: 1440, height: 900 },
+  ]) {
+    await selectorPage.setViewportSize(viewport);
+    const bounds = await selectorPage.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      selector: document.querySelector('.warehouse-selector')?.getBoundingClientRect().width || 0,
+    }));
+    assert.ok(bounds.document <= bounds.viewport + 2 && bounds.body <= bounds.viewport + 2,
+      `WarehouseSelector horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.selector <= bounds.viewport + 2,
+      `WarehouseSelector exceeds viewport at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+  }
+  await selectorPage.close();
+
+  // Real long-list smoke: 500 validation candidates, 40-item progressive batches, both CS and Produksi.
+  await page.evaluate(() => {
+    localStorage.setItem('ci_po_long_list', '1');
+    localStorage.setItem('gudangai_po_draft_v1', JSON.stringify({
+      version: 1, tab: 'cs', hub: 'generate', csGenerated: false, prodGenerated: false,
+      csItems: [], prodItems: [],
+    }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  await openCurvedPage('PO', 'Purchase order');
+  const assertPOListFullyScrollable = async (tabLabel, expectedCount, lastItemText) => {
+    await page.locator('main[data-ui-page="po"] .po-generator-tab').filter({ hasText: tabLabel }).click();
+    const list = page.locator('main[data-ui-page="po"] .po-item-list');
+    await list.waitFor({ state: 'visible', timeout: 15000 });
+    const itemCards = list.locator('.po-item-card');
+    await page.waitForFunction(() => {
+      const value = document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]');
+      return value && Number(value.textContent) === 250;
+    }, null, { timeout: 15000 });
+    assert.equal(await itemCards.count(), 40, `${tabLabel} must initially render one 40-item batch.`);
+    const loadMore = page.getByRole('button', { name: /Tampilkan lebih banyak/ });
+    let safety = 0;
+    while (await loadMore.count() && await loadMore.isVisible() && safety < 10) {
+      await loadMore.click();
+      safety += 1;
+    }
+    assert.ok(safety > 0 && safety < 10, `${tabLabel} incremental loading did not terminate safely.`);
+    assert.equal(await itemCards.count(), expectedCount, `${tabLabel} must render all validation items.`);
+    await expectLastItem(page, lastItemText);
+    const scrollContract = await page.evaluate(() => {
+      const listNode = document.querySelector('main[data-ui-page="po"] .po-item-list');
+      const before = window.scrollY;
+      const last = listNode?.lastElementChild;
+      last?.scrollIntoView({ block: 'end', behavior: 'auto' });
+      return {
+        scrollY: window.scrollY,
+        listOverflowY: listNode ? getComputedStyle(listNode).overflowY : null,
+        listClientHeight: listNode?.clientHeight || 0,
+        listScrollHeight: listNode?.scrollHeight || 0,
+      };
+    });
+    assert.ok(scrollContract.scrollY > 0, `${tabLabel} last item must be reachable through document scrolling: ${JSON.stringify(scrollContract)}`);
+    assert.equal(scrollContract.listOverflowY, 'visible', `${tabLabel} must not create a nested scroll container: ${JSON.stringify(scrollContract)}`);
+    assert.ok(scrollContract.listScrollHeight >= scrollContract.listClientHeight);
+  };
+  const expectLastItem = async (targetPage, text) => {
+    await targetPage.getByText(text, { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  };
+  await assertPOListFullyScrollable('PO CS', 250, 'E2E PO CS Item 250');
+  await assertPOListFullyScrollable('PO Produksi', 250, 'E2E PO Produksi Item 250');
+
   assert.deepEqual(loginPageErrors, [], 'Uncaught browser errors were detected on the unauthenticated login page.');
   await loginPage.close();
 
