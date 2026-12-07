@@ -284,7 +284,9 @@ export default function LoginRobot3D({ lampOn = true }) {
         if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
         else if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.domElement.className = 'login-robot-canvas';
-        renderer.domElement.setAttribute('aria-hidden', 'true');
+        renderer.domElement.setAttribute('role', 'application');
+        renderer.domElement.setAttribute('aria-label', 'Putar Rubee 69. Gunakan tombol panah atau geser untuk melihat robot dari berbagai sisi.');
+        renderer.domElement.setAttribute('tabindex', '0');
         container.appendChild(renderer.domElement);
 
         scene = new THREE.Scene();
@@ -351,6 +353,8 @@ export default function LoginRobot3D({ lampOn = true }) {
           sceneApiRef.current = null;
           lostRenderer?.dispose?.();
           lostRenderer?.domElement?.remove?.();
+          if (scene) { disposeTree(scene); scene = null; }
+          robotParts = null;
           if (!disposed) setSceneStatus('fallback');
         };
         canvas.addEventListener('webglcontextlost', contextLostHandler, false);
@@ -380,6 +384,8 @@ export default function LoginRobot3D({ lampOn = true }) {
         renderFrame();
         startLoop();
       } catch (error) {
+        if (scene) { disposeTree(scene); scene = null; }
+        robotParts = null;
         if (renderer) {
           renderer.dispose?.();
           renderer.domElement?.remove?.();
@@ -424,7 +430,7 @@ export default function LoginRobot3D({ lampOn = true }) {
       aria-label="Rubee 69, robot maskot GudangAI tiga dimensi"
     >
       <div className="login-robot-stage__beam" aria-hidden="true" />
-      <div ref={containerRef} className="login-robot-stage__canvas" aria-hidden="true">
+      <div ref={containerRef} className="login-robot-stage__canvas">
         {sceneStatus !== 'ready' && <RobotFallback />}
       </div>
       <span className="login-robot-stage__halo" aria-hidden="true" />
