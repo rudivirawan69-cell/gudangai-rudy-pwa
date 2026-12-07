@@ -72,9 +72,11 @@ try {
   await waitForServer();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const pageErrors = [];
+  const consoleErrors = [];
   let mainFrameNavigations = 0;
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) mainFrameNavigations += 1; });
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   await page.addInitScript(({ inputDraft, poDraft }) => {
     localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
