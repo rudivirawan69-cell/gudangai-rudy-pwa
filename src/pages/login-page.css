@@ -146,7 +146,7 @@
 .login-field__icon { color: #79a6aa; }
 .login-input {
   min-height: 50px; border-color: rgba(129, 171, 177, .3); border-radius: 13px;
-  color: #effdfb; background: rgba(3, 15, 25, .76); font-size: 14px;
+  color: #effdfb; background: rgba(3, 15, 25, .76); font-size: 16px;
 }
 .login-input::placeholder { color: #6e8990; }
 .login-input:focus { border-color: #3ddbc6; background: rgba(3, 19, 29, .94); box-shadow: 0 0 0 3px rgba(45, 212, 191, .15); }
