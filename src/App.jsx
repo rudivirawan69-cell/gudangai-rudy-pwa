@@ -202,7 +202,6 @@ function AppShell({ onSwitchWarehouse }) {
 
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
-  const [voiceStartNonce, setVoiceStartNonce] = useState(0);
   const [pageKey, setPageKey] = useState(0);
   const [poInitialHub, setPoInitialHub] = useState(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -265,7 +264,6 @@ function AppShell({ onSwitchWarehouse }) {
   }, []);
 
   const goTab = (id, options = {}) => {
-    if (options?.voice) setVoiceStartNonce((value) => value + 1);
     setPoInitialHub(id === 'po' ? options?.hub : undefined);
     if (tabRef.current === id) {
       if (id === 'po' && options?.hub !== undefined) setPageKey((k) => k + 1);
@@ -278,7 +276,7 @@ function AppShell({ onSwitchWarehouse }) {
   };
 
   useEffect(() => {
-    const onNav = (e) => { const id = e?.detail?.tab; if (id) goTab(id, e?.detail || {}); };
+    const onNav = (e) => { const id = e?.detail?.tab; if (id) goTab(id); };
     window.addEventListener('gudangai-navigate', onNav);
     return () => window.removeEventListener('gudangai-navigate', onNav);
   }, []);
@@ -324,7 +322,7 @@ function AppShell({ onSwitchWarehouse }) {
     case 'stok': page = <StokPage />; break;
     case 'input': page = <InputPage onNavigate={goTab} />; break;
     case 'po': page = <POPage onNavigate={goTab} initialHub={poInitialHub} />; break;
-    case 'ai': page = <AIAssistantPage onNavigate={goTab} voiceStartNonce={voiceStartNonce} />; break;
+    case 'ai': page = <AIAssistantPage onNavigate={goTab} />; break;
     case 'riwayat': page = <RiwayatPage onNavigate={goTab} />; break;
     case 'settings': page = <SettingsPage onNavigate={goTab} />; break;
     case 'notifications': page = <NotificationsPage />; break;
@@ -358,7 +356,7 @@ function AppShell({ onSwitchWarehouse }) {
         </div>
       </main>
 
-      <RubeeMiniFab onClick={() => goTab('ai', { voice: true })} />
+      <RubeeMiniFab onClick={() => goTab('ai')} />
       <CurvedMenu
         open={menuOpen}
         activeId={tab}
