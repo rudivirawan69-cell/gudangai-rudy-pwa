@@ -150,9 +150,9 @@
 }
 .login-input::placeholder { color: #6e8990; }
 .login-input:focus { border-color: #3ddbc6; background: rgba(3, 19, 29, .94); box-shadow: 0 0 0 3px rgba(45, 212, 191, .15); }
-.login-password-toggle { color: #9bb8bc; }
+.login-password-toggle { width: 44px; height: 44px; right: 4px; color: #9bb8bc; }
 .login-password-toggle:hover { color: #8ffff0; background: rgba(45, 212, 191, .12); }
-.login-reset { min-height: 36px; color: #73e6d4; font-size: 12px; }
+.login-reset { min-height: 44px; padding: 8px 0; color: #73e6d4; font-size: 12px; }
 .login-submit {
   min-height: 52px; border-color: #21b9aa; border-radius: 14px;
   color: #032326; background: linear-gradient(135deg, #8df7e5, #28c6b6 58%, #0e8991);
