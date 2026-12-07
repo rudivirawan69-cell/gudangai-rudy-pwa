@@ -210,7 +210,8 @@ try {
   const rubeeMic = page.locator('button[aria-label="Mulai bicara ke Rubee"]');
   if (!(await rubeeMic.count())) {
     const visibleButtons = await page.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ text: node.innerText, label: node.getAttribute('aria-label'), hidden: node.getAttribute('aria-hidden') })));
-    throw new Error(`Rubee controls were not mounted. Browser errors: ${pageErrors.join(' | ')}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
+    const bodyText = (await page.locator('body').innerText()).slice(0, 2500);
+    throw new Error(`Rubee controls were not mounted. Browser errors: ${pageErrors.join(' | ')}. Console errors: ${consoleErrors.join(' | ')}. Body: ${bodyText}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
   }
   await rubeeMic.waitFor({ state: 'visible', timeout: 10000 });
   await page.locator('button[aria-label="Stop atau mute suara"]').waitFor({ state: 'visible', timeout: 10000 });
