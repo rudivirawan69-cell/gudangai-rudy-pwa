@@ -314,7 +314,7 @@ export default function SettingsPage({ onNavigate }) {
       )}
 
       {panel === 'koneksi' && (
-        <div className="section-card p-4 space-y-3">
+        <div className="settings-connection-layout space-y-3">
           <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2">
             <p className="text-xs font-bold text-blue-900">Target Spreadsheet · Desember 2026</p>
             <div className="space-y-1">

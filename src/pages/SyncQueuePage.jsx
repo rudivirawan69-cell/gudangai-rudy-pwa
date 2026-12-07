@@ -326,7 +326,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       )}
 
       {total === 0 ? (
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 text-center space-y-2">
+        <div className="py-6 text-center space-y-2">
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">Tidak ada item tertunda</p>
           <p className="text-xs text-slate-500">Tidak ada transaksi yang menunggu sinkronisasi di perangkat ini.</p>

@@ -4276,6 +4276,31 @@ function recordPOArrival(body) {
   return { success: true, status: "APPLIED", code: "PO_ARRIVAL_APPLIED", itemNo: found.no, nama: found.nama, kode: kode, entitas: entitas, qtyDatangBaru: qty, transactionId: tx.transactionId, readBack: tx.readBack || null, message: "Kedatangan PO tercatat sebagai Barang masuk." };
 }
 
+function buildPOItemArrivalPattern_(noPO) {
+  const value = String(noPO || "").trim();
+  if (!value) return null;
+  const escaped = value.split("").map(function(ch) {
+    return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+  }).join("");
+  return new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "\\s*\\[\\s*ITEM\\s*:\\s*([0-9]+)\\s*\\]", "i");
+}
+
+function canUsePONameFallback_(noPO, nameKey, nameCounts) {
+  const poIdentity = String(noPO || "").trim();
+  const key = String(nameKey || "").trim();
+  return Boolean(poIdentity && key && Number(nameCounts && nameCounts[key]) === 1);
+}
+
+function hasPOIdentity_(description, noPO) {
+  const value = String(noPO || "").trim();
+  if (!value) return false;
+  const escaped = value.split("").map(function(ch) {
+    return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+  }).join("");
+  const pattern = new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "(?![A-Za-z0-9])", "i");
+  return pattern.test(String(description || ""));
+}
+
 function getStatusPO(body) {
   body = body || {};
   const ss = getSS();
@@ -4291,6 +4316,15 @@ function getStatusPO(body) {
   const rows = last >= PO_DATA_START_ROW
     ? po.getRange(PO_DATA_START_ROW, PO_DATA_START_COL, last - PO_DATA_START_ROW + 1, PO_DATA_NUM_COLS).getDisplayValues()
     : [];
+  const poNameCounts = {};
+  rows.forEach(function(r) {
+    const nama = String(r[1] || "").trim();
+    const poCV = toNumber_(r[4]);
+    const poPT = toNumber_(r[5]);
+    const total = Math.max(0, toNumber_(r[6]) || poCV + poPT);
+    const key = normalizePONameKey_(nama);
+    if (nama && key && total > 0) poNameCounts[key] = (poNameCounts[key] || 0) + 1;
+  });
   const allStockForPO_ = getAllStock("ALL").items || [];
 
   // Peta kedatangan:
@@ -4300,10 +4334,7 @@ function getStatusPO(body) {
   const arrivalsByName = {};
   if (masuk.getLastRow() >= 4) {
     const a = masuk.getRange(4, 2, masuk.getLastRow() - 3, 6).getDisplayValues();
-    const safeNoPO = noPO ? String(noPO).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
-    const reIndex = safeNoPO
-      ? new RegExp('No\\s*:?\\s*' + safeNoPO + '\\s*\\[\\s*ITEM\\s*:\\s*([0-9]+)\\s*\\]', 'i')
-      : null;
+    const reIndex = buildPOItemArrivalPattern_(noPO);
     a.forEach(function(r) {
       const qty = Math.max(0, toNumber_(r[4]));
       const ket = String(r[5] || '').trim();
@@ -4328,11 +4359,13 @@ function getStatusPO(body) {
           }
         }
       }
-      // Cadangan: No PO ada di keterangan (atau NoPO kosong) + nama barang cocok.
-      if (noPO && ket.toLowerCase().indexOf(String(noPO).toLowerCase()) < 0) return;
+      // Fallback nama hanya aman bila identitas PO ada dan nama item unik dalam PO.
+      if (!hasPOIdentity_(ket, noPO)) return;
       if (namaMasuk) {
         const key = normalizePONameKey_(namaMasuk);
-        if (key) arrivalsByName[key] = (arrivalsByName[key] || 0) + qty;
+        if (canUsePONameFallback_(noPO, key, poNameCounts)) {
+          arrivalsByName[key] = (arrivalsByName[key] || 0) + qty;
+        }
       }
     });
   }

@@ -238,7 +238,10 @@ function normalizeStatusPO(raw) {
       ((toQty(it.poCV) || 0) + (toQty(it.poPT) || 0))
     );
     const qtyDatang = toQty(it.qtyDatang ?? it.datang ?? it.received ?? it.qtyReceived ?? 0);
-    let status = statusRaw || (qtyPO > 0 && qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu');
+    const quantityStatus = qtyPO > 0
+      ? (qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu')
+      : '';
+    let status = quantityStatus || statusRaw || 'Menunggu';
     const low = status.toLowerCase();
     if (low.includes('sebagian') || low.includes('progress') || low.includes('partial')) status = 'Sebagian';
     else if (low.includes('selesai') || low === 'datang' || low.includes('complete') || low.includes('received')) status = 'Selesai';
@@ -766,7 +769,8 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
   if (loading) {
     return (
-      <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+      <div className="space-y-4">
+        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
         <div className="flex items-center gap-2 mb-3">
           <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
             <FileText className="w-4 h-4 text-violet-600" />
@@ -777,6 +781,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
           </div>
         </div>
         <div className="h-28 rounded-xl bg-slate-50 animate-pulse" />
+        </section>
         <POQuickActions onNavigate={onNavigate} onSelect={setActivePOView} activeView={activePOView} />
       </div>
     );
@@ -784,7 +789,8 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
   if (error || !data?.success) {
     return (
-      <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+      <div className="space-y-4">
+        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
@@ -795,6 +801,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
           <button type="button" onClick={onRefresh} className="text-[11px] text-cyan-700 font-semibold">Muat ulang</button>
         </div>
         <p className="text-[12px] text-slate-500">{error || 'Belum ada data PO aktif. Pastikan API Secret di Atur.'}</p>
+        </section>
         <POQuickActions onNavigate={onNavigate} onSelect={setActivePOView} activeView={activePOView} />
       </div>
     );
@@ -817,7 +824,8 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
   const canConfirmTarget = activePOView !== 'previous' && Boolean(targetNoPO);
 
   return (
-    <div className="dashboard-po-card rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4">
+    <div className="dashboard-po-layout space-y-4">
+      <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shrink-0">
@@ -842,18 +850,18 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
       <DonutPO complete={selesai} progress={sebagian} pending={menunggu} />
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl bg-emerald-50 px-2 py-2.5 text-center">
+      <div className="grid grid-cols-3 gap-2 divide-x divide-slate-200">
+        <div className="px-1 text-center">
           <p className="text-[11px] font-semibold text-emerald-700">Datang</p>
           <p className="text-lg font-extrabold text-emerald-700 tabular-nums">{pct(selesai)}%</p>
           <p className="text-[10px] text-emerald-600/80 tabular-nums">{selesai} item</p>
         </div>
-        <div className="rounded-xl bg-amber-50 px-2 py-2.5 text-center">
+        <div className="px-1 text-center">
           <p className="text-[11px] font-semibold text-amber-700">Sebagian</p>
           <p className="text-lg font-extrabold text-amber-700 tabular-nums">{pct(sebagian)}%</p>
           <p className="text-[10px] text-amber-600/80 tabular-nums">{sebagian} item</p>
         </div>
-        <div className="rounded-xl bg-slate-50 px-2 py-2.5 text-center">
+        <div className="px-1 text-center">
           <p className="text-[11px] font-semibold text-slate-600">Belum</p>
           <p className="text-lg font-extrabold text-slate-700 tabular-nums">{pct(menunggu)}%</p>
           <p className="text-[10px] text-slate-500 tabular-nums">{menunggu} item</p>
@@ -864,6 +872,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span><strong>Periode berlaku:</strong> {formatPOPeriod(data.poStartDate, data.poEndDate, data.weekKey)}</span>
       </p>
+      </section>
 
       <POQuickActions
         onNavigate={onNavigate}
@@ -874,7 +883,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         confirmCount={items.filter((it) => it.status !== 'Selesai').length}
       />
 
-      <div id="po-detail-list" className="space-y-3 scroll-mt-24">
+      <section id="po-detail-list" className="dashboard-po-details rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3 scroll-mt-24">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h4 className="text-sm font-extrabold text-slate-900">
@@ -954,15 +963,14 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
             })}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center">
+          <div className="py-4 text-center">
             <ClipboardCheck className="mx-auto mb-2 h-6 w-6 text-slate-400" aria-hidden="true" />
             <p className="text-[12px] font-semibold text-slate-700">
               {activePOView === 'previous' ? 'Tidak ada data PO minggu lalu' : activePOView === 'confirm' ? 'Tidak ada item yang menunggu konfirmasi' : 'Belum ada detail item PO'}
             </p>
-            <p className="text-[10px] text-slate-500 mt-1">Informasi mengikuti data yang tersedia dari Dashboard spreadsheet.</p>
           </div>
         )}
-      </div>
+      </section>
 
       {arrivalItem && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="presentation">
@@ -1297,7 +1305,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         <div className="xl:col-span-2">
           <DashboardStatusSummary data={dashboardData} loading={dashboardLoading} />
         </div>
-        <div className="xl:col-span-2 dashboard-panel rounded-2xl bg-white border border-slate-200 shadow-sm p-4 min-w-0">
+        <div className="xl:col-span-2 dashboard-panel min-w-0">
           <Movement7Days history={history} />
         </div>
         <div className="xl:col-span-2">
@@ -1323,12 +1331,12 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </section>
 
-      <section className="dashboard-panel rounded-2xl bg-white border border-slate-200 shadow-sm p-4 min-w-0" aria-label="Perbandingan stok">
+      <section className="dashboard-panel min-w-0" aria-label="Perbandingan stok">
         <StockComparison cv={stats.cv} pt={stats.pt} />
       </section>
 
-      <details className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
+      <details className="dashboard-greeting-layout group">
+        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
               <Layers3 className="h-4 w-4" aria-hidden="true" />
@@ -1339,7 +1347,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
             <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
           </div>
         </summary>
-        <div className="border-t border-slate-100 px-3.5 py-3 sm:px-4 sm:py-4">
+        <div className="pt-2">
           <div className="mb-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-semibold">
               <span className="text-emerald-600"><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />Aman</span>
@@ -1352,8 +1360,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </details>
 
-      <details className="dashboard-greeting-card group scroll-mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
+      <details className="dashboard-greeting-layout group scroll-mt-4">
+        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-orange h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -1364,7 +1372,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
             <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
           </div>
         </summary>
-        <div className="border-t border-slate-100 px-3.5 py-3 sm:px-4 sm:py-4">
+        <div className="pt-2">
           <section aria-label="Purchase Order">
             <StatusPOCard
               data={poData}

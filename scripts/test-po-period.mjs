@@ -55,3 +55,34 @@ test('dashboard PO totals use the single active-period status source', () => {
   assert.match(dashboard, /getStatusPO\(\)/);
   assert.match(dashboard, /status\.periodStatus !== "AKTIF"/);
 });
+
+
+
+
+test('name fallback is disabled without a PO identity and when PO item names are ambiguous', () => {
+  const helper = block('canUsePONameFallback_');
+  const canUse = new Function(helper + '\nreturn canUsePONameFallback_;')();
+  assert.equal(canUse('', 'ayam fillet', { 'ayam fillet': 1 }), false);
+  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 2 }), false);
+  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 1 }), true);
+  assert.match(block('getStatusPO'), /canUsePONameFallback_\(/);
+});
+
+test('PO arrival identity parser accepts both the legacy and current writer formats', () => {
+  const helper = block('buildPOItemArrivalPattern_');
+  const buildPattern = new Function(helper + '\nreturn buildPOItemArrivalPattern_;')();
+  const pattern = buildPattern('PO-2026-12-07');
+  assert.ok(pattern instanceof RegExp);
+  assert.equal(pattern.exec('No : PO-2026-12-07 [ ITEM : 03 ]')?.[1], '03');
+  assert.equal(pattern.exec('DATANG PO PO-2026-12-07 [ITEM : 03]')?.[1], '03');
+  assert.equal(buildPattern(''), null);
+});
+
+test('fallback PO identity matching rejects prefix collisions such as PO-1 versus PO-10', () => {
+  const helper = block('hasPOIdentity_');
+  const hasIdentity = new Function(helper + '\nreturn hasPOIdentity_;')();
+  assert.equal(hasIdentity('DATANG PO PO-10 [ITEM : 01]', 'PO-1'), false);
+  assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', 'PO-1'), true);
+  assert.equal(hasIdentity('No : PO-1 [ ITEM : 01 ]', 'PO-1'), true);
+  assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', ''), false);
+});
