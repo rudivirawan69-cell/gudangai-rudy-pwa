@@ -15,13 +15,17 @@ describe('responsive and long-scroll CSS contracts', () => {
     expect(warehouseCss).toContain('safe-area-inset-bottom');
   });
   it('keeps stock comparison columns shrinkable and cards wrap-safe', () => {
-    expect(dashboardCss).toContain('minmax(0,1fr)');
-    expect(dashboardCss).toContain('overflow-wrap:anywhere');
+    // Tolerate optional whitespace after colon/comma in authored vs minified CSS.
+    expect(dashboardCss).toMatch(/minmax\(\s*0\s*,\s*1fr\s*\)/);
+    expect(dashboardCss).toMatch(/overflow-wrap\s*:\s*anywhere/i);
     expect(dashboardCss).toContain('dashboard-stock-comparison-grid');
+    expect(dashboardCss).toMatch(
+      /\.dashboard-stock-entity[^{]*\{[^}]*overflow-wrap\s*:\s*anywhere/i,
+    );
   });
   it('keeps PO validation lists in document flow without transform containment', () => {
-    expect(poCss).toContain('transform:none!important');
-    expect(poCss).toContain('contain:none!important');
-    expect(poCss).toContain('overflow:visible!important');
+    expect(poCss).toMatch(/transform\s*:\s*none\s*!important/i);
+    expect(poCss).toMatch(/contain\s*:\s*none\s*!important/i);
+    expect(poCss).toMatch(/overflow\s*:\s*visible\s*!important/i);
   });
 });
