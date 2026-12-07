@@ -1,0 +1,75 @@
+.login-robot-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(218px, 34vh, 294px);
+  min-height: 218px;
+  overflow: visible;
+  isolation: isolate;
+  pointer-events: none;
+}
+.login-robot-stage__canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+}
+.login-robot-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.login-robot-canvas:active { cursor: grabbing; }
+.login-robot-stage__beam {
+  position: absolute;
+  z-index: 0;
+  top: -5%;
+  left: 50%;
+  width: min(78%, 330px);
+  height: 100%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(48,238,204,.17), rgba(21,178,166,.075) 48%, transparent 92%);
+  clip-path: polygon(39% 0,61% 0,100% 100%,0 100%);
+  filter: blur(12px);
+  opacity: .9;
+  transition: opacity .3s ease;
+}
+.login-robot-stage.lamp-off .login-robot-stage__beam { opacity: .12; }
+.login-robot-stage__halo {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 6%;
+  width: 48%;
+  height: 12%;
+  border-radius: 50%;
+  background: rgba(20, 218, 196, .15);
+  filter: blur(22px);
+  transform: translateX(-50%);
+}
+.login-robot-fallback {
+  display: block;
+  width: min(100%, 340px);
+  height: 100%;
+  margin: 0 auto;
+  overflow: visible;
+  filter: drop-shadow(0 15px 24px rgba(0,0,0,.4));
+}
+.login-robot-fallback__float { transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .login-robot-fallback__float { animation: login-rubee-float 4.2s ease-in-out infinite; }
+}
+@keyframes login-rubee-float {
+  0%,100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+@media (max-width: 380px) {
+  .login-robot-stage { height: clamp(202px, 30vh, 248px); min-height: 202px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-robot-fallback__float { animation: none; }
+  .login-robot-stage__beam { transition: none; }
+}
