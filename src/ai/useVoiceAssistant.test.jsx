@@ -74,7 +74,7 @@ describe('useVoiceAssistant', () => {
     const { result } = renderHook(() => useVoiceAssistant());
     act(() => result.current.startListening());
     expect(result.current.state).toBe('idle');
-    expect(result.current.message).toMatch(/tidak mendukung|tidak tersedia/i);
+    expect(result.current.message).toMatch(/belum mendukung|tidak tersedia/i);
   });
 
   it('cancels speech immediately and aborts recognition when the hook unmounts', () => {
