@@ -138,3 +138,5 @@ html[data-theme="ocean_glass"] .po-action-save {
 .po-item-list>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
 
 .po-item-card{contain:none!important;overflow:visible!important;min-width:0;max-width:100%}
+
+.po-page .po-item-list>.po-item-card,.po-item-card{contain:none!important;content-visibility:visible!important;contain-intrinsic-size:none!important;overflow:visible!important;min-width:0;max-width:100%}
