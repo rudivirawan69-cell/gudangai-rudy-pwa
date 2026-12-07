@@ -56,14 +56,7 @@ test('dashboard PO totals use the single active-period status source', () => {
   assert.match(dashboard, /status\.periodStatus !== "AKTIF"/);
 });
 
-test('name fallback is disabled without a PO identity and when PO item names are ambiguous', () => {
-  const helper = block('canUsePONameFallback_');
-  const canUse = new Function(helper + '\nreturn canUsePONameFallback_;')();
-  assert.equal(canUse('', 'ayam fillet', { 'ayam fillet': 1 }), false);
-  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 2 }), false);
-  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 1 }), true);
-  assert.match(block('getStatusPO'), /canUsePONameFallback_\(/);
-});
+
 
 
 test('name fallback is disabled without a PO identity and when PO item names are ambiguous', () => {
