@@ -38,11 +38,29 @@ describe('Notification Center interactions', () => {
     expect(spy.mock.calls.some(([event]) => event.type === 'gudangai-navigate')).toBe(false);
     spy.mockRestore();
   });
-  it('marks all unread notifications with the bulk action card', () => {
-    render(<NotificationsPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Tandai semua sudah dibaca, 1 notifikasi/i }));
+  it('marks all unread notifications read and hides the action card after refresh', () => {
+    let records = [
+      { id: 'n-1', title: 'PO perlu diperiksa', body: 'PO menunggu', read: false, at: 1760000000000 },
+      { id: 'n-2', title: 'Stok menipis', body: 'Stok perlu dicek', read: false, at: 1760000001000 },
+    ];
+    api.getNotifications.mockImplementation(() => records);
+    api.unreadNotificationCount.mockImplementation(() => records.filter((item) => !item.read).length);
+    api.markNotificationsRead.mockImplementation(() => {
+      records = records.map((item) => ({ ...item, read: true }));
+    });
+    const { container } = render(<NotificationsPage />);
+    const page = container.querySelector('.notifications-page');
+    const action = screen.getByRole('button', { name: /Tandai semua sudah dibaca, 2 notifikasi/i });
+    expect(action.parentElement).toBe(page);
+    expect(screen.getByText('Ringkasan').parentElement.parentElement.parentElement).toBe(page);
+
+    fireEvent.click(action);
+
     expect(api.markNotificationsRead).toHaveBeenCalledTimes(1);
-    expect(api.getNotifications).toHaveBeenCalled();
+    expect(records).toHaveLength(2);
+    expect(records.every((item) => item.read)).toBe(true);
+    expect(screen.queryByRole('button', { name: /Tandai semua sudah dibaca/i })).not.toBeInTheDocument();
+    expect(screen.getByText('2 notifikasi · 0 belum dibaca')).toBeInTheDocument();
   });
   it('keeps the bulk action hidden when there are no unread notifications', () => {
     api.unreadNotificationCount.mockReturnValue(0);
