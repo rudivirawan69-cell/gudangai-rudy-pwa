@@ -121,6 +121,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const sendMessage = useCallback(async (rawText) => {
     const message = String(rawText || '').trim();
     if (!message || loading || !online) return;
+    voice.stopListening();
     voice.cancelSpeech();
     voice.setThinking();
     setError('');
@@ -182,7 +183,7 @@ export default function AIAssistantPage({ onNavigate }) {
       if (controllerRef.current === controller) controllerRef.current = null;
       setLoading(false);
     }
-  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.setThinking, voice.setIdle, voice.speakReply]);
+  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
