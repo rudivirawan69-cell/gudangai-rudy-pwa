@@ -38,7 +38,7 @@ export default function AIAssistantPage({ onNavigate }) {
     error: memoryLoadError,
     isLoading: memoriesLoading,
     mutate: mutateMemories,
-  } = useSWR(memoryKey, () => listAgentMemories(accessToken), { revalidateOnFocus: false, dedupingInterval: 60_000 });
+  } = useSWR(memoryKey, () => listAgentMemories(accessToken), { revalidateOnFocus: false, dedupingInterval: 60_000, suspense: false });
   const [memorySaving, setMemorySaving] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
