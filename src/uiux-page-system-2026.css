@@ -98,6 +98,14 @@ html[data-theme] [data-ui-page="dashboard"] .dashboard-panel {
   border: 0 !important; border-radius: 0 !important; background: transparent !important;
   box-shadow: none !important; padding: 0 !important;
 }
+html[data-theme] [data-ui-page="dashboard"] .dashboard-greeting-layout {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  box-shadow: none !important; padding: 0 !important; overflow: visible !important;
+}
+html[data-theme] [data-ui-page="dashboard"] .dashboard-greeting-layout > summary {
+  padding: 10px 0 !important;
+}
+
 html[data-theme] [data-ui-page="dashboard"] .po-shortcut { border-radius: 16px !important; min-height: 132px; }
 html:is([data-theme="deep_ocean"],[data-theme="graphite_titanium"]) [data-ui-page="dashboard"] .dashboard-chart-wrap > .relative.h-36 {
   background: var(--ux-panel-2) !important;
