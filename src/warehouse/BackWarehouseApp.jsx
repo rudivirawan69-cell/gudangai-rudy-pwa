@@ -408,7 +408,7 @@ export default function BackWarehouseApp({ onBack }) {
     </main>
 
     <RubeeMiniFab onClick={() => setAgentOpen(true)} />
-    {agentOpen && <div className="rubee-back-agent-overlay"><button type="button" className="rubee-back-agent-close" onClick={() => setAgentOpen(false)} aria-label="Tutup Rubee">Tutup Rubee ×</button><AIAssistantPage onNavigate={() => setAgentOpen(false)} /></div>}
+    {agentOpen && <div className="rubee-back-agent-overlay"><button type="button" className="rubee-back-agent-close" onClick={() => setAgentOpen(false)} aria-label="Tutup Rubee">Tutup Rubee ×</button><AIAssistantPage onNavigate={() => setAgentOpen(false)} voiceStartNonce={agentOpen ? 1 : 0} /></div>}
     {reviewOpen && <div className="back-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !submitting) setReviewOpen(false); }}>
       <section className="back-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="back-confirm-title">
         <div className="back-confirm-head"><div><p className="back-kicker">KONFIRMASI PENGIRIMAN</p><h2 id="back-confirm-title">Kirim transaksi?</h2></div><button type="button" className="back-icon-btn" aria-label="Tutup konfirmasi" onClick={() => setReviewOpen(false)} disabled={submitting}><X size={17}/></button></div>
