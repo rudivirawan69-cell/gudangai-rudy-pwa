@@ -71,7 +71,6 @@ function addRobotPart(THREE, parent, geometry, material, position, scale, rotati
 }
 
 function buildRubee(THREE, scene) {
-  const silver = new THREE.MeshStandardMaterial({ color: 0xcbd9dc, metalness: .78, roughness: .25 });
   const pearl = new THREE.MeshStandardMaterial({ color: 0xf1f7f4, metalness: .55, roughness: .22 });
   const teal = new THREE.MeshStandardMaterial({ color: 0x087d7b, metalness: .72, roughness: .3 });
   const deepTeal = new THREE.MeshStandardMaterial({ color: 0x064b53, metalness: .68, roughness: .3 });
@@ -83,7 +82,7 @@ function buildRubee(THREE, scene) {
   const body = new THREE.Group();
   robot.add(body);
 
-  const torso = addRobotPart(THREE, body, new THREE.SphereGeometry(.62, 28, 22), teal, [0, -.28, 0], [.78, .78, .55]);
+  addRobotPart(THREE, body, new THREE.SphereGeometry(.62, 28, 22), teal, [0, -.28, 0], [.78, .78, .55]);
   addRobotPart(THREE, body, new THREE.SphereGeometry(.34, 24, 18), pearl, [0, -.02, .2], [.72, .48, .18]);
   addRobotPart(THREE, body, new THREE.BoxGeometry(.36, .22, .07), deepTeal, [0, -.23, .48], [1, 1, 1]);
   addRobotPart(THREE, body, new THREE.BoxGeometry(.18, .12, .035), cyan, [0, .02, .4]);
@@ -164,7 +163,7 @@ function buildRubee(THREE, scene) {
   });
 
   scene.add(robot);
-  return { robot, head, body, armPivots, legPivots, badgeTexture, materials: [silver, pearl, teal, deepTeal, dark, cyan, chrome] };
+  return { robot, head, body, armPivots, legPivots, badgeTexture };
 }
 
 function disposeTree(root) {
@@ -183,7 +182,7 @@ function disposeTree(root) {
 
 function RobotFallback() {
   return (
-    <svg data-testid="login-robot-fallback" className="login-robot-fallback" viewBox="0 0 360 310" role="img" aria-label="Rubee 69, robot GudangAI berwarna putih perak dengan mata cyan">
+    <svg data-testid="login-robot-fallback" className="login-robot-fallback" viewBox="0 0 360 310" aria-hidden="true">
       <defs>
         <linearGradient id="rubee-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".55" stopColor="#a9c6c7"/><stop offset="1" stopColor="#315d65"/></linearGradient>
         <radialGradient id="rubee-eye"><stop stopColor="#eaffff"/><stop offset=".5" stopColor="#75fff0"/><stop offset="1" stopColor="#16bcae"/></radialGradient>
@@ -224,9 +223,15 @@ export default function LoginRobot3D({ lampOn = true }) {
     let resizeObserver;
     let visibilityHandler;
     let contextLostHandler;
+    let resizeHandler;
     let pointerDown = null;
     const container = containerRef.current;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const hasWebGL = Boolean(window.WebGLRenderingContext || window.WebGL2RenderingContext);
+    if (!hasWebGL) {
+      setSceneStatus('fallback');
+      return () => { disposed = true; };
+    }
 
     const renderFrame = (time = 0) => {
       if (disposed || !renderer || !scene) return;
@@ -334,14 +339,15 @@ export default function LoginRobot3D({ lampOn = true }) {
           const height = Math.max(1, container.clientHeight);
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
-          renderer.setSize(width, height, false);
+          renderer.setSize(width, height);
           if (sceneApiRef.current) sceneApiRef.current.render();
         };
         if (typeof ResizeObserver !== 'undefined') {
           resizeObserver = new ResizeObserver(resize);
           resizeObserver.observe(container);
         } else {
-          window.addEventListener('resize', resize);
+          resizeHandler = resize;
+          window.addEventListener('resize', resizeHandler);
         }
         visibilityHandler = () => {
           if (document.hidden) stopLoop();
@@ -367,6 +373,7 @@ export default function LoginRobot3D({ lampOn = true }) {
       disposed = true;
       stopLoop();
       resizeObserver?.disconnect();
+      if (resizeHandler) window.removeEventListener('resize', resizeHandler);
       if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler);
       if (contextLostHandler && renderer?.domElement) renderer.domElement.removeEventListener('webglcontextlost', contextLostHandler);
       if (scene) disposeTree(scene);
