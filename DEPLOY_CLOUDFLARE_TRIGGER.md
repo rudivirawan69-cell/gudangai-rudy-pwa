@@ -1,1 +1,1 @@
-deploy 2026-11-09-align-pwa6-origins-supabase-sheets-secrets
+deploy 2026-12-08-syncqueue-bulk-verify-gudangai-rudy-pwa-69
