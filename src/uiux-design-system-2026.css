@@ -54,7 +54,11 @@ html[data-theme="soft_light"] {
   --login-cta-bg: linear-gradient(135deg,#0F766E,#0B625C);
   --login-cta-text: #FFFFFF;
   --login-modal-bg: #FFFCF9;
-  --login-modal-backdrop: rgba(35,45,47,.58);\n  --login-lamp-glow: rgba(15,118,110,.34);\n  --login-lamp-accent: #0F766E;\n  --login-lamp-muted: #A9C7C0;\n  --login-lamp-shade: linear-gradient(145deg,#F8E7D9,#0F766E 68%,#164E63);
+  --login-modal-backdrop: rgba(35,45,47,.58);
+  --login-lamp-glow: rgba(15,118,110,.34);
+  --login-lamp-accent: #0F766E;
+  --login-lamp-muted: #A9C7C0;
+  --login-lamp-shade: linear-gradient(145deg,#F8E7D9,#0F766E 68%,#164E63);
 }
 
 /* Navy Blue & White — midnight navigation, cool surfaces and ice-blue actions. */
@@ -108,7 +112,11 @@ html[data-theme="deep_ocean"] {
   --login-cta-bg: linear-gradient(135deg,#75BFFF,#3C91D0);
   --login-cta-text: #06172B;
   --login-modal-bg: #102B4B;
-  --login-modal-backdrop: rgba(1,8,18,.78);\n  --login-lamp-glow: rgba(117,191,255,.38);\n  --login-lamp-accent: #8CCBFF;\n  --login-lamp-muted: #A8BED5;\n  --login-lamp-shade: linear-gradient(145deg,#EAF6FF,#75BFFF 68%,#286FA8);
+  --login-modal-backdrop: rgba(1,8,18,.78);
+  --login-lamp-glow: rgba(117,191,255,.38);
+  --login-lamp-accent: #8CCBFF;
+  --login-lamp-muted: #A8BED5;
+  --login-lamp-shade: linear-gradient(145deg,#EAF6FF,#75BFFF 68%,#286FA8);
 }
 
 /* Black & Gold — graphite black, restrained metallic highlights and warm contrast. */
@@ -162,7 +170,11 @@ html[data-theme="graphite_titanium"] {
   --login-cta-bg: linear-gradient(135deg,#E8C879,#C9953D);
   --login-cta-text: #21180A;
   --login-modal-bg: #1B1D23;
-  --login-modal-backdrop: rgba(0,0,0,.82);\n  --login-lamp-glow: rgba(228,184,91,.38);\n  --login-lamp-accent: #E4B85B;\n  --login-lamp-muted: #C9B88F;\n  --login-lamp-shade: linear-gradient(145deg,#FFF1C8,#D6A64C 68%,#76511F);
+  --login-modal-backdrop: rgba(0,0,0,.82);
+  --login-lamp-glow: rgba(228,184,91,.38);
+  --login-lamp-accent: #E4B85B;
+  --login-lamp-muted: #C9B88F;
+  --login-lamp-shade: linear-gradient(145deg,#FFF1C8,#D6A64C 68%,#76511F);
 }
 
 /* Global app canvas, surface hierarchy, controls and text roles. */
