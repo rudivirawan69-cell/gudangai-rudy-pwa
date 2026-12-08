@@ -53,9 +53,14 @@ describe('GudangAI unified UI theme system', () => {
     const muted = token(block, 'text-muted');
     const accent = token(block, 'accent');
     const onAccent = token(block, 'text-on-accent');
+    const selectorText = token(block, 'choice-cta-text');
+    const frontCTA = token(block, 'choice-front-cta');
+    const backCTA = token(block, 'choice-back-cta');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(selectorText, frontCTA)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(selectorText, backCTA)).toBeGreaterThanOrEqual(4.5);
     expect(block).toContain('--login-page-bg:');
     expect(block).toContain('--login-cta-bg:');
   });
