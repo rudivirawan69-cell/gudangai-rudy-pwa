@@ -642,9 +642,19 @@ try {
     }, theme);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
-    for (const [label, marker] of [['Beranda', 'Status per Divisi'], ['Stok', 'Stok barang'], ['Input', 'Draft transaksi dipulihkan'], ['Agent', 'Agent Rubee Intelligence']]) {
+    for (const [label, marker] of [
+      ['Beranda', 'Status per Divisi'],
+      ['Stok', 'Stok barang'],
+      ['Input', 'Draft transaksi dipulihkan'],
+      ['PO', 'Purchase order'],
+      ['Riwayat', 'Riwayat Transaksi'],
+      ['Agent', 'Agent Rubee Intelligence'],
+      ['Notifikasi', 'Notifikasi'],
+      ['Pengaturan', 'Mode Tampilan'],
+      ['Sinkronisasi', 'Sinkronisasi'],
+    ]) {
       if (label === 'Agent') await openCurvedPage('Agent Rubee AI', marker);
-      else await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
+      else await openCurvedPage(label, marker);
       await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
@@ -655,7 +665,7 @@ try {
       assert.equal(themeState.id, theme, `Theme mismatch on ${label}: ${JSON.stringify(themeState)}`);
       assert.ok(themeState.surface && themeState.text, `Theme tokens missing on ${label} in ${theme}`);
       if (theme === 'graphite_titanium') {
-        assert.equal(themeState.accent, '#91b9ad', `Graphite theme accent must match the active operator refinement token on ${label}.`);
+        assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
           const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
