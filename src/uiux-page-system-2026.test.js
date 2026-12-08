@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const cssPath = resolve(process.cwd(), 'src/uiux-page-system-2026.css');
-const mainPath = resolve(process.cwd(), 'src/main.jsx');
 const appPath = resolve(process.cwd(), 'src/App.jsx');
 const themePath = resolve(process.cwd(), 'src/hooks/useTheme.jsx');
 const stockPagePath = resolve(process.cwd(), 'src/pages/StokPage.jsx');
@@ -36,8 +35,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(graphite).toMatch(/--ux-glow:\s*rgba\(214,166,76/i);
   });
 
-  it('loads the visual stylesheet from the application entry point', () => {
-    const main = readFileSync(mainPath, 'utf8');
+  it('loads the visual stylesheet from the consolidated CSS manifest', () => {
     const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
     expect(manifest).toContain('@import "./uiux-page-system-2026.css";');
   });
@@ -49,7 +47,7 @@ describe('GudangAI Metode C UI contract', () => {
       expect(app).toContain(`case ${tab}`);
     }
   });
-  it('uses the approved cyan-indigo palette in Graphite runtime tokens and metadata', () => {
+  it('uses the approved Black and Gold palette in runtime tokens and metadata', () => {
     const css = readFileSync(cssPath, 'utf8');
     const theme = readFileSync(themePath, 'utf8');
     const graphite = css.split('html[data-theme="graphite_titanium"]')[1]?.split('}')[0] || '';
