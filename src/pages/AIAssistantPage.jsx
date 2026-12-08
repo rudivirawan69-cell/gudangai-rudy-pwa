@@ -32,12 +32,6 @@ function getReply(payload) {
   return String(payload?.reply || payload?.response || payload?.text || '').trim();
 }
 
-function getGreetingWib(now = new Date()) {
-  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(now));
-  const period = hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam';
-  return `Selamat ${period}, Rubee siap membantu`;
-}
-
 export default function AIAssistantPage({ onNavigate }) {
   const { accessToken, authStatus, user } = useAuth();
   const [memoryOpen, setMemoryOpen] = useState(false);
@@ -325,55 +319,51 @@ export default function AIAssistantPage({ onNavigate }) {
       className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-1' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 8.5rem))', minHeight: 0 }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box' }}
       aria-label="Agent Rubee Intelligence"
     >
       <header className={`shrink-0 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-header--compact py-1' : 'py-2.5'}`}>
-        <div className="flex items-center gap-3">
-          <div className="page-title-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="page-title-icon flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
             <Bot className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-pretty text-[14px] font-black leading-tight text-slate-900 dark:text-white sm:text-[15px]">Agent Rubee Intelligence</h2>
+            <h2 className="break-words text-[12px] font-black leading-snug text-slate-900 dark:text-white sm:text-[15px]">Agent Rubee Intelligence</h2>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
               <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <span className="truncate">{online ? health : 'Offline'} · {skillTitle}</span>
             </p>
           </div>
-          <button type="button" onClick={() => onNavigate?.('dashboard')} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label="Ke beranda" title="Ke beranda">
+          <button type="button" onClick={() => onNavigate?.('dashboard')} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label="Ke beranda" title="Ke beranda">
             <Home className="h-4 w-4" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => setMemoryOpen(true)} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
+          <button type="button" onClick={() => setMemoryOpen(true)} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
           </button>
-          <button type="button" onClick={() => setReminderOpen(true)} className="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Reminder aktif, ${reminders.length}`} title="Reminder">
+          <button type="button" onClick={() => setReminderOpen(true)} className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Reminder aktif, ${reminders.length}`} title="Reminder">
             <Bell className="h-4 w-4" />
             {dueReminders.length > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-rose-500" aria-label="Ada reminder jatuh tempo" />}
           </button>
-          <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
+          <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </header>
 
       <div className={`ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-teal-50 ${heroCompact ? 'ai-rubee-hero--compact' : 'text-center'}`} data-testid="rubee-hero" data-mode={heroCompact ? 'compact' : 'full'}>
-        <div className="ai-rubee-hero__identity">
-          <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold tracking-wide">Rubee 69 · {heroCompact ? 'Siap membantu' : voice.state === 'idle' ? getGreetingWib() : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
-            {voice.message && !heroCompact && <p role="status" className="mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
-          </div>
+        <div className={`ai-rubee-hero__identity ${heroCompact ? 'ai-rubee-hero__identity--compact' : 'flex flex-col items-center justify-center gap-3 py-2 text-center'}`}>
+          <div className="ai-rubee-hero__avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} /></div>
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
             <button type="button" onClick={voice.startListening} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
             <button type="button" onClick={() => { setComposerFocused(false); setHeroExpanded(true); }} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowDown aria-hidden="true" className="rotate-180" /></button>
           </div>}
         </div>
-        {!heroCompact && <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] px-4 text-xs font-extrabold text-white" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
-          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="min-h-12 min-w-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
-          <button type="button" onClick={() => setHeroExpanded(false)} className="min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50" aria-label="Perkecil kartu Rubee">Perkecil</button>
+        {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
+          <button type="button" onClick={voice.startListening} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
+          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+          <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee">Perkecil</button>
         </div>}
       </div>
       <AgentMemoryPanel
@@ -426,15 +416,15 @@ export default function AIAssistantPage({ onNavigate }) {
           aria-label="Percakapan dengan Rubee"
         >
           {!messages.length && (
-            <div className="m-auto max-w-md py-6 text-center">
-              <Sparkles className="mx-auto mb-3 h-9 w-9 text-cyan-600" />
-              <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">Apa yang perlu dibantu?</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Pilih skill atau tulis instruksi operasional. Rubee membantu analisis dan menyusun langkah kerja dari data yang Anda kirim.</p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={() => sendMessage("Cek item kritis hari ini")} disabled={loading || !online} className="rounded-full border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 disabled:opacity-50 dark:border-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-100">Cek item kritis hari ini</button>
-                <button type="button" onClick={() => sendMessage("Buat draf PO mingguan")} disabled={loading || !online} className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-100">Buat draf PO mingguan</button>
-                <button type="button" onClick={() => onNavigate?.('po')} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">Konfirmasi PO <ArrowRight className="ml-1 inline h-3 w-3" /></button>
-                <button type="button" onClick={() => onNavigate?.('settings')} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">Atur <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+            <div className="my-auto w-full max-w-md py-3 text-center">
+              <Sparkles className="mx-auto mb-2 h-7 w-7 text-cyan-600" />
+              <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Apa yang perlu dibantu?</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Pilih aksi cepat atau ketik kebutuhan gudang.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5" data-testid="agent-quick-actions">
+                <button type="button" onClick={() => sendMessage("Cek item kritis hari ini")} disabled={loading || !online} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Cek Stok Kritis</button>
+                <button type="button" onClick={() => sendMessage("Buat draf PO mingguan")} disabled={loading || !online} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Draf PO Mingguan</button>
+                <button type="button" onClick={() => onNavigate?.('po')} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Validasi &amp; Rekap PO</button>
+                <button type="button" onClick={() => sendMessage("Audit data transaksi keluar berdasarkan riwayat read-only yang tersedia.")} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Audit Data Keluar</button>
               </div>
             </div>
           )}
