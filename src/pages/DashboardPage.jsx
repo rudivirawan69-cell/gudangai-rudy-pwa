@@ -586,7 +586,12 @@ export function StockComparison({ cv, pt }) {
       </div>
       <div className="dashboard-stock-comparison-grid">
         {entities.map((entity) => (
-          <div key={entity.id} className={`dashboard-stock-entity dashboard-stock-entity-${entity.id}`} data-testid={`stock-entity-${entity.id}`}>
+          <div
+            key={entity.id}
+            className={`dashboard-stock-entity dashboard-stock-entity-${entity.id}`}
+            data-testid={`stock-entity-${entity.id}`}
+            style={{ background: 'transparent', backgroundColor: 'transparent', border: 0, borderRadius: 0, boxShadow: 'none', padding: 0 }}
+          >
             <div
               className="dashboard-stock-donut"
               role="img"
