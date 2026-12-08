@@ -105,15 +105,15 @@ for (const viewport of [
       bodyOverflowY: getComputedStyle(document.body).overflowY,
     };
   });
-  assert.equal(layout.columns, 1, `Warehouse selector must remain single-column at \${viewport.width}px: \${JSON.stringify(layout)}`);
+  assert.equal(layout.columns, 1, `Warehouse selector must remain single-column at ${viewport.width}px: ${JSON.stringify(layout)}`);
   assert.ok(layout.firstTop < layout.secondTop && layout.secondTop >= layout.firstBottom - 1,
-    `Gudang Depan must be above Gudang Belakang at \${viewport.width}px: \${JSON.stringify(layout)}`);
+    `Gudang Depan must be above Gudang Belakang at ${viewport.width}px: ${JSON.stringify(layout)}`);
   assert.ok(layout.documentWidth <= layout.viewportWidth,
-    `Warehouse selector must not cause horizontal document overflow at \${viewport.width}px: \${JSON.stringify(layout)}`);
+    `Warehouse selector must not cause horizontal document overflow at ${viewport.width}px: ${JSON.stringify(layout)}`);
   assert.equal(layout.selectorOverflowY, 'visible',
-    `Warehouse selector must use normal document scrolling at \${viewport.width}px: \${JSON.stringify(layout)}`);
+    `Warehouse selector must use normal document scrolling at ${viewport.width}px: ${JSON.stringify(layout)}`);
   assert.ok(!['hidden', 'clip'].includes(layout.documentOverflowY) && !['hidden', 'clip'].includes(layout.bodyOverflowY),
-    `Document scrolling must remain enabled at \${viewport.width}px: \${JSON.stringify(layout)}`);
+    `Document scrolling must remain enabled at ${viewport.width}px: ${JSON.stringify(layout)}`);
 }
 await warehouseLayoutPage.close();
 
