@@ -9,18 +9,17 @@ describe('WarehouseSelector', () => {
   it('keeps the brand and renders only a scene plus one action in each warehouse card', () => {
     render(<WarehouseSelector onSelect={() => {}} />);
     expect(screen.getByText('GUDANG69_PRODIS')).toBeInTheDocument();
-    expect(screen.queryByText(/AREA OPERASIONAL/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/database terisolasi/i)).not.toBeInTheDocument();
-    expect(screen.queryByText('Gudang Depan')).not.toBeInTheDocument();
-    expect(screen.queryByText('Gudang Belakang')).not.toBeInTheDocument();
     const cards = document.querySelectorAll('article.warehouse-choice');
     expect(cards).toHaveLength(2);
+    expect(screen.getAllByText('AREA OPERASIONAL')).toHaveLength(2);
+    expect(screen.getByText(/Operasional utama, penerimaan barang, stok beranda, dan Purchase Order/i)).toBeInTheDocument();
+    expect(screen.getByText(/Penyimpanan barang, pengelolaan cold storage, dan pemantauan stok belakang/i)).toBeInTheDocument();
     cards.forEach((card) => {
-      expect(card.children).toHaveLength(2);
+      expect(card.children).toHaveLength(3);
       expect(card.children[0]).toHaveClass('warehouse-choice__art');
-      expect(card.children[1]).toHaveClass('warehouse-choice__action');
-      expect(card.children[1].tagName).toBe('BUTTON');
-      expect(within(card).queryByText(/AREA OPERASIONAL|3D\s*[•·]|database terisolasi/i)).not.toBeInTheDocument();
+      expect(card.children[1]).toHaveClass('warehouse-choice__content');
+      expect(card.children[2]).toHaveClass('warehouse-choice__action');
+      expect(card.children[2].tagName).toBe('BUTTON');
     });
   });
 
