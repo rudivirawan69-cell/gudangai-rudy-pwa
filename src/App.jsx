@@ -16,6 +16,7 @@ import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
 import { BACK_EXIT_PROMPT_EVENT, installBackExitGuard } from './utils/backExitGuard';
 import CurvedMenu from './components/CurvedMenu';
+import RubeeMiniFab from './components/RubeeMiniFab';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
@@ -360,6 +361,7 @@ function AppShell({ onSwitchWarehouse }) {
         </div>
       </main>
 
+      <RubeeMiniFab onClick={() => goTab('ai')} />
       <CurvedMenu
         open={menuOpen}
         activeId={tab}
