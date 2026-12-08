@@ -346,8 +346,8 @@
 .warehouse-choice__title{color:#f1faf9}
 .warehouse-choice__description{color:#d1e3e4}
 .warehouse-choice__action{z-index:2;min-height:48px!important}
-.warehouse-choice--front .warehouse-choice__action{background-color:#0f766e!important;color:#fff!important}
-.warehouse-choice--back .warehouse-choice__action{background-color:#075985!important;color:#fff!important}
+.warehouse-choice--front .warehouse-choice__action{background:#0f766e!important;color:#fff!important}
+.warehouse-choice--back .warehouse-choice__action{background:#075985!important;color:#fff!important}
 @media(max-width:899px){
   .warehouse-selector{justify-content:flex-start;gap:16px}
   .warehouse-selector__grid{grid-template-columns:minmax(0,1fr)!important;max-width:620px;gap:14px}
