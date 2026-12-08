@@ -361,7 +361,7 @@ function AppShell({ onSwitchWarehouse }) {
         </div>
       </main>
 
-      <RubeeMiniFab onClick={() => goTab('ai')} />
+      {tab !== 'ai' && <RubeeMiniFab onClick={() => goTab('ai')} />}
       <CurvedMenu
         open={menuOpen}
         activeId={tab}
