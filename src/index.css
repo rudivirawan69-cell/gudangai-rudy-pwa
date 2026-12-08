@@ -1242,3 +1242,20 @@ html body #root .app-shell .app-content .dashboard-stock-comparison{
   border-radius:0!important;
   box-shadow:none!important;
 }
+
+
+/* Persistent operational header: fixed to the viewport with reserved flow space below it. */
+:root{--gudangai-fixed-header-height:68px}
+.app-shell{padding-top:var(--gudangai-fixed-header-height)!important}
+.app-top-header{
+  position:fixed!important;
+  top:0!important;
+  left:0!important;
+  right:0!important;
+  z-index:80!important;
+  width:100%!important;
+  height:var(--gudangai-fixed-header-height)!important;
+  box-sizing:border-box!important;
+  align-self:auto!important;
+}
+.app-top-header .app-header-card{height:60px;box-sizing:border-box}
