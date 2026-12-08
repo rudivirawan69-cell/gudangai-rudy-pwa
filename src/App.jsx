@@ -362,14 +362,14 @@ function AppShell({ onSwitchWarehouse }) {
       </main>
 
       {tab !== 'ai' && <RubeeMiniFab onClick={() => goTab('ai')} />}
-      <CurvedMenu
+      {tab !== 'ai' && <CurvedMenu
         open={menuOpen}
         activeId={tab}
         pendingCount={pendingCount}
         unreadNotifications={unreadNotifications}
         onNavigate={goTab}
         onOpenChange={handleMenuOpenChange}
-      />
+      />}
       <DeltaToast />
       <SpeedInsights />
     </div>
