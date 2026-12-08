@@ -1085,11 +1085,15 @@ try {
       const value = document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]');
       return value && Number(value.textContent) === 250;
     }, null, { timeout: 15000 });
-    // Tab changes are transitions; wait for the limit-reset effect before asserting the first batch.
-    await page.waitForFunction(() => {
+    // Wait for the requested tab to become active AND its limit-reset effect
+    // to settle. Without the active-tab guard, a previous tab's 250 cards can
+    // satisfy a weakened >=40 wait before React commits the tab transition.
+    await page.waitForFunction((expectedTabLabel) => {
+      const activeTab = document.querySelector('main[data-ui-page="po"] .po-generator-tab.is-active');
+      const activeLabel = activeTab?.innerText || '';
       const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-item-card');
-      return cards.length === 40;
-    }, null, { timeout: 15000 });
+      return activeLabel.includes(expectedTabLabel) && cards.length === 40;
+    }, tabLabel, { timeout: 15000 });
     assert.equal(await itemCards.count(), 40, `${tabLabel} must initially render one 40-item batch.`);
     let safety = 0;
     let previousCount = await itemCards.count();
