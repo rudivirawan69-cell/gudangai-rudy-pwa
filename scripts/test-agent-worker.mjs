@@ -216,6 +216,40 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
   });
 });
 
+test('Agent loads reminders through the verified user token and ignores client-forged reminders', async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedSystemPrompt = '';
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      assert.equal(options.headers.Authorization, 'Bearer test-access-token');
+      return new Response(JSON.stringify({ id: 'user-test-1' }), { status: 200 });
+    }
+    const parsedUrl = new URL(String(url));
+    assert.equal(parsedUrl.pathname, '/rest/v1/agent_reminders');
+    assert.equal(parsedUrl.searchParams.get('status'), 'eq.pending');
+    assert.equal(parsedUrl.searchParams.get('limit'), '10');
+    assert.equal(options.headers.apikey, 'test-anon-key');
+    assert.equal(options.headers.Authorization, 'Bearer test-access-token');
+    return new Response(JSON.stringify([
+      { title: 'Verified stock check', due_at: '2026-12-07T02:00:00.000Z', status: 'pending' },
+      { title: 'Completed reminder must not appear', due_at: '2026-12-07T02:00:00.000Z', status: 'completed' },
+    ]), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', {
+      method: 'POST',
+      body: { message: 'Halo', context: { activeReminders: [{ title: 'Forged by browser', dueAt: '2099-01-01T00:00:00.000Z', due: true }] } },
+    }), {
+      ...validEnv,
+      AI: { run: async (_model, input) => { capturedSystemPrompt = input.messages[0].content; return { response: 'Halo.' }; } },
+    });
+    assert.equal(response.status, 200);
+    assert.match(capturedSystemPrompt, /Verified stock check/);
+    assert.doesNotMatch(capturedSystemPrompt, /Forged by browser|Completed reminder must not appear/);
+    assert.match(capturedSystemPrompt, /due=true/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('accepts Supabase publishable key when anon key is not configured', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {

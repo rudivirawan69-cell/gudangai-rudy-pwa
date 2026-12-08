@@ -2,7 +2,7 @@ import { parseTanggal, resolvePeriode } from './tanggal.js';
 import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemPrompt } from './cloudflare/agentSkills.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
-const MAX_MESSAGE_LENGTH = 4000;
+const MAX_MESSAGE_LENGTH = 20000;
 const MAX_HISTORY_ITEMS = 8;
 const LIVE_DATA_CHAR_BUDGET = 3500;
 const MAX_LIVE_ACTIONS = 2;
@@ -617,9 +617,35 @@ async function verifySupabaseAccessToken(request, env) {
     if (!response.ok) return { ok:false, status:401, code:'INVALID_SESSION', error:'Sesi login tidak valid atau sudah berakhir. Silakan login kembali.' };
     const user = await response.json().catch(()=>null);
     if (!user?.id) return { ok:false, status:401, code:'INVALID_SESSION', error:'Supabase tidak mengembalikan identitas pengguna yang valid.' };
-    return { ok:true, userId:user.id };
+    return { ok:true, userId:user.id, accessToken:match[1] };
   } catch {
     return { ok:false, status:503, code:'AUTH_PROVIDER_UNAVAILABLE', error:'Layanan verifikasi Supabase sedang tidak dapat dihubungi.' };
+  }
+}
+async function loadActiveAgentReminders(env, accessToken) {
+  const supabaseUrl = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const anonKey = String(env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  if (!supabaseUrl || !anonKey || !accessToken) return [];
+  const query = new URLSearchParams({ select: 'title,due_at,status', status: 'eq.pending', order: 'due_at.asc', limit: '10' });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/agent_reminders?${query}`, {
+      method: 'GET',
+      headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    });
+    if (!response.ok) return [];
+    const rows = await response.json().catch(() => null);
+    if (!Array.isArray(rows)) return [];
+    const now = Date.now();
+    return rows.filter((row) => row?.status === 'pending' && String(row?.title || '').trim() && Number.isFinite(Date.parse(row?.due_at)))
+      .slice(0, 10)
+      .map((row) => ({ title: String(row.title).trim().slice(0, 120), dueAt: new Date(row.due_at).toISOString(), due: Date.parse(row.due_at) <= now }));
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 async function handleAgent(request, env, origin) {
@@ -630,6 +656,7 @@ async function handleAgent(request, env, origin) {
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
   const context = body?.context && typeof body.context==='object' ? body.context : {};
+  context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
   const live = await gatherLiveData(env, message);
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.

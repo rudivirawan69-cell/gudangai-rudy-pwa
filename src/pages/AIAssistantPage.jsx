@@ -3,8 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { useAuth } from '../hooks/useAuth';
 import AgentMemoryPanel from '../components/AgentMemoryPanel';
+import AgentReminderPanel from '../components/AgentReminderPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
-import { AlarmClock, ArrowDown, ArrowRight, BookOpen, Bot, Boxes, ClipboardList, FileCode2, FileSearch, Mic, PackageCheck, Presentation, Send, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
+import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
+import { AlarmClock, ArrowDown, ArrowRight, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
@@ -29,9 +32,21 @@ function getReply(payload) {
   return String(payload?.reply || payload?.response || payload?.text || '').trim();
 }
 
+function getGreetingWib(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(now));
+  const period = hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam';
+  return `Selamat ${period}, Rubee siap membantu`;
+}
+
 export default function AIAssistantPage({ onNavigate }) {
   const { accessToken, authStatus, user } = useAuth();
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [attachmentFiles, setAttachmentFiles] = useState([]);
+  const [attachmentEntity, setAttachmentEntity] = useState('PT');
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const reminderKey = accessToken && user?.id ? ['agent-reminders', user.id] : null;
+  const { data: reminders = [], error: reminderLoadError, isLoading: remindersLoading, mutate: mutateReminders } = useSWR(reminderKey, () => listAgentReminders(accessToken), { revalidateOnFocus: true, dedupingInterval: 30_000, suspense: false });
   const memoryKey = accessToken && user?.id ? ['agent-memories', user.id] : null;
   const {
     data: memories = [],
@@ -49,6 +64,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const [health, setHealth] = useState('Memeriksa koneksi Worker AI…');
   const [showJump, setShowJump] = useState(false);
   const controllerRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
@@ -118,9 +135,59 @@ export default function AIAssistantPage({ onNavigate }) {
     await mutateMemories();
   }, [accessToken, mutateMemories]);
 
-  const sendMessage = useCallback(async (rawText) => {
+  const createReminder = useCallback(async ({ title, dueAt }) => {
+    if (!accessToken || !user?.id) throw new Error('Login Supabase diperlukan untuk menyimpan reminder.');
+    await createAgentReminder({ accessToken, userId: user.id, title, dueAt });
+    await mutateReminders();
+  }, [accessToken, mutateReminders, user?.id]);
+
+  const completeReminder = useCallback(async (id) => {
+    await updateAgentReminder({ accessToken, id, status: 'completed' });
+    await mutateReminders();
+  }, [accessToken, mutateReminders]);
+
+  const removeReminder = useCallback(async (id) => {
+    await deleteAgentReminder({ accessToken, id });
+    await mutateReminders();
+  }, [accessToken, mutateReminders]);
+
+  const sendMessage = useCallback(async (rawText, files = attachmentFiles) => {
     const message = String(rawText || '').trim();
-    if (!message || loading || !online) return;
+    if ((!message && !files.length) || loading || !online) return;
+    const naturalReminder = parseNaturalReminder(message);
+    if (naturalReminder) {
+      setDraft('');
+      setAttachmentFiles([]);
+      setError('');
+      try {
+        await createReminder(naturalReminder);
+        const dueLabel = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(naturalReminder.dueAt));
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Siap, reminder “${naturalReminder.title}” tersimpan untuk ${dueLabel} WIB.` }]);
+      } catch (err) {
+        setError(err?.message || 'Reminder gagal disimpan.');
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Reminder belum tersimpan. Silakan periksa status login/koneksi lalu coba lagi.' }]);
+      }
+      return;
+    }
+    if (/^(?:lihat|tampilkan|daftar)\s+(?:daftar\s+)?reminder\b/i.test(message)) {
+      setDraft('');
+      setReminderOpen(true);
+      setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reminders.length ? `Ada ${reminders.length} reminder aktif. Aku tampilkan daftarnya di panel Reminder.` : 'Belum ada reminder aktif yang tersimpan.' }]);
+      return;
+    }
+    if (/^hapus\s+reminder\b/i.test(message)) {
+      const query = message.replace(/^hapus\s+reminder\s*/i, '').trim().toLocaleLowerCase('id-ID');
+      const target = reminders.find((item) => query && item.title.toLocaleLowerCase('id-ID').includes(query));
+      if (target) {
+        try { await removeReminder(target.id); setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Reminder “${target.title}” sudah dihapus.` }]); }
+        catch (err) { setError(err?.message || 'Reminder gagal dihapus.'); }
+      } else {
+        setReminderOpen(true);
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Aku belum menemukan reminder dengan judul itu. Silakan pilih dari panel Reminder.' }]);
+      }
+      setDraft('');
+      return;
+    }
     voice.stopListening();
     voice.cancelSpeech();
     voice.setThinking();
@@ -129,11 +196,23 @@ export default function AIAssistantPage({ onNavigate }) {
     stickRef.current = true;
     setShowJump(false);
     const history = messages.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content }));
-    setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: '', pending: true }]);
+    const userContent = message || (files.length ? `Menganalisis lampiran: ${files.map((file) => file.name).join(', ')}` : '');
+    setMessages((current) => [...current, { role: 'user', content: userContent }, { role: 'assistant', content: '', pending: true }]);
     setLoading(true);
     const controller = new AbortController();
     controllerRef.current = controller;
     try {
+      let attachmentContext = '';
+      if (files.length) {
+        setAttachmentBusy(true);
+        const parts = [];
+        for (const file of files.slice(0, 4)) {
+          const result = await readAndValidateAgentAttachment(file, attachmentEntity);
+          parts.push(formatAgentAttachmentContext(result));
+        }
+        attachmentContext = `\n\nKONTEKS LAMPIRAN (hasil ekstraksi lokal; bukan bukti semua baris terbaca):\n${parts.join('\n\n')}`;
+        setAttachmentFiles([]);
+      }
       const response = await fetch(`${AGENT_API}/api/agent`, {
         method: 'POST',
         headers: {
@@ -144,7 +223,7 @@ export default function AIAssistantPage({ onNavigate }) {
         credentials: 'omit',
         signal: controller.signal,
         body: JSON.stringify({
-          message,
+          message: `${message}${attachmentContext}`.slice(0, 20_000),
           history,
           context: {
             application: 'GudangAI RUDY PWA',
@@ -181,9 +260,10 @@ export default function AIAssistantPage({ onNavigate }) {
       }
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;
+      setAttachmentBusy(false);
       setLoading(false);
     }
-  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
+  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
@@ -203,13 +283,35 @@ export default function AIAssistantPage({ onNavigate }) {
   };
 
   const skillTitle = activeSkill === 'general' ? 'Mode umum' : SKILLS.find((item) => item.id === activeSkill)?.title;
+  const dueReminders = reminders.filter((item) => new Date(item.due_at).getTime() <= Date.now());
+  const shareLatest = async () => {
+    const latestReply = [...messages].reverse().find((item) => item.role === 'assistant' && item.content)?.content;
+    const summary = latestReply || reminders.map((item) => `${item.title} — ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(item.due_at))} WIB`).join('\n') || 'Belum ada ringkasan atau reminder untuk dibagikan.';
+    const shareData = { title: 'Ringkasan Rubee 69', text: summary };
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+        try { await navigator.share(shareData); return; }
+        catch (err) { if (err?.name === 'AbortError') return; }
+      }
+      if (navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(summary); return; } catch { /* use file fallback when clipboard permission is unavailable */ }
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([summary], { type: 'text/plain;charset=utf-8' }));
+      link.download = 'ringkasan-rubee.txt';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setError('Ringkasan belum dapat dibagikan. Coba salin teks jawaban secara manual.');
+    }
+  };
 
   return (
     <section
-      className="mx-auto flex w-full max-w-4xl flex-col gap-2.5"
+      className="mx-auto flex w-full min-h-0 max-w-4xl flex-col gap-2.5 overflow-hidden"
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 9rem))', minHeight: '26rem' }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 8.5rem))', minHeight: '20rem' }}
       aria-label="Agent Rubee Intelligence"
     >
       <header className="shrink-0 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -218,7 +320,7 @@ export default function AIAssistantPage({ onNavigate }) {
             <Bot className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-black text-slate-900 dark:text-white">Agent Rubee Intelligence</h2>
+            <h2 className="text-pretty text-[14px] font-black leading-tight text-slate-900 dark:text-white sm:text-[15px]">Agent Rubee Intelligence</h2>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
               <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <span className="truncate">{online ? health : 'Offline'} · {skillTitle}</span>
@@ -226,6 +328,10 @@ export default function AIAssistantPage({ onNavigate }) {
           </div>
           <button type="button" onClick={() => setMemoryOpen(true)} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => setReminderOpen(true)} className="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Reminder aktif, ${reminders.length}`} title="Reminder">
+            <Bell className="h-4 w-4" />
+            {dueReminders.length > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-rose-500" aria-label="Ada reminder jatuh tempo" />}
           </button>
           <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
@@ -235,7 +341,7 @@ export default function AIAssistantPage({ onNavigate }) {
 
       <div className="ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-center text-teal-50">
         <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
-        <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? 'Siap membantu' : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
+        <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? getGreetingWib() : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
         {voice.message && <p role="status" className="mx-auto mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] px-4 text-xs font-extrabold text-white" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
@@ -254,6 +360,18 @@ export default function AIAssistantPage({ onNavigate }) {
         onSave={saveMemory}
         onDelete={removeMemory}
       />
+      <AgentReminderPanel
+        open={reminderOpen}
+        onClose={() => setReminderOpen(false)}
+        items={reminders}
+        loading={remindersLoading}
+        locked={!accessToken || !user?.id}
+        error={reminderLoadError ? 'Reminder belum dapat dimuat. Periksa koneksi sesi lalu coba lagi.' : ''}
+        onCreate={createReminder}
+        onComplete={completeReminder}
+        onDelete={removeReminder}
+      />
+      {dueReminders.length > 0 && <button type="button" onClick={() => setReminderOpen(true)} className="shrink-0 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">Ada {dueReminders.length} reminder jatuh tempo. Buka daftar untuk menandai selesai.</button>}
 
       <div className="-mx-1 shrink-0 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Pilih skill">
         <div className="flex gap-2">
@@ -314,9 +432,22 @@ export default function AIAssistantPage({ onNavigate }) {
 
       <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>
+        <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        <input ref={(node) => { fileInputRef.current = node; }} type="file" accept="image/*,application/pdf" multiple className="sr-only" aria-label="Pilih foto atau PDF" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        {attachmentFiles.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Lampiran terpilih">
+          <label htmlFor="attachment-entity" className="sr-only">Entitas master SKU</label>
+          <select id="attachment-entity" value={attachmentEntity} onChange={(event) => setAttachmentEntity(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white" aria-label="Entitas SKU lampiran"><option value="PT">Master PT</option><option value="CV">Master CV</option></select>
+          {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index))} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
+          {attachmentBusy && <span role="status" className="text-[11px] text-slate-500">Membaca lampiran…</span>}
+        </div>}
         <div className="flex items-end gap-2">
-          <textarea id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className="max-h-32 min-h-[44px] flex-1 resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white" />
-          <button type="submit" disabled={!draft.trim() || loading || !online} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Ambil foto dokumen atau barang"><Camera className="size-4" /></button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Lampirkan foto atau PDF"><ImagePlus className="size-4" /></button>
+          </div>
+          <textarea id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white" />
+          <button type="button" onClick={shareLatest} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-200" aria-label="Bagikan ringkasan Rubee"><Share2 className="size-4" /></button>
+          <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
             {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send className="h-4 w-4" />}
           </button>
         </div>

@@ -1,5 +1,5 @@
 /* GudangAI RUDY — versioned Service Worker */
-const BUILD_VERSION = '2026-12-01T10:46:49.832Z';
+const BUILD_VERSION = '2026-12-08T11:34:04.820Z';
 const CACHE_NAME = `gudangai-${BUILD_VERSION}`;
 const PRECACHE = [
   '/',
