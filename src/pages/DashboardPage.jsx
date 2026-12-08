@@ -575,8 +575,8 @@ export function StockComparison({ cv, pt }) {
   const cvPct = Math.round((cvValue / total) * 100);
   const ptPct = 100 - cvPct;
   const entities = [
-    { id: 'cv', label: 'CV', value: cvValue, pct: cvPct, color: '#06b6d4', textColor: 'text-cyan-700' },
-    { id: 'pt', label: 'PT', value: ptValue, pct: ptPct, color: '#f59e0b', textColor: 'text-orange-700' },
+    { id: 'cv', label: 'CV', value: cvValue, pct: cvPct, color: 'var(--dashboard-cv-color)', textColor: 'var(--dashboard-cv-text)' },
+    { id: 'pt', label: 'PT', value: ptValue, pct: ptPct, color: 'var(--dashboard-pt-color)', textColor: 'var(--dashboard-pt-text)' },
   ];
   return (
     <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Perbandingan stok CV dan PT">
@@ -599,7 +599,7 @@ export function StockComparison({ cv, pt }) {
               style={{ '--stock-share': `${entity.pct}%`, '--stock-color': entity.color }}
             >
               <div className="dashboard-stock-donut-center">
-                <span className={`text-[clamp(14px,4vw,21px)] font-extrabold tabular-nums ${entity.textColor}`}>{entity.pct}%</span>
+                <span className="text-[clamp(14px,4vw,21px)] font-extrabold tabular-nums" style={{ color: entity.textColor }}>{entity.pct}%</span>
               </div>
             </div>
             <p className="mt-2 text-xs font-extrabold text-slate-800">{entity.label}</p>
