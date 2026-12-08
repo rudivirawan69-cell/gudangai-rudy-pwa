@@ -45,7 +45,7 @@ html[data-theme="soft_light"] {
   --login-cta-bg: linear-gradient(135deg,#0F766E,#0B625C);
   --login-cta-text: #FFFFFF;
   --login-modal-bg: #FFFCF9;
-  --login-modal-backdrop: rgba(35,45,47,.58);
+  --login-modal-backdrop: rgba(35,45,47,.58);\n  --login-lamp-glow: rgba(15,118,110,.34);\n  --login-lamp-accent: #0F766E;\n  --login-lamp-muted: #A9C7C0;\n  --login-lamp-shade: linear-gradient(145deg,#F8E7D9,#0F766E 68%,#164E63);
 }
 
 /* Navy Blue & White — midnight navigation, cool surfaces and ice-blue actions. */
@@ -90,7 +90,7 @@ html[data-theme="deep_ocean"] {
   --login-cta-bg: linear-gradient(135deg,#75BFFF,#3C91D0);
   --login-cta-text: #06172B;
   --login-modal-bg: #102B4B;
-  --login-modal-backdrop: rgba(1,8,18,.78);
+  --login-modal-backdrop: rgba(1,8,18,.78);\n  --login-lamp-glow: rgba(117,191,255,.38);\n  --login-lamp-accent: #8CCBFF;\n  --login-lamp-muted: #A8BED5;\n  --login-lamp-shade: linear-gradient(145deg,#EAF6FF,#75BFFF 68%,#286FA8);
 }
 
 /* Black & Gold — graphite black, restrained metallic highlights and warm contrast. */
@@ -135,7 +135,7 @@ html[data-theme="graphite_titanium"] {
   --login-cta-bg: linear-gradient(135deg,#E8C879,#C9953D);
   --login-cta-text: #21180A;
   --login-modal-bg: #1B1D23;
-  --login-modal-backdrop: rgba(0,0,0,.82);
+  --login-modal-backdrop: rgba(0,0,0,.82);\n  --login-lamp-glow: rgba(228,184,91,.38);\n  --login-lamp-accent: #E4B85B;\n  --login-lamp-muted: #C9B88F;\n  --login-lamp-shade: linear-gradient(145deg,#FFF1C8,#D6A64C 68%,#76511F);
 }
 
 /* Global app canvas, surface hierarchy, controls and text roles. */
@@ -213,10 +213,11 @@ html[data-theme] .login-reset-modal > p { color:var(--login-muted)!important; }
 html[data-theme] .login-card,
 html[data-theme] .login-reset-modal {
   color:var(--login-text)!important;
-  background:var(--login-card-bg)!important;
   border-color:var(--login-border)!important;
   box-shadow:var(--shadow-2)!important;
 }
+html[data-theme] .login-card { background:var(--login-card-bg)!important; }
+html[data-theme] .login-reset-modal { background:var(--login-modal-bg)!important; }
 html[data-theme] .login-card__eyebrow,
 html[data-theme] .login-field__label,
 html[data-theme] .login-reset { color:var(--login-accent)!important; }
@@ -384,4 +385,25 @@ html[data-theme="graphite_titanium"] .warehouse-choice--back { --choice-accent:#
   html[data-theme] .warehouse-choice,
   html[data-theme] .warehouse-choice__action,
   html[data-theme] .warehouse-choice__action svg { transition:none!important; }
+}
+
+/* The pull-cord lamp follows the active theme without changing its ON-by-default behavior. */
+html[data-theme] .login-lamp { --lamp-glow:var(--login-lamp-glow)!important; }
+html[data-theme] .login-lamp__shade {
+  border-color:var(--login-border)!important;
+  background:var(--login-lamp-shade)!important;
+}
+html[data-theme] .login-lamp__bulb {
+  background:var(--login-lamp-accent)!important;
+  box-shadow:0 0 9px 4px var(--login-lamp-glow),0 0 32px 13px var(--login-lamp-glow)!important;
+}
+html[data-theme] .login-lamp__cord {
+  background:linear-gradient(90deg,var(--login-lamp-muted),var(--login-lamp-accent) 48%,var(--login-lamp-muted))!important;
+}
+html[data-theme] .login-lamp__pull {
+  border-color:var(--login-border)!important;
+  background:linear-gradient(120deg,var(--login-lamp-muted),var(--login-lamp-accent) 65%,var(--login-lamp-muted))!important;
+}
+html[data-theme] .login-lamp__cord-control:focus-visible {
+  outline:3px solid var(--login-lamp-accent)!important;
 }
