@@ -270,38 +270,44 @@ try {
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
   const stockComparison = page.locator('main[data-ui-page="dashboard"] [data-testid="stock-comparison"]');
   await stockComparison.waitFor({ state: 'visible', timeout: 10000 });
-  const stockLayout = await stockComparison.evaluate((root) => {
-    const cv = root.querySelector('[data-testid="stock-entity-cv"]');
-    const pt = root.querySelector('[data-testid="stock-entity-pt"]');
-    const donut = root.querySelector('.dashboard-stock-donut');
-    const cvBox = cv.getBoundingClientRect();
-    const ptBox = pt.getBoundingClientRect();
-    const donutBox = donut.getBoundingClientRect();
-    const entityStyle = getComputedStyle(cv);
-    return {
-      cvLeft: cvBox.left, cvRight: cvBox.right,
-      ptLeft: ptBox.left, ptRight: ptBox.right,
-      donutWidth: donutBox.width, donutHeight: donutBox.height,
-      gridColumns: getComputedStyle(root.querySelector('.dashboard-stock-comparison-grid')).gridTemplateColumns,
-      entityBorder: entityStyle.borderTopWidth,
-      entityBackground: entityStyle.backgroundColor,
-      rootWidth: root.getBoundingClientRect().width,
-      viewportWidth: window.innerWidth,
-    };
-  });
-  assert.ok(stockLayout.cvLeft < stockLayout.ptLeft && stockLayout.cvRight <= stockLayout.ptLeft + 2,
-    `CV donut must be on the left and PT donut on the right without overlap: ${JSON.stringify(stockLayout)}`);
-  assert.ok(stockLayout.donutWidth >= 84 && stockLayout.donutWidth === stockLayout.donutHeight,
-    `Stock donuts must be circular and appropriately sized: ${JSON.stringify(stockLayout)}`);
-  assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)',
-    `CV/PT comparison entities must not render as boxed cards: ${JSON.stringify(stockLayout)}`);
-  const header = page.locator('.app-top-header');
-  await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
-  await page.waitForFunction(() => window.scrollY >= 100);
-  const headerTop = await header.evaluate((element) => element.getBoundingClientRect().top);
-  assert.ok(Math.abs(headerTop) <= 1, `App header must remain sticky at the top after document scroll, received top=${headerTop}`);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-
+  const originalViewport = page.viewportSize();
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: originalViewport.height });
+    await page.waitForTimeout(80);
+    const stockLayout = await stockComparison.evaluate((root) => {
+      const cv = root.querySelector('[data-testid="stock-entity-cv"]');
+      const pt = root.querySelector('[data-testid="stock-entity-pt"]');
+      const donut = root.querySelector('.dashboard-stock-donut');
+      const cvBox = cv.getBoundingClientRect();
+      const ptBox = pt.getBoundingClientRect();
+      const donutBox = donut.getBoundingClientRect();
+      const entityStyle = getComputedStyle(cv);
+      return {
+        cvLeft: cvBox.left, cvRight: cvBox.right,
+        ptLeft: ptBox.left, ptRight: ptBox.right,
+        donutWidth: donutBox.width, donutHeight: donutBox.height,
+        entityBorder: entityStyle.borderTopWidth,
+        entityBackground: entityStyle.backgroundColor,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    assert.ok(stockLayout.cvLeft < stockLayout.ptLeft && stockLayout.cvRight <= stockLayout.ptLeft + 2,
+      `CV donut must be on the left and PT donut on the right at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.donutWidth >= 84 && stockLayout.donutWidth === stockLayout.donutHeight,
+      `Stock donuts must be circular and appropriately sized at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)',
+      `CV/PT comparison entities must not render as boxed cards at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.documentWidth <= stockLayout.viewportWidth,
+      `Stock comparison must not create horizontal overflow at ${width}px: ${JSON.stringify(stockLayout)}`);
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
+    await page.waitForFunction(() => window.scrollY >= 100);
+    const headerTop = await page.locator('.app-top-header').evaluate((element) => element.getBoundingClientRect().top);
+    assert.ok(Math.abs(headerTop) <= 1,
+      `App header must remain sticky at the top at ${width}px after document scroll, received top=${headerTop}`);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+  await page.setViewportSize(originalViewport);
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).click();
   await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
   const rubeeMic = page.locator('button[aria-label="Mulai bicara ke Rubee"]');
