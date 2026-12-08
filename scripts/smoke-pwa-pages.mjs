@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
@@ -65,7 +65,58 @@ async function waitForServer() {
   throw new Error('Vite preview did not become ready within 30 seconds.');
 }
 
+
 const browser = await chromium.launch({ headless: true });
+
+// Render the production warehouse-selector stylesheet in a browser fixture at
+// the exact mobile widths plus desktop; verify visual order and document scroll.
+const warehouseLayoutPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const warehouseSelectorCss = await readFile(new URL('../src/warehouse/warehouse-selector.css', import.meta.url), 'utf8');
+for (const viewport of [
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 1440, height: 900 },
+]) {
+  await warehouseLayoutPage.setViewportSize(viewport);
+  await warehouseLayoutPage.setContent(
+    '<main class="warehouse-selector">' +
+      '<section class="warehouse-selector__intro"><div class="warehouse-selector__brand-mark">69</div><p class="warehouse-selector__eyebrow">GUDANG69_PRODIS</p></section>' +
+      '<section class="warehouse-selector__grid" aria-label="Pilihan area gudang">' +
+        '<article class="warehouse-choice warehouse-choice--front"><div class="warehouse-choice__art"></div><div class="warehouse-choice__content"><p class="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 class="warehouse-choice__title">Gudang Depan</h2><p class="warehouse-choice__description">Operasional utama dan penerimaan barang.</p></div><button class="warehouse-choice__action">Masuk Gudang Depan</button></article>' +
+        '<article class="warehouse-choice warehouse-choice--back"><div class="warehouse-choice__art"></div><div class="warehouse-choice__content"><p class="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 class="warehouse-choice__title">Gudang Belakang</h2><p class="warehouse-choice__description">Penyimpanan dan cold storage.</p></div><button class="warehouse-choice__action">Masuk Gudang Belakang</button></article>' +
+      '</section><p class="warehouse-selector__privacy">Akses dan data setiap gudang tetap terpisah.</p></main>',
+  );
+  await warehouseLayoutPage.addStyleTag({ content: warehouseSelectorCss });
+  const layout = await warehouseLayoutPage.evaluate(() => {
+    const grid = document.querySelector('.warehouse-selector__grid');
+    const cards = [...document.querySelectorAll('.warehouse-choice')];
+    const boxes = cards.map((card) => card.getBoundingClientRect());
+    return {
+      columns: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length,
+      firstTop: boxes[0]?.top,
+      firstBottom: boxes[0]?.bottom,
+      secondTop: boxes[1]?.top,
+      secondBottom: boxes[1]?.bottom,
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+      selectorOverflowY: getComputedStyle(document.querySelector('.warehouse-selector')).overflowY,
+      documentOverflowY: getComputedStyle(document.documentElement).overflowY,
+      bodyOverflowY: getComputedStyle(document.body).overflowY,
+    };
+  });
+  assert.equal(layout.columns, 1, \`Warehouse selector must remain single-column at \${viewport.width}px: \${JSON.stringify(layout)}\`);
+  assert.ok(layout.firstTop < layout.secondTop && layout.secondTop >= layout.firstBottom - 1,
+    \`Gudang Depan must be above Gudang Belakang at \${viewport.width}px: \${JSON.stringify(layout)}\`);
+  assert.ok(layout.documentWidth <= layout.viewportWidth,
+    \`Warehouse selector must not cause horizontal document overflow at \${viewport.width}px: \${JSON.stringify(layout)}\`);
+  assert.equal(layout.selectorOverflowY, 'visible',
+    \`Warehouse selector must use normal document scrolling at \${viewport.width}px: \${JSON.stringify(layout)}\`);
+  assert.ok(!['hidden', 'clip'].includes(layout.documentOverflowY) && !['hidden', 'clip'].includes(layout.bodyOverflowY),
+    \`Document scrolling must remain enabled at \${viewport.width}px: \${JSON.stringify(layout)}\`);
+}
+await warehouseLayoutPage.close();
+
 let transactionWriteCalls = 0;
 let useLongPOFixture = false;
 try {
