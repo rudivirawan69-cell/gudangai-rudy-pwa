@@ -60,6 +60,27 @@
   filter: drop-shadow(0 15px 24px rgba(0,0,0,.4));
 }
 .login-robot-fallback__float { transform-origin: 50% 50%; }
+.login-robot-fallback__eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: login-rubee-blink 4.7s ease-in-out infinite;
+}
+.login-robot-fallback__eye:nth-of-type(2) { animation-delay: .035s; }
+.login-robot-fallback__mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.login-robot-fallback[data-state="speaking"] .login-robot-fallback__mouth {
+  animation: login-rubee-talk .2s ease-in-out infinite alternate;
+}
+@keyframes login-rubee-blink {
+  0%, 94%, 97%, 100% { transform: scaleY(1); }
+  95%, 96% { transform: scaleY(.08); }
+}
+@keyframes login-rubee-talk {
+  from { transform: scaleY(.55) scaleX(.85); }
+  to { transform: scaleY(1.9) scaleX(1.12); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .login-robot-fallback__float { animation: login-rubee-float 4.2s ease-in-out infinite; }
 }
@@ -71,7 +92,7 @@
   .login-robot-stage { height: clamp(202px, 30vh, 248px); min-height: 202px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .login-robot-fallback__float { animation: none; }
+  .login-robot-fallback__float,.login-robot-fallback__eye,.login-robot-fallback__mouth { animation: none !important; }
   .login-robot-stage__beam { transition: none; }
 }
 
