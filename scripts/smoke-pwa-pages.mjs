@@ -88,6 +88,7 @@ for (const viewport of [
       '</section><p class="warehouse-selector__privacy">Akses dan data setiap gudang tetap terpisah.</p></main>',
   );
   await warehouseLayoutPage.addStyleTag({ content: warehouseSelectorCss });
+  await warehouseLayoutPage.addStyleTag({ content: 'html,body{margin:0;min-width:0}' });
   const layout = await warehouseLayoutPage.evaluate(() => {
     const grid = document.querySelector('.warehouse-selector__grid');
     const cards = [...document.querySelectorAll('.warehouse-choice')];
