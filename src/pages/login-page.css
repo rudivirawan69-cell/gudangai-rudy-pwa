@@ -85,7 +85,10 @@
   outline:none;
   color:var(--login-field-text,#effdfb);
   background:var(--login-field-bg,rgba(3,15,25,.76));
-  font-size:16px;\n  font-weight:600;\n  line-height:1.4;\n  font-family:inherit;
+  font-size:16px;
+  font-weight:600;
+  line-height:1.4;
+  font-family:inherit;
   transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;
 }
 .login-input::placeholder { color:var(--login-placeholder,#9aa8b7); opacity:1; font-weight:500; }
