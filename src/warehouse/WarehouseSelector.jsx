@@ -77,7 +77,6 @@ function WarehouseCard({ buttonLabel, accent, children, onClick }) {
       <button
         type="button"
         className="warehouse-choice__action"
-        style={{ backgroundColor: accent === 'front' ? '#0f766e' : '#075985', color: '#fff', borderColor: accent === 'front' ? '#0f766e' : '#075985' }}
         onClick={onClick}
         aria-label={buttonLabel}
       >
