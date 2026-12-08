@@ -1186,3 +1186,35 @@ html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll
   .dashboard-stock-comparison-grid{gap:8px}
   .dashboard-stock-donut{width:clamp(84px,28vw,104px);height:clamp(84px,28vw,104px)}
 }
+
+/* Final authority over legacy mobile comparison-card rules. */
+.dashboard-stock-comparison .dashboard-stock-entity,
+.dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-cv,
+.dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-pt{
+  display:flex!important;
+  grid-template-columns:none!important;
+  grid-template-rows:none!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  box-shadow:none!important;
+  text-align:center!important;
+}
+.dashboard-stock-comparison .dashboard-stock-donut{
+  width:clamp(88px,29vw,148px)!important;
+  height:clamp(88px,29vw,148px)!important;
+  min-width:0!important;
+  max-width:100%!important;
+  aspect-ratio:1/1!important;
+}
+@media(max-width:380px){
+  .dashboard-stock-comparison .dashboard-stock-donut{
+    width:clamp(84px,28vw,104px)!important;
+    height:clamp(84px,28vw,104px)!important;
+  }
+}
