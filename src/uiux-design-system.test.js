@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS, THEME_META } from './hooks/useTheme.jsx';
 
-const designSystem = readFileSync(new URL('./uiux-design-system-2026.css', import.meta.url), 'utf8');
-const manifest = readFileSync(new URL('./css-theme-imports.css', import.meta.url), 'utf8');
-const entry = readFileSync(new URL('./main.jsx', import.meta.url), 'utf8');
-const warehouseCss = readFileSync(new URL('./warehouse/warehouse-selector.css', import.meta.url), 'utf8');
-const loginCss = readFileSync(new URL('./pages/login-page.css', import.meta.url), 'utf8');
+const designSystem = readFileSync(resolve(process.cwd(), 'src/uiux-design-system-2026.css'), 'utf8');
+const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
+const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
+const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
+const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css'), 'utf8');
 
 function themeBlock(id) {
   const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
