@@ -177,7 +177,7 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 mb-0.5">
             <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${item.entity === 'CV' ? 'bg-blue-100 text-blue-700' : 'bg-violet-100 text-violet-700'}`}>{item.entity}</span>
-            <p className="text-[13px] font-bold text-slate-900 leading-tight truncate">{item.nama}</p>
+            <p className="min-w-0 text-[13px] font-bold text-slate-900 leading-snug whitespace-normal break-words [overflow-wrap:anywhere]">{item.nama}</p>
           </div>
         </div>
         {editable && (
