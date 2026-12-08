@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, memo, startTransition } from 'react';
+import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRef } from 'react';
 import {
   getPendingQueue,
   syncPendingQueue,
@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 
 const BATCH = 30;
+/** Batas konkureni read-back agar tidak membanjiri gateway. */
+const VERIFY_CONCURRENCY = 5;
 
 const TYPE_LABEL = {
   masuk: 'Barang Masuk',
@@ -56,6 +58,8 @@ function flattenQueue(queue) {
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         lastError: it.lastError || entry.lastError || '',
+        transactionId: it.transactionId || entry.transactionId || '',
+        nonce: it.nonce || entry.nonce || '',
       });
     }
   }
@@ -86,7 +90,16 @@ function summarizeRows(rows) {
   return Array.from(map.values());
 }
 
-const QUEUE_STATUS_LABEL = { HOLD: 'Ditahan — perlu input manual', PENDING_VERIFY: 'Perlu verifikasi', PENDING_REVIEW: 'Menunggu kirim', FAILED: 'Gagal kirim', ERROR: 'Gagal kirim', RETRY: 'Perlu kirim ulang', NEEDS_ATTENTION: 'Perlu perhatian' };
+const QUEUE_STATUS_LABEL = {
+  HOLD: 'Ditahan — perlu input manual',
+  PENDING_VERIFY: 'Perlu verifikasi',
+  PENDING_REVIEW: 'Menunggu kirim',
+  FAILED: 'Gagal kirim',
+  ERROR: 'Gagal kirim',
+  RETRY: 'Perlu kirim ulang',
+  NEEDS_ATTENTION: 'Perlu perhatian',
+};
+
 const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
@@ -97,7 +110,6 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
   return (
     <div className="sq-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
-        
         <div className="w-full min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
@@ -106,7 +118,6 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
           <p className="mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
-          
           <p className="mt-1 text-sm font-semibold text-slate-600">Qty: <span className="text-slate-900 tabular-nums">{row.qty}</span></p>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <button type="button" onClick={verify} disabled={syncing} className="min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
@@ -119,6 +130,29 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
   );
 });
 
+/**
+ * Jalankan tugas async dengan batas konkureni.
+ * @param {Array} items
+ * @param {number} limit
+ * @param {(item: any, index: number) => Promise<any>} worker
+ */
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const i = nextIndex++;
+      try {
+        results[i] = await worker(items[i], i);
+      } catch (err) {
+        results[i] = { success: false, error: err?.message || 'Gagal' };
+      }
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
 export default function SyncQueuePage({ onBack, onNavigate }) {
   const [rows, setRows] = useState([]);
   const [limit, setLimit] = useState(BATCH);
@@ -128,6 +162,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [reviewing, setReviewing] = useState(false);
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
+  const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
+  const bulkRunningRef = useRef(false);
 
   const refresh = useCallback(() => {
     setRows(flattenQueue(getPendingQueue()));
@@ -192,6 +228,14 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   }, [refresh]);
 
   const total = rows.length;
+  const verifyCandidates = useMemo(
+    () => rows.filter((r) => r.clientItemId),
+    [rows]
+  );
+  const pendingVerifyCount = useMemo(
+    () => rows.filter((r) => String(r.queueStatus || '').toUpperCase() === 'PENDING_VERIFY').length,
+    [rows]
+  );
   const visibleRows = useMemo(() => rows.slice(0, limit), [rows, limit]);
   const summaryRows = useMemo(() => summarizeRows(rows), [rows]);
   const visibleSummaryRows = useMemo(() => summaryRows.slice(0, limit), [summaryRows, limit]);
@@ -199,7 +243,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   useEffect(() => { setLimit(BATCH); }, [total]);
 
   const handleRemove = useCallback(async (clientItemId) => {
-    if (!clientItemId || syncing) return;
+    if (!clientItemId || syncing || bulkRunningRef.current) return;
     try {
       await removePendingByClientIds([clientItemId]);
       setRows((prev) => prev.filter((r) => r.clientItemId !== clientItemId));
@@ -211,7 +255,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   }, [syncing]);
 
   const handleManualResolve = useCallback(async (row) => {
-    if (!row?.clientItemId || syncing) return;
+    if (!row?.clientItemId || syncing || bulkRunningRef.current) return;
     const sheet = ({ masuk: 'Barang masuk', barangMasuk: 'Barang masuk', keluar: 'Barang keluar', barangKeluar: 'Barang keluar', rusak: 'Barang Rusak', barangRusak: 'Barang Rusak' })[row.type] || 'sheet transaksi';
     const confirmed = window.confirm(
       'KONFIRMASI PENYELESAIAN MANUAL\n\n' +
@@ -247,7 +291,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   }, [syncing, refresh]);
 
   const handleMarkSuccess = useCallback(async (row) => {
-    if (!row?.clientItemId) return;
+    if (!row?.clientItemId || bulkRunningRef.current) return;
     setError(null);
     setResult(null);
     setSyncing(true);
@@ -263,8 +307,87 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult({ synced: 1, failed: 0, message: 'Item terverifikasi dan dicatat di Riwayat.' });
   }, []);
 
+  /**
+   * Verifikasi server untuk seluruh item yang masih di antrean.
+   * Menggunakan read-back (resolvePendingItem). Item yang sudah ditulis di spreadsheet
+   * akan dihapus dari antrean dan masuk Riwayat. Tidak mengirim ulang data.
+   */
+  const handleBulkVerify = useCallback(async () => {
+    if (bulkRunningRef.current || syncing) return;
+    const candidates = flattenQueue(getPendingQueue()).filter((r) => r.clientItemId);
+    if (candidates.length === 0) {
+      setResult({ synced: 0, failed: 0, message: 'Tidak ada item yang dapat diverifikasi.' });
+      return;
+    }
+    bulkRunningRef.current = true;
+    setSyncing(true);
+    setError(null);
+    setResult(null);
+    setBulkVerifyProgress({ done: 0, total: candidates.length, success: 0, failed: 0 });
+
+    let successCount = 0;
+    let failedCount = 0;
+    const failedMessages = [];
+
+    try {
+      await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (row, index) => {
+        const verification = await resolvePendingItem(row);
+        if (verification.success) {
+          successCount += 1;
+        } else {
+          failedCount += 1;
+          if (verification.error && failedMessages.length < 3) {
+            failedMessages.push(`${row.nama || row.kode}: ${verification.error}`);
+          }
+        }
+        setBulkVerifyProgress({
+          done: Math.min(index + 1, candidates.length),
+          total: candidates.length,
+          success: successCount,
+          failed: failedCount,
+        });
+        return verification;
+      });
+    } finally {
+      setRows(flattenQueue(getPendingQueue()));
+      setSyncing(false);
+      setBulkVerifyProgress(null);
+      bulkRunningRef.current = false;
+      const remaining = flattenQueue(getPendingQueue()).length;
+      setResult({
+        synced: successCount,
+        failed: failedCount,
+        message:
+          successCount > 0
+            ? `${successCount} item terverifikasi server & dicatat di Riwayat` +
+              (failedCount > 0 ? ` · ${failedCount} belum terkonfirmasi` : '') +
+              (remaining > 0 ? ` · ${remaining} masih di antrean` : '') +
+              (failedMessages.length ? `. Contoh: ${failedMessages[0]}` : '')
+            : failedCount > 0
+              ? `Belum ada item yang terkonfirmasi server (${failedCount} diperiksa). Item tetap di antrean. ${failedMessages[0] || ''}`
+              : 'Tidak ada perubahan.',
+      });
+      if (failedCount > 0 && successCount === 0) {
+        setError(failedMessages[0] || 'Server belum mengonfirmasi transaksi melalui read-back.');
+      }
+    }
+  }, [syncing]);
+
+  /** Refresh antrean + otomatis coba verifikasi massal jika ada item. */
+  const handleRefreshAndVerify = useCallback(async () => {
+    if (bulkRunningRef.current || syncing) return;
+    refresh();
+    await new Promise((r) => setTimeout(r, 80));
+    const current = flattenQueue(getPendingQueue());
+    if (current.some((r) => r.clientItemId)) {
+      await handleBulkVerify();
+    } else {
+      setResult({ synced: 0, failed: 0, message: 'Antrean sudah kosong.' });
+    }
+  }, [refresh, handleBulkVerify, syncing]);
+
   const handleSendAll = useCallback(async () => {
-    if (total === 0 || syncing || circuit.open) return;
+    if (total === 0 || syncing || circuit.open || bulkRunningRef.current) return;
     setReviewing(false);
     setSyncing(true);
     setResult(null);
@@ -292,8 +415,9 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setSyncing(false);
       setProgress(null);
     }
-  }, [total, syncing, circuit.open]);
+  }, [total, syncing, circuit.open, refresh]);
 
+  const isBusy = syncing || bulkRunningRef.current;
 
   return (
     <div className="sq-page pb-4 animate-fade-in space-y-3.5">
@@ -304,12 +428,55 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-2 text-base font-bold text-slate-900"><span className="page-title-icon"><RefreshCw className="h-4 w-4" aria-hidden="true" /></span>Sinkronisasi</h1>
+          <h1 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <button
+              type="button"
+              onClick={handleRefreshAndVerify}
+              disabled={isBusy}
+              title="Muat ulang antrean dan verifikasi server untuk semua item"
+              className="page-title-icon w-9 h-9 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center disabled:opacity-50 active:scale-95 transition"
+              aria-label="Refresh dan verifikasi semua"
+            >
+              <RefreshCw className={`h-4 w-4 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+            Sinkronisasi
+          </h1>
           <p className="text-[11px] text-slate-500">
             {total === 0 ? 'Tidak ada item tertunda' : `${total} item dalam antrean`}
+            {pendingVerifyCount > 0 ? ` · ${pendingVerifyCount} perlu verifikasi` : ''}
           </p>
         </div>
       </div>
+
+      {/* Tombol aksi massal verifikasi — selalu tampil jika ada item */}
+      {total > 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 space-y-2">
+          <p className="text-[11px] text-emerald-900 leading-snug">
+            Jika notifikasi sukses sudah muncul dan data sudah tertulis di Spreadsheet utama, gunakan <b>Verifikasi semua</b>. Tidak mengirim ulang — hanya memindahkan item yang sudah terkonfirmasi server ke Riwayat.
+          </p>
+          <button
+            type="button"
+            onClick={handleBulkVerify}
+            disabled={isBusy || verifyCandidates.length === 0}
+            className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50 active:scale-[0.99] transition"
+          >
+            {bulkVerifyProgress ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Memverifikasi {bulkVerifyProgress.done}/{bulkVerifyProgress.total}
+                {' · '}
+                OK {bulkVerifyProgress.success}
+                {bulkVerifyProgress.failed > 0 ? ` · Gagal ${bulkVerifyProgress.failed}` : ''}
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-4 h-4" />
+                Verifikasi semua di server ({verifyCandidates.length})
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {syncing && progress && (
         <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs text-cyan-900" role="status">
@@ -355,13 +522,37 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       ) : (
         <>
           <div className="space-y-3">
-            {visibleRows.map((row) => <QueueItem key={row.key} row={row} onVerify={handleMarkSuccess} onRemove={handleRemove} onManualResolve={handleManualResolve} syncing={syncing} />)}
-            {rows.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({rows.length - limit} tersisa)</button>}
+            {visibleRows.map((row) => (
+              <QueueItem
+                key={row.key}
+                row={row}
+                onVerify={handleMarkSuccess}
+                onRemove={handleRemove}
+                onManualResolve={handleManualResolve}
+                syncing={isBusy}
+              />
+            ))}
+            {rows.length > limit && (
+              <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
+                Tampilkan lebih banyak ({rows.length - limit} tersisa)
+              </button>
+            )}
           </div>
 
-          <div className="sticky bottom-0 pt-2 pb-1">
+          <div className="sticky bottom-0 pt-2 pb-1 space-y-2">
+            <button
+              type="button"
+              onClick={handleBulkVerify}
+              disabled={isBusy || verifyCandidates.length === 0}
+              className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              {bulkVerifyProgress
+                ? `Verifikasi ${bulkVerifyProgress.done}/${bulkVerifyProgress.total}…`
+                : `Verifikasi semua di server (${verifyCandidates.length})`}
+            </button>
             <button type="button" onClick={() => setReviewing(true)}
-              disabled={syncing || total === 0 || circuit.open}
+              disabled={isBusy || total === 0 || circuit.open}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50">
               <ClipboardList className="w-4 h-4" />
               {circuit.open ? 'Dijeda Sementara' : 'Tinjau Keranjang & Sinkronisasi (' + total + ')'}
@@ -384,7 +575,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 </div>
                 <div className="overflow-y-auto p-3 space-y-2">
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-                    <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan.
+                    <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan. Jika data sudah tertulis di spreadsheet, gunakan Verifikasi semua.
                   </div>
                   {visibleSummaryRows.map((row) => (
                     <div key={row.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -401,15 +592,24 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                       </div>
                     </div>
                   ))}
-                  {summaryRows.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan ringkasan lainnya ({summaryRows.length - limit} tersisa)</button>}
+                  {summaryRows.length > limit && (
+                    <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
+                      Tampilkan ringkasan lainnya ({summaryRows.length - limit} tersisa)
+                    </button>
+                  )}
                 </div>
                 <div className="p-3 border-t border-slate-200 space-y-2 bg-white">
-                  <button type="button" onClick={handleSendAll} disabled={syncing || total === 0 || circuit.open}
-                    className="w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
-                    {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    {syncing ? 'Mengirim…' : 'Konfirmasi & Kirim ke Spreadsheet'}
+                  <button type="button" onClick={handleBulkVerify} disabled={isBusy || verifyCandidates.length === 0}
+                    className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
+                    <ShieldCheck className="w-4 h-4" />
+                    Verifikasi semua di server dulu
                   </button>
-                  <button type="button" onClick={() => setReviewing(false)} disabled={syncing}
+                  <button type="button" onClick={handleSendAll} disabled={isBusy || total === 0 || circuit.open}
+                    className="w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
+                    {syncing && !bulkVerifyProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    {syncing && !bulkVerifyProgress ? 'Mengirim…' : 'Konfirmasi & Kirim ke Spreadsheet'}
+                  </button>
+                  <button type="button" onClick={() => setReviewing(false)} disabled={isBusy}
                     className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">
                     Kembali / Periksa Lagi
                   </button>
