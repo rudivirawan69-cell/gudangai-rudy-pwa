@@ -63,8 +63,12 @@ describe('WarehouseSelector', () => {
       require('node:path').resolve('src/warehouse/warehouse-selector.css'),
       'utf8',
     );
+    const designSystem = require('node:fs').readFileSync(
+      require('node:path').resolve('src/uiux-design-system-2026.css'),
+      'utf8',
+    );
     expect(css).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px/s);
-    expect(css).toMatch(/min-height\s*:\s*48px\s*!important/);
+    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px\s*!important/s);
     expect(document.querySelector('.warehouse-choice--front')).toBeInTheDocument();
     expect(document.querySelector('.warehouse-choice--back')).toBeInTheDocument();
   });
@@ -83,6 +87,11 @@ describe('WarehouseSelector', () => {
     expect(finalGridRule).toMatch(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*repeat\(2/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*minmax\(100px,\s*36%\)/);
-    expect(css).toMatch(/@media\s*\(max-width:\s*380px\)[^{]*\{[^}]*\.warehouse-choice\s*\{[^}]*flex-direction\s*:\s*column/s);
+    const designSystem = require('node:fs').readFileSync(
+      require('node:path').resolve('src/uiux-design-system-2026.css'),
+      'utf8',
+    );
+    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*position\s*:\s*absolute/s);
+    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:\s*14px/s);
   });
 });
