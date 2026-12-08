@@ -352,7 +352,7 @@ export default function AIAssistantPage({ onNavigate }) {
 
       <div className={`ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-teal-50 ${heroCompact ? 'ai-rubee-hero--compact' : 'text-center'}`} data-testid="rubee-hero" data-mode={heroCompact ? 'compact' : 'full'}>
         <div className={`ai-rubee-hero__identity ${heroCompact ? 'ai-rubee-hero__identity--compact' : 'flex flex-col items-center justify-center gap-3 py-2 text-center'}`} style={heroCompact ? undefined : { flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', paddingBlock: '0.5rem', textAlign: 'center' }}>
-          <div className="ai-rubee-hero__avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} /></div>
+          <div className="ai-rubee-hero__avatar rubee-avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} /></div>
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
             <button type="button" onClick={voice.startListening} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
