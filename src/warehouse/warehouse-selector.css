@@ -293,3 +293,80 @@
 @media(prefers-reduced-motion:reduce){.warehouse-choice{transition:none}.warehouse-choice:hover,.warehouse-choice:active{transform:none}}
 
 @media(max-width:640px){.warehouse-selector{min-height:100svh;padding:calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));gap:12px;overflow-x:hidden}.warehouse-selector__intro{flex:none}.warehouse-selector__brand-mark{width:42px;height:42px;margin-bottom:7px}.warehouse-selector__grid{grid-template-columns:minmax(0,1fr);gap:12px;width:100%}.warehouse-choice{width:100%;min-width:0;border-radius:17px;overflow:hidden}.warehouse-choice__art{height:clamp(112px,30vw,136px);min-height:0;padding:4px 14px 0;overflow:hidden}.warehouse-choice__art canvas,.warehouse-choice__art svg{max-width:100%;max-height:100%}.warehouse-choice__content{padding:10px 15px 0;min-width:0}.warehouse-choice__eyebrow{margin:0;font-size:9px;line-height:1.3}.warehouse-choice__title{margin-top:3px;font-size:18px;line-height:1.2}.warehouse-choice__description{margin-top:4px;min-height:0;font-size:12px;line-height:1.45;overflow-wrap:anywhere;white-space:normal}.warehouse-choice__action{width:100%;justify-content:space-between;min-height:48px;margin:9px 0 0;padding:0 14px;border-radius:0 0 16px 16px;background:#073b43;color:#f0fdfa;font-size:13px}.warehouse-choice__action svg{flex:none}.warehouse-selector__privacy{max-width:100%;white-space:normal;text-align:center;line-height:1.4;font-size:10px}}@media(max-width:380px){.warehouse-choice__art{height:108px}.warehouse-choice__description{font-size:11.5px}}
+
+
+/* Warehouse selector restoration: one vertical stack at every viewport. */
+.warehouse-selector{
+  box-sizing:border-box;
+  width:100%;
+  min-height:100svh;
+  min-height:100dvh;
+  height:auto;
+  overflow-x:clip;
+  overflow-y:visible;
+  overscroll-behavior-y:auto;
+}
+.warehouse-selector__grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-flow:row;
+  align-items:stretch;
+  width:min(100%,920px);
+  max-width:920px;
+  gap:clamp(14px,2.2vw,22px);
+}
+.warehouse-choice{
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%;
+  min-width:0;
+  min-height:clamp(280px,34vw,360px);
+  height:auto;
+  aspect-ratio:auto!important;
+}
+.warehouse-choice__art{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  min-height:0;
+  padding:18px;
+}
+.warehouse-choice__content{
+  position:relative;
+  z-index:1;
+  width:100%;
+  margin-top:auto;
+  padding:clamp(112px,16vw,156px) 22px 76px;
+  background:linear-gradient(180deg,rgba(6,21,27,0) 0%,rgba(6,21,27,.72) 34%,#0b2028 72%);
+}
+.warehouse-choice__title,
+.warehouse-choice__description,
+.warehouse-choice__eyebrow{overflow-wrap:anywhere;white-space:normal}
+.warehouse-choice__title{color:#f1faf9}
+.warehouse-choice__description{color:#d1e3e4}
+.warehouse-choice__action{z-index:2;min-height:48px!important}
+@media(max-width:899px){
+  .warehouse-selector{justify-content:flex-start;gap:16px}
+  .warehouse-selector__grid{grid-template-columns:minmax(0,1fr)!important;max-width:620px;gap:14px}
+  .warehouse-choice{min-height:clamp(270px,38vh,340px);aspect-ratio:auto!important}
+  .warehouse-choice__content{padding:clamp(104px,25vw,142px) 18px 72px}
+}
+@media(max-width:640px){
+  .warehouse-selector{overflow-x:clip;overflow-y:visible;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+  .warehouse-selector__grid{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row;gap:14px;width:100%}
+  .warehouse-choice{display:flex!important;flex-direction:column!important;min-height:clamp(270px,39vh,330px);aspect-ratio:auto!important;border-radius:20px}
+  .warehouse-choice__art{inset:0;width:100%;height:100%;min-height:0;padding:12px}
+  .warehouse-choice__content{padding:clamp(108px,29vw,138px) 16px 72px}
+  .warehouse-choice__title{font-size:20px;line-height:1.2}
+  .warehouse-choice__description{font-size:12px;line-height:1.45}
+  .warehouse-choice__action{right:12px;bottom:12px;width:auto;min-width:0;max-width:calc(100% - 24px);min-height:48px!important;margin:0;padding:0 14px;border-radius:12px;font-size:12px}
+  .warehouse-selector__privacy{max-width:100%;white-space:normal;text-align:center}
+}
+@media(max-width:380px){
+  .warehouse-choice{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;min-height:270px;aspect-ratio:auto!important}
+  .warehouse-choice__art{height:100%;min-height:0;padding:10px}
+  .warehouse-choice__content{padding:108px 14px 70px}
+  .warehouse-choice__title{font-size:19px}
+  .warehouse-choice__description{font-size:11.5px}
+}
