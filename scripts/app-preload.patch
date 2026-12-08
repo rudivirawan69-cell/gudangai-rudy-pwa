@@ -1,0 +1,17 @@
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -25,8 +25,13 @@
+ const RiwayatPage = lazy(() => import('./pages/RiwayatPage'));
+ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+ const SyncQueuePage = lazy(() => import('./pages/SyncQueuePage'));
+-const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage'));
++const loadAIAssistantPage = () => import('./pages/AIAssistantPage');
++const AIAssistantPage = lazy(loadAIAssistantPage);
+ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
++// Warm the Agent chunk early so Mini FAB / first navigation does not race Suspense.
++if (typeof window !== 'undefined') {
++  void loadAIAssistantPage();
++}
+ 
+ class ErrorBoundary extends Component {
+   constructor(props) {
