@@ -11,7 +11,7 @@ describe('WarehouseSelector', () => {
     expect(screen.getByText('GUDANG69_PRODIS')).toBeInTheDocument();
     const cards = document.querySelectorAll('article.warehouse-choice');
     expect(cards).toHaveLength(2);
-    expect(screen.queryByText('AREA OPERASIONAL')).not.toBeInTheDocument();
+    expect(screen.queryAllByText('AREA OPERASIONAL')).toHaveLength(0);
     expect(screen.queryByText('Gudang Depan')).not.toBeInTheDocument();
     expect(screen.queryByText('Gudang Belakang')).not.toBeInTheDocument();
     expect(screen.queryByText(/Operasional utama|Purchase Order|cold storage|pemantauan stok belakang/i)).not.toBeInTheDocument();
