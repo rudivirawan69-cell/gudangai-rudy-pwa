@@ -16,11 +16,11 @@ async function expectVisibleRubeeMascot(page, mode) {
         display: style.display, visibility: style.visibility, opacity: style.opacity };
     });
     return { avatarWidth: Math.round(avatarBox?.width || 0), avatarHeight: Math.round(avatarBox?.height || 0),
-      artwork, artworkVisible: artwork.some((item) => item.width > 0 && item.height > 0
+      avatarVisible: Boolean(avatarBox && avatarBox.width > 0 && avatarBox.height > 0), artwork, artworkVisible: artwork.some((item) => item.width > 0 && item.height > 0
         && item.display !== 'none' && item.visibility !== 'hidden' && Number(item.opacity) > 0) };
   });
   await expect.poll(metrics, { message: `Rubee mascot must have visible non-zero artwork in ${mode} mode` })
-    .toMatchObject({ avatarWidth: expect.any(Number), avatarHeight: expect.any(Number), artworkVisible: true });
+    .toMatchObject({ avatarVisible: true, artworkVisible: true });
 }
 
 
