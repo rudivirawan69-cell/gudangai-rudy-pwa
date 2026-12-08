@@ -92,8 +92,8 @@ export default function AIAssistantPage({ onNavigate }) {
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     const atBottom = distance <= STICK_THRESHOLD;
     stickRef.current = atBottom;
-    setShowJump(!atBottom);
-  }, []);
+    setShowJump(messages.length > 0 && !atBottom);
+  }, [messages.length]);
 
   useEffect(() => {
     if (stickRef.current) scrollToBottom('smooth');
@@ -233,7 +233,7 @@ export default function AIAssistantPage({ onNavigate }) {
         </div>
       </header>
 
-      <div className="shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-center text-teal-50">
+      <div className="ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-center text-teal-50">
         <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
         <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? 'Siap membantu' : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
         {voice.message && <p role="status" className="mx-auto mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
