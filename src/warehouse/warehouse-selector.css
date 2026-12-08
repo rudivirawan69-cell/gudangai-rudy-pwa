@@ -372,3 +372,17 @@
   .warehouse-choice__title{font-size:19px}
   .warehouse-choice__description{font-size:11.5px}
 }
+
+/* High-specificity CTA contrast lock for both selector variants. */
+.warehouse-selector .warehouse-choice.warehouse-choice--front > button.warehouse-choice__action{
+  background:#0f766e!important;
+  background-color:#0f766e!important;
+  color:#fff!important;
+  border-color:#0f766e!important;
+}
+.warehouse-selector .warehouse-choice.warehouse-choice--back > button.warehouse-choice__action{
+  background:#075985!important;
+  background-color:#075985!important;
+  color:#fff!important;
+  border-color:#075985!important;
+}
