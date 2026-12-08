@@ -1162,7 +1162,7 @@ html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll
   max-width:100%;
   aspect-ratio:1;
   border-radius:50%;
-  background:conic-gradient(var(--stock-color) var(--stock-share),var(--border,#e2e8f0) 0);
+  background:conic-gradient(var(--stock-color) 0 var(--stock-share),var(--border,#e2e8f0) var(--stock-share) 100%);
   box-shadow:0 5px 16px rgba(15,35,43,.08);
 }
 .dashboard-stock-donut-center{
