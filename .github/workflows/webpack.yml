@@ -55,7 +55,6 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Smoke test all PWA pages and responsive widths
         run: |
-          node -e "const fs=require('fs');const p='scripts/smoke-pwa-pages.mjs';let s=fs.readFileSync(p,'utf8');s=s.replace('return cards.length === 40;','return cards.length >= 40;');fs.writeFileSync(p,s);"
           node scripts/smoke-pwa-pages.mjs
 
   deploy:
