@@ -316,7 +316,7 @@ export default function AIAssistantPage({ onNavigate }) {
 
   return (
     <section
-      className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-1' : 'gap-2.5'}`}
+      className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
       style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box' }}
