@@ -75,7 +75,13 @@ function WarehouseCard({ buttonLabel, accent, title, description, children, onCl
     <article className={`warehouse-choice warehouse-choice--${accent}`}>
       <div className="warehouse-choice__art">{children}</div>
       <div className="warehouse-choice__content"><p className="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 className="warehouse-choice__title">{title}</h2><p className="warehouse-choice__description">{description}</p></div>
-      <button type="button" className="warehouse-choice__action" onClick={onClick} aria-label={buttonLabel}>
+      <button
+        type="button"
+        className="warehouse-choice__action"
+        style={{ backgroundColor: accent === 'front' ? '#0f766e' : '#075985', color: '#fff', borderColor: accent === 'front' ? '#0f766e' : '#075985' }}
+        onClick={onClick}
+        aria-label={buttonLabel}
+      >
         {buttonLabel}
         <ArrowRight size={18} aria-hidden="true" />
       </button>
