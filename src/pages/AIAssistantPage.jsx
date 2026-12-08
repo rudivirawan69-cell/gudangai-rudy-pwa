@@ -416,7 +416,7 @@ export default function AIAssistantPage({ onNavigate }) {
           aria-label="Percakapan dengan Rubee"
         >
           {!messages.length && (
-            <div className="my-auto w-full max-w-md py-3 text-center">
+            <div className="m-auto my-auto w-full max-w-md py-3 text-center">
               <Sparkles className="mx-auto mb-2 h-7 w-7 text-cyan-600" />
               <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Apa yang perlu dibantu?</h3>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Pilih aksi cepat atau ketik kebutuhan gudang.</p>
