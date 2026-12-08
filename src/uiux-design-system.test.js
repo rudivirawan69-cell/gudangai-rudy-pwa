@@ -75,6 +75,8 @@ describe('GudangAI unified UI theme system', () => {
     expect(warehouseCss).toContain('min-height:48px');
     expect(designSystem).toContain('grid-template-columns:minmax(0,1fr)!important');
     expect(designSystem).toContain('bottom:14px');
+    expect(designSystem).toContain('.dashboard-stock-comparison .dashboard-stock-entity-cv');
+    expect(designSystem).toContain('background:transparent!important');
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
