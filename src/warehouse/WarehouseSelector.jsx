@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowRight, Boxes, Snowflake, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Boxes, Snowflake } from 'lucide-react';
 import Warehouse3DScene from './Warehouse3DScene';
 import './warehouse-selector.css';
 
@@ -70,12 +70,16 @@ function BackWarehouseArt() {
   );
 }
 
-function WarehouseCard({ buttonLabel, accent, title, description, children, onClick }) {
+function WarehouseCard({ buttonLabel, accent, children, onClick }) {
   return (
     <article className={`warehouse-choice warehouse-choice--${accent}`}>
       <div className="warehouse-choice__art">{children}</div>
-      <div className="warehouse-choice__content"><p className="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 className="warehouse-choice__title">{title}</h2><p className="warehouse-choice__description">{description}</p></div>
-      <button type="button" className="warehouse-choice__action" onClick={onClick} aria-label={buttonLabel}>
+      <button
+        type="button"
+        className="warehouse-choice__action"
+        onClick={onClick}
+        aria-label={buttonLabel}
+      >
         {buttonLabel}
         <ArrowRight size={18} aria-hidden="true" />
       </button>
@@ -121,13 +125,11 @@ export default function WarehouseSelector({ onSelect }) {
       <section className="warehouse-selector__grid" aria-label="Pilihan area gudang">
         <WarehouseCard
           buttonLabel="Masuk Gudang Depan"
-          title="Gudang Depan"
-          description="Operasional utama, penerimaan barang, stok beranda, dan Purchase Order."
           accent="front"
           onClick={() => onSelect('front')}
         >
           {prefer3D ? (
-            <Warehouse3DScene type="front" className="w-full h-full min-h-[148px]" onFallback={useSvgFallback} />
+            <Warehouse3DScene type="front" className="w-full h-full min-h-[220px]" onFallback={useSvgFallback} />
           ) : (
             <FrontWarehouseArt />
           )}
@@ -135,8 +137,6 @@ export default function WarehouseSelector({ onSelect }) {
 
         <WarehouseCard
           buttonLabel="Masuk Gudang Belakang"
-          title="Gudang Belakang"
-          description="Penyimpanan barang, pengelolaan cold storage, dan pemantauan stok belakang."
           accent="back"
           onClick={() => onSelect('back')}
         >
@@ -148,9 +148,6 @@ export default function WarehouseSelector({ onSelect }) {
         </WarehouseCard>
       </section>
 
-      <p className="warehouse-selector__privacy">
-        <ShieldCheck size={16} aria-hidden="true" /> Akses dan data setiap gudang tetap terpisah.
-      </p>
     </main>
   );
 }

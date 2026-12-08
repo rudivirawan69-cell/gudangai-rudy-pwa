@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const cssPath = resolve(process.cwd(), 'src/uiux-page-system-2026.css');
-const mainPath = resolve(process.cwd(), 'src/main.jsx');
 const appPath = resolve(process.cwd(), 'src/App.jsx');
 const themePath = resolve(process.cwd(), 'src/hooks/useTheme.jsx');
 const stockPagePath = resolve(process.cwd(), 'src/pages/StokPage.jsx');
@@ -27,18 +26,18 @@ describe('GudangAI Metode C UI contract', () => {
     }
   });
 
-  it('keeps Graphite Titanium on the approved cyan and indigo palette, not gold', () => {
+  it('keeps Black and Gold on its approved graphite and metallic-gold palette', () => {
     if (!existsSync(cssPath)) return;
     const css = readFileSync(cssPath, 'utf8');
     const graphite = css.match(/html\[data-theme="graphite_titanium"\]\s*\{([^}]+)\}/)?.[1] || '';
-    expect(graphite).toMatch(/--ux-accent:\s*#6366f1/i);
-    expect(graphite).toMatch(/--ux-accent-secondary:\s*#06b6d4/i);
-    expect(graphite).not.toMatch(/#d6a45b|#c6ae87|214,164,91|198,174,135/i);
+    expect(graphite).toMatch(/--ux-accent:\s*#d6a64c/i);
+    expect(graphite).toMatch(/--ux-accent-secondary:\s*#f0c477/i);
+    expect(graphite).toMatch(/--ux-glow:\s*rgba\(214,166,76/i);
   });
 
-  it('loads the visual stylesheet from the application entry point', () => {
-    const main = readFileSync(mainPath, 'utf8');
-    expect(main).toContain("import './uiux-page-system-2026.css'");
+  it('loads the visual stylesheet from the consolidated CSS manifest', () => {
+    const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
+    expect(manifest).toContain('@import "./uiux-page-system-2026.css";');
   });
 
   it('marks the active tab on the main page container without changing routing', () => {
@@ -48,15 +47,15 @@ describe('GudangAI Metode C UI contract', () => {
       expect(app).toContain(`case ${tab}`);
     }
   });
-  it('uses the approved cyan-indigo palette in Graphite runtime tokens and metadata', () => {
+  it('uses the approved Black and Gold palette in runtime tokens and metadata', () => {
     const css = readFileSync(cssPath, 'utf8');
     const theme = readFileSync(themePath, 'utf8');
     const graphite = css.split('html[data-theme="graphite_titanium"]')[1]?.split('}')[0] || '';
-    expect(graphite).toContain('--accent: #6366f1');
-    expect(graphite).toContain('--brand-teal: #6366f1');
-    expect(graphite).toContain('--brand-orange: #06b6d4');
-    expect(theme).toContain("description: 'Graphite · Cyan · Indigo — industrial premium'");
-    expect(theme).toContain("graphite_titanium: '#6366f1'");
+    expect(graphite).toContain('--accent: #D6A64C');
+    expect(graphite).toContain('--brand-teal: #D6A64C');
+    expect(graphite).toContain('--brand-orange: #F0C477');
+    expect(theme).toContain("description: 'Hitam grafit · Emas — industrial premium dan elegan'");
+    expect(theme).toContain("graphite_titanium: '#D6A64C'");
   });
 
   it('provides dark, readable surfaces for Agent chat and Dashboard chart', () => {

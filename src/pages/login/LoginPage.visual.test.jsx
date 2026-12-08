@@ -37,6 +37,21 @@ describe('LoginPage Rubee visual integration', () => {
     expect(screen.getByTestId('login-robot')).toHaveAttribute('data-lamp-state', 'on');
   });
 
+  it('keeps the mascot stage inside its responsive visual frame on first render', () => {
+    render(<LoginPage />);
+    expect(document.querySelector('.login-visual')).toBeInTheDocument();
+    expect(document.querySelector('.login-visual [data-testid="login-robot"]')).toBeInTheDocument();
+    const robotCss = require('node:fs').readFileSync(
+      require('node:path').resolve('src/pages/login/login-robot.css'),
+      'utf8',
+    );
+    const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
+    const finalStageRule = stageRules.at(-1) || '';
+    expect(finalStageRule).toMatch(/height\s*:\s*100%/);
+    expect(finalStageRule).toMatch(/min-height\s*:\s*0/);
+    expect(finalStageRule).not.toMatch(/min-height\s*:\s*218px/);
+  });
+
   it('preserves the existing Supabase login submit contract', async () => {
     render(<LoginPage />);
     fireEvent.change(screen.getByLabelText('Email operator'), { target: { value: 'operator@example.com' } });

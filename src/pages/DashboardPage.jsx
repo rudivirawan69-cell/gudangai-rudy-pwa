@@ -574,41 +574,40 @@ export function StockComparison({ cv, pt }) {
   const total = Math.max(1, cvValue + ptValue);
   const cvPct = Math.round((cvValue / total) * 100);
   const ptPct = 100 - cvPct;
+  const entities = [
+    { id: 'cv', label: 'CV', value: cvValue, pct: cvPct, color: 'var(--dashboard-cv-color)', textColor: 'var(--dashboard-cv-text)' },
+    { id: 'pt', label: 'PT', value: ptValue, pct: ptPct, color: 'var(--dashboard-pt-color)', textColor: 'var(--dashboard-pt-text)' },
+  ];
   return (
-    <div>
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <p className="text-sm font-extrabold text-slate-900">Perbandingan Stok</p>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[9px] font-semibold text-slate-500">
-            <span><i className="inline-block w-2 h-2 rounded-full bg-cyan-500 mr-1" />CV</span>
-            <span><i className="inline-block w-2 h-2 rounded-full bg-orange-400 mr-1" />PT</span>
-
-          </div>
-        </div>
-        <Package className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
+    <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Perbandingan stok CV dan PT">
+      <div className="mb-3">
+        <p className="text-sm font-extrabold text-slate-900">Perbandingan Stok</p>
+        <p className="mt-1 text-[10px] font-semibold text-slate-500">Komposisi stok CV dan PT</p>
       </div>
       <div className="dashboard-stock-comparison-grid">
-        <div className="dashboard-stock-entity dashboard-stock-entity-cv rounded-xl border p-3 text-center">
-          <div className="mx-auto w-16 h-16 rounded-full p-[6px]" style={{ background: `conic-gradient(#06b6d4 ${cvPct * 3.6}deg, var(--border) 0deg)` }}>
-            <div className="dashboard-ring-center w-full h-full rounded-full flex items-center justify-center">
-              <span className="text-base font-extrabold text-cyan-700 tabular-nums">{cvPct}%</span>
+        {entities.map((entity) => (
+          <div
+            key={entity.id}
+            className={`dashboard-stock-entity dashboard-stock-entity-${entity.id}`}
+            data-testid={`stock-entity-${entity.id}`}
+            style={{ background: 'transparent', backgroundColor: 'transparent', border: 0, borderRadius: 0, boxShadow: 'none', padding: 0 }}
+          >
+            <div
+              className="dashboard-stock-donut"
+              role="img"
+              aria-label={`Stok ${entity.label} ${entity.pct} persen`}
+              style={{ '--stock-share': `${entity.pct}%`, '--stock-color': entity.color }}
+            >
+              <div className="dashboard-stock-donut-center">
+                <span className="text-[clamp(14px,4vw,21px)] font-extrabold tabular-nums" style={{ color: entity.textColor }}>{entity.pct}%</span>
+              </div>
             </div>
+            <p className="mt-2 text-xs font-extrabold text-slate-800">{entity.label}</p>
+            <p className="mt-0.5 text-[10px] font-semibold text-slate-500 tabular-nums">{formatStockComparisonValue(entity.value)} unit</p>
           </div>
-          <p className="text-xs font-extrabold text-slate-800 mt-2">CV</p>
-          <p className="text-[10px] text-slate-500 tabular-nums">{formatStockComparisonValue(cv?.unit)} unit</p>
-        </div>
-        <div className="dashboard-stock-entity dashboard-stock-entity-pt rounded-xl border p-3 text-center">
-          <div className="mx-auto w-16 h-16 rounded-full p-[6px]" style={{ background: `conic-gradient(#f59e0b ${ptPct * 3.6}deg, var(--border) 0deg)` }}>
-            <div className="dashboard-ring-center w-full h-full rounded-full flex items-center justify-center">
-              <span className="text-base font-extrabold text-orange-700 tabular-nums">{ptPct}%</span>
-            </div>
-          </div>
-          <p className="text-xs font-extrabold text-slate-800 mt-2">PT</p>
-          <p className="text-[10px] text-slate-500 tabular-nums">{formatStockComparisonValue(pt?.unit)} unit</p>
-        </div>
+        ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1335,9 +1334,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </section>
 
-      <section className="dashboard-panel min-w-0" aria-label="Perbandingan stok">
-        <StockComparison cv={stats.cv} pt={stats.pt} />
-      </section>
+      <StockComparison cv={stats.cv} pt={stats.pt} />
 
       <details className="dashboard-greeting-layout group">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">

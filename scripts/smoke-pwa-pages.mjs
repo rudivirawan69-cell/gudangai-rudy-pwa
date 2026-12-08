@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
@@ -65,7 +65,64 @@ async function waitForServer() {
   throw new Error('Vite preview did not become ready within 30 seconds.');
 }
 
+
 const browser = await chromium.launch({ headless: true });
+
+// Render the production warehouse-selector stylesheet in a browser fixture at
+// the exact mobile widths plus desktop; verify visual order and document scroll.
+const warehouseLayoutPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const warehouseSelectorCss = await readFile(new URL('../src/warehouse/warehouse-selector.css', import.meta.url), 'utf8');
+for (const viewport of [
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 1440, height: 900 },
+]) {
+  await warehouseLayoutPage.setViewportSize(viewport);
+  await warehouseLayoutPage.setContent(
+    '<main class="warehouse-selector">' +
+      '<section class="warehouse-selector__intro"><div class="warehouse-selector__brand-mark">69</div><p class="warehouse-selector__eyebrow">GUDANG69_PRODIS</p></section>' +
+      '<section class="warehouse-selector__grid" aria-label="Pilihan area gudang">' +
+        '<article class="warehouse-choice warehouse-choice--front"><div class="warehouse-choice__art"></div><div class="warehouse-choice__content"><p class="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 class="warehouse-choice__title">Gudang Depan</h2><p class="warehouse-choice__description">Operasional utama dan penerimaan barang.</p></div><button class="warehouse-choice__action" style="background-color:#0f766e;color:#fff;border-color:#0f766e">Masuk Gudang Depan</button></article>' +
+        '<article class="warehouse-choice warehouse-choice--back"><div class="warehouse-choice__art"></div><div class="warehouse-choice__content"><p class="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 class="warehouse-choice__title">Gudang Belakang</h2><p class="warehouse-choice__description">Penyimpanan dan cold storage.</p></div><button class="warehouse-choice__action" style="background-color:#075985;color:#fff;border-color:#075985">Masuk Gudang Belakang</button></article>' +
+      '</section><p class="warehouse-selector__privacy">Akses dan data setiap gudang tetap terpisah.</p></main>',
+  );
+  await warehouseLayoutPage.addStyleTag({ content: warehouseSelectorCss });
+  await warehouseLayoutPage.addStyleTag({ content: 'html,body{margin:0;min-width:0}' });
+  const layout = await warehouseLayoutPage.evaluate(() => {
+    const grid = document.querySelector('.warehouse-selector__grid');
+    const cards = [...document.querySelectorAll('.warehouse-choice')];
+    const boxes = cards.map((card) => card.getBoundingClientRect());
+    return {
+      columns: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length,
+      firstTop: boxes[0]?.top,
+      firstBottom: boxes[0]?.bottom,
+      secondTop: boxes[1]?.top,
+      secondBottom: boxes[1]?.bottom,
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+      selectorOverflowY: getComputedStyle(document.querySelector('.warehouse-selector')).overflowY,
+      documentOverflowY: getComputedStyle(document.documentElement).overflowY,
+      bodyOverflowY: getComputedStyle(document.body).overflowY,
+      actionForeground: getComputedStyle(document.querySelector('.warehouse-choice__action')).color,
+      actionBackground: getComputedStyle(document.querySelector('.warehouse-choice__action')).backgroundColor,
+    };
+  });
+  assert.equal(layout.columns, 1, `Warehouse selector must remain single-column at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  assert.ok(layout.firstTop < layout.secondTop && layout.secondTop >= layout.firstBottom - 1,
+    `Gudang Depan must be above Gudang Belakang at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  assert.ok(layout.documentWidth <= layout.viewportWidth,
+    `Warehouse selector must not cause horizontal document overflow at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  assert.equal(layout.selectorOverflowY, 'visible',
+    `Warehouse selector must use normal document scrolling at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  assert.ok(!['hidden', 'clip'].includes(layout.documentOverflowY) && !['hidden', 'clip'].includes(layout.bodyOverflowY),
+    `Document scrolling must remain enabled at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  const actionContrast = contrastRatio(computedRgbToHex(layout.actionForeground), computedRgbToHex(layout.actionBackground));
+  assert.ok(actionContrast >= 4.5,
+    `Warehouse entry action contrast must meet WCAG AA at ${viewport.width}px: ratio=${actionContrast.toFixed(2)}, ${JSON.stringify(layout)}`);
+}
+await warehouseLayoutPage.close();
+
 let transactionWriteCalls = 0;
 let useLongPOFixture = false;
 try {
@@ -211,6 +268,55 @@ try {
   await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).waitFor({ state: 'visible', timeout: 10000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
+  const stockComparison = page.locator('main[data-ui-page="dashboard"] [data-testid="stock-comparison"]');
+  await stockComparison.waitFor({ state: 'visible', timeout: 10000 });
+  const originalViewport = page.viewportSize();
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: originalViewport.height });
+    await page.waitForTimeout(80);
+    const stockLayout = await stockComparison.evaluate((root) => {
+      const cv = root.querySelector('[data-testid="stock-entity-cv"]');
+      const pt = root.querySelector('[data-testid="stock-entity-pt"]');
+      const donut = root.querySelector('.dashboard-stock-donut');
+      const cvBox = cv.getBoundingClientRect();
+      const ptBox = pt.getBoundingClientRect();
+      const donutBox = donut.getBoundingClientRect();
+      const entityStyle = getComputedStyle(cv);
+      return {
+        cvLeft: cvBox.left, cvRight: cvBox.right,
+        ptLeft: ptBox.left, ptRight: ptBox.right,
+        donutWidth: donutBox.width, donutHeight: donutBox.height,
+        entityBorder: entityStyle.borderTopWidth,
+        entityBackground: entityStyle.backgroundColor,
+        entityBackgroundImage: entityStyle.backgroundImage,
+        entityShadow: entityStyle.boxShadow,
+        comparisonBackground: getComputedStyle(root).backgroundColor,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    assert.ok(stockLayout.cvLeft < stockLayout.ptLeft && stockLayout.cvRight <= stockLayout.ptLeft + 2,
+      `CV donut must be on the left and PT donut on the right at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.donutWidth >= 84 && stockLayout.donutWidth === stockLayout.donutHeight,
+      `Stock donuts must be circular and appropriately sized at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)' && stockLayout.entityBackgroundImage === 'none' && stockLayout.entityShadow === 'none' && stockLayout.comparisonBackground === 'rgba(0, 0, 0, 0)',
+      `CV/PT comparison and both entities must have no card background, border, or shadow at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.documentWidth <= stockLayout.viewportWidth,
+      `Stock comparison must not create horizontal overflow at ${width}px: ${JSON.stringify(stockLayout)}`);
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
+    await page.waitForFunction(() => window.scrollY >= 100);
+    const headerState = await page.locator('.app-top-header').evaluate((element) => ({
+      top: element.getBoundingClientRect().top,
+      position: getComputedStyle(element).position,
+      height: element.getBoundingClientRect().height,
+      contentTop: document.querySelector('main[data-ui-page="dashboard"]')?.getBoundingClientRect().top ?? 0,
+    }));
+    assert.ok(Math.abs(headerState.top) <= 1 && headerState.position === 'fixed',
+      `App header must stay fixed at the viewport top at ${width}px after document scroll: ${JSON.stringify(headerState)}`);
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+  await page.setViewportSize(originalViewport);
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).click();
   await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
   const rubeeMic = page.locator('button[aria-label="Mulai bicara ke Rubee"]');
@@ -536,9 +642,19 @@ try {
     }, theme);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
-    for (const [label, marker] of [['Beranda', 'Status per Divisi'], ['Stok', 'Stok barang'], ['Input', 'Draft transaksi dipulihkan'], ['Agent', 'Agent Rubee Intelligence']]) {
+    for (const [label, marker] of [
+      ['Beranda', 'Status per Divisi'],
+      ['Stok', 'Stok barang'],
+      ['Input', 'Draft transaksi dipulihkan'],
+      ['PO', 'Purchase order'],
+      ['Riwayat', 'Riwayat Transaksi'],
+      ['Agent', 'Agent Rubee Intelligence'],
+      ['Notifikasi', 'Notifikasi'],
+      ['Pengaturan', 'Mode Tampilan'],
+      ['Sinkronisasi', 'Sinkronisasi'],
+    ]) {
       if (label === 'Agent') await openCurvedPage('Agent Rubee AI', marker);
-      else await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
+      else await openCurvedPage(label, marker);
       await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
@@ -549,7 +665,7 @@ try {
       assert.equal(themeState.id, theme, `Theme mismatch on ${label}: ${JSON.stringify(themeState)}`);
       assert.ok(themeState.surface && themeState.text, `Theme tokens missing on ${label} in ${theme}`);
       if (theme === 'graphite_titanium') {
-        assert.equal(themeState.accent, '#91b9ad', `Graphite theme accent must match the active operator refinement token on ${label}.`);
+        assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
           const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
@@ -822,6 +938,21 @@ try {
   await loginPage.locator('.login-page').waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await loginPage.locator('.rubee-mini-fab').count(), 0, 'LoginPage must not display the operational Rubee FAB.');
   await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
+  const firstPaintMascot = await loginPage.evaluate(() => {
+    const frame = document.querySelector('.login-visual');
+    const stage = document.querySelector('.login-robot-stage');
+    const brand = document.querySelector('.login-page__brand');
+    const card = document.querySelector('.login-card');
+    const box = (node) => node?.getBoundingClientRect();
+    return { frame: box(frame), stage: box(stage), brand: box(brand), card: box(card), mascot: Boolean(stage?.querySelector('.login-robot-fallback,canvas')) };
+  });
+  assert.ok(firstPaintMascot.mascot, 'Login mascot must have an immediate visual fallback or rendered 3D canvas.');
+  assert.ok(firstPaintMascot.stage.height <= firstPaintMascot.frame.height + 1,
+    `Login mascot stage must stay inside its reserved frame on first render: ${JSON.stringify(firstPaintMascot)}`);
+  assert.ok(firstPaintMascot.brand.top >= firstPaintMascot.frame.bottom - 1
+    && firstPaintMascot.card.top >= firstPaintMascot.brand.bottom - 1,
+    `Login mascot must not overlap the brand or login form: ${JSON.stringify(firstPaintMascot)}`);
+
   const lampControl = loginPage.locator('.login-lamp__cord-control');
   await lampControl.waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await lampControl.getAttribute('aria-pressed'), 'true', 'Login lamp must start ON on a fresh page mount.');
@@ -848,6 +979,20 @@ try {
     }));
     assert.ok(bounds.document <= bounds.viewport + 2 && bounds.body <= bounds.viewport + 2,
       `Login horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    const layout = await loginPage.evaluate(() => {
+      const frame = document.querySelector('.login-visual')?.getBoundingClientRect();
+      const stage = document.querySelector('.login-robot-stage')?.getBoundingClientRect();
+      const brand = document.querySelector('.login-page__brand')?.getBoundingClientRect();
+      const card = document.querySelector('.login-card')?.getBoundingClientRect();
+      return { frameHeight: frame?.height || 0, stageHeight: stage?.height || 0,
+        stageBottom: stage?.bottom || 0, brandTop: brand?.top || 0,
+        brandBottom: brand?.bottom || 0, cardTop: card?.top || 0 };
+    });
+    assert.ok(layout.stageHeight <= layout.frameHeight + 1
+      && layout.brandTop >= layout.stageBottom - 1
+      && layout.cardTop >= layout.brandBottom - 1,
+      `Login mascot/brand/form must not overlap at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
+
   }
   await loginPage.getByRole('button', { name: 'Lupa password?' }).click();
   await loginPage.getByRole('dialog', { name: 'Atur ulang password' }).waitFor({ state: 'visible', timeout: 5000 });
@@ -887,6 +1032,28 @@ try {
       `WarehouseSelector horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
     assert.ok(bounds.selector <= bounds.viewport + 2,
       `WarehouseSelector exceeds viewport at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    const selectorLayout = await selectorPage.evaluate(() => {
+      const cards = [...document.querySelectorAll('.warehouse-choice')];
+      const cardData = cards.map((card) => {
+        const art = card.querySelector(':scope > .warehouse-choice__art');
+        const action = card.querySelector(':scope > .warehouse-choice__action');
+        const cardBox = card.getBoundingClientRect();
+        const artBox = art?.getBoundingClientRect();
+        const actionBox = action?.getBoundingClientRect();
+        return { childCount: card.children.length, hasCopy: Boolean(card.querySelector('.warehouse-choice__content')),
+          artHeight: artBox?.height || 0, cardTop: cardBox.top, actionRight: actionBox?.right || 0,
+          cardRight: cardBox.right, actionLabel: action?.innerText?.trim() || '' };
+      });
+      return { cards: cardData, visibleCopy: document.querySelector('.warehouse-selector__privacy,.warehouse-choice__description,.warehouse-choice__title') !== null };
+    });
+    assert.equal(selectorLayout.cards.length, 2, 'Warehouse selector must render exactly two choices.');
+    assert.equal(selectorLayout.visibleCopy, false, 'Warehouse selector must not show unnecessary descriptive copy.');
+    assert.ok(selectorLayout.cards.every((card) => card.childCount === 2 && !card.hasCopy && card.artHeight >= 200
+      && card.actionLabel.length > 0 && card.actionRight <= card.cardRight + 1),
+      `Each warehouse card must contain only a large scene and a bottom-right entry button at ${viewport.width}px: ${JSON.stringify(selectorLayout)}`);
+    assert.ok(selectorLayout.cards[0].cardTop < selectorLayout.cards[1].cardTop,
+      'Gudang Depan must remain above Gudang Belakang.');
+
   }
   await selectorPage.close();
 

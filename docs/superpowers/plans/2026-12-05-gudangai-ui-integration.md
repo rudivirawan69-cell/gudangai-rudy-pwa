@@ -18,7 +18,7 @@
 - Preserve all current page IDs and page components.
 - Do not change Worker, Wrangler, Apps Script, Supabase schema, spreadsheet contracts, transaction writes, PO logic, or offline queue.
 - Do not deploy standalone HTML or add Three.js as a duplicate dependency.
-- Keep Graphite accent contract `#91b9ad`.
+- Theme identity contract (approved 2026-12-08): `soft_light` = Peach & Teal, `deep_ocean` = Navy Blue & White, and `graphite_titanium` = Black & Gold (accent `#D6A64C`). This supersedes the earlier Graphite accent contract `#91b9ad`.
 
 ## Review Focus
 

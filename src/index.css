@@ -1112,3 +1112,150 @@ html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll
 @media(max-width:360px){.dashboard-stock-comparison-grid{gap:7px}.dashboard-stock-entity{padding:9px 6px!important}.dashboard-stock-entity .w-16{width:3.35rem;height:3.35rem}}
 
 .dashboard-stock-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;min-width:0}.dashboard-stock-entity{box-sizing:border-box;min-width:0;width:100%;padding:12px;border:1px solid var(--border,#dbe4ec);border-radius:14px;overflow:visible}.dashboard-stock-entity p{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4}.dashboard-stock-entity .tabular-nums{font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}@media(max-width:639px){.dashboard-stock-comparison-grid{grid-template-columns:minmax(0,1fr);gap:9px}.dashboard-stock-entity{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;align-items:center;justify-items:start;text-align:left;padding:11px 13px}.dashboard-stock-entity>div:first-child{grid-row:1/3;grid-column:1;width:56px;height:56px}.dashboard-stock-entity>p:nth-of-type(1){grid-column:2;grid-row:1;margin:0;font-size:13px}.dashboard-stock-entity>p:nth-of-type(2){grid-column:2;grid-row:2;margin:2px 0 0;font-size:12px}.dashboard-stock-entity .dashboard-ring-center span{font-size:14px}}.ai-rubee-hero{min-width:0}@media(max-width:767px){.ai-rubee-hero{padding:8px 10px!important;border-radius:14px!important}.ai-rubee-hero .rubee-voice-avatar{max-height:74px}.ai-rubee-hero p{line-height:1.35}.ai-rubee-hero .flex.flex-wrap{gap:6px}.ai-rubee-hero button{min-height:44px}}
+
+
+/* Dashboard stock comparison — clean CV/PT donuts, no surrounding cards. */
+.dashboard-stock-comparison{
+  width:100%;
+  min-width:0;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.dashboard-stock-comparison-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  justify-items:center;
+  gap:clamp(10px,3vw,24px);
+  width:100%;
+  min-width:0;
+}
+.dashboard-stock-entity{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  width:100%;
+  min-width:0;
+  height:auto!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  text-align:center!important;
+  overflow:visible!important;
+  gap:0!important;
+}
+.dashboard-stock-entity p{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.dashboard-stock-donut{
+  display:grid;
+  place-items:center;
+  width:clamp(88px,29vw,148px);
+  height:clamp(88px,29vw,148px);
+  max-width:100%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:conic-gradient(var(--stock-color) 0 var(--stock-share),var(--border,#e2e8f0) var(--stock-share) 100%);
+  box-shadow:0 5px 16px rgba(15,35,43,.08);
+}
+.dashboard-stock-donut-center{
+  display:grid;
+  place-items:center;
+  width:72%;
+  height:72%;
+  border-radius:50%;
+  background:var(--card-bg,#fff);
+  box-shadow:inset 0 1px 4px rgba(15,35,43,.06);
+}
+.app-top-header{
+  position:sticky!important;
+  top:0!important;
+  z-index:60!important;
+  align-self:start;
+  width:100%;
+  flex:none;
+}
+@media(max-width:380px){
+  .dashboard-stock-comparison-grid{gap:8px}
+  .dashboard-stock-donut{width:clamp(84px,28vw,104px);height:clamp(84px,28vw,104px)}
+}
+
+/* Final authority over legacy mobile comparison-card rules. */
+.dashboard-stock-comparison .dashboard-stock-entity,
+.dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-cv,
+.dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-pt{
+  display:flex!important;
+  grid-template-columns:none!important;
+  grid-template-rows:none!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  box-shadow:none!important;
+  text-align:center!important;
+}
+.dashboard-stock-comparison .dashboard-stock-donut{
+  width:clamp(88px,29vw,148px)!important;
+  height:clamp(88px,29vw,148px)!important;
+  min-width:0!important;
+  max-width:100%!important;
+  aspect-ratio:1/1!important;
+}
+@media(max-width:380px){
+  .dashboard-stock-comparison .dashboard-stock-donut{
+    width:clamp(84px,28vw,104px)!important;
+    height:clamp(84px,28vw,104px)!important;
+  }
+}
+
+
+/* Force a genuinely unboxed CV/PT comparison across all theme and utility layers. */
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity,
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-cv,
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-pt{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  border-color:transparent!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:0!important;
+  padding:0!important;
+  margin:0!important;
+}
+html body #root .app-shell .app-content .dashboard-stock-comparison{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+
+
+/* Persistent operational header: fixed to the viewport with reserved flow space below it. */
+:root{--gudangai-fixed-header-height:68px}
+.app-shell{padding-top:var(--gudangai-fixed-header-height)!important}
+.app-top-header{
+  position:fixed!important;
+  top:0!important;
+  left:0!important;
+  right:0!important;
+  z-index:80!important;
+  width:100%!important;
+  height:var(--gudangai-fixed-header-height)!important;
+  box-sizing:border-box!important;
+  align-self:auto!important;
+}
+.app-top-header .app-header-card{height:60px;box-sizing:border-box}
