@@ -1218,3 +1218,27 @@ html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;overscroll
     height:clamp(84px,28vw,104px)!important;
   }
 }
+
+
+/* Force a genuinely unboxed CV/PT comparison across all theme and utility layers. */
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity,
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-cv,
+html body #root .app-shell .app-content .dashboard-stock-comparison .dashboard-stock-entity.dashboard-stock-entity-pt{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  border-color:transparent!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:0!important;
+  padding:0!important;
+  margin:0!important;
+}
+html body #root .app-shell .app-content .dashboard-stock-comparison{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
