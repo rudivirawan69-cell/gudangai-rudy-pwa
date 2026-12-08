@@ -7,28 +7,28 @@ export const THEME_IDS = ['soft_light', 'deep_ocean', 'graphite_titanium'];
 export const THEME_META = {
   soft_light: {
     id: 'soft_light',
-    label: 'Arctic Professional',
-    short: 'Arctic',
-    description: 'Putih · Ice Blue · Navy — bersih dan profesional',
+    label: 'Peach & Teal',
+    short: 'Peach · Teal',
+    description: 'Peach lembut · Teal — hangat, bersih, dan profesional',
   },
   deep_ocean: {
     id: 'deep_ocean',
-    label: 'Deep Ocean',
-    short: 'Ocean',
-    description: 'Midnight Navy · Teal · Cyan — mode gelap',
+    label: 'Navy Blue & White',
+    short: 'Navy · White',
+    description: 'Midnight Navy · Putih · Ice Blue — tegas dan fokus',
   },
   graphite_titanium: {
     id: 'graphite_titanium',
-    label: 'Graphite Titanium',
-    short: 'Graphite',
-    description: 'Graphite · Cyan · Indigo — industrial premium',
+    label: 'Black & Gold',
+    short: 'Black · Gold',
+    description: 'Hitam grafit · Emas — industrial premium dan elegan',
   },
 };
 
 const THEME_COLORS = {
-  soft_light: '#0D9488',
-  deep_ocean: '#38BDF8',
-  graphite_titanium: '#6366f1',
+  soft_light: '#0F766E',
+  deep_ocean: '#75BFFF',
+  graphite_titanium: '#D6A64C',
 };
 
 const ThemeContext = createContext(null);
