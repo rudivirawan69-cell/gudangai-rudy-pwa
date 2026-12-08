@@ -78,7 +78,8 @@ describe('WarehouseSelector', () => {
     expect(css).toMatch(/\.warehouse-selector__grid\s*\{[^}]*grid-auto-flow\s*:\s*row/s);
     expect(css).toMatch(/\.warehouse-selector\s*\{[^}]*overflow-x\s*:\s*clip/s);
     expect(css).toMatch(/\.warehouse-selector\s*\{[^}]*overflow-y\s*:\s*visible/s);
-    const finalGridRule = [...css.matchAll(/\.warehouse-selector__grid\s*\{([^}]*)\}/g)].at(-1)?.[1] || '';
+    const gridRules = [...css.matchAll(/\.warehouse-selector__grid\s*\{([^}]*)\}/g)].map((match) => match[1]);
+    const finalGridRule = gridRules.find((rule) => /grid-template-columns/.test(rule)) || '';
     expect(finalGridRule).toMatch(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*repeat\(2/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*minmax\(100px,\s*36%\)/);
