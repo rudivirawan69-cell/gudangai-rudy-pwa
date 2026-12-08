@@ -305,9 +305,15 @@ try {
       `Stock comparison must not create horizontal overflow at ${width}px: ${JSON.stringify(stockLayout)}`);
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
     await page.waitForFunction(() => window.scrollY >= 100);
-    const headerTop = await page.locator('.app-top-header').evaluate((element) => element.getBoundingClientRect().top);
-    assert.ok(Math.abs(headerTop) <= 1,
-      `App header must remain sticky at the top at ${width}px after document scroll, received top=${headerTop}`);
+    const headerState = await page.locator('.app-top-header').evaluate((element) => ({
+      top: element.getBoundingClientRect().top,
+      position: getComputedStyle(element).position,
+      height: element.getBoundingClientRect().height,
+      contentTop: document.querySelector('main[data-ui-page="dashboard"]')?.getBoundingClientRect().top ?? 0,
+    }));
+    assert.ok(Math.abs(headerState.top) <= 1 && headerState.position === 'fixed',
+      `App header must stay fixed at the viewport top at ${width}px after document scroll: ${JSON.stringify(headerState)}`);
+
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   }
   await page.setViewportSize(originalViewport);
