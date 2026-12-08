@@ -146,10 +146,10 @@ html[data-theme="graphite_titanium"] {
   --text-muted: #D0C7B6;
   --text-on-accent: #21180A;
   --border: rgba(224,190,121,.24);
-  --accent: #E4B85B;
+  --accent: #D6A64C;
   --accent-strong: #D6A64C;
   --accent-soft: rgba(228,184,91,.17);
-  --brand-teal: #E4B85B;
+  --brand-teal: #D6A64C;
   --brand-teal-dark: #9C702C;
   --brand-teal-soft: rgba(228,184,91,.16);
   --brand-orange: #E4B85B;
@@ -184,7 +184,7 @@ html[data-theme="graphite_titanium"] {
   --login-text: #FAF6EC;
   --login-muted: #D0C7B6;
   --login-border: rgba(224,190,121,.3);
-  --login-accent: #E4B85B;
+  --login-accent: #D6A64C;
   --login-field-bg: #111318;
   --login-field-text: #FAF6EC;
   --login-placeholder: #B8AE9C;
