@@ -67,4 +67,15 @@ describe('WarehouseSelector', () => {
     expect(document.querySelector('.warehouse-choice--back')).toBeInTheDocument();
   });
 
+  it('keeps warehouse cards stacked in one column at every viewport breakpoint', () => {
+    const css = require('node:fs').readFileSync(
+      require('node:path').resolve('src/warehouse/warehouse-selector.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.warehouse-selector__grid\s*\{[^}]*grid-template-columns\s*:\s*minmax\(0,\s*1fr\)/s);
+    expect(css).toMatch(/\.warehouse-selector__grid\s*\{[^}]*grid-auto-flow\s*:\s*row/s);
+    expect(css).toMatch(/\.warehouse-selector\s*\{[^}]*overflow-x\s*:\s*clip/s);
+    expect(css).toMatch(/\.warehouse-selector\s*\{[^}]*overflow-y\s*:\s*visible/s);
+    expect(css).not.toMatch(/@media\s*\(min-width:\s*\d+px\)[^{]*\{[^}]*\.warehouse-selector__grid\s*\{[^}]*grid-template-columns\s*:\s*repeat\(2/s);
+  });
 });
