@@ -228,7 +228,10 @@ html[data-theme] :is(button,a,input,select,textarea,[tabindex]):focus-visible {
 html[data-theme] .app-content :is(.page-title,.metric-value,.section-label,.page-kicker) { color:var(--text-main)!important; }
 html[data-theme] .app-content :is(.page-subtitle,.page-description) { color:var(--text-muted)!important; }
 html[data-theme] .app-content .dashboard-stock-comparison,
-html[data-theme] .app-content .dashboard-stock-comparison .dashboard-stock-entity {
+html[data-theme] .app-content .dashboard-stock-comparison-grid,
+html[data-theme] .app-content .dashboard-stock-comparison .dashboard-stock-entity,
+html[data-theme] .app-content .dashboard-stock-comparison .dashboard-stock-entity-cv,
+html[data-theme] .app-content .dashboard-stock-comparison .dashboard-stock-entity-pt {
   background:transparent!important;
   background-color:transparent!important;
   background-image:none!important;
