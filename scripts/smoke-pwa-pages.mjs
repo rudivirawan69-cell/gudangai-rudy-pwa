@@ -488,10 +488,14 @@ try {
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
-    assert.ok(
-      dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
-      `Curved menu launcher exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
-    );
+    if (label === 'Agent') {
+      assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
+    } else {
+      assert.ok(
+        dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
+        `Curved menu launcher exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+    }
     if (dimensions.menuPanel) {
       assert.ok(dimensions.menuPanel.left >= 0 && dimensions.menuPanel.right <= dimensions.viewport + 1,
         `Curved menu panel exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`);
