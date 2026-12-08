@@ -45,6 +45,10 @@ html[data-theme="soft_light"] {
   --choice-front-cta: #0F766E;
   --choice-back-cta: #236F9B;
   --choice-cta-text: #FFFFFF;
+  --dashboard-cv-color: #0F766E;
+  --dashboard-cv-text: #0B625C;
+  --dashboard-pt-color: #C97956;
+  --dashboard-pt-text: #9F4F2C;
   --login-page-bg: radial-gradient(ellipse at 12% 8%,rgba(242,169,137,.25),transparent 38%),radial-gradient(ellipse at 92% 88%,rgba(15,118,110,.12),transparent 40%),linear-gradient(145deg,#FFF9F5,#F6E9E1 58%,#FDF7F2);
   --login-card-bg: rgba(255,252,249,.97);
   --login-text: #24343A;
@@ -106,6 +110,10 @@ html[data-theme="deep_ocean"] {
   --choice-front-cta: #0D6B78;
   --choice-back-cta: #075985;
   --choice-cta-text: #FFFFFF;
+  --dashboard-cv-color: #8CCBFF;
+  --dashboard-cv-text: #B6DFFF;
+  --dashboard-pt-color: #F0C477;
+  --dashboard-pt-text: #F0C477;
   --login-page-bg: radial-gradient(ellipse at 50% 8%,rgba(45,126,190,.25),transparent 44%),linear-gradient(155deg,#061326,#0A2441 58%,#07182E);
   --login-card-bg: linear-gradient(145deg,#143455,#0D2745);
   --login-text: #F5F8FF;
@@ -167,6 +175,10 @@ html[data-theme="graphite_titanium"] {
   --choice-front-cta: #D6A64C;
   --choice-back-cta: #B8C7D8;
   --choice-cta-text: #21180A;
+  --dashboard-cv-color: #E4B85B;
+  --dashboard-cv-text: #E4B85B;
+  --dashboard-pt-color: #B8C7D8;
+  --dashboard-pt-text: #B8C7D8;
   --login-page-bg: radial-gradient(ellipse at 50% 8%,rgba(214,166,76,.16),transparent 44%),linear-gradient(155deg,#090A0D,#17191F 58%,#0D0E11);
   --login-card-bg: linear-gradient(145deg,#24262D,#17191F);
   --login-text: #FAF6EC;
