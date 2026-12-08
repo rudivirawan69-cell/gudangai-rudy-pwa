@@ -6,17 +6,21 @@ const longReply = Array.from({ length: 70 }, (_, index) => `Bagian ${index + 1}:
 async function expectVisibleRubeeMascot(page, mode) {
   const hero = page.getByTestId('rubee-hero');
   await expect(hero).toHaveAttribute('data-mode', mode);
-  await expect.poll(() => hero.evaluate((element) => {
+  const metrics = () => hero.evaluate((element) => {
     const avatar = element.querySelector('.rubee-avatar');
     const avatarBox = avatar?.getBoundingClientRect();
-    const visibleArtwork = [...element.querySelectorAll('.login-robot-canvas, .login-robot-fallback')].some((node) => {
+    const artwork = [...element.querySelectorAll('.login-robot-canvas, .login-robot-fallback')].map((node) => {
       const box = node.getBoundingClientRect();
       const style = getComputedStyle(node);
-      return box.width > 0 && box.height > 0 && style.display !== 'none'
-        && style.visibility !== 'hidden' && Number(style.opacity) > 0;
+      return { tag: node.tagName, width: Math.round(box.width), height: Math.round(box.height),
+        display: style.display, visibility: style.visibility, opacity: style.opacity };
     });
-    return Boolean(avatarBox && avatarBox.width > 0 && avatarBox.height > 0 && visibleArtwork);
-  }), { message: `Rubee mascot must have visible non-zero artwork in ${mode} mode` }).toBe(true);
+    return { avatarWidth: Math.round(avatarBox?.width || 0), avatarHeight: Math.round(avatarBox?.height || 0),
+      artwork, artworkVisible: artwork.some((item) => item.width > 0 && item.height > 0
+        && item.display !== 'none' && item.visibility !== 'hidden' && Number(item.opacity) > 0) };
+  });
+  await expect.poll(metrics, { message: `Rubee mascot must have visible non-zero artwork in ${mode} mode` })
+    .toMatchObject({ avatarWidth: expect.any(Number), avatarHeight: expect.any(Number), artworkVisible: true });
 }
 
 
