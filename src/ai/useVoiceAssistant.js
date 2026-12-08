@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { sanitizeSpeechText } from './voiceText';
 
 const INITIAL_MESSAGE = '';
 
@@ -92,7 +93,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   }, []);
 
   const speakReply = useCallback((text) => {
-    const content = String(text || '').trim();
+    const content = sanitizeSpeechText(text);
     if (!content) return false;
     if (!autoRead) { if (mountedRef.current) setState('idle'); return false; }
     if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {

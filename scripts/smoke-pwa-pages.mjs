@@ -250,7 +250,16 @@ try {
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
   const openCurvedPage = async (label, marker = null) => {
     const panel = page.locator('.curved-menu__panel');
-    if (!(await panel.isVisible().catch(() => false))) await page.locator('.curved-menu__launcher').click();
+    if (!(await panel.isVisible().catch(() => false))) {
+      const homeShortcut = page.getByRole('button', { name: 'Ke beranda' });
+      if (await homeShortcut.isVisible().catch(() => false)) {
+        await homeShortcut.click();
+        await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
+      }
+      const launcher = page.locator('.curved-menu__launcher');
+      await launcher.waitFor({ state: 'visible', timeout: 10000 });
+      await launcher.click();
+    }
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
@@ -334,7 +343,9 @@ try {
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
-  await openCurvedPage('Beranda', 'Status per Divisi');
+  // AI intentionally has no floating MENU launcher; use the page's safe Home shortcut.
+  await page.getByRole('button', { name: 'Ke beranda' }).click();
+  await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -486,10 +497,14 @@ try {
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
-    assert.ok(
-      dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
-      `Curved menu launcher exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
-    );
+    if (label === 'Agent') {
+      assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
+    } else {
+      assert.ok(
+        dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
+        `Curved menu launcher exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+    }
     if (dimensions.menuPanel) {
       assert.ok(dimensions.menuPanel.left >= 0 && dimensions.menuPanel.right <= dimensions.viewport + 1,
         `Curved menu panel exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`);

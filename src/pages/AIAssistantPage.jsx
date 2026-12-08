@@ -3,8 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { useAuth } from '../hooks/useAuth';
 import AgentMemoryPanel from '../components/AgentMemoryPanel';
+import AgentReminderPanel from '../components/AgentReminderPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
-import { AlarmClock, ArrowDown, ArrowRight, BookOpen, Bot, Boxes, ClipboardList, FileCode2, FileSearch, Mic, PackageCheck, Presentation, Send, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
+import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
+import { AlarmClock, ArrowDown, ArrowRight, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
@@ -32,6 +35,12 @@ function getReply(payload) {
 export default function AIAssistantPage({ onNavigate }) {
   const { accessToken, authStatus, user } = useAuth();
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [attachmentFiles, setAttachmentFiles] = useState([]);
+  const [attachmentEntity, setAttachmentEntity] = useState('PT');
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const reminderKey = accessToken && user?.id ? ['agent-reminders', user.id] : null;
+  const { data: reminders = [], error: reminderLoadError, isLoading: remindersLoading, mutate: mutateReminders } = useSWR(reminderKey, () => listAgentReminders(accessToken), { revalidateOnFocus: true, dedupingInterval: 30_000, suspense: false });
   const memoryKey = accessToken && user?.id ? ['agent-memories', user.id] : null;
   const {
     data: memories = [],
@@ -42,6 +51,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const [memorySaving, setMemorySaving] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [heroExpanded, setHeroExpanded] = useState(null);
   const [activeSkill, setActiveSkill] = useState('general');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -49,6 +60,9 @@ export default function AIAssistantPage({ onNavigate }) {
   const [health, setHealth] = useState('Memeriksa koneksi Worker AI…');
   const [showJump, setShowJump] = useState(false);
   const controllerRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const composerRef = useRef(null);
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
@@ -118,9 +132,60 @@ export default function AIAssistantPage({ onNavigate }) {
     await mutateMemories();
   }, [accessToken, mutateMemories]);
 
-  const sendMessage = useCallback(async (rawText) => {
+  const createReminder = useCallback(async ({ title, dueAt }) => {
+    if (!accessToken || !user?.id) throw new Error('Login Supabase diperlukan untuk menyimpan reminder.');
+    await createAgentReminder({ accessToken, userId: user.id, title, dueAt });
+    await mutateReminders();
+  }, [accessToken, mutateReminders, user?.id]);
+
+  const completeReminder = useCallback(async (id) => {
+    await updateAgentReminder({ accessToken, id, status: 'completed' });
+    await mutateReminders();
+  }, [accessToken, mutateReminders]);
+
+  const removeReminder = useCallback(async (id) => {
+    await deleteAgentReminder({ accessToken, id });
+    await mutateReminders();
+  }, [accessToken, mutateReminders]);
+
+  const sendMessage = useCallback(async (rawText, files = attachmentFiles) => {
     const message = String(rawText || '').trim();
-    if (!message || loading || !online) return;
+    if ((!message && !files.length) || loading || !online) return;
+    setHeroExpanded(null);
+    const naturalReminder = parseNaturalReminder(message);
+    if (naturalReminder) {
+      setDraft('');
+      setAttachmentFiles([]);
+      setError('');
+      try {
+        await createReminder(naturalReminder);
+        const dueLabel = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(naturalReminder.dueAt));
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Siap, reminder “${naturalReminder.title}” tersimpan untuk ${dueLabel} WIB.` }]);
+      } catch (err) {
+        setError(err?.message || 'Reminder gagal disimpan.');
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Reminder belum tersimpan. Silakan periksa status login/koneksi lalu coba lagi.' }]);
+      }
+      return;
+    }
+    if (/^(?:lihat|tampilkan|daftar)\s+(?:daftar\s+)?reminder\b/i.test(message)) {
+      setDraft('');
+      setReminderOpen(true);
+      setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reminders.length ? `Ada ${reminders.length} reminder aktif. Aku tampilkan daftarnya di panel Reminder.` : 'Belum ada reminder aktif yang tersimpan.' }]);
+      return;
+    }
+    if (/^hapus\s+reminder\b/i.test(message)) {
+      const query = message.replace(/^hapus\s+reminder\s*/i, '').trim().toLocaleLowerCase('id-ID');
+      const target = reminders.find((item) => query && item.title.toLocaleLowerCase('id-ID').includes(query));
+      if (target) {
+        try { await removeReminder(target.id); setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Reminder “${target.title}” sudah dihapus.` }]); }
+        catch (err) { setError(err?.message || 'Reminder gagal dihapus.'); }
+      } else {
+        setReminderOpen(true);
+        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Aku belum menemukan reminder dengan judul itu. Silakan pilih dari panel Reminder.' }]);
+      }
+      setDraft('');
+      return;
+    }
     voice.stopListening();
     voice.cancelSpeech();
     voice.setThinking();
@@ -129,11 +194,23 @@ export default function AIAssistantPage({ onNavigate }) {
     stickRef.current = true;
     setShowJump(false);
     const history = messages.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content }));
-    setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: '', pending: true }]);
+    const userContent = message || (files.length ? `Menganalisis lampiran: ${files.map((file) => file.name).join(', ')}` : '');
+    setMessages((current) => [...current, { role: 'user', content: userContent }, { role: 'assistant', content: '', pending: true }]);
     setLoading(true);
     const controller = new AbortController();
     controllerRef.current = controller;
     try {
+      let attachmentContext = '';
+      if (files.length) {
+        setAttachmentBusy(true);
+        const parts = [];
+        for (const file of files.slice(0, 4)) {
+          const result = await readAndValidateAgentAttachment(file, attachmentEntity);
+          parts.push(formatAgentAttachmentContext(result));
+        }
+        attachmentContext = `\n\nKONTEKS LAMPIRAN (hasil ekstraksi lokal; bukan bukti semua baris terbaca):\n${parts.join('\n\n')}`;
+        setAttachmentFiles([]);
+      }
       const response = await fetch(`${AGENT_API}/api/agent`, {
         method: 'POST',
         headers: {
@@ -144,7 +221,7 @@ export default function AIAssistantPage({ onNavigate }) {
         credentials: 'omit',
         signal: controller.signal,
         body: JSON.stringify({
-          message,
+          message: `${message}${attachmentContext}`.slice(0, 20_000),
           history,
           context: {
             application: 'GudangAI RUDY PWA',
@@ -181,9 +258,10 @@ export default function AIAssistantPage({ onNavigate }) {
       }
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;
+      setAttachmentBusy(false);
       setLoading(false);
     }
-  }, [accessToken, activeSkill, authStatus, loading, memories, messages, online, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
+  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
@@ -203,45 +281,90 @@ export default function AIAssistantPage({ onNavigate }) {
   };
 
   const skillTitle = activeSkill === 'general' ? 'Mode umum' : SKILLS.find((item) => item.id === activeSkill)?.title;
+  const dueReminders = reminders.filter((item) => new Date(item.due_at).getTime() <= Date.now());
+  const heroCompact = heroExpanded === false || (heroExpanded !== true && (composerFocused || messages.length > 0));
+  const resizeComposer = (element) => {
+    element.style.height = 'auto';
+    const lineHeight = Number.parseFloat(window.getComputedStyle(element).lineHeight) || 24;
+    element.style.height = `${Math.min(element.scrollHeight, lineHeight * 4 + 20)}px`;
+  };
+
+  useEffect(() => {
+    if (composerRef.current) resizeComposer(composerRef.current);
+  }, [draft]);
+  const shareLatest = async () => {
+    const latestReply = [...messages].reverse().find((item) => item.role === 'assistant' && item.content)?.content;
+    const summary = latestReply || reminders.map((item) => `${item.title} — ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(item.due_at))} WIB`).join('\n') || 'Belum ada ringkasan atau reminder untuk dibagikan.';
+    const shareData = { title: 'Ringkasan Rubee 69', text: summary };
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+        try { await navigator.share(shareData); return; }
+        catch (err) { if (err?.name === 'AbortError') return; }
+      }
+      if (navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(summary); return; } catch { /* use file fallback when clipboard permission is unavailable */ }
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([summary], { type: 'text/plain;charset=utf-8' }));
+      link.download = 'ringkasan-rubee.txt';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setError('Ringkasan belum dapat dibagikan. Coba salin teks jawaban secara manual.');
+    }
+  };
 
   return (
     <section
-      className="mx-auto flex w-full max-w-4xl flex-col gap-2.5"
+      className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 9rem))', minHeight: '26rem' }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box' }}
       aria-label="Agent Rubee Intelligence"
     >
-      <header className="shrink-0 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="page-title-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl">
+      <header className={`shrink-0 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-header--compact py-1' : 'py-2.5'}`}>
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="page-title-icon flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
             <Bot className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-black text-slate-900 dark:text-white">Agent Rubee Intelligence</h2>
+            <h2 className="break-words text-[12px] font-black leading-snug text-slate-900 dark:text-white sm:text-[15px]">Agent Rubee Intelligence</h2>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
               <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <span className="truncate">{online ? health : 'Offline'} · {skillTitle}</span>
             </p>
           </div>
-          <button type="button" onClick={() => setMemoryOpen(true)} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
+          <button type="button" onClick={() => onNavigate?.('dashboard')} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label="Ke beranda" title="Ke beranda">
+            <Home className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => setMemoryOpen(true)} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
           </button>
-          <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
+          <button type="button" onClick={() => setReminderOpen(true)} className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Reminder aktif, ${reminders.length}`} title="Reminder">
+            <Bell className="h-4 w-4" />
+            {dueReminders.length > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-rose-500" aria-label="Ada reminder jatuh tempo" />}
+          </button>
+          <button type="button" onClick={clearChat} disabled={!messages.length && !loading} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 disabled:opacity-40 dark:border-slate-700" aria-label="Hapus percakapan" title="Percakapan baru">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </header>
 
-      <div className="ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-center text-teal-50">
-        <RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} />
-        <p className="text-xs font-bold tracking-wide">Rubee 69 · {voice.state === 'idle' ? 'Siap membantu' : voice.state === 'listening' ? 'Mendengarkan' : voice.state === 'thinking' ? 'Memproses' : 'Berbicara'}</p>
-        {voice.message && <p role="status" className="mx-auto mt-1 max-w-xl text-[11px] leading-relaxed text-teal-100">{voice.message}</p>}
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={voice.startListening} className="min-h-12 min-w-12 rounded-xl bg-[#073b43] px-4 text-xs font-extrabold text-white" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
-          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="min-h-12 min-w-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="min-h-12 rounded-xl border border-teal-300/30 px-4 text-xs font-bold text-teal-50">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+      <div className={`ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-teal-50 ${heroCompact ? 'ai-rubee-hero--compact' : 'text-center'}`} data-testid="rubee-hero" data-mode={heroCompact ? 'compact' : 'full'}>
+        <div className={`ai-rubee-hero__identity ${heroCompact ? 'ai-rubee-hero__identity--compact' : 'flex flex-col items-center justify-center gap-3 py-2 text-center'}`} style={heroCompact ? undefined : { flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', paddingBlock: '0.5rem', textAlign: 'center' }}>
+          <div className="ai-rubee-hero__avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} /></div>
+          {heroCompact && <div className="ai-rubee-hero__compact-actions">
+            <button type="button" onClick={voice.startListening} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
+            <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
+            <button type="button" onClick={() => { setComposerFocused(false); setHeroExpanded(true); }} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowDown aria-hidden="true" className="rotate-180" /></button>
+          </div>}
         </div>
+        {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
+          <button type="button" onClick={voice.startListening} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
+          <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+          <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee">Perkecil</button>
+        </div>}
       </div>
       <AgentMemoryPanel
         open={memoryOpen}
@@ -254,8 +377,20 @@ export default function AIAssistantPage({ onNavigate }) {
         onSave={saveMemory}
         onDelete={removeMemory}
       />
+      <AgentReminderPanel
+        open={reminderOpen}
+        onClose={() => setReminderOpen(false)}
+        items={reminders}
+        loading={remindersLoading}
+        locked={!accessToken || !user?.id}
+        error={reminderLoadError ? 'Reminder belum dapat dimuat. Periksa koneksi sesi lalu coba lagi.' : ''}
+        onCreate={createReminder}
+        onComplete={completeReminder}
+        onDelete={removeReminder}
+      />
+      {dueReminders.length > 0 && <button type="button" onClick={() => setReminderOpen(true)} className="shrink-0 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">Ada {dueReminders.length} reminder jatuh tempo. Buka daftar untuk menandai selesai.</button>}
 
-      <div className="-mx-1 shrink-0 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Pilih skill">
+      {!heroCompact && <div className="-mx-1 shrink-0 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Pilih skill">
         <div className="flex gap-2">
           {SKILLS.map((skill) => {
             const Icon = skill.icon;
@@ -269,7 +404,7 @@ export default function AIAssistantPage({ onNavigate }) {
             );
           })}
         </div>
-      </div>
+      </div>}
 
       <div className="relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50/90 shadow-sm dark:border-slate-700 dark:bg-slate-950/70">
         <div
@@ -281,15 +416,15 @@ export default function AIAssistantPage({ onNavigate }) {
           aria-label="Percakapan dengan Rubee"
         >
           {!messages.length && (
-            <div className="m-auto max-w-md py-6 text-center">
-              <Sparkles className="mx-auto mb-3 h-9 w-9 text-cyan-600" />
-              <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">Apa yang perlu dibantu?</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Pilih skill atau tulis instruksi operasional. Rubee membantu analisis dan menyusun langkah kerja dari data yang Anda kirim.</p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={() => sendMessage("Cek item kritis hari ini")} disabled={loading || !online} className="rounded-full border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 disabled:opacity-50 dark:border-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-100">Cek item kritis hari ini</button>
-                <button type="button" onClick={() => sendMessage("Buat draf PO mingguan")} disabled={loading || !online} className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-100">Buat draf PO mingguan</button>
-                <button type="button" onClick={() => onNavigate?.('po')} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">Konfirmasi PO <ArrowRight className="ml-1 inline h-3 w-3" /></button>
-                <button type="button" onClick={() => onNavigate?.('settings')} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">Atur <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+            <div className="m-auto my-auto w-full max-w-md py-3 text-center">
+              <Sparkles className="mx-auto mb-2 h-7 w-7 text-cyan-600" />
+              <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Apa yang perlu dibantu?</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Pilih aksi cepat atau ketik kebutuhan gudang.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5" data-testid="agent-quick-actions">
+                <button type="button" onClick={() => sendMessage("Cek item kritis hari ini")} disabled={loading || !online} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Cek Stok Kritis</button>
+                <button type="button" onClick={() => sendMessage("Buat draf PO mingguan")} disabled={loading || !online} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Draf PO Mingguan</button>
+                <button type="button" onClick={() => onNavigate?.('po')} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Validasi &amp; Rekap PO</button>
+                <button type="button" onClick={() => sendMessage("Audit data transaksi keluar berdasarkan riwayat read-only yang tersedia.")} className="flex min-h-[72px] w-full min-w-0 items-center justify-center rounded-xl border border-teal-900/20 bg-white px-3 py-3 text-center text-xs font-extrabold leading-snug text-slate-800 shadow-sm transition hover:border-teal-700/50 hover:bg-teal-50 dark:border-teal-800/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-teal-950/40">Audit Data Keluar</button>
               </div>
             </div>
           )}
@@ -312,13 +447,28 @@ export default function AIAssistantPage({ onNavigate }) {
         )}
       </div>
 
-      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>
-        <div className="flex items-end gap-2">
-          <textarea id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className="max-h-32 min-h-[44px] flex-1 resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white" />
-          <button type="submit" disabled={!draft.trim() || loading || !online} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
-            {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send className="h-4 w-4" />}
-          </button>
+        <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        <input ref={(node) => { fileInputRef.current = node; }} type="file" accept="image/*,application/pdf" multiple className="sr-only" aria-label="Pilih foto atau PDF" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        {attachmentFiles.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Lampiran terpilih">
+          <label htmlFor="attachment-entity" className="sr-only">Entitas master SKU</label>
+          <select id="attachment-entity" value={attachmentEntity} onChange={(event) => setAttachmentEntity(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white" aria-label="Entitas SKU lampiran"><option value="PT">Master PT</option><option value="CV">Master CV</option></select>
+          {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index))} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
+          {attachmentBusy && <span role="status" className="text-[11px] text-slate-500">Membaca lampiran…</span>}
+        </div>}
+        <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onFocus={() => { setComposerFocused(true); setHeroExpanded(null); }} onBlur={() => setComposerFocused(false)} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 ${heroCompact ? 'min-h-10' : 'min-h-11'} w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
+        <div className="ai-rubee-composer__controls mt-2 flex items-center justify-between gap-2" role="group" aria-label="Kontrol pesan">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Ambil foto dokumen atau barang"><Camera className="size-4" /></button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Lampirkan foto atau PDF"><ImagePlus className="size-4" /></button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={shareLatest} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-200" aria-label="Bagikan ringkasan Rubee"><Share2 className="size-4" /></button>
+            <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online} className="flex size-11 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
+              {loading ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send className="size-4" />}
+            </button>
+          </div>
         </div>
       </form>
     </section>

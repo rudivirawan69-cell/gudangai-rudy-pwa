@@ -53,6 +53,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
+      - name: Run Agent Rubee mobile Playwright smoke test
+        run: npm run test:e2e
       - name: Smoke test all PWA pages and responsive widths
         run: |
           node scripts/smoke-pwa-pages.mjs

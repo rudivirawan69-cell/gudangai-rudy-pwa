@@ -59,7 +59,7 @@ async function authRequest(path, { method = 'GET', body, accessToken, signal } =
 
 export async function supabaseRestRequest(path, { method = 'GET', body, accessToken, signal, prefer } = {}) {
   const endpoint = String(path || '');
-  if (!/^agent_memories(?:\?[A-Za-z0-9_.%=&,-]+)?$/.test(endpoint)) {
+  if (!/^agent_(?:memories|reminders)(?:\?[A-Za-z0-9_.%=&,-]+)?$/.test(endpoint)) {
     throw authError('Endpoint data Supabase tidak diizinkan.');
   }
   if (!accessToken) throw authError('Sesi Supabase diperlukan untuk mengakses data.', 401);

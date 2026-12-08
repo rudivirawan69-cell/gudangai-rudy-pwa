@@ -73,8 +73,10 @@ function buildRubee(THREE, scene) {
   addRobotPart(THREE, head, new THREE.SphereGeometry(.9, 36, 28), pearl, [0, .1, 0], [1.02, .86, .78]);
   addRobotPart(THREE, head, new THREE.SphereGeometry(.76, 36, 24), dark, [0, -.03, .56], [.98, .64, .31]);
 
+  const eyeMeshes = [];
   [-1, 1].forEach((side) => {
-    addRobotPart(THREE, head, new THREE.SphereGeometry(.17, 24, 18), cyan, [side * .32, -.01, .83], [.8, 1.12, .42]);
+    const eye = addRobotPart(THREE, head, new THREE.SphereGeometry(.17, 24, 18), cyan, [side * .32, -.01, .83], [.8, 1.12, .42]);
+    eyeMeshes.push(eye);
     addRobotPart(THREE, head, new THREE.SphereGeometry(.075, 18, 14), pearl, [side * .32, -.01, .885], [.65, .75, .25]);
     const ear = new THREE.Group();
     ear.position.set(side * .87, -.05, -.02);
@@ -86,6 +88,10 @@ function buildRubee(THREE, scene) {
 
   addRobotPart(THREE, head, new THREE.BoxGeometry(.24, .1, .08), deepTeal, [0, -.48, .72]);
   addRobotPart(THREE, head, new THREE.BoxGeometry(.12, .045, .025), chrome, [0, -.48, .77]);
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -.32, .79);
+  head.add(jaw);
+  addRobotPart(THREE, jaw, new THREE.BoxGeometry(.2, .055, .035), cyan, [0, -.015, .035]);
 
   const badge = new THREE.Group();
   badge.position.set(0, .72, .69);
@@ -138,7 +144,7 @@ function buildRubee(THREE, scene) {
   });
 
   scene.add(robot);
-  return { robot, head, body, armPivots, legPivots, badgeTexture };
+  return { robot, head, body, armPivots, legPivots, badgeTexture, eyeMeshes, jaw, cyanMaterial: cyan };
 }
 
 function disposeTree(root) {
@@ -162,7 +168,7 @@ function disposeTree(root) {
 
 function RobotFallback() {
   return (
-    <svg data-testid="login-robot-fallback" className="login-robot-fallback" viewBox="0 0 360 310" aria-hidden="true">
+    <svg data-testid="login-robot-fallback" className="login-robot-fallback" viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
       <defs>
         <linearGradient id="rubee-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".55" stopColor="#a9c6c7"/><stop offset="1" stopColor="#315d65"/></linearGradient>
         <radialGradient id="rubee-eye"><stop stopColor="#eaffff"/><stop offset=".5" stopColor="#75fff0"/><stop offset="1" stopColor="#16bcae"/></radialGradient>
@@ -187,12 +193,14 @@ function RobotFallback() {
   );
 }
 
-export default function LoginRobot3D({ lampOn = true }) {
+export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
   const containerRef = useRef(null);
   const sceneApiRef = useRef(null);
   const lampOnRef = useRef(lampOn);
+  const stateRef = useRef(state);
   const [sceneStatus, setSceneStatus] = useState('loading');
   lampOnRef.current = lampOn;
+  stateRef.current = state;
 
   useEffect(() => {
     let disposed = false;
@@ -220,13 +228,21 @@ export default function LoginRobot3D({ lampOn = true }) {
         robotParts.robot.rotation.y += (robotParts.targetYaw - robotParts.robot.rotation.y) * .075;
         robotParts.robot.rotation.x += (robotParts.targetPitch - robotParts.robot.rotation.x) * .075;
         if (!reducedMotion) {
+          const speaking = stateRef.current === 'speaking';
           robotParts.robot.position.y = -.18 + Math.sin(seconds * 1.15) * .075;
           robotParts.head.rotation.x = Math.sin(seconds * .8) * .035;
           robotParts.head.rotation.z = Math.sin(seconds * .55) * .025;
           robotParts.armPivots[0].rotation.z = Math.sin(seconds * 1.4) * .07;
-          robotParts.armPivots[1].rotation.z = -Math.sin(seconds * 1.4) * .07;
+          robotParts.armPivots[1].rotation.z = stateRef.current === 'idle'
+            ? .72 + Math.sin(seconds * 3.4) * .2
+            : speaking ? .16 + Math.sin(seconds * 2) * .08 : -Math.sin(seconds * 1.4) * .07;
           robotParts.legPivots[0].rotation.x = Math.sin(seconds * 1.15) * .035;
           robotParts.legPivots[1].rotation.x = -Math.sin(seconds * 1.15) * .035;
+          const blinkPhase = seconds % 4.7;
+          const blink = blinkPhase > 4.48 && blinkPhase < 4.62 ? .08 : 1;
+          robotParts.eyeMeshes.forEach((eye) => { eye.scale.y = 1.12 * blink; });
+          robotParts.jaw.rotation.x = speaking ? Math.max(0, Math.sin(seconds * 10)) * .42 : 0;
+          robotParts.cyanMaterial.emissiveIntensity = speaking ? 2.2 + Math.abs(Math.sin(seconds * 8)) * 1.8 : 3.2;
         }
       }
       renderer.render(scene, camera);
