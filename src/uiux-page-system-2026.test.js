@@ -38,7 +38,8 @@ describe('GudangAI Metode C UI contract', () => {
 
   it('loads the visual stylesheet from the application entry point', () => {
     const main = readFileSync(mainPath, 'utf8');
-    const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');\n    expect(manifest).toContain('@import "./uiux-page-system-2026.css";');
+    const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
+    expect(manifest).toContain('@import "./uiux-page-system-2026.css";');
   });
 
   it('marks the active tab on the main page container without changing routing', () => {
