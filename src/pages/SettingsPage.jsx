@@ -279,7 +279,7 @@ export default function SettingsPage({ onNavigate }) {
           })}
         </div>
         <p className="text-[10px] text-slate-400 leading-relaxed">
-          Arctic Professional · Deep Ocean · Graphite Titanium — tersimpan di perangkat.
+          Peach & Teal · Navy Blue & White · Black & Gold — tersimpan di perangkat.
         </p>
       </div>
 
