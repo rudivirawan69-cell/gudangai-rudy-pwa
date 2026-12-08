@@ -18,3 +18,17 @@
 @import "./ui-hybrid-glass-final.css";
 
 @import "./uiux-page-system-2026.css";
+/* Legacy page and interaction layers, kept in their existing cascade order. */
+@import "./app-ui-v2.css";
+@import "./ui-enterprise-precision.css";
+@import "./ui-human-operator-refinement.css";
+@import "./ui-nav-layout.css";
+@import "./ui-input-transaction-cards.css";
+@import "./po-page-polish.css";
+@import "./uiux-pro-max-contrast-2026.css";
+@import "./uiux-agent-theme-fix-2026.css";
+@import "./theme-s-skeuomorphism.css";
+@import "./theme-n-arctic-replacement.css";
+
+/* Canonical theme and shared component authority — must remain last. */
+@import "./uiux-design-system-2026.css";
