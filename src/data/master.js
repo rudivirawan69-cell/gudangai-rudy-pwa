@@ -247,6 +247,16 @@ export function searchMaster(entity, query) {
   return [];
 }
 
+function hasConflictingProductIdentity(sourceName, candidateName) {
+  const source = new Set(normalizeAliasText(sourceName).split(' ').filter(Boolean));
+  const candidate = new Set(normalizeAliasText(candidateName).split(' ').filter(Boolean));
+  return ['bumbu', 'baru'].some((token) => source.has(token) !== candidate.has(token));
+}
+
+function containsWholePhrase(text, phrase) {
+  return ` ${text} `.includes(` ${phrase} `);
+}
+
 export function matchByAlias(entity, name) {
   if (!name) return null;
   const normalized = normalizeAliasText(name)
@@ -257,19 +267,25 @@ export function matchByAlias(entity, name) {
   const list = getMasterByEntity(entity);
   if (lookup[normalized] || lookup[compact]) {
     const item = list.find(i => i.kode === (lookup[normalized] || lookup[compact]));
-    if (item) return { item, matchType: 'alias-exact' };
-  }
-  const namaMatch = list.find(i => i.nama.toLowerCase() === normalized);
-  if (namaMatch) return { item: namaMatch, matchType: 'nama-exact' };
-  for (const [alias, kode] of Object.entries(lookup)) {
-    const a = normalizeAliasText(alias);
-    if (!a) continue;
-    if (a === normalized || a.replace(/\s+/g, '') === compact || a.includes(normalized) || normalized.includes(a)) {
-      const item = list.find(i => i.kode === kode);
-      if (item) return { item, matchType: 'alias-partial' };
+    if (item && !hasConflictingProductIdentity(normalized, item.nama)) {
+      return { item, matchType: 'alias-exact' };
     }
   }
-  const partial = list.find(i => i.nama.toLowerCase().includes(normalized) || normalized.includes(i.nama.toLowerCase()));
+  const namaMatch = list.find(i => normalizeAliasText(i.nama) === normalized);
+  if (namaMatch) return { item: namaMatch, matchType: 'nama-exact' };
+
+  const partialMatches = Object.entries(lookup)
+    .map(([alias, kode]) => ({ alias: normalizeAliasText(alias), item: list.find((i) => i.kode === kode) }))
+    .filter(({ alias, item }) => alias && item && !hasConflictingProductIdentity(normalized, item.nama))
+    .filter(({ alias }) => alias === normalized || containsWholePhrase(alias, normalized) || containsWholePhrase(normalized, alias))
+    .sort((a, b) => b.alias.length - a.alias.length);
+  if (partialMatches.length) return { item: partialMatches[0].item, matchType: 'alias-partial' };
+
+  const partial = list.find((item) => {
+    const masterName = normalizeAliasText(item.nama);
+    return !hasConflictingProductIdentity(normalized, item.nama) &&
+      (containsWholePhrase(masterName, normalized) || containsWholePhrase(normalized, masterName));
+  });
   if (partial) return { item: partial, matchType: 'nama-partial' };
   return null;
 }
