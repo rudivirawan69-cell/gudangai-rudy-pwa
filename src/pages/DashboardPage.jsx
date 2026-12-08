@@ -1329,9 +1329,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </section>
 
-      <section className="dashboard-panel min-w-0" aria-label="Perbandingan stok">
-        <StockComparison cv={stats.cv} pt={stats.pt} />
-      </section>
+      <StockComparison cv={stats.cv} pt={stats.pt} />
 
       <details className="dashboard-greeting-layout group">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
