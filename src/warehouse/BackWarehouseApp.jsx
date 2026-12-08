@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import {
   Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Boxes,
   CheckCircle2, ChevronDown, Clock3, Database, LayoutDashboard, Package,
@@ -7,6 +7,9 @@ import {
 import { createBackApi } from '../data/backApi.js';
 import { entityOf, normalizeBackStockItem, normalizeHistoryEntry, normalizeItemCode } from '../data/warehouseNormalizer.js';
 import './back-warehouse.css';
+import RubeeMiniFab from '../components/RubeeMiniFab';
+
+const AIAssistantPage = lazy(() => import('../pages/AIAssistantPage'));
 
 const SESSION_KEY = 'gudangai_supabase_session_v1';
 const BACK_DRAFT_KEY = 'gudangai_back_transaction_draft_v1';
@@ -105,6 +108,7 @@ function getApi() {
 }
 
 export default function BackWarehouseApp({ onBack }) {
+  const [agentOpen, setAgentOpen] = useState(false);
   const [tab, setTab] = useState('home');
   const [stockEntity, setStockEntity] = useState('ALL');
   const [stockQuery, setStockQuery] = useState('');
@@ -404,6 +408,8 @@ export default function BackWarehouseApp({ onBack }) {
       <footer className="back-footer"><span>GUDANG69_PRODIS · Gudang Belakang</span><span>Data FRONT tidak digabungkan</span></footer>
     </main>
 
+    <RubeeMiniFab onClick={() => setAgentOpen(true)} />
+    {agentOpen && <div className="rubee-back-agent-overlay"><button type="button" className="rubee-back-agent-close" onClick={() => setAgentOpen(false)} aria-label="Tutup Rubee">Tutup Rubee ×</button><Suspense fallback={<div className="rounded-xl bg-slate-900 p-4 text-center text-sm text-teal-100">Memuat Rubee 69…</div>}><AIAssistantPage onNavigate={() => setAgentOpen(false)} /></Suspense></div>}
     {reviewOpen && <div className="back-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !submitting) setReviewOpen(false); }}>
       <section className="back-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="back-confirm-title">
         <div className="back-confirm-head"><div><p className="back-kicker">KONFIRMASI PENGIRIMAN</p><h2 id="back-confirm-title">Kirim transaksi?</h2></div><button type="button" className="back-icon-btn" aria-label="Tutup konfirmasi" onClick={() => setReviewOpen(false)} disabled={submitting}><X size={17}/></button></div>

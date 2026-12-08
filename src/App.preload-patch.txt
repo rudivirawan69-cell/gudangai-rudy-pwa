@@ -1,0 +1,1 @@
+Apply with: curl -sL https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/34396efccbbf465568950b9ae4dfd3e3784c6bbb/src/App.jsx -o src/App.jsx && patch -p1 < scripts/app-preload.patch

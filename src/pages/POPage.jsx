@@ -1,3 +1,4 @@
+import React from 'react';
 import { useState, useMemo, useEffect, useRef, useCallback, memo, startTransition } from 'react';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { useStock } from '../hooks/useStock';
@@ -90,6 +91,12 @@ function localISODate(date = new Date()) {
 
 const PO_DRAFT_KEY = 'gudangai_po_draft_v1';
 const BATCH = 40;
+
+export function nextPOVisibleCount(current, batch = BATCH) {
+  const count = Number(current);
+  const size = Number(batch);
+  return Math.max(0, Number.isFinite(count) ? count : 0) + Math.max(1, Number.isFinite(size) ? size : BATCH);
+}
 
 function persistPODraft(draft) {
   if (!draft) return;
@@ -219,7 +226,7 @@ export default function POPage({ onNavigate, initialHub }) {
   }, [bootstrapRevision]);
   const [tab, setTab] = useState(initialDraft.tab || 'cs');
   useEffect(() => { setLimit(BATCH); }, [tab]);
-  const loadMore = useCallback(() => startTransition(() => setLimit((n) => n + BATCH)), []);
+  const loadMore = useCallback(() => startTransition(() => setLimit((n) => nextPOVisibleCount(n))), []);
   const [csItems, setCsItems] = useState(initialDraft.csItems || []);
   const [prodItems, setProdItems] = useState(initialDraft.prodItems || []);
   const [csGenerated, setCsGenerated] = useState(!!initialDraft.csGenerated);

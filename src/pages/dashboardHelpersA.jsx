@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMemo } from 'react';
 import { DIVISIONS } from '../data/master';
 import { classifyStockLevel } from '../data/stockStatus';
@@ -125,4 +126,9 @@ export function normalizeStatusPO(raw) {
 export function getPODataSignature(data) {
   if (!data) return '';
   return JSON.stringify({ n: data?.items?.length || 0, s: data?.summary || {} });
+}
+
+export function formatStockComparisonValue(value) {
+  const parsed = Number(value);
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
 }

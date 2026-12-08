@@ -48,6 +48,12 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('BackWarehouseApp transaction flow', () => {
+  it('shows the lightweight Rubee FAB in the back warehouse operational shell', async () => {
+    render(<BackWarehouseApp onBack={vi.fn()} />);
+    await screen.findByText('GUDANG BELAKANG');
+    expect(screen.getByRole('button', { name: 'Buka Rubee Voice AI' })).toBeInTheDocument();
+  });
+
   it('shows separate Masuk, Keluar, and Rusak transaction modes', async () => {
     await openTransaction();
     expect(screen.getByRole('button', { name: /^Masuk/ })).toBeInTheDocument();

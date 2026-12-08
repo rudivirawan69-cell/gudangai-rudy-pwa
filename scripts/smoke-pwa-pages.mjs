@@ -36,6 +36,18 @@ const items = [
   { kode: 'BB-0001', nama: 'Tepung Bumbu', entitas: 'Bahan Baku', entity: 'Bahan Baku', stok: 18, stockAkhir: 18, stockAman: 24, satuan: 'Pail', divisi: 'BAHAN BAKU' },
 ];
 
+const longPOItems = Array.from({ length: 500 }, (_, index) => {
+  const isCS = index < 250;
+  const entity = isCS ? 'CV' : 'PT';
+  const ordinal = String((index % 250) + 1).padStart(3, '0');
+  return {
+    kode: `${entity}-E2E-${ordinal}`,
+    nama: `E2E PO ${isCS ? 'CS' : 'Produksi'} Item ${ordinal}`,
+    entitas: entity, entity, stok: 1, stockAkhir: 1, stockAman: 100, aman: 100,
+    satuan: 'Pack', divisi: isCS ? 'CS' : 'PRODUKSI',
+  };
+});
+
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: 'ignore',
   env: { ...process.env, CI: '1' },
@@ -55,18 +67,26 @@ async function waitForServer() {
 
 const browser = await chromium.launch({ headless: true });
 let transactionWriteCalls = 0;
+let useLongPOFixture = false;
 try {
   await waitForServer();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const pageErrors = [];
+  const consoleErrors = [];
+  const failedRequests = [];
+  const badResponses = [];
   let mainFrameNavigations = 0;
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) mainFrameNavigations += 1; });
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(`${message.text()} ${message.location()?.url || ''}`); });
+  page.on('requestfailed', (request) => failedRequests.push(`${request.url()} :: ${request.failure()?.errorText || 'failed'}`));
+  page.on('response', (response) => { if (response.status() >= 400) badResponses.push(`${response.status()} ${response.url()}`); });
 
   await page.addInitScript(({ inputDraft, poDraft }) => {
     localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
     // Select Gudang Depan explicitly: WarehouseGate now requires this session-scoped choice before mounting AppShell.
     sessionStorage.setItem('gudangai_active_warehouse_v1', 'front');
+    localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
     localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
       access_token: 'ci-mock-access-token',
       refresh_token: 'ci-mock-refresh-token',
@@ -156,7 +176,8 @@ try {
       data = { success: true, items, masterVersion: 'E2E-MASTER-1', stockVersion: 'E2E-STOCK-1', snapshotId: 'E2E-1' };
     } else if (action === 'getAllStock') {
       const entity = url.searchParams.get('entitas') || 'ALL';
-      data = { success: true, items: entity === 'ALL' ? items : items.filter((it) => it.entitas === entity) };
+      const source = useLongPOFixture ? longPOItems : items;
+      data = { success: true, items: entity === 'ALL' ? source : source.filter((it) => it.entitas === entity) };
     } else if (action === 'getDashboard') {
       data = { success: true, statusPerDivisi: [{ divisi: 'CS', total: 1, aman: 1, waspada: 0, kritis: 0 }, { divisi: 'PRODUKSI', total: 1, aman: 0, waspada: 0, kritis: 1 }] };
     } else if (action === 'getStatusPO') {
@@ -188,7 +209,26 @@ try {
     await locator.click();
   };
   await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).waitFor({ state: 'visible', timeout: 10000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
+  await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).click();
+  await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
+  const rubeeMic = page.locator('button[aria-label="Mulai bicara ke Rubee"]');
+  try {
+    await rubeeMic.waitFor({ state: 'visible', timeout: 20000 });
+  } catch (waitError) {
+    const visibleButtons = await page.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ text: node.innerText, label: node.getAttribute('aria-label'), hidden: node.getAttribute('aria-hidden') })));
+    const bodyText = (await page.locator('body').innerText()).slice(0, 2500);
+    const aiMarkup = await page.locator('main[data-ui-page="ai"]').innerHTML().catch(() => 'no-ai-main');
+    throw new Error(`Rubee controls were not mounted after Suspense wait. Browser errors: ${pageErrors.join(' | ')}. Console errors: ${consoleErrors.join(' | ')}. Failed requests: ${failedRequests.join(' | ')}. Bad responses: ${badResponses.join(' | ')}. AI markup: ${aiMarkup.slice(0, 1200)}. Body: ${bodyText}. Buttons: ${JSON.stringify(visibleButtons.slice(0, 30))}`);
+  }
+  await page.locator('button[aria-label="Stop atau mute suara"]').waitFor({ state: 'visible', timeout: 10000 });
+  const autoReadControl = page.getByRole('button', { name: /Auto-baca ON/ });
+  await autoReadControl.click();
+  await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
+  await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
+  await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
+  await openCurvedPage('Beranda', 'Status per Divisi');
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
   await page.getByText('Status per Divisi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -305,12 +345,15 @@ try {
   const openMorePage = openCurvedPage;
 
   const viewports = [
+    { width: 320, height: 720 },
     { width: 360, height: 800 },
     { width: 390, height: 844 },
     { width: 412, height: 915 },
     { width: 430, height: 932 },
     { width: 768, height: 1024 },
-    { width: 1366, height: 768 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
   ];
   const assertNoHorizontalOverflow = async (label, viewport) => {
     const dimensions = await page.evaluate(() => {
@@ -777,6 +820,7 @@ try {
   });
   await loginPage.goto(HOST, { waitUntil: 'domcontentloaded' });
   await loginPage.locator('.login-page').waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await loginPage.locator('.rubee-mini-fab').count(), 0, 'LoginPage must not display the operational Rubee FAB.');
   await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
   const lampControl = loginPage.locator('.login-lamp__cord-control');
   await lampControl.waitFor({ state: 'visible', timeout: 10000 });
@@ -807,6 +851,128 @@ try {
   }
   await loginPage.getByRole('button', { name: 'Lupa password?' }).click();
   await loginPage.getByRole('dialog', { name: 'Atur ulang password' }).waitFor({ state: 'visible', timeout: 5000 });
+  // WarehouseSelector standby layout: authenticated session, deliberately no active warehouse session key.
+  const selectorPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await selectorPage.addInitScript(() => {
+    localStorage.setItem('gudangai_user', JSON.stringify({ name: 'Operator Uji', role: 'owner', loginAt: new Date().toISOString() }));
+    localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({
+      access_token: 'ci-mock-access-token', refresh_token: 'ci-mock-refresh-token',
+      token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'ci-auth-user-001', email: 'operator@example.test', app_metadata: { role: 'owner' }, user_metadata: { full_name: 'Operator Uji' } },
+    }));
+    sessionStorage.removeItem('gudangai_active_warehouse_v1');
+  });
+  await selectorPage.route('**/auth/v1/user', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'ci-auth-user-001', email: 'operator@example.test',
+      app_metadata: { role: 'owner' }, user_metadata: { full_name: 'Operator Uji' },
+    }) });
+  });
+  await selectorPage.goto(HOST, { waitUntil: 'domcontentloaded' });
+  await selectorPage.locator('.warehouse-selector').waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await selectorPage.locator('.rubee-mini-fab').count(), 0, 'WarehouseSelector must not display the operational Rubee FAB.');
+  for (const viewport of [
+    { width: 320, height: 720 }, { width: 360, height: 800 }, { width: 390, height: 844 },
+    { width: 430, height: 932 }, { width: 768, height: 1024 }, { width: 1024, height: 768 },
+    { width: 1280, height: 800 }, { width: 1440, height: 900 },
+  ]) {
+    await selectorPage.setViewportSize(viewport);
+    const bounds = await selectorPage.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      selector: document.querySelector('.warehouse-selector')?.getBoundingClientRect().width || 0,
+    }));
+    assert.ok(bounds.document <= bounds.viewport + 2 && bounds.body <= bounds.viewport + 2,
+      `WarehouseSelector horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.selector <= bounds.viewport + 2,
+      `WarehouseSelector exceeds viewport at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+  }
+  await selectorPage.close();
+
+  // Real long-list smoke: 500 validation candidates, 40-item progressive batches, both CS and Produksi.
+  useLongPOFixture = true;
+  await page.addInitScript(() => {
+    localStorage.setItem('ci_po_long_list', '1');
+    localStorage.setItem('gudangai_po_draft_v1', JSON.stringify({
+      version: 1, tab: 'cs', hub: 'generate', csGenerated: false, prodGenerated: false,
+      csItems: [], prodItems: [],
+    }));
+  });
+  await page.evaluate(() => {
+    localStorage.setItem('ci_po_long_list', '1');
+    localStorage.setItem('gudangai_po_draft_v1', JSON.stringify({
+      version: 1, tab: 'cs', hub: 'generate', csGenerated: false, prodGenerated: false,
+      csItems: [], prodItems: [],
+    }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  await openCurvedPage('PO', 'Purchase order');
+  const assertPOListFullyScrollable = async (tabLabel, expectedCount, lastItemText) => {
+    await page.locator('main[data-ui-page="po"] .po-generator-tab').filter({ hasText: tabLabel }).click();
+    const list = page.locator('main[data-ui-page="po"] .po-item-list').first();
+    await list.waitFor({ state: 'visible', timeout: 15000 });
+    const itemCards = list.locator('.po-item-card');
+    await page.waitForFunction(() => {
+      const value = document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]');
+      return value && Number(value.textContent) === 250;
+    }, null, { timeout: 15000 });
+    // Tab changes are transitions; wait for the limit-reset effect before asserting the first batch.
+    await page.waitForFunction(() => {
+      const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-item-card');
+      return cards.length === 40;
+    }, null, { timeout: 15000 });
+    assert.equal(await itemCards.count(), 40, `${tabLabel} must initially render one 40-item batch.`);
+    let safety = 0;
+    let previousCount = await itemCards.count();
+    while (previousCount < expectedCount && safety < 12) {
+      const clicked = await page.evaluate(() => {
+        const button = Array.from(document.querySelectorAll('main[data-ui-page="po"] button'))
+          .find((node) => /Tampilkan lebih banyak/i.test(node.textContent || ''));
+        if (!button) return false;
+        button.scrollIntoView({ block: 'center', behavior: 'auto' });
+        button.click();
+        return true;
+      });
+      if (!clicked) break;
+      safety += 1;
+      await page.waitForFunction((prior) => {
+        const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-item-card');
+        return cards.length > prior;
+      }, previousCount, { timeout: 10000 }).catch(() => null);
+      previousCount = await itemCards.count();
+    }
+    assert.ok(safety > 0 && safety < 12, `${tabLabel} incremental loading did not terminate safely (clicks=${safety}, cards=${previousCount}).`);
+    assert.equal(await itemCards.count(), expectedCount, `${tabLabel} must render all validation items.`);
+    await expectLastItem(page, lastItemText);
+    const scrollContract = await page.evaluate(() => {
+      const listNode = document.querySelector('main[data-ui-page="po"] .po-item-list');
+      const root = document.scrollingElement || document.documentElement;
+      const last = listNode?.lastElementChild;
+      last?.scrollIntoView({ block: 'end', behavior: 'auto' });
+      root.scrollTop = root.scrollHeight;
+      window.scrollTo(0, root.scrollHeight);
+      return {
+        scrollY: window.scrollY,
+        rootScrollTop: root.scrollTop,
+        rootScrollHeight: root.scrollHeight,
+        rootClientHeight: root.clientHeight,
+        listOverflowY: listNode ? getComputedStyle(listNode).overflowY : null,
+        listClientHeight: listNode?.clientHeight || 0,
+        listScrollHeight: listNode?.scrollHeight || 0,
+      };
+    });
+    assert.ok(scrollContract.scrollY > 0, `${tabLabel} last item must be reachable through document scrolling: ${JSON.stringify(scrollContract)}`);
+    assert.equal(scrollContract.listOverflowY, 'visible', `${tabLabel} must not create a nested scroll container: ${JSON.stringify(scrollContract)}`);
+    assert.ok(scrollContract.listScrollHeight >= scrollContract.listClientHeight);
+  };
+  const expectLastItem = async (targetPage, text) => {
+    await targetPage.getByText(text, { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  };
+  await assertPOListFullyScrollable('PO CS', 250, 'E2E PO CS Item 250');
+  await assertPOListFullyScrollable('PO Produksi', 250, 'E2E PO Produksi Item 250');
+
   assert.deepEqual(loginPageErrors, [], 'Uncaught browser errors were detected on the unauthenticated login page.');
   await loginPage.close();
 
