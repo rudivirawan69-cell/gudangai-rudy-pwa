@@ -70,10 +70,11 @@ function BackWarehouseArt() {
   );
 }
 
-function WarehouseCard({ buttonLabel, accent, children, onClick }) {
+function WarehouseCard({ buttonLabel, accent, title, description, children, onClick }) {
   return (
     <article className={`warehouse-choice warehouse-choice--${accent}`}>
       <div className="warehouse-choice__art">{children}</div>
+      <div className="warehouse-choice__content"><p className="warehouse-choice__eyebrow">AREA OPERASIONAL</p><h2 className="warehouse-choice__title">{title}</h2><p className="warehouse-choice__description">{description}</p></div>
       <button type="button" className="warehouse-choice__action" onClick={onClick} aria-label={buttonLabel}>
         {buttonLabel}
         <ArrowRight size={18} aria-hidden="true" />
@@ -120,6 +121,8 @@ export default function WarehouseSelector({ onSelect }) {
       <section className="warehouse-selector__grid" aria-label="Pilihan area gudang">
         <WarehouseCard
           buttonLabel="Masuk Gudang Depan"
+          title="Gudang Depan"
+          description="Operasional utama, penerimaan barang, stok beranda, dan Purchase Order."
           accent="front"
           onClick={() => onSelect('front')}
         >
@@ -132,6 +135,8 @@ export default function WarehouseSelector({ onSelect }) {
 
         <WarehouseCard
           buttonLabel="Masuk Gudang Belakang"
+          title="Gudang Belakang"
+          description="Penyimpanan barang, pengelolaan cold storage, dan pemantauan stok belakang."
           accent="back"
           onClick={() => onSelect('back')}
         >
