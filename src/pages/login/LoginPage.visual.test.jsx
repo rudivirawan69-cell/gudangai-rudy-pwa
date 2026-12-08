@@ -40,7 +40,7 @@ describe('LoginPage Rubee visual integration', () => {
   it('keeps the mascot stage inside its responsive visual frame on first render', () => {
     render(<LoginPage />);
     expect(document.querySelector('.login-visual')).toBeInTheDocument();
-    expect(document.querySelector('.login-visual .login-robot')).toBeInTheDocument();
+    expect(document.querySelector('.login-visual [data-testid="login-robot"]')).toBeInTheDocument();
     const robotCss = require('node:fs').readFileSync(
       require('node:path').resolve('src/pages/login/login-robot.css'),
       'utf8',
