@@ -104,6 +104,8 @@ for (const viewport of [
       selectorOverflowY: getComputedStyle(document.querySelector('.warehouse-selector')).overflowY,
       documentOverflowY: getComputedStyle(document.documentElement).overflowY,
       bodyOverflowY: getComputedStyle(document.body).overflowY,
+      actionForeground: getComputedStyle(document.querySelector('.warehouse-choice__action')).color,
+      actionBackground: getComputedStyle(document.querySelector('.warehouse-choice__action')).backgroundColor,
     };
   });
   assert.equal(layout.columns, 1, `Warehouse selector must remain single-column at ${viewport.width}px: ${JSON.stringify(layout)}`);
@@ -115,6 +117,9 @@ for (const viewport of [
     `Warehouse selector must use normal document scrolling at ${viewport.width}px: ${JSON.stringify(layout)}`);
   assert.ok(!['hidden', 'clip'].includes(layout.documentOverflowY) && !['hidden', 'clip'].includes(layout.bodyOverflowY),
     `Document scrolling must remain enabled at ${viewport.width}px: ${JSON.stringify(layout)}`);
+  const actionContrast = contrastRatio(computedRgbToHex(layout.actionForeground), computedRgbToHex(layout.actionBackground));
+  assert.ok(actionContrast >= 4.5,
+    `Warehouse entry action contrast must meet WCAG AA at ${viewport.width}px: ratio=${actionContrast.toFixed(2)}, ${JSON.stringify(layout)}`);
 }
 await warehouseLayoutPage.close();
 
