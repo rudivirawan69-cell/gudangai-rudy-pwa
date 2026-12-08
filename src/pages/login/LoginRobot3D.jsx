@@ -166,9 +166,9 @@ function disposeTree(root) {
   materials.forEach((material) => material.dispose());
 }
 
-function RobotFallback() {
+function RobotFallback({ state = 'idle' }) {
   return (
-    <svg data-testid="login-robot-fallback" className="login-robot-fallback" viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
+    <svg data-testid="login-robot-fallback" className="login-robot-fallback" data-state={state} viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
       <defs>
         <linearGradient id="rubee-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".55" stopColor="#a9c6c7"/><stop offset="1" stopColor="#315d65"/></linearGradient>
         <radialGradient id="rubee-eye"><stop stopColor="#eaffff"/><stop offset=".5" stopColor="#75fff0"/><stop offset="1" stopColor="#16bcae"/></radialGradient>
@@ -182,8 +182,9 @@ function RobotFallback() {
         <rect x="157" y="164" width="46" height="14" rx="6" fill="#bafff3" filter="url(#rubee-glow)"/>
         <path d="M109 73 Q116 18 180 18 Q244 18 251 73 L247 130 Q236 168 180 169 Q124 168 113 130 Z" fill="url(#rubee-shell)" stroke="#d6f1eb" strokeWidth="7"/>
         <path d="M119 87 Q180 56 241 87 L235 129 Q180 159 125 129 Z" fill="#061b25" stroke="#3d7276" strokeWidth="6"/>
-        <ellipse cx="153" cy="111" rx="13" ry="17" fill="url(#rubee-eye)" filter="url(#rubee-glow)"/>
-        <ellipse cx="207" cy="111" rx="13" ry="17" fill="url(#rubee-eye)" filter="url(#rubee-glow)"/>
+        <ellipse data-testid="rubee-eye" className="login-robot-fallback__eye" cx="153" cy="111" rx="13" ry="17" fill="url(#rubee-eye)" filter="url(#rubee-glow)"/>
+        <ellipse data-testid="rubee-eye" className="login-robot-fallback__eye" cx="207" cy="111" rx="13" ry="17" fill="url(#rubee-eye)" filter="url(#rubee-glow)"/>
+        <path data-testid="rubee-mouth" className="login-robot-fallback__mouth" d="M170 143 Q180 149 190 143" fill="none" stroke="#8ffff1" strokeWidth="5" strokeLinecap="round"/>
         <circle cx="180" cy="53" r="25" fill="#06444c" stroke="#8ffff0" strokeWidth="5" filter="url(#rubee-glow)"/>
         <text x="180" y="61" textAnchor="middle" fill="#dffffa" fontSize="22" fontWeight="900">69</text>
         <circle cx="107" cy="105" r="16" fill="#0b5159" stroke="#b4e9e2" strokeWidth="6"/>
@@ -220,6 +221,23 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
       setSceneStatus('fallback');
       return () => { disposed = true; };
     }
+
+    const hasVisibleWebGLFrame = () => {
+      try {
+        const gl = renderer?.getContext?.();
+        const width = gl?.drawingBufferWidth || 0;
+        const height = gl?.drawingBufferHeight || 0;
+        if (!gl || width < 1 || height < 1) return false;
+        const pixels = new Uint8Array(width * height * 4);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        for (let index = 3; index < pixels.length; index += 4) {
+          if (pixels[index] > 8) return true;
+        }
+      } catch {
+        return false;
+      }
+      return false;
+    };
 
     const renderFrame = (time = 0) => {
       if (disposed || !renderer || !scene) return;
@@ -369,7 +387,10 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
           renderer.setSize(width, height);
           canvas.style.opacity = '1';
           renderFrame();
-          setSceneStatus('ready');
+          // Non-zero layout is not proof that the GPU produced a visible frame.
+          const visibleFrame = hasVisibleWebGLFrame();
+          canvas.style.opacity = visibleFrame ? '1' : '0';
+          setSceneStatus(visibleFrame ? 'ready' : 'fallback');
         };
         if (typeof ResizeObserver !== 'undefined') {
           resizeObserver = new ResizeObserver(resize);
@@ -435,7 +456,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
     >
       <div className="login-robot-stage__beam" aria-hidden="true" />
       <div ref={containerRef} className="login-robot-stage__canvas" data-testid="rubee-avatar-canvas-container">
-        {sceneStatus !== 'ready' && <RobotFallback />}
+        {sceneStatus !== 'ready' && <RobotFallback state={state} />}
       </div>
       <span className="login-robot-stage__halo" aria-hidden="true" />
     </div>
