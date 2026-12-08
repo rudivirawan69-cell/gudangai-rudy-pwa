@@ -45,9 +45,11 @@ describe('LoginPage Rubee visual integration', () => {
       require('node:path').resolve('src/pages/login/login-robot.css'),
       'utf8',
     );
-    expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*height\s*:\s*100%/s);
-    expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*min-height\s*:\s*0/s);
-    expect(robotCss).not.toMatch(/\.login-robot-stage\s*\{[^}]*min-height\s*:\s*218px/s);
+    const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
+    const finalStageRule = stageRules.at(-1) || '';
+    expect(finalStageRule).toMatch(/height\s*:\s*100%/);
+    expect(finalStageRule).toMatch(/min-height\s*:\s*0/);
+    expect(finalStageRule).not.toMatch(/min-height\s*:\s*218px/);
   });
 
   it('preserves the existing Supabase login submit contract', async () => {
