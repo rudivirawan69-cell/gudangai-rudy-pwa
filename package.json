@@ -1,7 +1,7 @@
 {
-  "name": "gudangai-rudy-pwa",
+  "name": "gudangai-pwa",
   "private": true,
-  "version": "6.6.5",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,5 +19,27 @@
     "ensure-app": "node scripts/ensure-app-jsx.mjs",
     "pretest": "node scripts/ensure-app-jsx.mjs",
     "prebuild": "node scripts/ensure-app-jsx.mjs"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^2.0.0",
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "swr": "^2.5.1",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.1.0",
+    "jsdom": "^26.1.0",
+    "oxlint": "^1.79.0",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.2.2",
+    "vitest": "^3.2.4"
   }
 }
