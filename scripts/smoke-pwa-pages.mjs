@@ -288,6 +288,9 @@ try {
         donutWidth: donutBox.width, donutHeight: donutBox.height,
         entityBorder: entityStyle.borderTopWidth,
         entityBackground: entityStyle.backgroundColor,
+        entityBackgroundImage: entityStyle.backgroundImage,
+        entityShadow: entityStyle.boxShadow,
+        comparisonBackground: getComputedStyle(root).backgroundColor,
         documentWidth: document.documentElement.scrollWidth,
         viewportWidth: window.innerWidth,
       };
@@ -296,8 +299,8 @@ try {
       `CV donut must be on the left and PT donut on the right at ${width}px: ${JSON.stringify(stockLayout)}`);
     assert.ok(stockLayout.donutWidth >= 84 && stockLayout.donutWidth === stockLayout.donutHeight,
       `Stock donuts must be circular and appropriately sized at ${width}px: ${JSON.stringify(stockLayout)}`);
-    assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)',
-      `CV/PT comparison entities must not render as boxed cards at ${width}px: ${JSON.stringify(stockLayout)}`);
+    assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)' && stockLayout.entityBackgroundImage === 'none' && stockLayout.entityShadow === 'none' && stockLayout.comparisonBackground === 'rgba(0, 0, 0, 0)',
+      `CV/PT comparison and both entities must have no card background, border, or shadow at ${width}px: ${JSON.stringify(stockLayout)}`);
     assert.ok(stockLayout.documentWidth <= stockLayout.viewportWidth,
       `Stock comparison must not create horizontal overflow at ${width}px: ${JSON.stringify(stockLayout)}`);
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
@@ -919,6 +922,21 @@ try {
   await loginPage.locator('.login-page').waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await loginPage.locator('.rubee-mini-fab').count(), 0, 'LoginPage must not display the operational Rubee FAB.');
   await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
+  const firstPaintMascot = await loginPage.evaluate(() => {
+    const frame = document.querySelector('.login-visual');
+    const stage = document.querySelector('.login-robot-stage');
+    const brand = document.querySelector('.login-page__brand');
+    const card = document.querySelector('.login-card');
+    const box = (node) => node?.getBoundingClientRect();
+    return { frame: box(frame), stage: box(stage), brand: box(brand), card: box(card), mascot: Boolean(stage?.querySelector('.login-robot-fallback,canvas')) };
+  });
+  assert.ok(firstPaintMascot.mascot, 'Login mascot must have an immediate visual fallback or rendered 3D canvas.');
+  assert.ok(firstPaintMascot.stage.height <= firstPaintMascot.frame.height + 1,
+    `Login mascot stage must stay inside its reserved frame on first render: ${JSON.stringify(firstPaintMascot)}`);
+  assert.ok(firstPaintMascot.brand.top >= firstPaintMascot.frame.bottom - 1
+    && firstPaintMascot.card.top >= firstPaintMascot.brand.bottom - 1,
+    `Login mascot must not overlap the brand or login form: ${JSON.stringify(firstPaintMascot)}`);
+
   const lampControl = loginPage.locator('.login-lamp__cord-control');
   await lampControl.waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await lampControl.getAttribute('aria-pressed'), 'true', 'Login lamp must start ON on a fresh page mount.');
@@ -945,6 +963,20 @@ try {
     }));
     assert.ok(bounds.document <= bounds.viewport + 2 && bounds.body <= bounds.viewport + 2,
       `Login horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    const layout = await loginPage.evaluate(() => {
+      const frame = document.querySelector('.login-visual')?.getBoundingClientRect();
+      const stage = document.querySelector('.login-robot-stage')?.getBoundingClientRect();
+      const brand = document.querySelector('.login-page__brand')?.getBoundingClientRect();
+      const card = document.querySelector('.login-card')?.getBoundingClientRect();
+      return { frameHeight: frame?.height || 0, stageHeight: stage?.height || 0,
+        stageBottom: stage?.bottom || 0, brandTop: brand?.top || 0,
+        brandBottom: brand?.bottom || 0, cardTop: card?.top || 0 };
+    });
+    assert.ok(layout.stageHeight <= layout.frameHeight + 1
+      && layout.brandTop >= layout.stageBottom - 1
+      && layout.cardTop >= layout.brandBottom - 1,
+      `Login mascot/brand/form must not overlap at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
+
   }
   await loginPage.getByRole('button', { name: 'Lupa password?' }).click();
   await loginPage.getByRole('dialog', { name: 'Atur ulang password' }).waitFor({ state: 'visible', timeout: 5000 });
@@ -984,6 +1016,28 @@ try {
       `WarehouseSelector horizontal overflow at ${viewport.width}px: ${JSON.stringify(bounds)}`);
     assert.ok(bounds.selector <= bounds.viewport + 2,
       `WarehouseSelector exceeds viewport at ${viewport.width}px: ${JSON.stringify(bounds)}`);
+    const selectorLayout = await selectorPage.evaluate(() => {
+      const cards = [...document.querySelectorAll('.warehouse-choice')];
+      const cardData = cards.map((card) => {
+        const art = card.querySelector(':scope > .warehouse-choice__art');
+        const action = card.querySelector(':scope > .warehouse-choice__action');
+        const cardBox = card.getBoundingClientRect();
+        const artBox = art?.getBoundingClientRect();
+        const actionBox = action?.getBoundingClientRect();
+        return { childCount: card.children.length, hasCopy: Boolean(card.querySelector('.warehouse-choice__content')),
+          artHeight: artBox?.height || 0, cardTop: cardBox.top, actionRight: actionBox?.right || 0,
+          cardRight: cardBox.right, actionLabel: action?.innerText?.trim() || '' };
+      });
+      return { cards: cardData, visibleCopy: document.querySelector('.warehouse-selector__privacy,.warehouse-choice__description,.warehouse-choice__title') !== null };
+    });
+    assert.equal(selectorLayout.cards.length, 2, 'Warehouse selector must render exactly two choices.');
+    assert.equal(selectorLayout.visibleCopy, false, 'Warehouse selector must not show unnecessary descriptive copy.');
+    assert.ok(selectorLayout.cards.every((card) => card.childCount === 2 && !card.hasCopy && card.artHeight >= 200
+      && card.actionLabel.length > 0 && card.actionRight <= card.cardRight + 1),
+      `Each warehouse card must contain only a large scene and a bottom-right entry button at ${viewport.width}px: ${JSON.stringify(selectorLayout)}`);
+    assert.ok(selectorLayout.cards[0].cardTop < selectorLayout.cards[1].cardTop,
+      'Gudang Depan must remain above Gudang Belakang.');
+
   }
   await selectorPage.close();
 
