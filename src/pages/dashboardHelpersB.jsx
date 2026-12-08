@@ -54,8 +54,8 @@ export function StockComparison({ cv = {}, pt = {} }) {
   return (
     <div>
       <h3 className="text-sm font-bold text-slate-800 mb-3">Perbandingan CV / PT</h3>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-slate-100 p-3">
+      <div className="dashboard-stock-comparison-grid grid grid-cols-2 gap-3">
+        <div className="dashboard-stock-entity rounded-xl border border-slate-100 p-3">
           <p className="text-[10px] font-bold uppercase text-slate-400">CV</p>
           <p className="text-lg font-extrabold text-slate-900 tabular-nums">{cv.total || 0}</p>
           <p className="text-[10px] text-slate-500">Aman {cv.aman || 0} · Waspada {cv.waspada || 0} · Kritis {cv.kritis || 0}</p>
