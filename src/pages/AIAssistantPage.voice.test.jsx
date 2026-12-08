@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../hooks/useAuth', () => ({
@@ -65,5 +65,26 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(await screen.findByText(/Baris jawaban 50/)).toBeInTheDocument();
     expect(screen.getByRole('log')).toHaveClass('overflow-y-auto');
     expect(screen.getByTestId('rubee-composer').querySelector('textarea')).toBe(messageBox);
+  });
+
+  it('keeps the full mascot centered and presents four complete quick actions in a 2x2 grid', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, status: 'ok' }),
+    }));
+    render(<AIAssistantPage />);
+
+    const hero = screen.getByTestId('rubee-hero');
+    expect(hero).toHaveAttribute('data-mode', 'full');
+    expect(within(hero).queryByText(/Rubee 69 · Selamat/)).not.toBeInTheDocument();
+    expect(within(hero).getByTestId('rubee-avatar').parentElement).toHaveClass('ai-rubee-hero__avatar');
+    expect(within(hero).getByRole('group', { name: 'Kontrol maskot Rubee' })).toHaveClass('grid-cols-2');
+
+    const quickActions = screen.getByTestId('agent-quick-actions');
+    expect(quickActions).toHaveClass('grid-cols-2');
+    expect(within(quickActions).getAllByRole('button')).toHaveLength(4);
+    for (const label of ['Cek Stok Kritis', 'Draf PO Mingguan', 'Validasi & Rekap PO', 'Audit Data Keluar']) {
+      expect(within(quickActions).getByRole('button', { name: new RegExp(label) })).toBeInTheDocument();
+    }
   });
 });
