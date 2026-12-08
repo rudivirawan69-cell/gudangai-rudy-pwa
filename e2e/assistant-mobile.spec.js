@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 const mobileWidths = [360, 390, 430];
-const longReply = Array.from({ length: 70 }, (_, index) => `Bagian ${index + 1}: Rubee menjelaskan temuan, konteks, dan tindak lanjut dengan cukup rinci untuk menguji gulir jawaban panjang.`).join('\n');
+const longReply = Array.from({ length: 70 }, (_, index) => `Bagian ${index + 1}: Rubee menjelaskan temuan, konteks, dan tindak lanjut dengan cukup rinci untuk menguji gulir jawaban panjang.`).join('\\n');
 
-test('mobile assistant keeps Rubee compact for chat and allows long transcript scrolling', async ({ page }) => {
+test('mobile assistant keeps the empty state, hero controls, and quick actions fully visible and scrollable', async ({ page }) => {
   await page.route('**/auth/v1/user', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -41,9 +41,34 @@ test('mobile assistant keeps Rubee compact for chat and allows long transcript s
     await page.getByRole('button', { name: 'Buka navigasi' }).click();
     await page.getByRole('button', { name: 'Agent Rubee AI' }).click();
 
+    const agentHeader = page.getByRole('heading', { name: 'Agent Rubee Intelligence' });
     const hero = page.getByTestId('rubee-hero');
     const composer = page.getByRole('textbox', { name: 'Instruksi untuk Rubee' });
+    await expect(agentHeader).toBeVisible();
     await expect(hero).toHaveAttribute('data-mode', 'full');
+    await expect(page.getByText(/Rubee 69 · Selamat/)).toHaveCount(0);
+
+    const headerBounds = await agentHeader.boundingBox();
+    const heroBounds = await hero.boundingBox();
+    expect(headerBounds).not.toBeNull();
+    expect(heroBounds).not.toBeNull();
+    expect(headerBounds.y).toBeGreaterThanOrEqual(0);
+    expect(headerBounds.y + headerBounds.height).toBeLessThan(heroBounds.y);
+
+    const heroControls = page.getByRole('group', { name: 'Kontrol maskot Rubee' });
+    await expect(heroControls.getByRole('button')).toHaveCount(4);
+    const quickActions = page.getByTestId('agent-quick-actions');
+    await expect(quickActions.getByRole('button')).toHaveCount(4);
+    await expect(quickActions).toHaveCSS('display', 'grid');
+    const quickActionCards = await quickActions.getByRole('button').evaluateAll((cards) => cards.map((card) => {
+      const rect = card.getBoundingClientRect();
+      return { top: Math.round(rect.top), bottom: Math.round(rect.bottom), left: Math.round(rect.left), right: Math.round(rect.right), scrollHeight: card.scrollHeight, clientHeight: card.clientHeight };
+    }));
+    expect(quickActionCards.every((card) => card.bottom > card.top && card.scrollHeight <= card.clientHeight + 1)).toBe(true);
+    expect(quickActionCards[0].top).toBe(quickActionCards[1].top);
+    expect(quickActionCards[2].top).toBe(quickActionCards[3].top);
+    expect(quickActionCards[0].left).toBeLessThan(quickActionCards[1].left);
+
     await composer.focus();
     await expect(hero).toHaveAttribute('data-mode', 'compact');
     await expect(page.locator('.curved-menu__launcher')).toHaveCount(0);
