@@ -946,14 +946,23 @@ try {
     assert.ok(safety > 0 && safety < 12, `${tabLabel} incremental loading did not terminate safely (clicks=${safety}, cards=${previousCount}).`);
     assert.equal(await itemCards.count(), expectedCount, `${tabLabel} must render all validation items.`);
     await expectLastItem(page, lastItemText);
-    const scrollContract = await page.evaluate(() => {
+    const scrollContract = await page.evaluate(async () => {
       const listNode = document.querySelector('main[data-ui-page="po"] .po-item-list');
       const root = document.scrollingElement || document.documentElement;
       const last = listNode?.lastElementChild;
-      last?.scrollIntoView({ block: 'end', behavior: 'auto' });
+      // Disable CSS smooth scrolling for this deterministic layout assertion.
+      const html = document.documentElement;
+      const body = document.body;
+      const previousHtmlBehavior = html.style.scrollBehavior;
+      const previousBodyBehavior = body.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      body.style.scrollBehavior = 'auto';
+      last?.scrollIntoView({ block: 'end', behavior: 'instant' });
       root.scrollTop = root.scrollHeight;
-      window.scrollTo(0, root.scrollHeight);
-      return {
+      window.scrollTo({ top: root.scrollHeight, behavior: 'instant' });
+      // Let layout and scroll position settle before reading the contract.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const result = {
         scrollY: window.scrollY,
         rootScrollTop: root.scrollTop,
         rootScrollHeight: root.scrollHeight,
@@ -962,6 +971,9 @@ try {
         listClientHeight: listNode?.clientHeight || 0,
         listScrollHeight: listNode?.scrollHeight || 0,
       };
+      html.style.scrollBehavior = previousHtmlBehavior;
+      body.style.scrollBehavior = previousBodyBehavior;
+      return result;
     });
     assert.ok(scrollContract.scrollY > 0, `${tabLabel} last item must be reachable through document scrolling: ${JSON.stringify(scrollContract)}`);
     assert.equal(scrollContract.listOverflowY, 'visible', `${tabLabel} must not create a nested scroll container: ${JSON.stringify(scrollContract)}`);
