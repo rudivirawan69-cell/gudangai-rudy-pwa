@@ -56,11 +56,15 @@ describe('GudangAI unified UI theme system', () => {
     const selectorText = token(block, 'choice-cta-text');
     const frontCTA = token(block, 'choice-front-cta');
     const backCTA = token(block, 'choice-back-cta');
+    const cvText = token(block, 'dashboard-cv-text');
+    const ptText = token(block, 'dashboard-pt-text');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(selectorText, frontCTA)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(selectorText, backCTA)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(cvText, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ptText, surface)).toBeGreaterThanOrEqual(4.5);
     expect(block).toContain('--login-page-bg:');
     expect(block).toContain('--login-cta-bg:');
   });
@@ -82,6 +86,8 @@ describe('GudangAI unified UI theme system', () => {
     expect(designSystem).toContain('bottom:14px');
     expect(designSystem).toContain('.dashboard-stock-comparison .dashboard-stock-entity-cv');
     expect(designSystem).toContain('background:transparent!important');
+    expect(designSystem).toContain('--dashboard-cv-color:');
+    expect(designSystem).toContain('--dashboard-pt-color:');
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
