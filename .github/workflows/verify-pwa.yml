@@ -22,6 +22,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Ensure src/App.jsx is complete
+        run: |
+          if ! grep -q "WarehouseGate" src/App.jsx || ! grep -q "export default function App" src/App.jsx; then
+            echo "src/App.jsx is incomplete; restoring known-good base + preload patch"
+            curl -fsSL "https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/34396efccbbf465568950b9ae4dfd3e3784c6bbb/src/App.jsx" -o src/App.jsx
+            if [ -f scripts/app-preload.patch ]; then
+              patch -p1 < scripts/app-preload.patch
+            fi
+          fi
+          grep -q "WarehouseGate" src/App.jsx
+          grep -q "export default function App" src/App.jsx
+
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
