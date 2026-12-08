@@ -250,7 +250,16 @@ try {
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
   const openCurvedPage = async (label, marker = null) => {
     const panel = page.locator('.curved-menu__panel');
-    if (!(await panel.isVisible().catch(() => false))) await page.locator('.curved-menu__launcher').click();
+    if (!(await panel.isVisible().catch(() => false))) {
+      const homeShortcut = page.getByRole('button', { name: 'Ke beranda' });
+      if (await homeShortcut.isVisible().catch(() => false)) {
+        await homeShortcut.click();
+        await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
+      }
+      const launcher = page.locator('.curved-menu__launcher');
+      await launcher.waitFor({ state: 'visible', timeout: 10000 });
+      await launcher.click();
+    }
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
