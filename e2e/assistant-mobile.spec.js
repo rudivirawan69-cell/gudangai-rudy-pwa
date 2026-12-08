@@ -3,6 +3,27 @@ import { expect, test } from '@playwright/test';
 const mobileWidths = [360, 390, 430];
 const longReply = Array.from({ length: 70 }, (_, index) => `Bagian ${index + 1}: Rubee menjelaskan temuan, konteks, dan tindak lanjut dengan cukup rinci untuk menguji gulir jawaban panjang.`).join('\\n');
 
+async function expectVisibleRubeeMascot(page, mode) {
+  const hero = page.getByTestId('rubee-hero');
+  await expect(hero).toHaveAttribute('data-mode', mode);
+  const metrics = () => hero.evaluate((element) => {
+    const avatar = element.querySelector('.rubee-avatar');
+    const avatarBox = avatar?.getBoundingClientRect();
+    const artwork = [...element.querySelectorAll('.login-robot-canvas, .login-robot-fallback')].map((node) => {
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return { tag: node.tagName, width: Math.round(box.width), height: Math.round(box.height),
+        display: style.display, visibility: style.visibility, opacity: style.opacity };
+    });
+    return { avatarWidth: Math.round(avatarBox?.width || 0), avatarHeight: Math.round(avatarBox?.height || 0),
+      avatarVisible: Boolean(avatarBox && avatarBox.width > 0 && avatarBox.height > 0), artwork, artworkVisible: artwork.some((item) => item.width > 0 && item.height > 0
+        && item.display !== 'none' && item.visibility !== 'hidden' && Number(item.opacity) > 0) };
+  });
+  await expect.poll(metrics, { message: `Rubee mascot must have visible non-zero artwork in ${mode} mode` })
+    .toMatchObject({ avatarVisible: true, artworkVisible: true });
+}
+
+
 test('mobile assistant keeps the empty state, hero controls, and quick actions fully visible and scrollable', async ({ page }) => {
   await page.route('**/auth/v1/user', (route) => route.fulfill({
     status: 200,
@@ -46,6 +67,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     const composer = page.getByRole('textbox', { name: 'Instruksi untuk Rubee' });
     await expect(agentHeader).toBeVisible();
     await expect(hero).toHaveAttribute('data-mode', 'full');
+    await expectVisibleRubeeMascot(page, 'full');
     await expect(page.getByText(/Rubee 69 · Selamat/)).toHaveCount(0);
 
     const headerBounds = await agentHeader.boundingBox();
@@ -71,7 +93,12 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
 
     await composer.focus();
     await expect(hero).toHaveAttribute('data-mode', 'compact');
+    await expectVisibleRubeeMascot(page, 'compact');
     await expect(page.locator('.curved-menu__launcher')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Perbesar kartu Rubee' }).click();
+    await expectVisibleRubeeMascot(page, 'full');
+    await page.getByRole('button', { name: 'Perkecil kartu Rubee' }).click();
+    await expectVisibleRubeeMascot(page, 'compact');
     await expect(composer).toBeVisible();
     await composer.fill('Analisis kondisi gudang dan susun tindak lanjut');
     await composer.press('Enter');

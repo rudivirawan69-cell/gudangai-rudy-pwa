@@ -268,7 +268,9 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
       try {
         renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-        renderer.setSize(container.clientWidth || 360, container.clientHeight || 270);
+        // Start at a harmless 1×1 buffer. The SVG remains visible until the
+        // container reports a real, non-zero layout size.
+        renderer.setSize(1, 1);
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.12;
@@ -281,7 +283,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
         container.appendChild(renderer.domElement);
 
         scene = new THREE.Scene();
-        camera = new THREE.PerspectiveCamera(34, (container.clientWidth || 360) / (container.clientHeight || 270), .1, 60);
+        camera = new THREE.PerspectiveCamera(34, 1, .1, 60);
         camera.position.set(0, .65, 6.4);
         camera.lookAt(0, .12, 0);
 
@@ -352,26 +354,37 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
 
         const resize = () => {
           if (!renderer || !camera || !container) return;
-          const width = Math.max(1, container.clientWidth);
-          const height = Math.max(1, container.clientHeight);
+          const width = Math.floor(container.clientWidth || container.getBoundingClientRect().width);
+          const height = Math.floor(container.clientHeight || container.getBoundingClientRect().height);
+          const canvas = renderer.domElement;
+          // A zero-sized intermediate layout is normal while switching compact/full.
+          // Keep the SVG visible and never declare WebGL ready until it can be seen.
+          if (width <= 0 || height <= 0) {
+            canvas.style.opacity = '0';
+            setSceneStatus('fallback');
+            return;
+          }
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
           renderer.setSize(width, height);
-          if (sceneApiRef.current) sceneApiRef.current.render();
+          canvas.style.opacity = '1';
+          renderFrame();
+          setSceneStatus('ready');
         };
         if (typeof ResizeObserver !== 'undefined') {
           resizeObserver = new ResizeObserver(resize);
           resizeObserver.observe(container);
+          if (container.parentElement) resizeObserver.observe(container.parentElement);
         } else {
           resizeHandler = resize;
           window.addEventListener('resize', resizeHandler);
         }
         visibilityHandler = () => {
           if (document.hidden) stopLoop();
-          else { renderFrame(); startLoop(); }
+          else { resize(); renderFrame(); startLoop(); }
         };
         document.addEventListener('visibilitychange', visibilityHandler);
-        setSceneStatus('ready');
+        resize();
         renderFrame();
         startLoop();
       } catch (error) {
@@ -421,7 +434,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
       aria-label="Rubee 69, robot maskot GudangAI tiga dimensi"
     >
       <div className="login-robot-stage__beam" aria-hidden="true" />
-      <div ref={containerRef} className="login-robot-stage__canvas">
+      <div ref={containerRef} className="login-robot-stage__canvas" data-testid="rubee-avatar-canvas-container">
         {sceneStatus !== 'ready' && <RobotFallback />}
       </div>
       <span className="login-robot-stage__halo" aria-hidden="true" />
