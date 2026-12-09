@@ -168,7 +168,7 @@ function disposeTree(root) {
 
 function RobotFallback({ state = 'idle', speechAmplitude = 0 }) {
   return (
-    <svg data-testid="login-robot-fallback" className="login-robot-fallback" data-state={state} style={{ "--rubee-mouth-level": speechAmplitude }} viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
+    <svg data-testid="login-robot-fallback" className="login-robot-fallback" data-state={state} style={{ "--rubee-mouth-level": String(0.7 + speechAmplitude * 1.1) }} viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
       <defs>
         <linearGradient id="rubee-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".55" stopColor="#a9c6c7"/><stop offset="1" stopColor="#315d65"/></linearGradient>
         <radialGradient id="rubee-eye"><stop stopColor="#eaffff"/><stop offset=".5" stopColor="#75fff0"/><stop offset="1" stopColor="#16bcae"/></radialGradient>
