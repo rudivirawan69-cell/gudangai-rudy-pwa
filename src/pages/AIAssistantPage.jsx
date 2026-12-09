@@ -268,7 +268,7 @@ export default function AIAssistantPage({ onNavigate }) {
       setAttachmentBusy(false);
       setLoading(false);
     }
-  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply, voice.setIdle]);
+  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
