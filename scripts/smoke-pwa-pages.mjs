@@ -127,6 +127,44 @@ let transactionWriteCalls = 0;
 let useLongPOFixture = false;
 try {
   await waitForServer();
+
+  // Direct shared URLs that do not belong to the SPA must render the branded 404 and return home.
+  const notFoundPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await notFoundPage.goto(`${HOST}/__gudangai_404_probe__`, { waitUntil: 'domcontentloaded' });
+  await notFoundPage.getByRole('heading', { name: 'Halaman tidak ditemukan' }).waitFor({ state: 'visible', timeout: 10000 });
+  await notFoundPage.getByRole('link', { name: 'Kembali ke Beranda' }).click();
+  await notFoundPage.locator('.login-page').waitFor({ state: 'visible', timeout: 10000 });
+  await notFoundPage.close();
+
+  // iOS Safari has no beforeinstallprompt event; the install control must show its Share guide.
+  const iosInstallPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    serviceWorkers: 'block',
+  });
+  await iosInstallPage.goto(HOST, { waitUntil: 'domcontentloaded' });
+  await iosInstallPage.locator('.login-page').waitFor({ state: 'visible', timeout: 10000 });
+  await iosInstallPage.getByRole('button', { name: 'Cara memasang GudangAI' }).click();
+  await iosInstallPage.getByRole('dialog', { name: 'Tambahkan GudangAI ke Home Screen' }).waitFor({ state: 'visible', timeout: 5000 });
+  await iosInstallPage.getByText('Add to Home Screen', { exact: true }).waitFor({ state: 'visible' });
+  await iosInstallPage.close();
+
+  // Chromium's deferred install prompt must be captured, prevented and consumed by the visible button.
+  const installPromptPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await installPromptPage.goto(HOST, { waitUntil: 'domcontentloaded' });
+  await installPromptPage.locator('.login-page').waitFor({ state: 'visible', timeout: 10000 });
+  const promptPrevented = await installPromptPage.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = () => Promise.resolve();
+    event.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.equal(promptPrevented, true, 'InstallButton must prevent the browser default before showing its own action.');
+  await installPromptPage.getByRole('button', { name: 'Pasang aplikasi GudangAI' }).click();
+  await installPromptPage.getByRole('button', { name: 'Pasang aplikasi GudangAI' }).waitFor({ state: 'detached', timeout: 5000 });
+  await installPromptPage.close();
+
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const pageErrors = [];
   const consoleErrors = [];
