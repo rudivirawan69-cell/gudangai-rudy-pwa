@@ -50,7 +50,7 @@ const longPOItems = Array.from({ length: 500 }, (_, index) => {
 
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: 'ignore',
-  env: { ...process.env, CI: '1' },
+  env: { ...process.env, CI: '1', CLOUDFLARE_WORKERS: 'true' },
 });
 
 async function waitForServer() {
