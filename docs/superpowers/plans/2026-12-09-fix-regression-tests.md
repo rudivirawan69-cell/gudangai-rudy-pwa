@@ -15,6 +15,7 @@
 - Preserve Agent Rubee voice/text interaction behavior.
 - Do not weaken assertions to hide regressions.
 - Require full application tests, lint, build, browser smoke tests, and production health check before production deployment.
+- Cloudflare Worker builds must use the root asset base; GitHub Pages retains its separate subpath base.
 
 ## Review Focus
 - Reminder timestamps must remain future-dated relative to the test clock.
