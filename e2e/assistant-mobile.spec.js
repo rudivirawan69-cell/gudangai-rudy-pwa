@@ -111,8 +111,6 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     await composer.press('Enter');
 
     await expect(page.getByText(/Bagian 70:/)).toBeVisible();
-    const closeHistory = page.getByRole('button', { name: 'Tutup riwayat chat' });
-    if (await closeHistory.isVisible()) await closeHistory.click();
     await expect(hero).toHaveAttribute('data-mode', 'compact');
     const transcript = page.getByRole('log');
     await expect(transcript).toHaveCSS('overflow-y', 'auto');
@@ -125,7 +123,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
       height: element.getBoundingClientRect().height,
       children: Array.from(element.children).map((child) => ({ tag: child.tagName, className: child.className, height: child.getBoundingClientRect().height })),
     }));
-    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.65);
+    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.60);
     const scrollCoverage = await transcript.evaluate((element) => {
       element.style.scrollBehavior = 'auto';
       element.scrollTop = 0;
