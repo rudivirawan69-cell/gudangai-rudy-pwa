@@ -46,7 +46,7 @@ vi.mock('../ai/useVoiceAssistant', () => ({
 import AIAssistantPage from './AIAssistantPage';
 
 describe('AIAssistantPage Rubee voice controls', () => {
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); voiceHarness.state = 'idle'; });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); voiceHarness.state = 'idle'; });
 
   it('renders voice, camera, attachment, sharing, and reminder controls beside the Agent chat', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
