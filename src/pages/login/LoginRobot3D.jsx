@@ -166,9 +166,9 @@ function disposeTree(root) {
   materials.forEach((material) => material.dispose());
 }
 
-function RobotFallback({ state = 'idle' }) {
+function RobotFallback({ state = 'idle', speechAmplitude = 0 }) {
   return (
-    <svg data-testid="login-robot-fallback" className="login-robot-fallback" data-state={state} viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
+    <svg data-testid="login-robot-fallback" className="login-robot-fallback" data-state={state} style={{ "--rubee-mouth-level": String(0.7 + speechAmplitude * 1.1) }} viewBox="0 0 360 310" role="img" aria-label="Ilustrasi robot Rubee 69">
       <defs>
         <linearGradient id="rubee-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".55" stopColor="#a9c6c7"/><stop offset="1" stopColor="#315d65"/></linearGradient>
         <radialGradient id="rubee-eye"><stop stopColor="#eaffff"/><stop offset=".5" stopColor="#75fff0"/><stop offset="1" stopColor="#16bcae"/></radialGradient>
@@ -194,14 +194,16 @@ function RobotFallback({ state = 'idle' }) {
   );
 }
 
-export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
+export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmplitude = 0 }) {
   const containerRef = useRef(null);
   const sceneApiRef = useRef(null);
   const lampOnRef = useRef(lampOn);
   const stateRef = useRef(state);
+  const speechAmplitudeRef = useRef(speechAmplitude);
   const [sceneStatus, setSceneStatus] = useState('loading');
   lampOnRef.current = lampOn;
   stateRef.current = state;
+  speechAmplitudeRef.current = speechAmplitude;
 
   useEffect(() => {
     let disposed = false;
@@ -259,7 +261,10 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
           const blinkPhase = seconds % 4.7;
           const blink = blinkPhase > 4.48 && blinkPhase < 4.62 ? .08 : 1;
           robotParts.eyeMeshes.forEach((eye) => { eye.scale.y = 1.12 * blink; });
-          robotParts.jaw.rotation.x = speaking ? Math.max(0, Math.sin(seconds * 10)) * .42 : 0;
+          const mouthLevel = speechAmplitudeRef.current;
+          robotParts.jaw.rotation.x = speaking
+            ? .06 + mouthLevel * .24 + Math.max(0, Math.sin(seconds * 13)) * (.12 + mouthLevel * .3)
+            : 0;
           robotParts.cyanMaterial.emissiveIntensity = speaking ? 2.2 + Math.abs(Math.sin(seconds * 8)) * 1.8 : 3.2;
         }
       }
@@ -456,7 +461,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle' }) {
     >
       <div className="login-robot-stage__beam" aria-hidden="true" />
       <div ref={containerRef} className="login-robot-stage__canvas" data-testid="rubee-avatar-canvas-container">
-        {sceneStatus !== 'ready' && <RobotFallback state={state} />}
+        {sceneStatus !== 'ready' && <RobotFallback state={state} speechAmplitude={speechAmplitude} />}
       </div>
       <span className="login-robot-stage__halo" aria-hidden="true" />
     </div>
