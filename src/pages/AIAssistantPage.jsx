@@ -153,6 +153,14 @@ export default function AIAssistantPage({ onNavigate }) {
     if ((!message && !files.length) || loading || !online) return;
     setInputMode(source);
     setChatHistoryOpen(source === 'text');
+    voice.stopListening();
+    voice.cancelSpeech();
+    voice.setThinking();
+    const appendImmediateReply = (reply) => {
+      setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reply }]);
+      if (source === 'voice') voice.speakReply(reply);
+      else voice.setIdle();
+    };
     const naturalReminder = parseNaturalReminder(message);
     if (naturalReminder) {
       setDraft('');
@@ -161,35 +169,32 @@ export default function AIAssistantPage({ onNavigate }) {
       try {
         await createReminder(naturalReminder);
         const dueLabel = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(naturalReminder.dueAt));
-        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Siap, reminder “${naturalReminder.title}” tersimpan untuk ${dueLabel} WIB.` }]);
+        appendImmediateReply(`Siap, reminder “${naturalReminder.title}” tersimpan untuk ${dueLabel} WIB.`);
       } catch (err) {
         setError(err?.message || 'Reminder gagal disimpan.');
-        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Reminder belum tersimpan. Silakan periksa status login/koneksi lalu coba lagi.' }]);
+        appendImmediateReply('Reminder belum tersimpan. Silakan periksa status login/koneksi lalu coba lagi.');
       }
       return;
     }
     if (/^(?:lihat|tampilkan|daftar)\s+(?:daftar\s+)?reminder\b/i.test(message)) {
       setDraft('');
       setReminderOpen(true);
-      setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reminders.length ? `Ada ${reminders.length} reminder aktif. Aku tampilkan daftarnya di panel Reminder.` : 'Belum ada reminder aktif yang tersimpan.' }]);
+      appendImmediateReply(reminders.length ? `Ada ${reminders.length} reminder aktif. Aku tampilkan daftarnya di panel Reminder.` : 'Belum ada reminder aktif yang tersimpan.');
       return;
     }
     if (/^hapus\s+reminder\b/i.test(message)) {
       const query = message.replace(/^hapus\s+reminder\s*/i, '').trim().toLocaleLowerCase('id-ID');
       const target = reminders.find((item) => query && item.title.toLocaleLowerCase('id-ID').includes(query));
       if (target) {
-        try { await removeReminder(target.id); setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: `Reminder “${target.title}” sudah dihapus.` }]); }
-        catch (err) { setError(err?.message || 'Reminder gagal dihapus.'); }
+        try { await removeReminder(target.id); appendImmediateReply(`Reminder “${target.title}” sudah dihapus.`); }
+        catch (err) { setError(err?.message || 'Reminder gagal dihapus.'); voice.setIdle(); }
       } else {
         setReminderOpen(true);
-        setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: 'Aku belum menemukan reminder dengan judul itu. Silakan pilih dari panel Reminder.' }]);
+        appendImmediateReply('Aku belum menemukan reminder dengan judul itu. Silakan pilih dari panel Reminder.');
       }
       setDraft('');
       return;
     }
-    voice.stopListening();
-    voice.cancelSpeech();
-    voice.setThinking();
     setError('');
     setDraft('');
     stickRef.current = true;
