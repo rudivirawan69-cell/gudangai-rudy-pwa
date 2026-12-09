@@ -55,6 +55,8 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Production build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
         run: npm run build
       - name: Install Chromium for browser smoke tests
         run: |
