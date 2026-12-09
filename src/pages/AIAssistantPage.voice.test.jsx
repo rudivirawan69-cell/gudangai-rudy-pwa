@@ -9,13 +9,44 @@ vi.mock('swr', () => ({
   default: () => ({ data: [], error: null, isLoading: false, mutate: vi.fn() }),
 }));
 vi.mock('../components/RubeeVoiceAvatar', () => ({
-  default: () => <div data-testid="rubee-avatar" aria-label="Rubee 69" />,
+  default: ({ state, speechAmplitude }) => <div data-testid="rubee-avatar" data-state={state} data-speech-amplitude={speechAmplitude} aria-label="Rubee 69" />,
+}));
+const voiceHarness = vi.hoisted(() => ({
+  onTranscript: null,
+  startListening: vi.fn(),
+  stopListening: vi.fn(),
+  stopSpeaking: vi.fn(),
+  cancelSpeech: vi.fn(),
+  setThinking: vi.fn(),
+  setIdle: vi.fn(),
+  setAutoRead: vi.fn(),
+  speakReply: vi.fn(() => true),
+  state: 'idle',
+}));
+vi.mock('../ai/useVoiceAssistant', () => ({
+  useVoiceAssistant: ({ onTranscript }) => {
+    voiceHarness.onTranscript = onTranscript;
+    return {
+      state: voiceHarness.state,
+      message: '',
+      autoRead: true,
+      startListening: voiceHarness.startListening,
+      stopListening: voiceHarness.stopListening,
+      stopSpeaking: voiceHarness.stopSpeaking,
+      cancelSpeech: voiceHarness.cancelSpeech,
+      setThinking: voiceHarness.setThinking,
+      setIdle: voiceHarness.setIdle,
+      setAutoRead: voiceHarness.setAutoRead,
+      speakReply: voiceHarness.speakReply,
+      speechAmplitude: 0,
+    };
+  },
 }));
 
 import AIAssistantPage from './AIAssistantPage';
 
 describe('AIAssistantPage Rubee voice controls', () => {
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); voiceHarness.state = 'idle'; });
 
   it('renders voice, camera, attachment, sharing, and reminder controls beside the Agent chat', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -39,12 +70,11 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.getByRole('textbox', { name: 'Instruksi untuk Rubee' }).tagName).toBe('TEXTAREA');
     expect(screen.getByRole('group', { name: 'Kontrol pesan' })).toBeInTheDocument();
     fireEvent.focus(screen.getByRole('textbox', { name: 'Instruksi untuk Rubee' }));
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(screen.queryByRole('button', { name: 'MENU' })).not.toBeInTheDocument();
     fireEvent.blur(screen.getByRole('textbox', { name: 'Instruksi untuk Rubee' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Perkecil kartu Rubee' }));
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
-    fireEvent.click(screen.getByRole('button', { name: 'Perbesar kartu Rubee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mulai bicara ke Rubee' }));
+    expect(voiceHarness.startListening).toHaveBeenCalled();
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(screen.getByRole('button', { name: /Reminder aktif/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Ambil foto dengan kamera')).toHaveAttribute('capture', 'environment');
