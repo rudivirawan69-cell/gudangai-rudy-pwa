@@ -158,7 +158,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-input-mode', 'voice');
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(voiceHarness.startListening).toHaveBeenCalled();
-    act(() => voiceHarness.onTranscript?.('Cek stok kritis'));
+    await act(async () => { await voiceHarness.onTranscript?.('Cek stok kritis'); });
     await waitFor(() => expect(voiceHarness.speakReply).toHaveBeenCalledWith(expect.stringContaining('Jawaban suara Rubee.')));
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
   });
