@@ -112,6 +112,9 @@ export default function AIAssistantPage({ onNavigate }) {
   useEffect(() => {
     if (stickRef.current) scrollToBottom('smooth');
   }, [messages, loading, error, scrollToBottom]);
+  useEffect(() => {
+    if (chatHistoryOpen) scrollToBottom('auto');
+  }, [chatHistoryOpen, scrollToBottom]);
 
   const saveMemory = useCallback(async (entry) => {
     if (!accessToken || !user?.id) throw new Error('Login Supabase diperlukan untuk menyimpan memori.');
