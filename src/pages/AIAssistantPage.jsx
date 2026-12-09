@@ -7,7 +7,7 @@ import AgentReminderPanel from '../components/AgentReminderPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
 import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
 import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
-import { AlarmClock, ArrowDown, ArrowRight, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlarmClock, ArrowDown, ArrowRight, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
@@ -51,8 +51,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const [memorySaving, setMemorySaving] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
-  const [composerFocused, setComposerFocused] = useState(false);
-  const [heroExpanded, setHeroExpanded] = useState(null);
+  const [inputMode, setInputMode] = useState('voice');
+  const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const [activeSkill, setActiveSkill] = useState('general');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -66,7 +66,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
-  const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript) });
+  const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript, undefined, 'voice') });
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -148,10 +148,11 @@ export default function AIAssistantPage({ onNavigate }) {
     await mutateReminders();
   }, [accessToken, mutateReminders]);
 
-  const sendMessage = useCallback(async (rawText, files = attachmentFiles) => {
+  const sendMessage = useCallback(async (rawText, files = attachmentFiles, source = 'text') => {
     const message = String(rawText || '').trim();
     if ((!message && !files.length) || loading || !online) return;
-    setHeroExpanded(null);
+    setInputMode(source);
+    setChatHistoryOpen(source === 'text');
     const naturalReminder = parseNaturalReminder(message);
     if (naturalReminder) {
       setDraft('');
@@ -249,7 +250,8 @@ export default function AIAssistantPage({ onNavigate }) {
         next[next.length - 1] = { role: 'assistant', content: reply, model: payload.model, provider: payload.provider };
         return next;
       });
-      voice.speakReply(reply);
+      if (source === 'voice') voice.speakReply(reply);
+      else voice.setIdle();
     } catch (err) {
       if (err.name !== 'AbortError') {
         voice.setIdle();
@@ -261,7 +263,7 @@ export default function AIAssistantPage({ onNavigate }) {
       setAttachmentBusy(false);
       setLoading(false);
     }
-  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
+  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply, voice.setIdle]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
@@ -281,8 +283,15 @@ export default function AIAssistantPage({ onNavigate }) {
   };
 
   const skillTitle = activeSkill === 'general' ? 'Mode umum' : SKILLS.find((item) => item.id === activeSkill)?.title;
+  const startVoiceMode = () => {
+    voice.stopListening();
+    voice.cancelSpeech();
+    setInputMode('voice');
+    setChatHistoryOpen(false);
+    voice.startListening();
+  };
   const dueReminders = reminders.filter((item) => new Date(item.due_at).getTime() <= Date.now());
-  const heroCompact = heroExpanded === false || (heroExpanded !== true && (composerFocused || messages.length > 0));
+  const heroCompact = inputMode === 'text';
   const resizeComposer = (element) => {
     element.style.height = 'auto';
     const lineHeight = Number.parseFloat(window.getComputedStyle(element).lineHeight) || 24;
@@ -340,6 +349,9 @@ export default function AIAssistantPage({ onNavigate }) {
           <button type="button" onClick={() => setMemoryOpen(true)} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Memori pengembangan, ${memories.length} catatan`} title="Memori pengembangan">
             <BookOpen className="h-4 w-4" />
           </button>
+          <button type="button" onClick={() => setChatHistoryOpen((open) => !open)} className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={chatHistoryOpen ? 'Tutup riwayat chat' : 'Buka riwayat chat'} title="Riwayat chat">
+            <MessageSquare className="h-4 w-4" />
+          </button>
           <button type="button" onClick={() => setReminderOpen(true)} className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" aria-label={`Reminder aktif, ${reminders.length}`} title="Reminder">
             <Bell className="h-4 w-4" />
             {dueReminders.length > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-rose-500" aria-label="Ada reminder jatuh tempo" />}
@@ -350,20 +362,19 @@ export default function AIAssistantPage({ onNavigate }) {
         </div>
       </header>
 
-      <div className={`ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-teal-50 ${heroCompact ? 'ai-rubee-hero--compact' : 'text-center'}`} data-testid="rubee-hero" data-mode={heroCompact ? 'compact' : 'full'}>
+      <div className={`ai-rubee-hero shrink-0 rounded-2xl border border-teal-900/30 bg-gradient-to-br from-[#071e2b] via-[#0b3440] to-[#08252e] px-3 py-2 text-teal-50 ${heroCompact ? 'ai-rubee-hero--compact' : 'text-center'}`} data-testid="rubee-hero" data-mode={heroCompact ? 'compact' : 'full'} data-input-mode={inputMode}>
         <div className={`ai-rubee-hero__identity ${heroCompact ? 'ai-rubee-hero__identity--compact' : 'flex flex-col items-center justify-center gap-3 py-2 text-center'}`} style={heroCompact ? undefined : { flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', paddingBlock: '0.5rem', textAlign: 'center' }}>
-          <div className="ai-rubee-hero__avatar rubee-avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} /></div>
+          <div className="ai-rubee-hero__avatar rubee-avatar"><RubeeVoiceAvatar state={loading ? 'thinking' : voice.state} speechAmplitude={voice.speechAmplitude} /></div>
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
-            <button type="button" onClick={voice.startListening} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
+            <button type="button" onClick={startVoiceMode} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
             <button type="button" onClick={() => { setComposerFocused(false); setHeroExpanded(true); }} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowDown aria-hidden="true" className="rotate-180" /></button>
           </div>}
         </div>
         {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
-          <button type="button" onClick={voice.startListening} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
+          <button type="button" onClick={startVoiceMode} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
           <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
-          <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee">Perkecil</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={inputMode === 'voice' && voice.autoRead} disabled={inputMode === 'text'} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{inputMode === 'voice' && voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
         </div>}
       </div>
       <AgentMemoryPanel
@@ -406,7 +417,7 @@ export default function AIAssistantPage({ onNavigate }) {
         </div>
       </div>}
 
-      <div className="relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50/90 shadow-sm dark:border-slate-700 dark:bg-slate-950/70">
+      <div hidden={!chatHistoryOpen} className="relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50/90 shadow-sm dark:border-slate-700 dark:bg-slate-950/70">
         <div
           ref={scrollRef}
           onScroll={handleScroll}
@@ -457,7 +468,7 @@ export default function AIAssistantPage({ onNavigate }) {
           {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index))} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
           {attachmentBusy && <span role="status" className="text-[11px] text-slate-500">Membaca lampiran…</span>}
         </div>}
-        <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onFocus={() => { setComposerFocused(true); setHeroExpanded(null); }} onBlur={() => setComposerFocused(false)} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 ${heroCompact ? 'min-h-10' : 'min-h-11'} w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
+        <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 ${heroCompact ? 'min-h-10' : 'min-h-11'} w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
         <div className="ai-rubee-composer__controls mt-2 flex items-center justify-between gap-2" role="group" aria-label="Kontrol pesan">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Ambil foto dokumen atau barang"><Camera className="size-4" /></button>
