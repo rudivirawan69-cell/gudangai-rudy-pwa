@@ -70,6 +70,16 @@ describe('useVoiceAssistant', () => {
     expect(synthesis.speak).toHaveBeenCalledTimes(2);
   });
 
+  it('updates live mouth amplitude from speech word boundaries and resets after speech', () => {
+    const { result } = renderHook(() => useVoiceAssistant());
+    act(() => result.current.speakReply('Gudang aman dan siap.'));
+    expect(result.current.speechAmplitude).toBeGreaterThan(0);
+    act(() => utterances[0].onboundary({ charIndex: 0, name: 'word' }));
+    expect(result.current.speechAmplitude).toBeGreaterThan(0);
+    act(() => utterances[0].onend());
+    expect(result.current.speechAmplitude).toBe(0);
+  });
+
   it('shows a friendly fallback when speech APIs are unsupported', () => {
     delete window.SpeechRecognition;
     delete window.speechSynthesis;
