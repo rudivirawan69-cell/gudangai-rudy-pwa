@@ -50,7 +50,7 @@ test('service worker leaves API requests to the Worker without interception', ()
 test('install UI supports iOS instructions and standalone/appinstalled suppression', () => {
   assert.match(installButton, /beforeinstallprompt/);
   assert.match(installButton, /appinstalled/);
-  assert.match(installButton, /navigator\\.standalone/);
+  assert.ok(installButton.includes('navigator.standalone'));
   assert.match(installButton, /display-mode.*standalone/);
   assert.match(installButton, /Add to Home Screen/);
   assert.match(app, /InstallButton/);
