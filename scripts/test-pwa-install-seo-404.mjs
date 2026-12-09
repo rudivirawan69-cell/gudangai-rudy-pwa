@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const [html, manifestRaw, main, sw, app] = await Promise.all([
+const [html, manifestRaw, main, sw, app, installButton] = await Promise.all([
   read('index.html'),
   read('public/manifest.json'),
   read('src/main.jsx'),
   read('public/sw.js'),
   read('src/App.jsx'),
+  read('src/components/InstallButton.jsx'),
 ]);
 const manifest = JSON.parse(manifestRaw);
 
