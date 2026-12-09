@@ -78,8 +78,8 @@
   95%, 96% { transform: scaleY(.08); }
 }
 @keyframes login-rubee-talk {
-  from { transform: scaleY(calc(.35 + var(--rubee-mouth-level, .2) * .45)) scaleX(.9); }
-  to { transform: scaleY(calc(.7 + var(--rubee-mouth-level, .2) * 1.1)) scaleX(1.08); }
+  from { transform: scaleY(.65) scaleX(.92); }
+  to { transform: scaleY(var(--rubee-mouth-level, 1)) scaleX(1.08); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .login-robot-fallback__float { animation: login-rubee-float 4.2s ease-in-out infinite; }
