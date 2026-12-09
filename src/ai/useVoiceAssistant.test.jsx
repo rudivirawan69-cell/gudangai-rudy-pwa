@@ -73,9 +73,9 @@ describe('useVoiceAssistant', () => {
   it('updates live mouth amplitude from speech word boundaries and resets after speech', () => {
     const { result } = renderHook(() => useVoiceAssistant());
     act(() => result.current.speakReply('Gudang aman dan siap.'));
-    expect(result.current.speechAmplitude).toBeGreaterThan(0);
+    expect(result.current.speechAmplitude).toBe(.22);
     act(() => utterances[0].onboundary({ charIndex: 0, name: 'word' }));
-    expect(result.current.speechAmplitude).toBeGreaterThan(0);
+    expect(result.current.speechAmplitude).toBeGreaterThan(.22);
     act(() => utterances[0].onend());
     expect(result.current.speechAmplitude).toBe(0);
   });
