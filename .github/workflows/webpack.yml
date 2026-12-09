@@ -48,6 +48,8 @@ jobs:
       - name: Lint source
         run: npm run lint
       - name: Production build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
         run: npm run build
       - name: Install Chromium for full PWA smoke tests
         run: |
@@ -78,6 +80,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Production build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
         run: npm run build
       - name: Deploy Worker
         env:
