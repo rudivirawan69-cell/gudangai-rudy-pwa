@@ -50,7 +50,7 @@ const longPOItems = Array.from({ length: 500 }, (_, index) => {
 
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: 'ignore',
-  env: { ...process.env, CI: '1' },
+  env: { ...process.env, CI: '1', CLOUDFLARE_WORKERS: 'true' },
 });
 
 async function waitForServer() {
@@ -706,8 +706,11 @@ try {
       ['Pengaturan', 'Mode Tampilan'],
       ['Sinkronisasi', 'Sinkronisasi'],
     ]) {
-      if (label === 'Agent') await openCurvedPage('Agent Rubee AI', marker);
-      else await openCurvedPage(label, marker);
+      if (label === 'Agent') {
+        await openCurvedPage('Agent Rubee AI', marker);
+        const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
+        if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
+      } else await openCurvedPage(label, marker);
       await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
@@ -791,6 +794,10 @@ try {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const [label, markerText, slug] of visualPages) {
         await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
+        if (label === 'Agent') {
+          const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
+          if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
+        }
         await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
         if (label === 'Stok') {
           await page.locator('main[data-ui-page="stok"] .sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });

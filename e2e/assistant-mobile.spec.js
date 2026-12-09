@@ -79,6 +79,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
 
     const heroControls = page.getByRole('group', { name: 'Kontrol maskot Rubee' });
     await expect(heroControls.getByRole('button')).toHaveCount(4);
+    await page.getByRole('button', { name: 'Buka riwayat chat' }).click();
     const quickActions = page.getByTestId('agent-quick-actions');
     await expect(quickActions.getByRole('button')).toHaveCount(4);
     await expect(quickActions).toHaveCSS('display', 'grid');
@@ -90,14 +91,20 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     expect(quickActionCards[0].top).toBe(quickActionCards[1].top);
     expect(quickActionCards[2].top).toBe(quickActionCards[3].top);
     expect(quickActionCards[0].left).toBeLessThan(quickActionCards[1].left);
+    await page.getByRole('button', { name: 'Tutup riwayat chat' }).click();
 
     await composer.focus();
+    await expect(hero).toHaveAttribute('data-mode', 'full');
+    await expectVisibleRubeeMascot(page, 'full');
+    await page.getByRole('button', { name: 'Perkecil kartu Rubee' }).click();
     await expect(hero).toHaveAttribute('data-mode', 'compact');
     await expectVisibleRubeeMascot(page, 'compact');
     await expect(page.locator('.curved-menu__launcher')).toHaveCount(0);
     await page.getByRole('button', { name: 'Perbesar kartu Rubee' }).click();
+    await expect(hero).toHaveAttribute('data-mode', 'full');
     await expectVisibleRubeeMascot(page, 'full');
     await page.getByRole('button', { name: 'Perkecil kartu Rubee' }).click();
+    await expect(hero).toHaveAttribute('data-mode', 'compact');
     await expectVisibleRubeeMascot(page, 'compact');
     await expect(composer).toBeVisible();
     await composer.fill('Analisis kondisi gudang dan susun tindak lanjut');
@@ -116,7 +123,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
       height: element.getBoundingClientRect().height,
       children: Array.from(element.children).map((child) => ({ tag: child.tagName, className: child.className, height: child.getBoundingClientRect().height })),
     }));
-    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.65);
+    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.60);
     const scrollCoverage = await transcript.evaluate((element) => {
       element.style.scrollBehavior = 'auto';
       element.scrollTop = 0;

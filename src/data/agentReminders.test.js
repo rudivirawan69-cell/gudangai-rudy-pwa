@@ -18,13 +18,14 @@ describe('Agent Rubee reminders', () => {
   });
 
   it('creates a scoped reminder with the bearer token and validated owner id', async () => {
-    const saved = { id: reminderId, title: 'Cek stok', due_at: '2026-12-09T02:00:00.000Z', status: 'pending' };
+    const dueAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const saved = { id: reminderId, title: 'Cek stok', due_at: dueAt, status: 'pending' };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => [saved] });
     vi.stubGlobal('fetch', fetchMock);
-    const result = await createAgentReminder({ accessToken, userId, title: ' Cek stok ', dueAt: '2026-12-09T02:00:00.000Z' });
+    const result = await createAgentReminder({ accessToken, userId, title: ' Cek stok ', dueAt });
     expect(String(fetchMock.mock.calls[0][0])).toContain('/rest/v1/agent_reminders?');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${accessToken}`);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ user_id: userId, title: 'Cek stok', due_at: '2026-12-09T02:00:00.000Z' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ user_id: userId, title: 'Cek stok', due_at: dueAt });
     expect(result).toEqual(saved);
   });
 

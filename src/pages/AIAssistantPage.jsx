@@ -7,7 +7,7 @@ import AgentReminderPanel from '../components/AgentReminderPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
 import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
 import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
-import { AlarmClock, ArrowDown, ArrowRight, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlarmClock, ArrowDown, ArrowRight, ArrowUp, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
@@ -52,6 +52,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [inputMode, setInputMode] = useState('voice');
+  const [heroExpanded, setHeroExpanded] = useState(null);
   const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const [activeSkill, setActiveSkill] = useState('general');
   const [loading, setLoading] = useState(false);
@@ -155,6 +156,7 @@ export default function AIAssistantPage({ onNavigate }) {
     const message = String(rawText || '').trim();
     if ((!message && !files.length) || loading || !online) return;
     setInputMode(source);
+    setHeroExpanded(source === 'voice');
     setChatHistoryOpen(source === 'text');
     voice.stopListening();
     voice.cancelSpeech();
@@ -295,11 +297,12 @@ export default function AIAssistantPage({ onNavigate }) {
     voice.stopListening();
     voice.cancelSpeech();
     setInputMode('voice');
+    setHeroExpanded(true);
     setChatHistoryOpen(false);
     voice.startListening();
   };
   const dueReminders = reminders.filter((item) => new Date(item.due_at).getTime() <= Date.now());
-  const heroCompact = inputMode === 'text';
+  const heroCompact = heroExpanded === null ? inputMode === 'text' : !heroExpanded;
   const resizeComposer = (element) => {
     element.style.height = 'auto';
     const lineHeight = Number.parseFloat(window.getComputedStyle(element).lineHeight) || 24;
@@ -376,12 +379,14 @@ export default function AIAssistantPage({ onNavigate }) {
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
             <button type="button" onClick={startVoiceMode} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
+            <button type="button" onClick={() => setHeroExpanded(true)} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowUp aria-hidden="true" /></button>
           </div>}
         </div>
         {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
           <button type="button" onClick={startVoiceMode} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
           <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
           <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={inputMode === 'voice' && voice.autoRead} disabled={inputMode === 'text'} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{inputMode === 'voice' && voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+          <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee"><ArrowDown className="mr-2 inline h-4 w-4"/>Perkecil</button>
         </div>}
       </div>
       <AgentMemoryPanel
