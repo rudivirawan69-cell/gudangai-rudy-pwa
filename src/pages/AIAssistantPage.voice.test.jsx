@@ -167,9 +167,9 @@ describe('AIAssistantPage Rubee voice controls', () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, status: 'ok' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, reply: 'Jawaban teks baru.', model: 'test-model' }) }));
-    const view = render(<AIAssistantPage />);
     voiceHarness.state = 'speaking';
-    view.rerender(<AIAssistantPage />);
+    render(<AIAssistantPage />);
+    expect(screen.getByTestId('rubee-avatar')).toHaveAttribute('data-state', 'speaking');
     const input = await screen.findByRole('textbox', { name: 'Instruksi untuk Rubee' });
     fireEvent.change(input, { target: { value: 'Ganti ke jawaban teks' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
