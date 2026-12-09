@@ -4,6 +4,7 @@ import { AuthProvider, useAuth, DEFAULT_PROFILE_PHOTO } from './hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
+import InstallButton from './components/InstallButton';
 import { useConnection } from './hooks/useConnection';
 import { useSheetUpdate } from './hooks/useSheetUpdate';
 import { formatSpreadsheetTimestamp } from './utils/sheetTimestamp';
@@ -128,44 +129,6 @@ function AppHeader({ user, onOpenSettings, onOpenNotifications, unreadNotificati
   );
 }
 
-function InstallButton({ installPrompt, onInstall, onDismiss, isIOS }) {
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
-  if (!installPrompt && !isIOS) return null;
-
-  const handleInstall = () => {
-    if (installPrompt) {
-      void onInstall();
-      return;
-    }
-    setShowIOSGuide(true);
-  };
-
-  return (
-    <>
-      <div className="mx-3 mt-2 rounded-xl border border-cyan-600/30 bg-cyan-600/10 px-3 py-2 flex items-center gap-2" role="region" aria-label="Instal aplikasi">
-        <p className="flex-1 min-w-0 text-[11px] font-semibold text-[var(--text-main,#0f172a)] truncate">Pasang GudangAI di perangkat ini untuk akses lebih cepat</p>
-        <button type="button" onClick={handleInstall} className="shrink-0 rounded-lg bg-[#0f9f9a] px-3 py-1.5 text-[11px] font-extrabold text-white active:scale-95">
-          {installPrompt ? 'Pasang' : 'Cara pasang'}
-        </button>
-        <button type="button" onClick={onDismiss} aria-label="Tutup" className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted,#475569)] active:scale-95"><X className="w-4 h-4" /></button>
-      </div>
-      {showIOSGuide && (
-        <div className="fixed inset-0 z-[140] grid place-items-center bg-slate-950/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowIOSGuide(false); }}>
-          <section className="w-full max-w-sm rounded-2xl border border-[var(--border,#dbe4ec)] bg-[var(--bg-elevated,#fff)] p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
-            <h2 id="ios-install-title" className="text-base font-extrabold text-[var(--text-main,#10232b)]">Tambahkan GudangAI ke Home Screen</h2>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-[var(--text-muted,#64748b)]">
-              <li>Ketuk tombol <strong>Bagikan (Share)</strong> di Safari.</li>
-              <li>Pilih <strong>Add to Home Screen</strong> atau <strong>Tambahkan ke Layar Utama</strong>.</li>
-              <li>Ketuk <strong>Add</strong> atau <strong>Tambah</strong> untuk menyelesaikan.</li>
-            </ol>
-            <button type="button" onClick={() => setShowIOSGuide(false)} className="mt-5 min-h-11 w-full rounded-xl bg-[var(--accent,#0e7490)] px-4 text-sm font-bold text-white">Mengerti</button>
-          </section>
-        </div>
-      )}
-    </>
-  );
-}
-
 function DeltaToast() {
   const [toast, setToast] = useState(null);
   useEffect(() => {
@@ -191,17 +154,6 @@ function DeltaToast() {
 }
 
 function AppShell({ onSwitchWarehouse }) {
-  const [installPrompt, setInstallPrompt] = useState(null);
-  const [installDismissed, setInstallDismissed] = useState(() => {
-    try { return localStorage.getItem('gudangai_install_dismissed') === '1'; } catch (_) { return false; }
-  });
-  const [isStandalone, setIsStandalone] = useState(() => (
-    Boolean(window.matchMedia?.('(display-mode: standalone)').matches) || navigator.standalone === true
-  ));
-  const [isIOS, setIsIOS] = useState(() => (
-    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  ));
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
   const [unreadNotifications, setUnreadNotifications] = useState(() => unreadNotificationCount());
   const autoSyncRunningRef = useRef(false);
@@ -216,50 +168,6 @@ function AppShell({ onSwitchWarehouse }) {
       window.removeEventListener('storage', refreshUnreadNotifications);
     };
   }, []);
-
-  useEffect(() => {
-    const standaloneQuery = window.matchMedia?.('(display-mode: standalone)');
-    const syncStandalone = () => setIsStandalone(Boolean(standaloneQuery?.matches) || navigator.standalone === true);
-    const onInstalled = () => {
-      setInstallPrompt(null);
-      setIsStandalone(true);
-    };
-    syncStandalone();
-    standaloneQuery?.addEventListener?.('change', syncStandalone);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      standaloneQuery?.removeEventListener?.('change', syncStandalone);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (installDismissed || isStandalone) return undefined;
-    const onBeforeInstall = (event) => {
-      event.preventDefault();
-      setInstallPrompt(event);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-  }, [installDismissed, isStandalone]);
-
-  const installApp = async () => {
-    if (!installPrompt) return;
-    try {
-      await installPrompt.prompt();
-      await installPrompt.userChoice;
-    } catch (_) {
-      // Installation can be unavailable if the browser revokes the prompt.
-    } finally {
-      setInstallPrompt(null);
-    }
-  };
-
-  const dismissInstall = () => {
-    try { localStorage.setItem('gudangai_install_dismissed', '1'); } catch (_) {}
-    setInstallDismissed(true);
-    setInstallPrompt(null);
-  };
 
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
@@ -406,7 +314,6 @@ function AppShell({ onSwitchWarehouse }) {
       <div className="app-bg" aria-hidden="true" />
       <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
       <ConnBanner hasUrl={hasUrl} status={status} message={message} />
-      {!isStandalone && !installDismissed && <InstallButton installPrompt={installPrompt} onInstall={installApp} onDismiss={dismissInstall} isIOS={isIOS} />}
       <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-24 pt-1">
         <div key={pageKey} className="animate-page-in">
           <ErrorBoundary>
@@ -516,16 +423,19 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      {isAppEntry ? (
-        <AuthProvider>
-          <>
-            <WarehouseGate />
-            <BackExitNotice />
-          </>
-        </AuthProvider>
-      ) : (
-        <NotFoundPage />
-      )}
+      <>
+        {isAppEntry && <InstallButton />}
+        {isAppEntry ? (
+          <AuthProvider>
+            <>
+              <WarehouseGate />
+              <BackExitNotice />
+            </>
+          </AuthProvider>
+        ) : (
+          <NotFoundPage />
+        )}
+      </>
     </ThemeProvider>
   );
 }
