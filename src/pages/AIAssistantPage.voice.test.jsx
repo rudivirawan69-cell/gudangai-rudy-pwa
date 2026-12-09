@@ -46,7 +46,7 @@ vi.mock('../ai/useVoiceAssistant', () => ({
 import AIAssistantPage from './AIAssistantPage';
 
 describe('AIAssistantPage Rubee voice controls', () => {
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); voiceHarness.state = 'idle'; });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); voiceHarness.state = 'idle'; });
 
   it('renders voice, camera, attachment, sharing, and reminder controls beside the Agent chat', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -110,6 +110,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(within(hero).getByTestId('rubee-avatar').parentElement).toHaveClass('ai-rubee-hero__avatar');
     expect(within(hero).getByRole('group', { name: 'Kontrol maskot Rubee' })).toHaveClass('grid-cols-2');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Buka riwayat chat' }));
     const quickActions = screen.getByTestId('agent-quick-actions');
     expect(quickActions).toHaveClass('grid-cols-2');
     expect(within(quickActions).getAllByRole('button')).toHaveLength(4);
@@ -163,9 +164,12 @@ describe('AIAssistantPage Rubee voice controls', () => {
   });
 
   it('cancels active TTS immediately when the operator submits a text question', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, status: 'ok' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, reply: 'Jawaban teks baru.', model: 'test-model' }) }));
+    const view = render(<AIAssistantPage />);
     voiceHarness.state = 'speaking';
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, reply: 'Jawaban teks baru.', model: 'test-model' }) }));
-    render(<AIAssistantPage />);
+    view.rerender(<AIAssistantPage />);
     const input = await screen.findByRole('textbox', { name: 'Instruksi untuk Rubee' });
     fireEvent.change(input, { target: { value: 'Ganti ke jawaban teks' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
