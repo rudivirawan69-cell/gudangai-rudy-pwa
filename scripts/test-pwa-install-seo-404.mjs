@@ -55,7 +55,7 @@ test('install UI supports iOS instructions and standalone/appinstalled suppressi
   assert.match(installButton, /Add to Home Screen/);
   assert.match(app, /InstallButton/);
 });
-test('unknown application paths render the dedicated 404 page', () => {
+test('unknown application paths render the dedicated 404 page', async () => {
   assert.match(app, /NotFoundPage/);
   assert.match(app, /window\.location\.pathname/);
   const notFound = await read('src/pages/NotFoundPage.jsx');
