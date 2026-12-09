@@ -12,7 +12,7 @@ import { useBootstrap } from './hooks/useBootstrap';
 import { startRealtimeSync, syncNow } from './data/realTimeSync';
 import { getPendingQueue, getDashboardData, claimPendingAutoSend, syncPendingQueue, unreadNotificationCount } from './data/api';
 import {
-  AlertTriangle, Loader2, RefreshCw, X, Bell, ArrowLeftRight
+  AlertTriangle, Loader2, RefreshCw, Bell, ArrowLeftRight
 } from 'lucide-react';
 import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
