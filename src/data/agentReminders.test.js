@@ -5,7 +5,7 @@ const accessToken = 'test-access-token';
 const userId = '00000000-0000-4000-8000-000000000001';
 const reminderId = '00000000-0000-4000-8000-000000000002';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Agent Rubee reminders', () => {
   it('parses relative reminder times in WIB deterministically', () => {
@@ -18,7 +18,10 @@ describe('Agent Rubee reminders', () => {
   });
 
   it('creates a scoped reminder with the bearer token and validated owner id', async () => {
-    const dueAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+     vi.useFakeTimers();
+     vi.setSystemTime(new Date('2026-12-08T02:00:00.000Z'));
+     try {
+       const dueAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const saved = { id: reminderId, title: 'Cek stok', due_at: dueAt, status: 'pending' };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => [saved] });
     vi.stubGlobal('fetch', fetchMock);
@@ -27,6 +30,7 @@ describe('Agent Rubee reminders', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${accessToken}`);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ user_id: userId, title: 'Cek stok', due_at: dueAt });
     expect(result).toEqual(saved);
+     } finally { vi.useRealTimers(); }
   });
 
   it('lists active reminders, completes and deletes only by reminder id', async () => {
