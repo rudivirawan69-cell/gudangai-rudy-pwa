@@ -373,7 +373,6 @@ export default function AIAssistantPage({ onNavigate }) {
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
             <button type="button" onClick={startVoiceMode} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
-            <button type="button" onClick={() => { setComposerFocused(false); setHeroExpanded(true); }} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowDown aria-hidden="true" className="rotate-180" /></button>
           </div>}
         </div>
         {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
