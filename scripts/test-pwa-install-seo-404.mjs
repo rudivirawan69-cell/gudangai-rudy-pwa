@@ -48,14 +48,13 @@ test('service worker leaves API requests to the Worker without interception', ()
 });
 
 test('install UI supports iOS instructions and standalone/appinstalled suppression', () => {
-  assert.match(app, /beforeinstallprompt/);
-  assert.match(app, /appinstalled/);
-  assert.match(app, /navigator\.standalone/);
-  assert.match(app, /display-mode:\s*standalone/);
-  assert.match(app, /Add to Home Screen/);
+  assert.match(installButton, /beforeinstallprompt/);
+  assert.match(installButton, /appinstalled/);
+  assert.match(installButton, /navigator\\.standalone/);
+  assert.match(installButton, /display-mode.*standalone/);
+  assert.match(installButton, /Add to Home Screen/);
   assert.match(app, /InstallButton/);
 });
-
 test('unknown application paths render the dedicated 404 page', () => {
   assert.match(app, /NotFoundPage/);
   assert.match(app, /window\.location\.pathname/);
