@@ -7,6 +7,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   const [state, setState] = useState('idle');
   const [message, setMessage] = useState(INITIAL_MESSAGE);
   const [autoRead, setAutoReadState] = useState(true);
+  const [speechAmplitude, setSpeechAmplitude] = useState(0);
   const recognitionRef = useRef(null);
   const utteranceRef = useRef(null);
   const mountedRef = useRef(true);
@@ -17,6 +18,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
 
   const cancelSpeech = useCallback(() => {
     utteranceRef.current = null;
+    setSpeechAmplitude(0);
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
     } catch (_) {}
@@ -98,6 +100,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
     if (!autoRead) { if (mountedRef.current) setState('idle'); return false; }
     if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       if (mountedRef.current) setState('idle');
+      if (mountedRef.current) setSpeechAmplitude(0);
       if (mountedRef.current) setMessage('Browser ini tidak dapat membacakan suara. Jawaban Rubee tetap tersedia dalam bentuk teks.');
       return false;
     }
@@ -106,9 +109,36 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       const utterance = new window.SpeechSynthesisUtterance(content);
       utteranceRef.current = utterance;
       utterance.lang = 'id-ID';
-      utterance.onstart = () => { if (mountedRef.current && utteranceRef.current === utterance) setState('speaking'); };
-      utterance.onend = () => { if (mountedRef.current && utteranceRef.current === utterance) { utteranceRef.current = null; setState('idle'); } };
-      utterance.onerror = () => { if (mountedRef.current && utteranceRef.current === utterance) { utteranceRef.current = null; setState('idle'); } };
+      utterance.onstart = () => {
+        if (mountedRef.current && utteranceRef.current === utterance) {
+          setSpeechAmplitude(.22);
+          setState('speaking');
+        }
+      };
+      // Web Speech exposes word-boundary events rather than an audio stream.
+      // Use the current spoken word's vowel density as a live mouth-opening cue.
+      utterance.onboundary = (event) => {
+        if (!mountedRef.current || utteranceRef.current !== utterance) return;
+        const index = Math.max(0, Number(event?.charIndex) || 0);
+        const segment = content.slice(index, index + 8).toLocaleLowerCase('id-ID');
+        const vowels = (segment.match(/[aiueoáéíóú]/g) || []).length;
+        setSpeechAmplitude(Math.min(.9, .12 + vowels * .13));
+      };
+      utterance.onend = () => {
+        if (mountedRef.current && utteranceRef.current === utterance) {
+          utteranceRef.current = null;
+          setSpeechAmplitude(0);
+          setState('idle');
+        }
+      };
+      utterance.onerror = () => {
+        if (mountedRef.current && utteranceRef.current === utterance) {
+          utteranceRef.current = null;
+          setSpeechAmplitude(0);
+          setState('idle');
+        }
+      };
+      setSpeechAmplitude(.22);
       setState('speaking');
       window.speechSynthesis.speak(utterance);
       return true;
@@ -130,7 +160,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   }, []);
 
   return {
-    state, message, autoRead,
+    state, message, autoRead, speechAmplitude,
     setAutoRead, startListening, stopListening, stopSpeaking,
     speakReply, cancelSpeech, setThinking, setIdle,
     supported: typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) && Boolean(window.speechSynthesis),
