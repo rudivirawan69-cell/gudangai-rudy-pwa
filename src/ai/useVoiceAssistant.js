@@ -18,7 +18,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
 
   const cancelSpeech = useCallback(() => {
     utteranceRef.current = null;
-    setSpeechAmplitude(0);
+    if (mountedRef.current) setSpeechAmplitude(0);
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
     } catch (_) {}
