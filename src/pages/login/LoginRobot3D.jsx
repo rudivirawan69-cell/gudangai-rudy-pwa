@@ -263,7 +263,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
           robotParts.eyeMeshes.forEach((eye) => { eye.scale.y = 1.12 * blink; });
           const mouthLevel = speechAmplitudeRef.current;
           robotParts.jaw.rotation.x = speaking
-            ? (mouthLevel > 0 ? mouthLevel * .52 : Math.max(0, Math.sin(seconds * 10)) * .24)
+            ? .06 + mouthLevel * .24 + Math.max(0, Math.sin(seconds * 13)) * (.12 + mouthLevel * .3)
             : 0;
           robotParts.cyanMaterial.emissiveIntensity = speaking ? 2.2 + Math.abs(Math.sin(seconds * 8)) * 1.8 : 3.2;
         }
