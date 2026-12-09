@@ -42,6 +42,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // API traffic belongs to the Cloudflare Worker; never intercept or cache it here.
+  if (url.pathname.startsWith('/api/')) return;
+
   // App shell: always check the network first, use the last shell offline.
   if (request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname === '/') {
     event.respondWith(

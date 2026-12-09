@@ -3,6 +3,8 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider, useAuth, DEFAULT_PROFILE_PHOTO } from './hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
 import LoginPage from './pages/LoginPage';
+import NotFoundPage from './pages/NotFoundPage';
+import InstallButton from './components/InstallButton';
 import { useConnection } from './hooks/useConnection';
 import { useSheetUpdate } from './hooks/useSheetUpdate';
 import { formatSpreadsheetTimestamp } from './utils/sheetTimestamp';
@@ -10,7 +12,7 @@ import { useBootstrap } from './hooks/useBootstrap';
 import { startRealtimeSync, syncNow } from './data/realTimeSync';
 import { getPendingQueue, getDashboardData, claimPendingAutoSend, syncPendingQueue, unreadNotificationCount } from './data/api';
 import {
-  AlertTriangle, Loader2, RefreshCw, X, Bell, ArrowLeftRight
+  AlertTriangle, Loader2, RefreshCw, Bell, ArrowLeftRight
 } from 'lucide-react';
 import WarehouseSelector from './warehouse/WarehouseSelector';
 import BackWarehouseApp from './warehouse/BackWarehouseApp';
@@ -127,17 +129,6 @@ function AppHeader({ user, onOpenSettings, onOpenNotifications, unreadNotificati
   );
 }
 
-function InstallBanner({ installPrompt, onInstall, onDismiss }) {
-  if (!installPrompt) return null;
-  return (
-    <div className="mx-3 mt-2 rounded-xl border border-cyan-600/30 bg-cyan-600/10 px-3 py-2 flex items-center gap-2">
-      <p className="flex-1 min-w-0 text-[11px] font-semibold text-[var(--text-main,#0f172a)] truncate">Pasang GudangAI di perangkat ini untuk akses lebih cepat</p>
-      <button type="button" onClick={onInstall} className="shrink-0 rounded-lg bg-[#0f9f9a] px-3 py-1.5 text-[11px] font-extrabold text-white active:scale-95">Pasang</button>
-      <button type="button" onClick={onDismiss} aria-label="Tutup" className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted,#475569)] active:scale-95"><X className="w-4 h-4" /></button>
-    </div>
-  );
-}
-
 function DeltaToast() {
   const [toast, setToast] = useState(null);
   useEffect(() => {
@@ -163,8 +154,6 @@ function DeltaToast() {
 }
 
 function AppShell({ onSwitchWarehouse }) {
-  const [installPrompt, setInstallPrompt] = useState(null);
-  const [installDismissed, setInstallDismissed] = useState(() => localStorage.getItem('gudangai_install_dismissed') === '1');
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
   const [unreadNotifications, setUnreadNotifications] = useState(() => unreadNotificationCount());
   const autoSyncRunningRef = useRef(false);
@@ -179,31 +168,6 @@ function AppShell({ onSwitchWarehouse }) {
       window.removeEventListener('storage', refreshUnreadNotifications);
     };
   }, []);
-
-  useEffect(() => {
-    if (installDismissed) return;
-    const onBeforeInstall = (event) => { event.preventDefault(); setInstallPrompt(event); };
-    const onInstalled = () => setInstallPrompt(null);
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, [installDismissed]);
-
-  const installApp = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice.catch(() => null);
-    setInstallPrompt(null);
-  };
-
-  const dismissInstall = () => {
-    localStorage.setItem('gudangai_install_dismissed', '1');
-    setInstallDismissed(true);
-    setInstallPrompt(null);
-  };
 
   const { user, loading, authStatus } = useAuth();
   const [tab, setTab] = useState('dashboard');
@@ -350,7 +314,6 @@ function AppShell({ onSwitchWarehouse }) {
       <div className="app-bg" aria-hidden="true" />
       <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
       <ConnBanner hasUrl={hasUrl} status={status} message={message} />
-      <InstallBanner installPrompt={installPrompt} onInstall={installApp} onDismiss={dismissInstall} />
       <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-24 pt-1">
         <div key={pageKey} className="animate-page-in">
           <ErrorBoundary>
@@ -455,14 +418,24 @@ function BackExitNotice() {
 }
 
 export default function App() {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isAppEntry = pathname === '/' || pathname === '/index.html';
+
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <>
-          <WarehouseGate />
-          <BackExitNotice />
-        </>
-      </AuthProvider>
+      <>
+        {isAppEntry && <InstallButton />}
+        {isAppEntry ? (
+          <AuthProvider>
+            <>
+              <WarehouseGate />
+              <BackExitNotice />
+            </>
+          </AuthProvider>
+        ) : (
+          <NotFoundPage />
+        )}
+      </>
     </ThemeProvider>
   );
 }

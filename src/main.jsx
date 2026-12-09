@@ -35,8 +35,14 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
-// Register the versioned Service Worker. New versions wait for explicit user approval.
-if ('serviceWorker' in navigator) {
+// Register the versioned Service Worker only in secure production contexts or localhost.
+const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const canRegisterServiceWorker = Boolean(
+  'serviceWorker' in navigator &&
+  window.isSecureContext &&
+  (window.location.protocol === 'https:' || isLocalhost)
+);
+if (canRegisterServiceWorker) {
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register(
