@@ -63,6 +63,9 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.getByText('Apa yang perlu dibantu?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mulai bicara ke Rubee' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop atau mute suara' })).toBeInTheDocument();
+    const mascotControls = screen.getByRole('group', { name: 'Kontrol maskot Rubee' });
+    expect(within(mascotControls).getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Perkecil kartu Rubee' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Auto-baca ON/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Ambil foto dokumen atau barang' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lampirkan foto atau PDF' })).toBeInTheDocument();
@@ -79,6 +82,22 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.getByRole('button', { name: /Reminder aktif/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Ambil foto dengan kamera')).toHaveAttribute('capture', 'environment');
     expect(screen.getByLabelText('Pilih foto atau PDF')).toHaveAttribute('accept', 'image/*,application/pdf');
+  });
+
+  it('manually collapses and expands Rubee without changing the last input source', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, status: 'ok' }),
+    }));
+    render(<AIAssistantPage />);
+    const hero = screen.getByTestId('rubee-hero');
+    expect(hero).toHaveAttribute('data-input-mode', 'voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Perkecil kartu Rubee' }));
+    expect(hero).toHaveAttribute('data-mode', 'compact');
+    expect(hero).toHaveAttribute('data-input-mode', 'voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Perbesar kartu Rubee' }));
+    expect(hero).toHaveAttribute('data-mode', 'full');
+    expect(hero).toHaveAttribute('data-input-mode', 'voice');
   });
 
   it('keeps long conversations compact and the transcript independently scrollable', async () => {
