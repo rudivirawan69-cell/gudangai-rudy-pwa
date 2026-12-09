@@ -18,8 +18,10 @@ describe('LoginRobot3D', () => {
     expect(fallback.querySelector('[data-testid="rubee-mouth"]')).toBeInTheDocument();
     expect(fallback.querySelectorAll('[data-testid="rubee-eye"]')).toHaveLength(2);
 
-    rerender(<LoginRobot3D lampOn state="speaking" />);
-    expect(screen.getByTestId('login-robot-fallback')).toHaveAttribute('data-state', 'speaking');
+    rerender(<LoginRobot3D lampOn state="speaking" speechAmplitude={0.5} />);
+    const speakingFallback = screen.getByTestId('login-robot-fallback');
+    expect(speakingFallback).toHaveAttribute('data-state', 'speaking');
+    expect(speakingFallback.style.getPropertyValue('--rubee-mouth-level')).toBe('1.25');
   });
 
   it('reflects the lamp state on the visual stage', () => {
