@@ -52,9 +52,7 @@ export default function LoginLampControl({ isOn, onToggle }) {
       >
         <span className="login-lamp__cord" aria-hidden="true" />
         <span className="login-lamp__pull" aria-hidden="true" />
-        <span className="login-lamp__hint">{isOn ? 'TARIK UNTUK MATIKAN' : 'TARIK UNTUK NYALAKAN'}</span>
       </button>
-      <span className="login-lamp__state" role="status" aria-live="polite">{isOn ? 'Lampu menyala' : 'Lampu mati'}</span>
     </div>
   );
 }
