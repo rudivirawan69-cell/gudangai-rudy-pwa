@@ -91,9 +91,16 @@ describe('GudangAI unified UI theme system', () => {
     expect(warehouseComponent).toContain('<article className={`warehouse-choice warehouse-choice--${accent}`}>');
     expect(designSystem).toContain('.dashboard-stock-comparison .dashboard-stock-entity-cv');
     expect(designSystem).toContain('background:transparent!important');
-    expect(warehouseCss).not.toMatch(/\\.warehouse-choice__action\\s*\\{[^}]*bottom\\s*:/s);
+    expect(warehouseCss).not.toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:/s);
     expect(designSystem).toContain('--dashboard-cv-color:');
     expect(designSystem).toContain('--dashboard-pt-color:');
+    const unifiedCss = readFileSync(resolve(process.cwd(), 'src/uiux-unified-3modes-2026.css'), 'utf8');
+    expect(unifiedCss).toContain('.dashboard-stock-comparison .dashboard-stock-donut-center');
+    expect(unifiedCss).toContain('color:var(--text-main)!important');
+    expect(unifiedCss).toContain('.input-tx-btn.is-active');
+    expect(unifiedCss).toContain('.pdf-review-row');
+    expect(unifiedCss).toContain('.ai-rubee-hero');
+    expect(unifiedCss).toContain('position:static!important');
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
