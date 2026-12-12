@@ -163,23 +163,23 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.88;
-  if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMappingExposure = 1.22;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  const ambient = new THREE.AmbientLight(0x8995a5, 0.24);
+  const ambient = new THREE.AmbientLight(0xf1f5f9, 0.72);
   scene.add(ambient);
-  const hemi = new THREE.HemisphereLight(0xdce4ed, 0x536174, 0.62);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.95);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xf4f0e8, 0.68);
+  const dir = new THREE.DirectionalLight(0xfffaf0, 1.35);
   dir.position.set(type === 'front' ? 5 : -5, 8.5, 6.5);
   dir.castShadow = true;
   dir.shadow.mapSize.width = 512;
   dir.shadow.mapSize.height = 512;
   scene.add(dir);
-  const rim = new THREE.DirectionalLight(type === 'front' ? 0xc49a62 : 0x7898b4, 0.18);
+  const rim = new THREE.DirectionalLight(type === 'front' ? 0x5eead4 : 0x7dd3fc, 0.55);
   rim.position.set(type === 'front' ? -5 : 5, 4, -4);
   scene.add(rim);
 
@@ -323,7 +323,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     root.add(snowflakeGroup); root.userData.snowflakeGroup = snowflakeGroup;
     const mistParticles = [];
     const mistGeo = new THREE.SphereGeometry(0.04, 6, 6);
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 });
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.22, depthWrite: false });
     for (let i = 0; i < 8; i++) {
       const p = new THREE.Mesh(mistGeo, mistMat);
       p.position.set((Math.random() - 0.5) * 3.4, 0.3 + Math.random() * 1.3, 1.45 + Math.random() * 0.4);
