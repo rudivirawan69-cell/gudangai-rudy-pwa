@@ -9,6 +9,8 @@ describe('WarehouseSelector', () => {
   it('keeps the brand and renders only a scene plus one action in each warehouse card', () => {
     render(<WarehouseSelector onSelect={() => {}} />);
     expect(screen.getByText('GUDANG69_PRODIS')).toBeInTheDocument();
+    const wrappers = document.querySelectorAll('.warehouse-choice-wrap');
+    expect(wrappers).toHaveLength(2);
     const cards = document.querySelectorAll('article.warehouse-choice');
     expect(cards).toHaveLength(2);
     expect(screen.queryAllByText('AREA OPERASIONAL')).toHaveLength(0);
@@ -16,12 +18,15 @@ describe('WarehouseSelector', () => {
     expect(screen.queryByText('Gudang Belakang')).not.toBeInTheDocument();
     expect(screen.queryByText(/Operasional utama|Purchase Order|cold storage|pemantauan stok belakang/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Akses dan data setiap gudang tetap terpisah/i)).not.toBeInTheDocument();
-    cards.forEach((card) => {
-      expect(card.children).toHaveLength(2);
-      expect(card.children[0]).toHaveClass('warehouse-choice__art');
-      expect(card.children[1]).toHaveClass('warehouse-choice__action');
-      expect(card.children[1].tagName).toBe('BUTTON');
-      expect(card.querySelector('.warehouse-choice__content')).not.toBeInTheDocument();
+    wrappers.forEach((wrapper) => {
+      expect(wrapper.children).toHaveLength(2);
+      expect(wrapper.children[0]).toHaveClass('warehouse-choice');
+      expect(wrapper.children[0].children).toHaveLength(1);
+      expect(wrapper.children[0].children[0]).toHaveClass('warehouse-choice__art');
+      expect(wrapper.children[1]).toHaveClass('warehouse-choice__action');
+      expect(wrapper.children[1].tagName).toBe('BUTTON');
+      expect(wrapper.children[0].querySelector('.warehouse-choice__action')).not.toBeInTheDocument();
+      expect(wrapper.querySelector('.warehouse-choice__content')).not.toBeInTheDocument();
     });
   });
 
@@ -63,12 +68,12 @@ describe('WarehouseSelector', () => {
       require('node:path').resolve('src/warehouse/warehouse-selector.css'),
       'utf8',
     );
-    const designSystem = require('node:fs').readFileSync(
-      require('node:path').resolve('src/uiux-design-system-2026.css'),
+    const unifiedCss = require('node:fs').readFileSync(
+      require('node:path').resolve('src/uiux-unified-3modes-2026.css'),
       'utf8',
     );
     expect(css).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px/s);
-    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px\s*!important/s);
+    expect(unifiedCss).toMatch(/\.warehouse-choice__action\s*\{[^}]*min-height\s*:\s*48px\s*!important/s);
     expect(document.querySelector('.warehouse-choice--front')).toBeInTheDocument();
     expect(document.querySelector('.warehouse-choice--back')).toBeInTheDocument();
   });
@@ -87,11 +92,7 @@ describe('WarehouseSelector', () => {
     expect(finalGridRule).toMatch(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*repeat\(2/);
     expect(css).not.toMatch(/grid-template-columns\s*:\s*minmax\(100px,\s*36%\)/);
-    const designSystem = require('node:fs').readFileSync(
-      require('node:path').resolve('src/uiux-design-system-2026.css'),
-      'utf8',
-    );
-    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*position\s*:\s*absolute/s);
-    expect(designSystem).toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:\s*14px/s);
+    expect(css).toMatch(/\.warehouse-choice__action\s*\{[^}]*position\s*:\s*static/s);
+    expect(css).not.toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:/s);
   });
 });
