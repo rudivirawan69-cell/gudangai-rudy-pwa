@@ -357,7 +357,7 @@ export default function SettingsPage({ onNavigate }) {
           <p className="font-semibold text-slate-700">GudangAI RUDY</p>
           <p>Cold Storage Nasi Goreng 69 · CV & PT</p>
           <p>Frontend PWA · Backend Google Apps Script V6.6.5+BULK-STABLE</p>
-          <p>3 mode tampilan: Arctic Professional · Deep Ocean · Graphite Titanium</p>
+          <p>3 mode tampilan: Soft Light · Deep Ocean · Graphite Titanium</p>
           <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80">
             <Mail className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
             <a className="text-cyan-700 hover:underline font-medium" href="mailto:rudivirawan69@gmail.com">
