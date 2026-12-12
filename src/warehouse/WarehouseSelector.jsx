@@ -72,8 +72,10 @@ function BackWarehouseArt() {
 
 function WarehouseCard({ buttonLabel, accent, children, onClick }) {
   return (
-    <article className={`warehouse-choice warehouse-choice--${accent}`}>
-      <div className="warehouse-choice__art">{children}</div>
+    <div className={`warehouse-choice-wrap warehouse-choice-wrap--${accent}`}>
+      <article className={`warehouse-choice warehouse-choice--${accent}`}>
+        <div className="warehouse-choice__art">{children}</div>
+      </article>
       <button
         type="button"
         className="warehouse-choice__action"
@@ -83,7 +85,7 @@ function WarehouseCard({ buttonLabel, accent, children, onClick }) {
         {buttonLabel}
         <ArrowRight size={18} aria-hidden="true" />
       </button>
-    </article>
+    </div>
   );
 }
 
