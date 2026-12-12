@@ -4333,6 +4333,16 @@ function allocatePOArrivalQty_(item, entity, quantity) {
   return Math.max(0, Number(quantity || 0) - applied);
 }
 
+function allocatePOArrivalUnassignedQty_(item, quantity) {
+  const current = Math.max(0, Number(item.arrivalUnassigned) || 0);
+  const total = Math.max(0, Number(item.totalPO) || 0);
+  const assigned = Math.max(0, Number(item.arrivalCV) || 0) + Math.max(0, Number(item.arrivalPT) || 0);
+  const room = Math.max(0, total - assigned - current);
+  const applied = Math.min(room, Math.max(0, Number(quantity) || 0));
+  item.arrivalUnassigned = current + applied;
+  return Math.max(0, Number(quantity || 0) - applied);
+}
+
 function getStatusPO(body) {
   body = body || {};
   const ss = getSS();
@@ -4374,7 +4384,7 @@ function getStatusPO(body) {
       kodePT: ptCandidates.length === 1 ? ptCandidates[0].kode : null,
       tglKedatangan: tglKedatanganDate
         ? Utilities.formatDate(tglKedatanganDate, TIMEZONE, "yyyy-MM-dd") : null,
-      arrivalCV: 0, arrivalPT: 0
+      arrivalCV: 0, arrivalPT: 0, arrivalUnassigned: 0
     };
     items.push(item);
     if (!itemsByName[key]) itemsByName[key] = [];
@@ -4404,11 +4414,11 @@ function getStatusPO(body) {
       if (!candidates.length) return;
 
       const entity = resolvePOArrivalEntity_(kodeBarang, candidates);
-      if (!entity) return;
-
       let remaining = qty;
       for (let i = 0; i < candidates.length && remaining > 0; i++) {
-        remaining = allocatePOArrivalQty_(candidates[i], entity, remaining);
+        remaining = entity
+          ? allocatePOArrivalQty_(candidates[i], entity, remaining)
+          : allocatePOArrivalUnassignedQty_(candidates[i], remaining);
       }
     });
   }
@@ -4418,7 +4428,10 @@ function getStatusPO(body) {
   items.forEach(function(item) {
     const datangCV = Math.min(item.poCV, item.arrivalCV);
     const datangPT = Math.min(item.poPT, item.arrivalPT);
-    const datang = Math.min(item.totalPO, datangCV + datangPT);
+    const datangTidakTerpetakan = Math.min(
+      Math.max(0, item.totalPO - datangCV - datangPT), Math.max(0, item.arrivalUnassigned)
+    );
+    const datang = Math.min(item.totalPO, datangCV + datangPT + datangTidakTerpetakan);
     const belumDatang = Math.max(0, item.totalPO - datang);
     const status = datang <= 0 ? "MENUNGGU" : (datang < item.totalPO ? "SEBAGIAN" : "SELESAI");
     totalPOQty += item.totalPO;
@@ -4429,6 +4442,7 @@ function getStatusPO(body) {
 
     item.qtyDatangCV = datangCV;
     item.qtyDatangPT = datangPT;
+    item.qtyDatangTidakTerpetakan = datangTidakTerpetakan;
     item.qtyBelumDatangCV = Math.max(0, item.poCV - datangCV);
     item.qtyBelumDatangPT = Math.max(0, item.poPT - datangPT);
     item.qtyDatang = datang;
@@ -4439,6 +4453,7 @@ function getStatusPO(body) {
     item.progressPct = item.totalPO ? Math.min(100, Math.round(datang / item.totalPO * 1000) / 10) : 0;
     delete item.arrivalCV;
     delete item.arrivalPT;
+    delete item.arrivalUnassigned;
   });
 
   const todayKey = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd");
