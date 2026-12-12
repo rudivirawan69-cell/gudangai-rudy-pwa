@@ -109,7 +109,7 @@ html[data-theme] .dashboard-stock-comparison .dashboard-stock-entity-cv .dashboa
 html[data-theme] .dashboard-stock-comparison .dashboard-stock-entity-pt .dashboard-stock-donut-center {
   border:1px solid var(--border)!important;
 }
-html[data-theme] :is(.dashboard-chart-legend,.chart-legend,.dashboard-legend) :is(.legend-masuk,.dot-masuk,[data-series="masuk"]) {
+html[data-theme] :is(.dashboard-chart-legend,.chart-legend,.dashboard-legend,.dashboard-chart-wrap) :is(.legend-masuk,.dot-masuk,[data-series="masuk"],i.bg-cyan-500) {
   background:#25b79f!important;
   color:#25b79f!important;
   border-color:#25b79f!important;
