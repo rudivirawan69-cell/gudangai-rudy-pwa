@@ -290,13 +290,13 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
       if (disposed || !container) return;
       try {
         renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         // Start at a harmless 1×1 buffer. The SVG remains visible until the
         // container reports a real, non-zero layout size.
         renderer.setSize(1, 1);
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.12;
+        renderer.toneMappingExposure = 1.15;
         if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
         else if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.domElement.className = 'login-robot-canvas';
@@ -310,15 +310,15 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
         camera.position.set(0, .65, 6.4);
         camera.lookAt(0, .12, 0);
 
-        const ambient = new THREE.HemisphereLight(0x9be8e0, 0x061820, .9);
+        const ambient = new THREE.HemisphereLight(0x9be8e0, 0x061820, lampOnRef.current ? 1.05 : 0.62);
         scene.add(ambient);
-        const fill = new THREE.AmbientLight(0x8bdad3, .32);
+        const fill = new THREE.AmbientLight(0x8bdad3, lampOnRef.current ? 0.48 : 0.28);
         scene.add(fill);
-        const spot = new THREE.SpotLight(0x5bffe5, lampOnRef.current ? 5.5 : .12, 12, Math.PI / 5, .62, 1.2);
+        const spot = new THREE.SpotLight(0x5bffe5, lampOnRef.current ? 5.2 : 1.15, 12, Math.PI / 5, .62, 1.2);
         spot.position.set(0, 4.5, 1.6);
         spot.target.position.set(0, .1, 0);
         scene.add(spot, spot.target);
-        const rim = new THREE.PointLight(0x11bdb1, .8, 7);
+        const rim = new THREE.PointLight(0x11bdb1, lampOnRef.current ? 1.0 : 0.55, 7);
         rim.position.set(-2.5, .2, -1.5);
         scene.add(rim);
         const coneMaterial = new THREE.MeshBasicMaterial({
@@ -331,7 +331,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
         robotParts = buildRubee(THREE, scene);
         robotParts.targetYaw = 0;
         robotParts.targetPitch = 0;
-        sceneApiRef.current = { spot, fill, ambient, coneMaterial, renderer, render: () => renderer.render(scene, camera) };
+        sceneApiRef.current = { spot, fill, ambient, rim, coneMaterial, renderer, render: () => renderer.render(scene, camera) };
 
         const canvas = renderer.domElement;
         canvas.addEventListener('pointerdown', (event) => {
@@ -445,9 +445,10 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    api.spot.intensity = lampOn ? 5.5 : .12;
-    api.fill.intensity = lampOn ? .32 : .09;
-    api.ambient.intensity = lampOn ? .9 : .42;
+    api.spot.intensity = lampOn ? 5.2 : 1.15;
+    api.fill.intensity = lampOn ? 0.48 : 0.28;
+    api.ambient.intensity = lampOn ? 1.05 : 0.62;
+    api.rim.intensity = lampOn ? 1.0 : 0.55;
     api.coneMaterial.opacity = lampOn ? .105 : .008;
     api.render();
   }, [lampOn]);
