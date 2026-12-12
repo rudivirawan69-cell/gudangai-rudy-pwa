@@ -448,9 +448,9 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    api.spot.intensity = lampOn ? 5.2 : 1.15;
-    api.fill.intensity = lampOn ? 0.48 : 0.28;
-    api.ambient.intensity = lampOn ? 1.05 : 0.62;
+    api.spot.intensity = lampOn ? 7.2 : 5.4;
+    api.fill.intensity = lampOn ? 0.9 : 0.72;
+    api.ambient.intensity = lampOn ? 1.25 : 1.0;
     api.rim.intensity = lampOn ? 1.0 : 0.55;
     api.coneMaterial.opacity = lampOn ? .105 : .008;
     api.render();
