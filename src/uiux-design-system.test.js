@@ -75,7 +75,8 @@ describe('GudangAI unified UI theme system', () => {
     expect(entryCss).toEqual(['./index.css', './css-theme-imports.css']);
     const imports = [...manifest.matchAll(/@import ["']([^"']+)["'];/g)].map((match) => match[1]);
     expect(new Set(imports).size).toBe(imports.length);
-    expect(imports.at(-1)).toBe('./uiux-design-system-2026.css');
+    expect(imports).toContain('./uiux-design-system-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-unified-3modes-2026.css');
   });
 
   it('keeps the warehouse selector single-column and the selector stylesheet structural', () => {
