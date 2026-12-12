@@ -29,11 +29,16 @@ export default function LoginPage() {
 
   const handleSupabaseSubmit = async (event) => {
     event.preventDefault();
-    if (!configured || submitting) return;
+    if (submitting) return;
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) { setError('Email operator wajib diisi.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError('Format email operator tidak valid.'); return; }
+    if (!password) { setError('Password akun wajib diisi.'); return; }
+    if (!configured) return;
     setError('');
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      await login(normalizedEmail, password);
     } catch (err) {
       setError(err?.message || 'Login Supabase gagal. Periksa akun dan koneksi.');
     } finally {
@@ -98,7 +103,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSupabaseSubmit}>
+          <form onSubmit={handleSupabaseSubmit} noValidate>
             <label className="login-field">
               <span className="login-field__label">Email operator</span>
               <span className="login-field__control">
@@ -186,7 +191,7 @@ export default function LoginPage() {
             <section className="login-reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
               <div className="login-reset-modal__mark"><Mail size={19} aria-hidden="true" /></div>
               <h2 id="reset-modal-title">Atur ulang password</h2>
-              <p>Masukkan email operator yang terdaftar. Supabase akan mengirimkan tautan untuk membuat password baru.</p>
+              <p>Masukkan email operator yang terdaftar. Kami akan mengirimkan tautan pengaturan ulang password ke email operator Anda.</p>
               <label className="login-field">
                 <span className="login-field__label">Email operator</span>
                 <input
