@@ -44,7 +44,7 @@ html[data-theme="deep_ocean"] {
 html[data-theme="graphite_titanium"] {
   color-scheme:dark;
   --bg-app:#0d0e12; --bg-elevated:#1a1c22; --bg-muted:#262932; --field-bg:#121419; --border:rgba(224,190,121,.32);
-  --text-main:#faf6ec; --text-muted:#d2c8b6; --accent:#e0b354; --accent-strong:#f0ca75; --accent-soft:rgba(224,179,84,.18);
+  --text-main:#faf6ec; --text-muted:#d2c8b6; --accent:#d6a64c; --accent-strong:#d6a64c; --accent-soft:rgba(214,166,76,.18);
   --text-on-accent:#1a1204; --brand-orange:#e8be66; --nav-bg:#14161b; --nav-active:#f0ca75; --nav-idle:#c5bcab;
   --success:#6dd5a4; --warning:#f5cd77; --danger:#ff8c99; --stok-aman:var(--success); --stok-waspada:var(--warning); --stok-kritis:var(--danger);
   --po-datang:var(--success); --po-sebagian:var(--warning); --po-belum:var(--danger);
@@ -177,23 +177,34 @@ html[data-theme] .ai-rubee-hero__controls button:first-child {
   background:var(--accent-strong)!important;
   border-color:var(--accent-strong)!important;
 }
+/* Login mascot is a floating 3D element: no card, tile, border or panel behind it. */
+html[data-theme] .login-visual,
+html[data-theme] .login-robot-stage,
+html[data-theme] .login-robot-stage__canvas {
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:0!important;
+}
 html[data-theme] .login-robot-stage {
-  background:
-    radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.18),transparent 54%),
-    radial-gradient(ellipse at 50% 80%,var(--accent-soft),transparent 72%),
-    var(--bg-elevated)!important;
-  border:1px solid var(--border);
-  border-radius:22px;
+  isolation:isolate;
+  overflow:visible!important;
 }
-html[data-theme="soft_light"] .login-robot-stage {
-  background:radial-gradient(ellipse at 50% 38%,#fff 0%,#f6e8df 62%,#fffcf9 100%)!important;
+html[data-theme] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,var(--accent-soft),transparent 72%)!important;
+  clip-path:none!important;
+  filter:blur(24px)!important;
+  opacity:.85;
 }
-html[data-theme="deep_ocean"] .login-robot-stage {
-  background:radial-gradient(ellipse at 50% 38%,#2b6597 0%,#173d62 62%,#102b4b 100%)!important;
+html[data-theme="soft_light"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(15,118,110,.18),transparent 72%)!important;
 }
-html[data-theme="graphite_titanium"] .login-robot-stage {
-  background:radial-gradient(ellipse at 50% 38%,#454852 0%,#292c34 58%,#1b1d23 100%)!important;
-  box-shadow:inset 0 0 70px rgba(214,166,76,.12);
+html[data-theme="deep_ocean"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(103,194,255,.28),transparent 72%)!important;
+}
+html[data-theme="graphite_titanium"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(214,166,76,.24),transparent 72%)!important;
 }
 html[data-theme] .login-robot-stage.lamp-off .login-robot-canvas,
 html[data-theme] .login-robot-stage.lamp-on .login-robot-canvas {
