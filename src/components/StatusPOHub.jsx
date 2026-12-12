@@ -46,6 +46,11 @@ function normalizeStatusPO(raw) {
       id: it.id || it.itemId || it.clientItemId || ('po-' + idx),
       poCV: toQty(it.poCV),
       poPT: toQty(it.poPT),
+      qtyDatangCV: toQty(it.qtyDatangCV),
+      qtyDatangPT: toQty(it.qtyDatangPT),
+      qtyDatangTidakTerpetakan: toQty(it.qtyDatangTidakTerpetakan),
+      qtyBelumDatangCV: toQty(it.qtyBelumDatangCV),
+      qtyBelumDatangPT: toQty(it.qtyBelumDatangPT),
       kode: it.kode || it.kodeBarang || '',
     };
   };
@@ -348,7 +353,14 @@ function StatusPOHubPanel({ mode }) {
                 </p>
                 {(() => {
                   const sisa = Math.max(0, (Number(it.qtyPO) || 0) - (Number(it.qtyDatang) || 0));
-                  return <p className="po-operational-context">Qty PO: {it.qtyPO} · Sudah datang: {it.qtyDatang} · Sisa: {sisa}</p>;
+                  return (
+                    <>
+                      <p className="po-operational-context">Qty PO: {it.qtyPO} · Sudah datang: {it.qtyDatang} · Sisa: {sisa}</p>
+                      {(it.poCV > 0 || it.poPT > 0) && (
+                        <p className="po-operational-context">CV: {it.qtyDatangCV}/{it.poCV} · PT: {it.qtyDatangPT}/{it.poPT}{it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}</p>
+                      )}
+                    </>
+                  );
                 })()}
                 <StatusTriple status={it.status} />
               </div>
