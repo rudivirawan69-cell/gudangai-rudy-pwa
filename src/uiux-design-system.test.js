@@ -7,6 +7,7 @@ const designSystem = readFileSync(resolve(process.cwd(), 'src/uiux-design-system
 const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
 const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
 const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
+const warehouseComponent = readFileSync(resolve(process.cwd(), 'src/warehouse/WarehouseSelector.jsx'), 'utf8');
 const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css'), 'utf8');
 
 function themeBlock(id) {
@@ -84,9 +85,13 @@ describe('GudangAI unified UI theme system', () => {
     expect(warehouseCss).toContain('overflow-y:visible');
     expect(warehouseCss).toContain('min-height:48px');
     expect(designSystem).toContain('grid-template-columns:minmax(0,1fr)!important');
-    expect(designSystem).toContain('bottom:14px');
+    expect(warehouseCss).toContain('.warehouse-choice-wrap');
+    expect(warehouseCss).toContain('position:static');
+    expect(warehouseComponent).toContain('className={`warehouse-choice-wrap warehouse-choice-wrap--${accent}`}');
+    expect(warehouseComponent).toContain('<article className={`warehouse-choice warehouse-choice--${accent}`}>');
     expect(designSystem).toContain('.dashboard-stock-comparison .dashboard-stock-entity-cv');
     expect(designSystem).toContain('background:transparent!important');
+    expect(warehouseCss).not.toMatch(/\\.warehouse-choice__action\\s*\\{[^}]*bottom\\s*:/s);
     expect(designSystem).toContain('--dashboard-cv-color:');
     expect(designSystem).toContain('--dashboard-pt-color:');
   });
