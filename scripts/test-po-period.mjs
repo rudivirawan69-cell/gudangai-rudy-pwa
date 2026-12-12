@@ -88,6 +88,15 @@ test('PO arrival entity is resolved from CV/PT item code or a single unambiguous
   assert.equal(resolve('', [{ poCV: 5, poPT: 4, arrivalCV: 0, arrivalPT: 0 }]), '');
 });
 
+test('same-name arrival still counts when CV/PT entity cannot be inferred', () => {
+  const helper = block('allocatePOArrivalUnassignedQty_');
+  const allocate = new Function(helper + '\\nreturn allocatePOArrivalUnassignedQty_;')();
+  const item = { totalPO: 9, arrivalCV: 0, arrivalPT: 0, arrivalUnassigned: 0 };
+  assert.equal(allocate(item, 3), 0);
+  assert.equal(allocate(item, 8), 2);
+  assert.equal(item.arrivalUnassigned, 9);
+});
+
 test('CV and PT arrival quantities are allocated separately and capped at their PO quantities', () => {
   const helper = block('allocatePOArrivalQty_');
   const allocate = new Function(helper + '\\nreturn allocatePOArrivalQty_;')();
