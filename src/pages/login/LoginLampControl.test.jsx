@@ -16,11 +16,12 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe('LoginLampControl', () => {
-  it('announces the current lamp state accessibly and toggles by tap', () => {
+  it('keeps lamp helper labels hidden while preserving accessible toggle names', () => {
     const onToggle = vi.fn();
     const { rerender } = render(<LoginLampControl isOn onToggle={onToggle} />);
     const control = screen.getByRole('button', { name: 'Matikan lampu' });
     expect(control).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/TARIK UNTUK|Lampu menyala|Lampu mati/i)).not.toBeInTheDocument();
     fireEvent.click(control);
     expect(onToggle).toHaveBeenCalledTimes(1);
 

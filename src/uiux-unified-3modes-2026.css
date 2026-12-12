@@ -44,7 +44,7 @@ html[data-theme="deep_ocean"] {
 html[data-theme="graphite_titanium"] {
   color-scheme:dark;
   --bg-app:#0d0e12; --bg-elevated:#1a1c22; --bg-muted:#262932; --field-bg:#121419; --border:rgba(224,190,121,.32);
-  --text-main:#faf6ec; --text-muted:#d2c8b6; --accent:#e0b354; --accent-strong:#f0ca75; --accent-soft:rgba(224,179,84,.18);
+  --text-main:#faf6ec; --text-muted:#d2c8b6; --accent:#d6a64c; --accent-strong:#d6a64c; --accent-soft:rgba(214,166,76,.18);
   --text-on-accent:#1a1204; --brand-orange:#e8be66; --nav-bg:#14161b; --nav-active:#f0ca75; --nav-idle:#c5bcab;
   --success:#6dd5a4; --warning:#f5cd77; --danger:#ff8c99; --stok-aman:var(--success); --stok-waspada:var(--warning); --stok-kritis:var(--danger);
   --po-datang:var(--success); --po-sebagian:var(--warning); --po-belum:var(--danger);
@@ -89,3 +89,171 @@ html[data-theme] .app-header-card button:not([class*="bg-cyan-"]):not([class*="b
  .warehouse-selector__grid{grid-template-columns:1fr!important;gap:1rem!important}
  .warehouse-choice__art{min-height:220px!important}
 }
+
+
+/* Screenshot remediation — contrast-safe controls and theme-aware surfaces. */
+html[data-theme] .dashboard-stock-comparison .dashboard-stock-donut-center {
+  background:var(--bg-elevated)!important;
+  background-color:var(--bg-elevated)!important;
+  color:var(--text-main)!important;
+}
+html[data-theme] .dashboard-stock-comparison .dashboard-stock-donut-center span {
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+  text-shadow:none!important;
+}
+html[data-theme] .dashboard-stock-comparison .dashboard-stock-donut {
+  isolation:isolate;
+}
+html[data-theme] .dashboard-stock-comparison .dashboard-stock-entity-cv .dashboard-stock-donut-center,
+html[data-theme] .dashboard-stock-comparison .dashboard-stock-entity-pt .dashboard-stock-donut-center {
+  border:1px solid var(--border)!important;
+}
+html[data-theme] :is(.dashboard-chart-legend,.chart-legend,.dashboard-legend,.dashboard-chart-wrap) :is(.legend-masuk,.dot-masuk,[data-series="masuk"],i.bg-cyan-500) {
+  background:#25b79f!important;
+  color:#25b79f!important;
+  border-color:#25b79f!important;
+}
+html[data-theme] .input-tx-btn.is-active {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+}
+html[data-theme] .input-tx-btn.is-active :is(svg,.input-tx-icon,.input-tx-label) {
+  color:#fff!important;
+  fill:currentColor;
+  stroke:currentColor;
+}
+html[data-theme] .input-tx-btn.tx-masuk.is-active,
+html[data-theme] .input-tx-btn.tx-keluar.is-active,
+html[data-theme] .input-tx-btn.tx-rusak.is-active {
+  color:#fff!important;
+}
+html[data-theme] .pdf-review-row {
+  background:var(--bg-elevated)!important;
+  border:1px solid #d6a64c!important;
+  color:var(--text-main)!important;
+}
+html[data-theme] .pdf-review-row :is(.pdf-review-title,.text-slate-800) {color:var(--text-main)!important}
+html[data-theme] .pdf-review-row input {
+  color:var(--text-main)!important;
+  background:var(--field-bg)!important;
+  border-color:var(--border)!important;
+}
+html[data-theme] .pdf-review-row input::placeholder {color:var(--text-muted)!important;opacity:1}
+html[data-theme] .pdf-review-row button:not(.pdf-review-ignore) {
+  color:var(--text-main)!important;
+  background:var(--bg-muted)!important;
+  border-color:var(--border)!important;
+}
+html[data-theme] .pdf-review-row .pdf-review-meta {color:var(--text-muted)!important}
+html[data-theme] .pdf-review-row .pdf-review-ignore {
+  background:var(--bg-surface,var(--bg-muted))!important;
+  color:var(--text-main)!important;
+  border:1px solid var(--border-subtle,var(--border))!important;
+}
+html[data-theme] .input-cart-header {
+  padding-right:clamp(64px,16vw,88px);
+  min-height:44px;
+  position:relative;
+  z-index:2;
+}
+html[data-theme] .input-cart-clear {white-space:nowrap;flex:none}
+html[data-theme] .ai-rubee-hero {
+  color:var(--text-main)!important;
+  background:
+    radial-gradient(ellipse at 50% 0%,var(--accent-soft),transparent 66%),
+    linear-gradient(145deg,var(--bg-muted),var(--bg-elevated))!important;
+  border-color:var(--border)!important;
+}
+html[data-theme] .ai-rubee-hero__controls button,
+html[data-theme] .ai-rubee-hero__icon-button {
+  color:var(--text-main)!important;
+  background:var(--bg-muted)!important;
+  border:1px solid var(--border)!important;
+  box-shadow:0 5px 14px rgba(0,0,0,.14);
+}
+html[data-theme] .ai-rubee-hero__controls button:first-child {
+  color:#fff!important;
+  background:var(--accent-strong)!important;
+  border-color:var(--accent-strong)!important;
+}
+/* Login mascot is a floating 3D element: no card, tile, border or panel behind it. */
+html[data-theme] .login-visual,
+html[data-theme] .login-robot-stage,
+html[data-theme] .login-robot-stage__canvas {
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:0!important;
+}
+html[data-theme] .login-robot-stage {
+  isolation:isolate;
+  overflow:visible!important;
+}
+html[data-theme] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,var(--accent-soft),transparent 72%)!important;
+  clip-path:none!important;
+  filter:blur(24px)!important;
+  opacity:.85;
+}
+html[data-theme="soft_light"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(15,118,110,.18),transparent 72%)!important;
+}
+html[data-theme="deep_ocean"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(103,194,255,.28),transparent 72%)!important;
+}
+html[data-theme="graphite_titanium"] .login-robot-stage__beam {
+  background:radial-gradient(ellipse at 50% 35%,rgba(214,166,76,.24),transparent 72%)!important;
+}
+html[data-theme] .login-robot-stage.lamp-off .login-robot-canvas,
+html[data-theme] .login-robot-stage.lamp-on .login-robot-canvas {
+  filter:brightness(1.12) contrast(1.02) saturate(1.08);
+}
+.warehouse-choice-wrap {display:flex;flex-direction:column;gap:10px;min-width:0;width:100%}
+html[data-theme] .warehouse-choice-wrap {width:100%}
+html[data-theme] .warehouse-choice {
+  position:relative;
+  min-height:clamp(230px,30vw,330px);
+  height:clamp(230px,30vw,330px);
+  overflow:hidden;
+  border-radius:20px;
+}
+html[data-theme] .warehouse-choice__art {
+  position:absolute;
+  inset:0;
+  padding:12px!important;
+  height:100%;
+}
+html[data-theme] .warehouse-choice__action {
+  position:static!important;
+  width:100%!important;
+  max-width:none!important;
+  min-height:48px!important;
+  margin:0!important;
+  justify-content:center;
+}
+@media(max-width:680px){
+  html[data-theme] .warehouse-choice {height:clamp(210px,30vh,270px);min-height:210px}
+  html[data-theme] .warehouse-choice__action {font-size:13px}
+}
+
+
+/* Final visibility fix: warehouse entry labels stay legible in every theme. */
+html[data-theme] .warehouse-choice__action {
+  display:inline-flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:relative!important;
+  z-index:4!important;
+  color:var(--text-on-accent,#fff)!important;
+  -webkit-text-fill-color:var(--text-on-accent,#fff)!important;
+  text-shadow:none!important;
+  line-height:1.25!important;
+}
+html[data-theme] .warehouse-choice__action :is(svg,path) {
+  color:var(--text-on-accent,#fff)!important;
+  -webkit-text-fill-color:var(--text-on-accent,#fff)!important;
+  stroke:currentColor!important;
+}
+html[data-theme] .warehouse-choice-wrap {overflow:visible!important;}

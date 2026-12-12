@@ -1004,9 +1004,26 @@ try {
     const brand = document.querySelector('.login-page__brand');
     const card = document.querySelector('.login-card');
     const box = (node) => node?.getBoundingClientRect();
-    return { frame: box(frame), stage: box(stage), brand: box(brand), card: box(card), mascot: Boolean(stage?.querySelector('.login-robot-fallback,canvas')) };
+    const stageStyle = getComputedStyle(stage);
+    const frameStyle = getComputedStyle(frame);
+    return {
+      frame: box(frame), stage: box(stage), brand: box(brand), card: box(card),
+      mascot: Boolean(stage?.querySelector('.login-robot-fallback,canvas')),
+      stageBackground: stageStyle.backgroundColor,
+      stageBorder: stageStyle.borderTopWidth,
+      stageShadow: stageStyle.boxShadow,
+      frameBackground: frameStyle.backgroundColor,
+      frameBorder: frameStyle.borderTopWidth,
+      frameShadow: frameStyle.boxShadow,
+    };
   });
   assert.ok(firstPaintMascot.mascot, 'Login mascot must have an immediate visual fallback or rendered 3D canvas.');
+  assert.equal(firstPaintMascot.stageBackground, 'rgba(0, 0, 0, 0)', 'Login mascot stage must have no background panel.');
+  assert.equal(firstPaintMascot.stageBorder, '0px', 'Login mascot stage must have no border or box.');
+  assert.equal(firstPaintMascot.stageShadow, 'none', 'Login mascot stage must have no card shadow.');
+  assert.equal(firstPaintMascot.frameBackground, 'rgba(0, 0, 0, 0)', 'Login mascot frame must remain transparent.');
+  assert.equal(firstPaintMascot.frameBorder, '0px', 'Login mascot frame must not render a border.');
+  assert.equal(firstPaintMascot.frameShadow, 'none', 'Login mascot frame must not render a card shadow.');
   assert.ok(firstPaintMascot.stage.height <= firstPaintMascot.frame.height + 1,
     `Login mascot stage must stay inside its reserved frame on first render: ${JSON.stringify(firstPaintMascot)}`);
   assert.ok(firstPaintMascot.brand.top >= firstPaintMascot.frame.bottom - 1

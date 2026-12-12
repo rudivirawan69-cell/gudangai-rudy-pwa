@@ -831,9 +831,9 @@ export default function InputPage({ onNavigate }) {
 
       {cart.length > 0 && (
         <div ref={cartRef} className={`${dense ? 'space-y-2' : 'space-y-3'} pb-20`}>
-          <div className="flex items-center justify-between">
+          <div className="input-cart-header flex items-center justify-between gap-2">
             <p className="text-sm font-bold text-slate-900">Keranjang ({cart.length})</p>
-            <button type="button" onClick={() => setCart([])} className="text-xs text-rose-300 font-semibold">Kosongkan</button>
+            <button type="button" onClick={() => setCart([])} className="input-cart-clear text-xs text-rose-300 font-semibold">Kosongkan</button>
           </div>
           {cart.map((c) => <CartRow key={c.clientItemId} item={c} onUpdateQty={updateQty} onSetQty={setQtyValue} onRemove={removeCart} onSetKet={setKet} />)}
           <div className="fixed bottom-16 left-0 right-0 px-4 z-20">
@@ -933,7 +933,7 @@ const PdfReviewRow = memo(function PdfReviewRow({ row, entity, stockCatalog = []
     const seen = new Set();
     return [...live, ...stat, ...rawMaterial].filter((h) => { const k = String(h?.kode || h?.kodeBarang || '').trim(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 30);
   }, [debouncedQ, entity, focused, stockCatalog]);
-  return <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-2.5"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-[10px] font-bold text-orange-700">TIDAK COCOK MASTER — REVIEW MANUAL · NO {row.reviewNo}</p><p className="text-sm font-semibold text-slate-800">{row.namaPdf}</p><p className="text-[11px] text-slate-500">TOTAL {row.qty} · PDF NO {row.pdfNo || '—'}</p></div></div><input value={focused ? q : ''} onFocus={() => { setFocused(true); if (!q) setQ(row.namaPdf || ''); }} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama barang master..." className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900" />{hits.length > 0 && <div className="mt-1 space-y-1">{hits.map((h) => <button key={h.kode} type="button" onClick={() => onPick(row.reviewId, h)} className="w-full text-left rounded-lg bg-white border border-slate-200 px-2 py-1.5 text-xs text-slate-700">{h.kode} · {h.nama}</button>)}</div>}<button type="button" onClick={() => onIgnore(row.reviewId)} className="mt-2 w-full rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700">Abaikan baris ini</button></div>;
+  return <div className="pdf-review-row rounded-xl border border-amber-100 bg-amber-50/50 p-2.5"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="pdf-review-title text-[10px] font-bold text-orange-700">TIDAK COCOK MASTER — REVIEW MANUAL · NO {row.reviewNo}</p><p className="text-sm font-semibold text-slate-800">{row.namaPdf}</p><p className="pdf-review-meta text-[11px] text-slate-500">TOTAL {row.qty} · PDF NO {row.pdfNo || '—'}</p></div></div><input value={focused ? q : ''} onFocus={() => { setFocused(true); if (!q) setQ(row.namaPdf || ''); }} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama barang master..." className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900" />{hits.length > 0 && <div className="mt-1 space-y-1">{hits.map((h) => <button key={h.kode} type="button" onClick={() => onPick(row.reviewId, h)} className="w-full text-left rounded-lg bg-white border border-slate-200 px-2 py-1.5 text-xs text-slate-700">{h.kode} · {h.nama}</button>)}</div>}<button type="button" onClick={() => onIgnore(row.reviewId)} className="pdf-review-ignore mt-2 w-full rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700">Abaikan baris ini</button></div>;
 });
 
 function useDebouncedValue(value, delay) {
