@@ -45,6 +45,15 @@ describe('LoginPage Rubee visual integration', () => {
       require('node:path').resolve('src/pages/login/login-robot.css'),
       'utf8',
     );
+    const unifiedCss = require('node:fs').readFileSync(
+      require('node:path').resolve('src/uiux-unified-3modes-2026.css'),
+      'utf8',
+    );
+    expect(unifiedCss).toContain('html[data-theme] .login-visual');
+    expect(unifiedCss).toContain('background:transparent!important;');
+    expect(unifiedCss).toContain('border:0!important;');
+    expect(unifiedCss).toContain('box-shadow:none!important;');
+    expect(unifiedCss).toContain('--accent:#d6a64c;');
     const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
     const finalStageRule = stageRules.at(-1) || '';
     expect(finalStageRule).toMatch(/height\s*:\s*100%/);
