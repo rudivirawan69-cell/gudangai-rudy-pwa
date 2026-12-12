@@ -8,7 +8,7 @@ Restore accurate Status PO arrival recognition for the active weekly PO period. 
 ## Rules
 - Ignore only internal transfers whose Keterangan contains: "Dari stock gudang belakang", "Dari CV", or "Dari PT" (case-insensitive and whitespace-normalized). Preserve the existing RETUR exclusion.
 - Match exact normalized item names within the current PO's date-to-exclusive-period-end window.
-- Determine the transaction entity from the CV-/PT- item code. If the code is unavailable, infer an entity only when the matching PO item has remaining quantity in exactly one entity; ambiguous CV/PT allocations fail closed.
+- Determine the transaction entity from the CV-/PT- item code. If the code is unavailable, infer an entity only when the matching PO item has remaining quantity in exactly one entity; when CV/PT remains ambiguous, still count the same-name arrival in a separate unassigned aggregate without inventing an entity split.
 - Track CV and PT arrival quantities independently, cap each at its PO quantity, and preserve the combined Status PO response fields.
 - Do not change transaction writes, stock sheets, Supabase, authentication, Worker routes, or backend version constants.
 
