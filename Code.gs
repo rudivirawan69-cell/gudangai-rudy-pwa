@@ -4350,6 +4350,7 @@ function getStatusPO(body) {
 
   const items = [];
   const itemsByName = {};
+  const allStockForPO_ = getAllStock("ALL").items || [];
   rows.forEach(function(r, idx) {
     if (!String(r.join("")).trim()) return;
     const no = Number(r[0]) || idx + 1;
@@ -4359,9 +4360,21 @@ function getStatusPO(body) {
     const total = Math.max(0, toNumber_(r[6]) || poCV + poPT);
     const key = normalizePONameKey_(nama);
     if (!nama || !key || total <= 0) return;
+    const cvCandidates = allStockForPO_.filter(function(stockItem) {
+      return stockItem.entitas === "CV" && normalizePONameKey_(stockItem.nama) === key;
+    });
+    const ptCandidates = allStockForPO_.filter(function(stockItem) {
+      return stockItem.entitas === "PT" && normalizePONameKey_(stockItem.nama) === key;
+    });
+    const tglKedatanganDate = parseTransactionDate_(r[7]);
     const item = {
       no: no, itemNo: no, nama: nama, totalPO: total, qtyPO: total,
-      poCV: poCV, poPT: poPT, arrivalCV: 0, arrivalPT: 0
+      poCV: poCV, poPT: poPT,
+      kodeCV: cvCandidates.length === 1 ? cvCandidates[0].kode : null,
+      kodePT: ptCandidates.length === 1 ? ptCandidates[0].kode : null,
+      tglKedatangan: tglKedatanganDate
+        ? Utilities.formatDate(tglKedatanganDate, TIMEZONE, "yyyy-MM-dd") : null,
+      arrivalCV: 0, arrivalPT: 0
     };
     items.push(item);
     if (!itemsByName[key]) itemsByName[key] = [];
