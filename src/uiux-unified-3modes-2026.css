@@ -133,7 +133,18 @@ html[data-theme] .pdf-review-row {
   border:1px solid #d6a64c!important;
   color:var(--text-main)!important;
 }
-html[data-theme] .pdf-review-row .pdf-review-title {color:var(--text-main)!important}
+html[data-theme] .pdf-review-row :is(.pdf-review-title,.text-slate-800) {color:var(--text-main)!important}
+html[data-theme] .pdf-review-row input {
+  color:var(--text-main)!important;
+  background:var(--field-bg)!important;
+  border-color:var(--border)!important;
+}
+html[data-theme] .pdf-review-row input::placeholder {color:var(--text-muted)!important;opacity:1}
+html[data-theme] .pdf-review-row button:not(.pdf-review-ignore) {
+  color:var(--text-main)!important;
+  background:var(--bg-muted)!important;
+  border-color:var(--border)!important;
+}
 html[data-theme] .pdf-review-row .pdf-review-meta {color:var(--text-muted)!important}
 html[data-theme] .pdf-review-row .pdf-review-ignore {
   background:var(--bg-surface,var(--bg-muted))!important;
