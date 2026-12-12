@@ -259,6 +259,13 @@ function normalizeStatusPO(raw) {
       qtyDatang,
       status,
       id: it.id || it.itemId || it.clientItemId || ('po-' + idx),
+      poCV: toQty(it.poCV),
+      poPT: toQty(it.poPT),
+      qtyDatangCV: toQty(it.qtyDatangCV),
+      qtyDatangPT: toQty(it.qtyDatangPT),
+      qtyDatangTidakTerpetakan: toQty(it.qtyDatangTidakTerpetakan),
+      qtyBelumDatangCV: toQty(it.qtyBelumDatangCV),
+      qtyBelumDatangPT: toQty(it.qtyBelumDatangPT),
     };
   };
 
@@ -930,6 +937,9 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                         {it.nama}
                       </p>
                       <p className="text-[11px] text-slate-500">{it.satuan}{it.size ? ` · ${it.size}` : ''} · {it.qtyDatang}/{it.qtyPO}</p>
+                      {(it.poCV > 0 || it.poPT > 0) && (
+                        <p className="text-[10px] text-slate-500">CV: {it.qtyDatangCV}/{it.poCV} · PT: {it.qtyDatangPT}/{it.poPT}{it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}</p>
+                      )}
                     </div>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badge}`}>{it.status}</span>
                   </div>
