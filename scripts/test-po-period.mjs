@@ -59,14 +59,54 @@ test('dashboard PO totals use the single active-period status source', () => {
 
 
 
-test('name fallback is disabled without a PO identity and when PO item names are ambiguous', () => {
-  const helper = block('canUsePONameFallback_');
-  const canUse = new Function(helper + '\nreturn canUsePONameFallback_;')();
-  assert.equal(canUse('', 'ayam fillet', { 'ayam fillet': 1 }), false);
-  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 2 }), false);
-  assert.equal(canUse('PO-2026-12-07', 'ayam fillet', { 'ayam fillet': 1 }), true);
-  assert.match(block('getStatusPO'), /canUsePONameFallback_\(/);
+test('PO arrivals with the three internal-transfer descriptions are excluded only', () => {
+  const helper = block('isExcludedPOArrivalDescription_');
+  const isExcluded = new Function(helper + '\nreturn isExcludedPOArrivalDescription_;')();
+  assert.equal(isExcluded('Dari stock gudang belakang'), true);
+  assert.equal(isExcluded('Barang masuk - Dari CV'), true);
+  assert.equal(isExcluded('penerimaan dari PT untuk transfer'), true);
+  assert.equal(isExcluded('Dari supplier utama'), false);
+  assert.equal(isExcluded(''), false);
+  assert.equal(isExcluded('Retur barang'), true);
 });
+
+test('PO arrival matching accepts empty descriptions and no PO identity when item name matches', () => {
+  const status = block('getStatusPO');
+  assert.match(status, /if \(isExcludedPOArrivalDescription_\(ket\)\) return;/);
+  assert.match(status, /const candidates = itemsByName\[key\] \|\| \[\];/);
+  assert.doesNotMatch(status, /if \(!ket\)/);
+  assert.doesNotMatch(status, /hasPOIdentity_\(/);
+  assert.doesNotMatch(status, /canUsePONameFallback_\(/);
+});
+
+test('PO arrival entity is resolved from CV/PT item code or a single unambiguous PO entity', () => {
+  const helper = block('resolvePOArrivalEntity_');
+  const resolve = new Function(helper + '\nreturn resolvePOArrivalEntity_;')();
+  assert.equal(resolve('CV-0007', [{ poCV: 5, poPT: 4 }]), 'CV');
+  assert.equal(resolve('PT-0007', [{ poCV: 5, poPT: 4 }]), 'PT');
+  assert.equal(resolve('', [{ poCV: 5, poPT: 0, arrivalCV: 0, arrivalPT: 0 }]), 'CV');
+  assert.equal(resolve('', [{ poCV: 5, poPT: 4, arrivalCV: 0, arrivalPT: 0 }]), '');
+});
+
+test('same-name arrival still counts when CV/PT entity cannot be inferred', () => {
+  const helper = block('allocatePOArrivalUnassignedQty_');
+  const allocate = new Function(helper + '\nreturn allocatePOArrivalUnassignedQty_;')();
+  const item = { totalPO: 9, arrivalCV: 0, arrivalPT: 0, arrivalUnassigned: 0 };
+  assert.equal(allocate(item, 3), 0);
+  assert.equal(allocate(item, 8), 2);
+  assert.equal(item.arrivalUnassigned, 9);
+});
+
+test('CV and PT arrival quantities are allocated separately and capped at their PO quantities', () => {
+  const helper = block('allocatePOArrivalQty_');
+  const allocate = new Function(helper + '\nreturn allocatePOArrivalQty_;')();
+  const item = { poCV: 8, poPT: 6, arrivalCV: 0, arrivalPT: 0 };
+  assert.equal(allocate(item, 'CV', 5), 0);
+  assert.equal(allocate(item, 'PT', 4), 0);
+  assert.equal(allocate(item, 'CV', 7), 4);
+  assert.deepEqual([item.arrivalCV, item.arrivalPT], [8, 4]);
+});
+
 
 test('PO arrival identity parser accepts both the legacy and current writer formats', () => {
   const helper = block('buildPOItemArrivalPattern_');

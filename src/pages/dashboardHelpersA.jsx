@@ -102,6 +102,13 @@ export function normalizeStatusPO(raw) {
     nama: String(it.nama || it.Nama || it.name || '—'),
     qtyPO: Number(it.qtyPO || it.totalPO || it.qty || 0) || 0,
     qtyDatang: Number(it.qtyDatang || it.datang || 0) || 0,
+    poCV: Number(it.poCV) || 0,
+    poPT: Number(it.poPT) || 0,
+    qtyDatangCV: Number(it.qtyDatangCV) || 0,
+    qtyDatangPT: Number(it.qtyDatangPT) || 0,
+    qtyDatangTidakTerpetakan: Number(it.qtyDatangTidakTerpetakan) || 0,
+    qtyBelumDatangCV: Number(it.qtyBelumDatangCV) || 0,
+    qtyBelumDatangPT: Number(it.qtyBelumDatangPT) || 0,
     status: (Number(it.qtyPO ?? it.totalPO ?? it.qty ?? 0) > 0
       ? (Number(it.qtyDatang ?? it.datang ?? 0) >= Number(it.qtyPO ?? it.totalPO ?? it.qty ?? 0)
         ? 'Selesai'
