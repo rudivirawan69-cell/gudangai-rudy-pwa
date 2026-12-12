@@ -237,3 +237,23 @@ html[data-theme] .warehouse-choice__action {
   html[data-theme] .warehouse-choice {height:clamp(210px,30vh,270px);min-height:210px}
   html[data-theme] .warehouse-choice__action {font-size:13px}
 }
+
+
+/* Final visibility fix: warehouse entry labels stay legible in every theme. */
+html[data-theme] .warehouse-choice__action {
+  display:inline-flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:relative!important;
+  z-index:4!important;
+  color:var(--text-on-accent,#fff)!important;
+  -webkit-text-fill-color:var(--text-on-accent,#fff)!important;
+  text-shadow:none!important;
+  line-height:1.25!important;
+}
+html[data-theme] .warehouse-choice__action :is(svg,path) {
+  color:var(--text-on-accent,#fff)!important;
+  -webkit-text-fill-color:var(--text-on-accent,#fff)!important;
+  stroke:currentColor!important;
+}
+html[data-theme] .warehouse-choice-wrap {overflow:visible!important;}
