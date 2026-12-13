@@ -153,6 +153,7 @@ export async function extractOrderRecapFromPdf(file, onProgress) {
         }
       }
       if (!parsed.ok || (parsed.issues || []).length) return { ok: false, error: `Halaman ${pageNo} belum terbaca lengkap: ${parsed.error || parsed.issues?.[0]?.reason || 'Ada baris item yang Qty-nya tidak terbaca.'}`, pageCount: pdf.numPages, failedPage: pageNo, issues: parsed.issues || [], items: [] };
+      if (!parsed.items?.length && !Number.isFinite(parsed.grandTotal)) return { ok: false, error: `Halaman ${pageNo} tidak menghasilkan baris barang atau Grand Total yang dapat diverifikasi.`, pageCount: pdf.numPages, failedPage: pageNo, items: [] };
       pageResults.push(parsed);
     }
     const items = pageResults.flatMap((page) => page.items);
