@@ -1,1 +1,150 @@
-PLACEHOLDER
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { THEME_IDS, THEME_META } from './hooks/useTheme.jsx';
+
+const designSystem = readFileSync(resolve(process.cwd(), 'src/uiux-design-system-2026.css'), 'utf8');
+const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
+const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
+const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
+const warehouseComponent = readFileSync(resolve(process.cwd(), 'src/warehouse/WarehouseSelector.jsx'), 'utf8');
+const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css'), 'utf8');
+
+function themeBlock(id) {
+  const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
+  expect(match, `Missing design tokens for ${id}`).toBeTruthy();
+  return match[1];
+}
+
+function token(block, name) {
+  const match = block.match(new RegExp('--' + name + ':\\s*([^;]+);'));
+  expect(match, `Missing --${name}`).toBeTruthy();
+  return match[1].trim();
+}
+
+function luminance(hex) {
+  const channels = hex.match(/^#([a-f0-9]{6})$/i)?.[1];
+  expect(channels, `Expected a solid hex color, got ${hex}`).toBeTruthy();
+  const rgb = [0, 2, 4].map((offset) => parseInt(channels.slice(offset, offset + 2), 16) / 255);
+  const linear = rgb.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrast(foreground, background) {
+  const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+describe('GudangAI unified UI theme system', () => {
+  it('keeps the three existing theme IDs while presenting the approved theme identities', () => {
+    expect(THEME_IDS).toEqual(['soft_light', 'deep_ocean', 'graphite_titanium']);
+    expect(THEME_META.soft_light.label).toBe('Blue Pro Glass');
+    expect(THEME_META.deep_ocean.label).toBe('Navy Blue & White');
+    expect(THEME_META.graphite_titanium.label).toBe('Black & Gold');
+  });
+
+  it.each([
+    ['soft_light', 'Blue Pro Glass'],
+    ['deep_ocean', 'Navy Blue & White'],
+    ['graphite_titanium', 'Black & Gold'],
+  ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
+    const block = themeBlock(id);
+    const surface = token(block, 'surface');
+    const text = token(block, 'text-main');
+    const muted = token(block, 'text-muted');
+    const cta = token(block, 'cta-bg');
+    const ctaText = token(block, 'cta-text');
+    expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps login page surface tokens for every theme identity', () => {
+    for (const id of THEME_IDS) {
+      const block = themeBlock(id);
+      expect(block).toContain('--login-page-bg:');
+      expect(block).toContain('--login-cta-bg:');
+      const surface = token(block, 'surface');
+      const text = token(block, 'text-main');
+      const muted = token(block, 'text-muted');
+      const cta = token(block, 'cta-bg');
+      const ctaText = token(block, 'cta-text');
+      expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
+      expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
+    expect(entry.match(/css-theme-imports\.css/g)).toHaveLength(1);
+    const entryCss = [...entry.matchAll(/import ['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
+    expect(entryCss).toEqual(['./index.css', './ui-adaptive-device-layout.css', './css-theme-imports.css']);
+    const imports = [...manifest.matchAll(/@import ["']([^"']+)["'];/g)].map((match) => match[1]);
+    expect(new Set(imports).size).toBe(imports.length);
+    expect(imports).toContain('./uiux-design-system-2026.css');
+    expect(imports).toContain('./uiux-unified-3modes-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
+  });
+
+  it('keeps the warehouse selector single-column and the selector stylesheet structural', () => {
+    expect(warehouseCss).toContain('grid-template-columns:minmax(0,1fr)');
+    expect(warehouseCss).toContain('overflow-y:visible');
+    expect(warehouseCss).toContain('min-height:48px');
+    expect(designSystem).toContain('grid-template-columns:minmax(0,1fr)!important');
+    expect(warehouseCss).toContain('.warehouse-choice-wrap');
+    expect(warehouseCss).toContain('position:static');
+    expect(warehouseComponent).toContain('className={`warehouse-choice-wrap warehouse-choice-wrap--${accent}`}');
+    expect(warehouseComponent).toContain('<article className={`warehouse-choice warehouse-choice--${accent}`}>');
+    expect(designSystem).toContain('.dashboard-stock-comparison .dashboard-stock-entity-cv');
+    expect(designSystem).toContain('background:transparent!important');
+    expect(warehouseCss).not.toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:/s);
+    expect(designSystem).toContain('--dashboard-cv-color:');
+    expect(designSystem).toContain('--dashboard-pt-color:');
+    const unifiedCss = readFileSync(resolve(process.cwd(), 'src/uiux-unified-3modes-2026.css'), 'utf8');
+    expect(unifiedCss).toContain('.dashboard-stock-comparison .dashboard-stock-donut-center');
+    expect(unifiedCss).toContain('color:var(--text-main)!important');
+    expect(unifiedCss).toContain('.input-tx-btn.is-active');
+    expect(unifiedCss).toContain('.pdf-review-row');
+    expect(unifiedCss).toContain('.ai-rubee-hero');
+    expect(unifiedCss).toContain('position:static!important');
+    expect(unifiedCss).toContain('.warehouse-choice-wrap--front .warehouse-choice__action');
+    expect(unifiedCss).toContain('.warehouse-choice-wrap--back .warehouse-choice__action');
+    expect(unifiedCss).toContain('-webkit-text-fill-color:var(--choice-cta-text,#FFFFFF)!important');
+    expect(unifiedCss).toContain('min-height:52px!important');
+  });
+
+  it('loads one final theme authority after every legacy stylesheet layer', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
+    expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
+    expect(authority).toContain('html[data-theme] :is(.app-content,.page-content) :is(');
+    expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
+    expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
+    expect(authority).toContain('.pdf-review-row');
+    expect(authority).toContain('.ai-rubee-hero');
+    expect(authority).toContain('.warehouse-choice');
+  });
+
+  it('covers all supported page content roots', () => {
+    expect(designSystem).toMatch(/\.app-content|\.page-content/);
+  });
+
+  it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
+    const block = themeBlock('soft_light');
+    expect(token(block, 'bg-app')).toBe('#EAF2FB');
+    expect(token(block, 'accent')).toBe('#2563EB');
+    expect(token(block, 'text-main')).toBe('#172B45');
+    expect(token(block, 'text-muted')).toBe('#4B6078');
+    expect(token(block, 'choice-front-cta')).toBe('#1D4ED8');
+    expect(token(block, 'choice-back-cta')).toBe('#164E80');
+    expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
+  });
+
+  it('keeps login layout responsive and reduced-motion aware', () => {
+    expect(loginCss).toContain('height:clamp(150px,30dvh,250px)');
+    expect(loginCss).toContain('@media(prefers-reduced-motion:reduce)');
+    expect(designSystem).toContain('html[data-theme] .login-page');
+    expect(designSystem).toContain('html[data-theme] .login-submit');
+  });
+});
