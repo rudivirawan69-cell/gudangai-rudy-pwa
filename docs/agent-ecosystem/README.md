@@ -25,7 +25,7 @@ The existing GudangAI Worker/API and Apps Script spreadsheet remain the source o
 
 ## Action contract rules
 
-Every mapped action requires an authenticated Supabase bearer session, declares a narrow permission label, is read-only, and executes only through the existing Worker gateway. Unknown actions, mutation actions, unknown parameters, credential-shaped parameters, invalid enums, invalid dates, and out-of-range integers fail closed. The contract does not implement dispatch and does not grant new runtime capability.
+Every mapped action requires an authenticated Supabase bearer session, declares a narrow permission label, and is read-only. Only actions with a verified Apps Script handler are executable through the existing Worker gateway. `getMutationRecommendations` and `getPendingAgentDrafts` remain non-executable because the repository's Apps Script snapshot has no matching handlers. `getAgentKnowledge` is executable only in `manifest` mode; `context` and `mutasi` are blocked until their backend behavior is implemented and verified. Unknown actions, mutation actions, unknown parameters, credential-shaped parameters, invalid enums, invalid dates, and out-of-range values fail closed. The contract does not implement dispatch and does not grant new runtime capability.
 
 Initial parameter schemas are conservative. Before a future adapter consumes them, compare each action's actual Apps Script contract and Worker call sites, then add explicit per-action fixtures. Do not loosen schemas just to pass tests.
 
