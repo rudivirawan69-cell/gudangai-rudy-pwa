@@ -286,12 +286,17 @@ try {
   });
 
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
-  const waitForNavigationReady = async () => {
+  const waitForMenuMode = async () => {
     const menu = page.locator('.curved-menu');
+    await menu.waitFor({ state: 'attached', timeout: 15000 });
+    const desktop = await page.evaluate(() => window.innerWidth >= 1100);
+    await page.locator(`.curved-menu[data-desktop="${desktop}"]`).waitFor({ state: 'attached', timeout: 10000 });
+    return desktop;
+  };
+  const waitForNavigationReady = async () => {
     // The wrapper has only fixed-position children, so its own box can be 0x0.
     // Wait for attachment, then assert the actual interactive desktop/mobile control.
-    await menu.waitFor({ state: 'attached', timeout: 15000 });
-    const desktop = await menu.getAttribute('data-desktop') === 'true';
+    const desktop = await waitForMenuMode();
     if (desktop) {
       await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
     } else {
@@ -306,8 +311,9 @@ try {
         await homeShortcut.click();
         await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
       }
-      const menu = page.locator('.curved-menu');
-      const desktop = await menu.getAttribute('data-desktop') === 'true';
+    }
+    const desktop = await waitForMenuMode();
+    if (!(await panel.isVisible().catch(() => false))) {
       if (desktop) {
         await panel.waitFor({ state: 'visible', timeout: 10000 });
       } else {
@@ -531,6 +537,7 @@ try {
     { width: 1440, height: 900 },
   ];
   const assertNoHorizontalOverflow = async (label, viewport) => {
+    if (await page.locator('.curved-menu').count()) await waitForMenuMode();
     const dimensions = await page.evaluate(() => {
       const rect = (selector) => {
         const element = document.querySelector(selector);
@@ -575,7 +582,8 @@ try {
   // Every primary page is opened at every target viewport.
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    if (viewport.width >= 1100) {
+    const desktop = await waitForMenuMode();
+    if (desktop) {
       await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
       assert.equal(await page.locator('.curved-menu__launcher').isVisible(), false, 'Desktop navigation must use the fixed right sidebar instead of the mobile launcher.');
     } else {
