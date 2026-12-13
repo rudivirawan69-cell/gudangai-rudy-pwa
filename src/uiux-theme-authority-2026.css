@@ -677,3 +677,26 @@ html[data-theme] .pdf-review-row .pdf-review-ignore {
   background: var(--status-danger-bg) !important;
   border-color: var(--status-danger-text) !important;
 }
+
+/* Dialog heading, empty-state feedback and progress details remain legible in dark modes. */
+html[data-theme] .sq-page .sq-review-header :is(p,small,strong) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+html[data-theme] .sq-page .sq-review-header p + p,
+html[data-theme] .sq-page .sq-review-header .text-slate-500 {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page .sq-review-header-icon {
+  color: var(--accent-strong) !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-review-row :is(.text-slate-400,.text-slate-500) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page progress {
+  accent-color: var(--accent-strong) !important;
+}
