@@ -881,7 +881,7 @@ try {
             const tokens = getComputedStyle(document.documentElement);
             return {
               surface: getComputedStyle(root).backgroundColor,
-              expectedSurface: resolve(tokens.getPropertyValue('--surface-glass-strong').trim(), 'backgroundColor'),
+              expectedSurface: resolve(tokens.getPropertyValue('--bg-elevated').trim(), 'backgroundColor'),
               titleColor: getComputedStyle(title).color,
               expectedText: resolve(tokens.getPropertyValue('--text-main').trim()),
               qtyColor: getComputedStyle(qty).color,
