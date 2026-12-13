@@ -425,7 +425,11 @@ function validateLivePayload(action, raw, expected = {}) {
       const names = raw.sheets.map((item) => String(item?.name || '').trim());
       if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
     } else if (raw.mode === 'context') {
-      if (!raw.architecture || !raw.stockSummary || !raw.movement7Days || !raw.poStatus) return { ok:false, code:'AGENT_CONTEXT_SCHEMA_INVALID', error:'Konteks Agent belum lengkap.' };
+      const summary = raw.stockSummary || {};
+      const counts = summary.statusCounts || summary.counts || summary;
+      const hasStatusCounts = ['Aman','Waspada','Kritis'].every((key) => Number.isFinite(Number(counts[key] ?? counts[key.toLowerCase()])));
+      const topKritis = summary.topKritis ?? raw.topKritis;
+      if (!raw.architecture || !raw.stockSummary || !hasStatusCounts || !Array.isArray(topKritis) || !raw.movement7Days || !raw.poStatus) return { ok:false, code:'AGENT_CONTEXT_SCHEMA_INVALID', error:'Konteks Agent belum lengkap: architecture, stockSummary Aman/Waspada/Kritis + topKritis, movement7Days, dan poStatus wajib tersedia.' };
     } else if (raw.mode === 'mutasi') {
       if (!Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Rekomendasi mutasi tidak valid.' };
     } else return { ok:false, code:'AGENT_KNOWLEDGE_MODE_INVALID', error:'Mode pengetahuan Agent tidak didukung.' };
