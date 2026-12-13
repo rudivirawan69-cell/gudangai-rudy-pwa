@@ -96,6 +96,7 @@ function parseRecapFromPdfTextItems(items, pageNo, referenceLayout = null) {
   const { nameStart, nameEnd, totalCenter } = layout;
   const headerIndex = header ? rows.indexOf(header) : -1;
   const items = [];
+  const issues = [];
   let grandTotal = null;
   for (const row of rows.slice(headerIndex + 1)) {
     if (/grand\s*total|total\s*keseluruhan/i.test(row.text)) {
@@ -108,11 +109,12 @@ function parseRecapFromPdfTextItems(items, pageNo, referenceLayout = null) {
     const qtyCandidates = row.words.filter((word) => Number.isFinite(parseRecapQty(word.text)) && word.x >= totalCenter - 45);
     const qtyWord = qtyCandidates.sort((a, b) => Math.abs((a.x + a.width / 2) - totalCenter) - Math.abs((b.x + b.width / 2) - totalCenter))[0];
     const qty = qtyWord ? parseRecapQty(qtyWord.text) : NaN;
-    if (name && Number.isFinite(qty) && qty >= 0 && !/^(nama barang|grand total)$/i.test(name)) {
-      items.push({ nama: name, totalQty: qty, pageNo, sourceLine: row.text });
+    if (name && !/^(nama barang|grand total)$/i.test(name)) {
+      if (Number.isFinite(qty) && qty >= 0) items.push({ nama: name, totalQty: qty, pageNo, sourceLine: row.text });
+      else issues.push({ nama: name, pageNo, sourceLine: row.text, reason: 'Total Qty pada kolom paling kanan tidak terbaca.' });
     }
   }
-  return { ok: true, pageNo, items, grandTotal, layout };
+  return { ok: true, pageNo, items, issues, grandTotal, layout };
 }
 
 /** Extract every PDF page; only Nama Barang and the rightmost Total column are retained. */
@@ -143,10 +145,10 @@ export async function extractOrderRecapFromPdf(file, onProgress) {
           await page.render({ canvasContext: canvas.getContext('2d', { willReadFrequently: true }), viewport }).promise;
           const ocr = await Tesseract.recognize(canvas, 'ind+eng');
           const summary = parseOrderSummaryFromOcr(ocr?.data || {});
-          if (summary?.ok) parsed = { ok: true, pageNo, items: summary.items.map((item) => ({ nama: item.rawName, totalQty: Number(item.qty), pageNo, sourceLine: item.sourceLine || '' })), grandTotal: summary.grandTotal ?? null, layout: recapLayout };
+          if (summary?.ok && !(summary.issues || []).length) parsed = { ok: true, pageNo, items: summary.items.map((item) => ({ nama: item.rawName, totalQty: Number(item.qty), pageNo, sourceLine: item.sourceLine || '' })), issues: [], grandTotal: summary.grandTotal ?? null, layout: recapLayout };
         }
       }
-      if (!parsed.ok) return { ok: false, error: `Halaman ${pageNo} belum terbaca lengkap: ${parsed.error}`, pageCount: pdf.numPages, failedPage: pageNo, items: [] };
+      if (!parsed.ok || (parsed.issues || []).length) return { ok: false, error: `Halaman ${pageNo} belum terbaca lengkap: ${parsed.error || parsed.issues?.[0]?.reason || 'Ada baris item yang Qty-nya tidak terbaca.'}`, pageCount: pdf.numPages, failedPage: pageNo, issues: parsed.issues || [], items: [] };
       pageResults.push(parsed);
     }
     const items = pageResults.flatMap((page) => page.items);
