@@ -3,14 +3,14 @@ import {
   Search, Trash2, Send, Loader2,
   Plus, Minus,
   PackagePlus, PackageMinus, AlertOctagon, Mic, Upload,
-  QrCode, X, CheckCircle2, Clipboard, Image, Camera,
+  QrCode, X, CheckCircle2, Clipboard, Image, Camera, Bell,
 } from 'lucide-react';
 import {
   extractTextFromPdf, extractTextFromImage, parseLinesFromText, validateItems, applyStockAwareFallback,
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, stagePendingTransaction, pushNotification,
+  fetchStock, stagePendingTransaction, pushNotification, callBackendAction,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -115,6 +115,12 @@ export default function InputPage({ onNavigate }) {
   const cartRef = useRef(null);
   const scanAbortRef = useRef(false);
   const bootstrapRevision = useBootstrapRevision();
+  const [agentDrafts, setAgentDrafts] = useState([]);
+  const [draftPanelOpen, setDraftPanelOpen] = useState(false);
+  const [draftLoading, setDraftLoading] = useState(false);
+  const [activeMutationDraft, setActiveMutationDraft] = useState(null);
+  const [mutationRows, setMutationRows] = useState([]);
+  const [mutationSubmitting, setMutationSubmitting] = useState(false);
 
   const draftSnapshotRef = useRef(null);
   useEffect(() => {
@@ -593,6 +599,84 @@ export default function InputPage({ onNavigate }) {
   const onReviewIgnore = useCallback((reviewId) => ignorePdfReview(reviewId), [ignorePdfReview]);
 
 
+  const loadAgentDrafts = async (open = true) => {
+    setDraftLoading(true);
+    if (open) setDraftPanelOpen(true);
+    try {
+      const response = await callBackendAction('getPendingAgentDrafts', {}, 'GET');
+      if (response?.success !== true) throw new Error(response?.error || 'Antrean draft Agent belum dapat dibaca.');
+      const pending = (response.drafts || []).filter((draft) => String(draft.status || '').toUpperCase() === 'PENDING_APPROVAL');
+      setAgentDrafts(pending);
+    } catch (error) {
+      setStatusBanner(error?.message || 'Gagal memuat draft Agent.');
+    } finally { setDraftLoading(false); }
+  };
+  useEffect(() => { void loadAgentDrafts(false); }, []);
+  const openAgentDraft = (draft) => {
+    const rows = (draft.transactions || []).map((tx, index) => ({
+      id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
+      step: tx.step || index + 1,
+      entity: String(tx.entity || tx.entitas || '').toUpperCase() === 'PT' ? 'PT' : 'CV',
+      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || '')) ? 'masuk' : 'keluar',
+      kode: String(tx.kode || tx.kodeBarang || tx.code || ''),
+      nama: String(tx.nama || tx.name || ''),
+      satuan: String(tx.satuan || tx.unit || ''),
+      qty: Number(tx.qty ?? tx.jumlah ?? 0),
+      keterangan: String(tx.keterangan || tx.note || ''),
+    }));
+    if (rows.length !== 2 || rows.some((row) => !row.kode || !(row.qty > 0))) {
+      setStatusBanner('Draft mutasi tidak valid: harus berisi tepat dua transaksi berpasangan dengan kode dan Qty.');
+      return;
+    }
+    setActiveMutationDraft(draft);
+    setMutationRows(rows);
+    setDraftPanelOpen(false);
+    setStatusBanner('Draft mutasi dimuat. Periksa entitas, kode, Qty, dan keterangan sebelum menekan KIRIM.');
+  };
+  const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => row.id === id ? { ...row, [field]: field === 'qty' ? value : value } : row));
+  const rejectAgentDraft = async (draft) => {
+    const draftId = String(draft.draftId || draft.id || '');
+    if (!draftId) return;
+    setDraftLoading(true);
+    try {
+      const result = await callBackendAction('resolveAgentDraft', { draftId, decision: 'REJECTED' }, 'POST');
+      if (result?.success !== true && result?.status !== 'APPLIED') throw new Error(result?.error || 'Draft belum berhasil ditolak.');
+      setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
+      if (String(activeMutationDraft?.draftId || activeMutationDraft?.id) === draftId) { setActiveMutationDraft(null); setMutationRows([]); }
+    } catch (error) { setStatusBanner(error?.message || 'Penolakan draft gagal.'); }
+    finally { setDraftLoading(false); }
+  };
+  const submitMutationDraft = async () => {
+    if (!activeMutationDraft || mutationSubmitting) return;
+    const draftId = String(activeMutationDraft.draftId || activeMutationDraft.id || '');
+    const transactions = mutationRows.map((row, index) => ({
+      step: index + 1, entity: row.entity, entitas: row.entity,
+      type: row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar',
+      jenis: row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar',
+      kode: row.kode, kodeBarang: row.kode, nama: row.nama, satuan: row.satuan,
+      qty: Number(row.qty), keterangan: row.keterangan,
+    }));
+    if (transactions.length !== 2 || transactions.some((row) => !['CV','PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
+      setStatusBanner('Mutasi harus berisi dua baris valid dengan entitas CV/PT dan Qty positif.');
+      return;
+    }
+    setMutationSubmitting(true);
+    try {
+      const result = await callBackendAction('bulkTransaction', {
+        draftId, entitas: 'ALL', queueApproved: true, transactions, items: transactions,
+      }, 'POST');
+      const applied = result?.status === 'APPLIED'
+        || (Array.isArray(result?.results) && result.results.length === 2 && result.results.every((item) => item?.status === 'APPLIED' && item?.success === true));
+      if (!applied) throw new Error(result?.error || result?.message || 'Backend belum mengonfirmasi status APPLIED. Draft tetap menunggu persetujuan/verifikasi.');
+      const resolved = await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST');
+      if (resolved?.success !== true && resolved?.status !== 'APPLIED') throw new Error('Transaksi APPLIED, tetapi status draft belum berhasil diperbarui. Jangan kirim ulang; periksa antrean draft.');
+      setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
+      setActiveMutationDraft(null); setMutationRows([]);
+      setStatusBanner('Mutasi berhasil APPLIED dan draft telah diselesaikan.');
+    } catch (error) { setStatusBanner(error?.message || 'Mutasi belum berhasil dikonfirmasi. Draft dipertahankan.'); }
+    finally { setMutationSubmitting(false); }
+  };
+
   const handleSubmit = async () => {
     const unresolved = cart.filter((item) => (item.unmatched || !item.kode) && Number(item.qty) > 0);
     if (unresolved.length > 0) {
@@ -659,6 +743,10 @@ export default function InputPage({ onNavigate }) {
         <h1 className="text-xl font-extrabold flex items-center gap-2 text-slate-900">
           <span className="page-title-icon"><PackagePlus className="w-5 h-5" aria-hidden="true" /></span> Input
         </h1>
+        <button type="button" onClick={() => void loadAgentDrafts(true)} aria-label="Notifikasi draft Agent" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
+          <Bell className="size-4" />
+          {agentDrafts.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDrafts.length}</span>}
+        </button>
         <button type="button" onClick={() => {
           const next = !dense;
           setDense(next);
@@ -668,6 +756,28 @@ export default function InputPage({ onNavigate }) {
         </button>
       </div>
 
+      {draftPanelOpen && <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 pt-12" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
+        <section className="w-full max-w-xl rounded-2xl bg-white p-4 shadow-2xl">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Draft Agent · Menunggu persetujuan</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
+          {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean…</p>}
+          {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Tidak ada draft PENDING_APPROVAL.</p>}
+          <div className="mt-3 space-y-3">{agentDrafts.map((draft) => <article key={draft.draftId || draft.id} className="rounded-xl border border-slate-200 p-3">
+            <p className="text-sm font-bold text-slate-900">{draft.title || draft.draftId}</p><p className="mt-1 text-xs text-slate-600">{draft.reason || draft.reasonText || ''}</p>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => openAgentDraft(draft)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Muat ke Halaman Input</button><button type="button" onClick={() => void rejectAgentDraft(draft)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Tolak</button></div>
+          </article>)}</div>
+        </section>
+      </div>}
+      {activeMutationDraft && <section className="rounded-2xl border-2 border-cyan-300 bg-cyan-50 p-3" aria-label="Pemeriksaan draft mutasi">
+        <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-cyan-950">Pemeriksaan Mutasi CV ↔ PT</h2><p className="text-xs text-cyan-900">{activeMutationDraft.title || activeMutationDraft.draftId}</p></div><button type="button" onClick={() => { setActiveMutationDraft(null); setMutationRows([]); }} className="rounded-lg p-1" aria-label="Tutup draft"><X className="size-4" /></button></div>
+        {mutationRows.map((row, index) => <div key={row.id} className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">
+          <p className="text-xs font-extrabold text-slate-700">Langkah {index + 1} · {row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar'}</p>
+          <div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[11px] font-semibold text-slate-600">Entitas<select value={row.entity} onChange={(e) => updateMutationRow(row.id,'entity',e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm"><option>CV</option><option>PT</option></select></label>
+          <label className="text-[11px] font-semibold text-slate-600">Qty<input type="number" min="0.01" step="any" value={row.qty} onChange={(e) => updateMutationRow(row.id,'qty',e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label></div>
+          <p className="mt-2 text-xs text-slate-700">{row.kode} · {row.nama}</p><p className="mt-1 text-[11px] text-slate-500">{row.keterangan}</p>
+        </div>)}
+        <p className="mt-3 text-[11px] text-cyan-950">Tidak ada transaksi dikirim otomatis. Periksa kedua baris sebelum menyetujui.</p>
+        <button type="button" onClick={() => void submitMutationDraft()} disabled={mutationSubmitting || mutationRows.length !== 2} className="mt-3 w-full rounded-xl bg-cyan-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{mutationSubmitting ? 'Memproses…' : 'KIRIM / APPROVE MUTASI'}</button>
+      </section>}
       <section className="input-control-card" aria-label="Kontrol transaksi">
         <label className="input-date-control">
           <span className="sr-only">Tanggal transaksi</span>
