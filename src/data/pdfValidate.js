@@ -117,6 +117,10 @@ function parseRecapFromPdfTextItems(items, pageNo, referenceLayout = null) {
   return { ok: true, pageNo, items, issues, grandTotal, layout };
 }
 
+export function parseOrderRecapPageTextItems(items, pageNo = 1, referenceLayout = null) {
+  return parseRecapFromPdfTextItems(items, pageNo, referenceLayout);
+}
+
 /** Extract every PDF page; only Nama Barang and the rightmost Total column are retained. */
 export async function extractOrderRecapFromPdf(file, onProgress) {
   const lib = await loadPdfjs();
