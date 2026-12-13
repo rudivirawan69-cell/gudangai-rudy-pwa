@@ -548,6 +548,12 @@ try {
     { width: 1440, height: 900 },
   ];
   const assertNoHorizontalOverflow = async (label, viewport) => {
+    // CurvedMenu mirrors matchMedia into React state in an effect; wait for that
+    // state before measuring desktop-only launcher visibility to avoid a resize race.
+    await page.waitForFunction((desktop) => {
+      const menu = document.querySelector('.curved-menu');
+      return !menu || menu.getAttribute('data-desktop') === String(desktop);
+    }, viewport.width >= 1100, { timeout: 5000 });
     const dimensions = await page.evaluate(() => {
       const rect = (selector) => {
         const element = document.querySelector(selector);
