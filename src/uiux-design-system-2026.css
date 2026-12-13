@@ -1,9 +1,9 @@
 /* GudangAI Pro Design System — single final visual authority.
    Theme IDs stay stable for existing operator preferences and local storage.
-   1) Peach & Teal  2) Navy Blue & White  3) Black & Gold
+   1) Blue Pro Glass  2) Navy Blue & White  3) Black & Gold
 */
 
-/* Peach & Teal — warm, light, calm and operationally clear. */
+/* Blue Pro Glass — light, crisp, layered glass and operationally clear. */
 html[data-theme="soft_light"] {
   color-scheme: light;
   --bg-app: #EAF2FB;
