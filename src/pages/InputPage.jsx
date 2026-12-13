@@ -116,6 +116,7 @@ export default function InputPage({ onNavigate }) {
   const scanAbortRef = useRef(false);
   const bootstrapRevision = useBootstrapRevision();
   const [agentDrafts, setAgentDrafts] = useState([]);
+  const [agentDraftCount, setAgentDraftCount] = useState(0);
   const [draftPanelOpen, setDraftPanelOpen] = useState(false);
   const [draftLoading, setDraftLoading] = useState(false);
   const [activeMutationDraft, setActiveMutationDraft] = useState(null);
@@ -607,6 +608,7 @@ export default function InputPage({ onNavigate }) {
       if (response?.success !== true) throw new Error(response?.error || 'Antrean draft Agent belum dapat dibaca.');
       const pending = (response.drafts || []).filter((draft) => String(draft.status || '').toUpperCase() === 'PENDING_APPROVAL');
       setAgentDrafts(pending);
+      setAgentDraftCount(Number.isFinite(Number(response.count)) ? Math.max(0, Number(response.count)) : pending.length);
     } catch (error) {
       setStatusBanner(error?.message || 'Gagal memuat draft Agent.');
     } finally { setDraftLoading(false); }
@@ -645,6 +647,7 @@ export default function InputPage({ onNavigate }) {
       const result = await callBackendAction('resolveAgentDraft', { draftId, decision: 'REJECTED' }, 'POST');
       if (result?.success !== true && result?.status !== 'APPLIED') throw new Error(result?.error || 'Draft belum berhasil ditolak.');
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
+      setAgentDraftCount((count) => Math.max(0, count - 1));
       if (String(activeMutationDraft?.draftId || activeMutationDraft?.id) === draftId) { setActiveMutationDraft(null); setMutationRows([]); }
     } catch (error) { setStatusBanner(error?.message || 'Penolakan draft gagal.'); }
     finally { setDraftLoading(false); }
@@ -674,6 +677,7 @@ export default function InputPage({ onNavigate }) {
       const resolved = await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST');
       if (resolved?.success !== true && resolved?.status !== 'APPLIED') throw new Error('Transaksi APPLIED, tetapi status draft belum berhasil diperbarui. Jangan kirim ulang; periksa antrean draft.');
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
+      setAgentDraftCount((count) => Math.max(0, count - 1));
       setActiveMutationDraft(null); setMutationRows([]);
       setStatusBanner('Mutasi berhasil APPLIED dan draft telah diselesaikan.');
     } catch (error) { setStatusBanner(error?.message || 'Mutasi belum berhasil dikonfirmasi. Draft dipertahankan.'); }
@@ -748,7 +752,7 @@ export default function InputPage({ onNavigate }) {
         </h1>
         <button type="button" onClick={() => void loadAgentDrafts(true)} aria-label="Notifikasi draft Agent" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
           <Bell className="size-4" />
-          {agentDrafts.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDrafts.length}</span>}
+          {agentDraftCount > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDraftCount}</span>}
         </button>
         <button type="button" onClick={() => {
           const next = !dense;
