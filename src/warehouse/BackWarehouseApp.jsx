@@ -251,7 +251,7 @@ export default function BackWarehouseApp({ onBack }) {
       kode: item.kode,
       nama: item.nama || item.kode,
       satuan: item.satuan || '',
-      qty: 1,
+      qty: '',
       keterangan: '',
       clientItemId: newClientTxId(),
     }]);
@@ -378,7 +378,7 @@ export default function BackWarehouseApp({ onBack }) {
           <div className="back-cart-head"><div><h3>Keranjang ({cart.length})</h3><p>Maksimal 35 item dalam satu transaksi</p></div><span className="back-cart-count">{cart.length}/35</span></div>
           {cart.length ? <div className="back-cart-list">
             {cart.map((line, index) => <article className="back-cart-row" key={line.clientItemId}>
-              <div className="back-cart-product"><strong>{line.nama || line.kode}</strong><small>{line.kode} · {line.satuan || 'Satuan tidak tersedia'}</small></div>
+              <div className="back-cart-product"><strong>{line.nama || line.kode}</strong><small>{line.kode} · {line.satuan || 'Satuan tidak tersedia'}</small><small>Sisa stok entitas {transactionEntity.replace('_', ' ')}: {fmt(stock.find((item) => item.kode === line.kode)?.akhir ?? 0)} {line.satuan}</small></div>
               <label className="back-cart-qty"><span>Jumlah</span><input type="text" inputMode="decimal" pattern="[0-9]*[,.]?[0-9]*" aria-label={'Jumlah ' + (line.nama || line.kode)} value={line.qty} onChange={(event) => updateCartLine(index, { qty: event.target.value })}/></label>
               <label className="back-cart-note"><span>Keterangan (opsional)</span><input type="text" maxLength={240} aria-label={'Keterangan ' + (line.nama || line.kode)} value={line.keterangan} onChange={(event) => updateCartLine(index, { keterangan: event.target.value })} placeholder="Catatan item"/></label>
               <button type="button" className="back-remove-line" onClick={() => removeCartLine(index)} aria-label={'Hapus ' + (line.nama || line.kode)}><Trash2 size={17}/></button>
@@ -414,7 +414,7 @@ export default function BackWarehouseApp({ onBack }) {
       <section className="back-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="back-confirm-title">
         <div className="back-confirm-head"><div><p className="back-kicker">KONFIRMASI PENGIRIMAN</p><h2 id="back-confirm-title">Kirim transaksi?</h2></div><button type="button" className="back-icon-btn" aria-label="Tutup konfirmasi" onClick={() => setReviewOpen(false)} disabled={submitting}><X size={17}/></button></div>
         <div className="back-confirm-summary"><span>{TX_TYPES.find((type) => type.id === transactionType)?.label}</span><strong>{transactionEntity.replace('_', ' ')} · {transactionDate}</strong><b>{cart.length} item</b></div>
-        <div className="back-confirm-items">{cart.map((line) => <div key={line.clientItemId}><span>{line.nama || line.kode}<small>{line.kode}</small></span><strong>{fmt(parseQty(line.qty))} {line.satuan}</strong></div>)}</div>
+        <div className="back-confirm-items">{cart.map((line) => <div key={line.clientItemId}><span>{line.nama || line.kode}<small>{line.kode} · Sisa stok: {fmt(stock.find((item) => item.kode === line.kode)?.akhir ?? 0)} {line.satuan}</small></span><strong>{fmt(parseQty(line.qty))} {line.satuan}</strong></div>)}</div>
         <p className="back-confirm-warning">Pastikan jenis transaksi, entitas, tanggal, dan jumlah barang sudah benar. Setelah dikirim, perubahan mengikuti proses pencatatan Gudang Belakang.</p>
         <div className="back-confirm-actions"><button type="button" className="back-secondary-action" onClick={() => setReviewOpen(false)} disabled={submitting}>Periksa lagi</button><button type="button" className="back-primary-action" onClick={() => void submitTransaction()} disabled={submitting}>{submitting ? <><RefreshCw size={16} className="back-spin"/> Mengirim...</> : <>Konfirmasi &amp; kirim <ArrowUpFromLine size={16}/></>}</button></div>
       </section>

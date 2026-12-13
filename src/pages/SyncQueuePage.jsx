@@ -6,6 +6,8 @@ import {
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
+fetchStock,
+callBackendAction,
 } from '../data/api';
 import {
   ArrowLeft,
@@ -18,7 +20,9 @@ import {
   Trash2,
   Send,
   RefreshCw,
+  ArrowLeftRight,
 } from 'lucide-react';
+import { buildHoldMutationOption } from '../ai/mutationAdvisor';
 
 const BATCH = 30;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
@@ -50,6 +54,8 @@ function flattenQueue(queue) {
         kode: it.kode || '',
         nama: it.nama || '',
         qty: Number(it.qty) || 0,
+        satuan: it.satuan || '',
+        lastError: it.lastError || it.error || entry.lastError || entry.error || '',
         keterangan: it.keterangan || '',
         type,
         entity,
@@ -57,7 +63,6 @@ function flattenQueue(queue) {
         entryId,
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
-        lastError: it.lastError || entry.lastError || '',
         transactionId: it.transactionId || entry.transactionId || '',
         nonce: it.nonce || entry.nonce || '',
       });
@@ -100,7 +105,7 @@ const QUEUE_STATUS_LABEL = {
   NEEDS_ATTENTION: 'Perlu perhatian',
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing, mutationOption, onStageMutation }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
@@ -119,7 +124,15 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
           </div>
           <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
           <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
-          <div className="mt-3 grid grid-cols-3 gap-2">
+                {mutationOption && (
+            <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border px-3 py-2 text-left text-xs">
+              <p>
+                Stok {row.entity} kurang (sisa {mutationOption.currentStock} {mutationOption.satuan}). {mutationOption.fromEntity} memiliki {mutationOption.partnerStock} {mutationOption.satuan} untuk barang yang sama.
+              </p>
+              <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Siapkan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
+            </div>
+          )}
+    <div className="mt-3 grid grid-cols-3 gap-2">
             <button type="button" onClick={verify} disabled={syncing} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
             <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
             <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
@@ -163,6 +176,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
   const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
+  const [stockItems, setStockItems] = useState([]);
   const bulkRunningRef = useRef(false);
 
   const refresh = useCallback(() => {
@@ -227,6 +241,21 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (stockItems.length > 0) return;
+    const hasHoldOrError = rows.some((r) => {
+      const s = String(r.queueStatus || '').toUpperCase();
+      return s === 'HOLD' || s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
+    });
+    if (!hasHoldOrError) return;
+    fetchStock('ALL', { allowDemo: true })
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res?.items || res?.data || []);
+        if (Array.isArray(list) && list.length > 0) setStockItems(list);
+      })
+      .catch(() => {});
+  }, [rows, stockItems.length]);
+
   const total = rows.length;
   const verifyCandidates = useMemo(
     () => rows.filter((r) => r.clientItemId),
@@ -251,6 +280,34 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setError(null);
     } catch (err) {
       setError(err?.message || 'Antrean belum dapat diubah secara aman.');
+    }
+  }, [syncing]);
+
+  const handleStageHoldMutation = useCallback(async (row, option) => {
+    if (!option || syncing || bulkRunningRef.current) return;
+    setSyncing(true);
+    setError(null);
+    setResult(null);
+    try {
+      await callBackendAction(
+        'stageAgentDraft',
+        {
+          draftId: 'MUTASI-HOLD-' + Date.now(),
+          title: option.title,
+          reason: option.reason,
+          transactions: option.transactions,
+        },
+        'POST'
+      );
+      setResult({
+        synced: 0,
+        failed: 0,
+        message: `Draft mutasi ${option.fromEntity} → ${option.toEntity} (${option.suggestedQty} ${option.satuan}) telah disiapkan ke lonceng Notifikasi Halaman Input untuk persetujuan operator (tanpa mengirim transaksi langsung).`,
+      });
+    } catch (err) {
+      setError(err?.message || 'Gagal menyiapkan draft mutasi.');
+    } finally {
+      setSyncing(false);
     }
   }, [syncing]);
 
@@ -530,6 +587,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 onRemove={handleRemove}
                 onManualResolve={handleManualResolve}
                 syncing={isBusy}
+                    mutationOption={buildHoldMutationOption(row, stockItems)}
+                    onStageMutation={handleStageHoldMutation}
               />
             ))}
             {rows.length > limit && (

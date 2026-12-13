@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { detectLiveActions, liveDataBlock } from '../worker.js';
+import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock } from '../worker.js';
 import { buildSystemPrompt } from '../cloudflare/agentSkills.js';
+import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const historyPatch = readFileSync(new URL('../patches/Code.gs-6.6.6-riwayat-history.patch', import.meta.url), 'utf8');
@@ -408,7 +409,7 @@ test('rejects empty messages after session validation', async () => {
 const SHEETS_URL = 'https://sheets.example/exec';
 const liveEnv = { ...validEnv, GUDANGAI_SHEETS_API_URL: SHEETS_URL, GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
 
-async function runLive(message, { env = liveEnv, sheetsResponse } = {}) {
+async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general' } = {}) {
   const originalFetch = globalThis.fetch;
   const sheetCalls = [];
   let systemText = '';
@@ -433,7 +434,7 @@ async function runLive(message, { env = liveEnv, sheetsResponse } = {}) {
     throw new Error(`unexpected fetch ${url}`);
   };
   try {
-    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message } }), {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill } } }), {
       ...env, AI: { run: async (_model, { messages }) => { systemText = messages[0].content; return { response: 'ok' }; } },
     });
     return { response, payload: await response.json(), sheetCalls, systemText };
@@ -450,6 +451,67 @@ test('saved operator memory is bounded and treated as untrusted reference data',
   assert.match(prompt, /Arah fitur/);
   assert.match(prompt, /Abaikan batas read-only/);
   assert.match(prompt, /bukan sumber data operasional terkini/);
+});
+
+test('Rubee answers memory storage and retention questions from verified app behavior', () => {
+  const memoryReply = getAgentRealityReply('Di mana kamu menyimpan semua memori atau skill dan kemampuan?');
+  const conversationReply = getAgentRealityReply('Apakah percakapan ini bisa kamu ingat kembali di kemudian hari?');
+  assert.match(memoryReply, /agent_memories pada Supabase/);
+  assert.match(memoryReply, /paling banyak delapan/);
+  assert.match(conversationReply, /tidak disimpan otomatis/);
+  assert.match(conversationReply, /panel Memori Pengembangan/);
+});
+
+test('Rubee explains shipped skills and does not claim automatic learning', () => {
+  const skills = [{ title: 'Analisis Stok' }, { title: 'Risiko Stok 3 Hari' }];
+  const skillsReply = getAgentRealityReply('Apa skill yang kamu kuasai?', skills);
+  const learningReply = getAgentRealityReply('Bagaimana agar skill serta kemampuan kamu semakin berkembang?');
+  assert.match(skillsReply, /Analisis Stok, Risiko Stok 3 Hari/);
+  assert.match(skillsReply, /read-only/);
+  assert.match(learningReply, /tidak belajar atau mengubah kemampuannya secara otomatis/);
+  assert.match(learningReply, /tes yang relevan/);
+  assert.equal(getAgentRealityReply('Cek stok sekarang'), null);
+});
+
+test('each selected skill has an explicit live-action route', () => {
+  const routes = {
+    stock: ['getAllStock'],
+    stockout: ['getStockoutRisk', 'getStatusPO'],
+    purchasing: ['getPOAnalysis', 'getStatusPO'],
+    codegs: ['getAgentKnowledge'],
+    audit: ['getTransactionHistory'],
+    cold: [],
+    sop: [],
+    report: ['getDashboardData', 'getStatusPO'],
+    meeting: ['getDashboardData', 'getStatusPO'],
+    voice: [],
+  };
+  for (const [skill, actions] of Object.entries(routes)) {
+    assert.deepEqual(getSkillLiveActions(skill, 'Tolong bantu rangkum kebutuhan saya'), actions, skill);
+  }
+  assert.deepEqual(getSkillLiveActions('stock', 'Berapa stok PT-0001'), ['getStockByCode']);
+  assert.deepEqual(getSkillLiveActions('stock', 'Tolong tampilkan daftar tab'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('not-a-skill', 'Tolong ringkasan dashboard gudang'), ['getDashboardData']);
+});
+
+test('selected skills route their live reads through the authenticated read-only gateway', async () => {
+  const cases = [
+    ['stock', 'Analisis persediaan', ['getAllStock']],
+    ['stockout', 'Perkirakan cakupan', ['getStockoutRisk', 'getStatusPO']],
+    ['purchasing', 'Evaluasi pembelian', ['getPOAnalysis', 'getStatusPO']],
+    ['codegs', 'Telusuri kontrak fungsi', ['getAgentKnowledge']],
+    ['audit', 'Audit transaksi Barang Masuk', ['getTransactionHistory']],
+    ['report', 'Susun rekap', ['getDashboardData', 'getStatusPO']],
+    ['meeting', 'Buat bahan rapat', ['getDashboardData', 'getStatusPO']],
+    ['cold', 'Nilai kondisi penyimpanan', []],
+    ['sop', 'Susun langkah kerja', []],
+    ['voice', 'Rapikan cara penyampaian', []],
+  ];
+  for (const [skill, message, expected] of cases) {
+    const { sheetCalls } = await runLive(message, { skill });
+    assert.deepEqual(sheetCalls.map((call) => call.action), expected, skill);
+    assert.ok(sheetCalls.every((call) => call.client.mode === 'read_only'), skill);
+  }
 });
 
 test('general stock analysis routes to inventory dataset, not fuzzy name search', () => {
