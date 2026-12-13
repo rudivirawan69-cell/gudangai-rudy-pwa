@@ -16,11 +16,14 @@ export async function readAndValidateAgentAttachment(file, entity = 'ALL', onPro
   const items = recapRows.map(({ nama, totalQty }) => ({ nama, totalQty }));
   const validation = await callBackendAction('validateImportedItems', { entitas: 'ALL', mergeDuplicates: true, expectedItemCount, expectedGrandTotal, items }, 'POST');
   if (!validation || validation.success !== true) throw new Error(validation?.error || validation?.message || 'Backend tidak berhasil memvalidasi rekap order.');
-  const completeness = validation.completeness || { ok: false, code: 'COMPLETENESS_MISSING', countDiff: null, grandTotalDiff: null };
+  let completeness = validation.completeness || { ok: false, code: 'COMPLETENESS_MISSING', countDiff: null, grandTotalDiff: null };
+  const documentGrandTotal = extracted.documentGrandTotal ?? extracted.orderSummary?.grandTotal ?? null;
+  if (documentGrandTotal == null || !Number.isFinite(Number(documentGrandTotal))) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISSING', grandTotalDiff: null };
+  else if (Math.abs(Number(documentGrandTotal) - expectedGrandTotal) > 0.000001) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISMATCH', grandTotalDiff: expectedGrandTotal - Number(documentGrandTotal) };
   const reviewRows = (validation.items || []).filter((row) => String(row.status || '').toUpperCase() === 'REVIEW' || ['AMBIGUOUS_ENTITY_REVIEW', 'FUZZY_REVIEW'].includes(String(row.code || row.reviewCode || '').toUpperCase()));
   const localValidation = validateItems(recapRows.map((row) => ({ rawName: row.nama, qty: row.totalQty, sourceIndex: row.sourceIndex })), 'PT', { includeRawMaterials: false });
   return { fileName: String(file.name || 'lampiran').slice(0, 180), entity, method: extracted.method || (fileType === 'application/pdf' ? 'pdf-all-pages' : 'image-ocr'),
-    extractedText: String(extracted.text || '').slice(0, 100000), expectedItemCount, expectedGrandTotal, documentGrandTotal: extracted.documentGrandTotal ?? null,
+    extractedText: String(extracted.text || '').slice(0, 100000), expectedItemCount, expectedGrandTotal, documentGrandTotal,
     pageCount: extracted.pageCount || 1, pagesRead: extracted.pagesRead || 1, sourceRows: recapRows, items: validation.items || [], completeness, reviewRows,
     totals: (validation.items || []).map((row) => ({ code: row.kode || row.kodeBarang || null, name: row.nama || row.name || row.rawName, qty: Number(row.totalQty ?? row.qty) || 0, status: row.status || '' })),
     matchedRows: localValidation.matched, reviewLocalRows: [...localValidation.ambiguous, ...localValidation.unmatched], sourceRowCount: expectedItemCount, orderSummary: recapRows };
