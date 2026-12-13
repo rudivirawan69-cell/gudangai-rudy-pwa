@@ -636,7 +636,7 @@ export default function InputPage({ onNavigate }) {
     setTxType('keluar');
     setActiveMutationDraft(draft);
     setMutationRows(rows);
-    setMutationAppliedDraftId(null);
+    if (mutationAppliedDraftId !== String(draft.draftId || draft.id || '')) setMutationAppliedDraftId(null);
     setDraftPanelOpen(false);
     setStatusBanner('Draft mutasi dimuat. Periksa entitas, kode, Qty, dan keterangan sebelum menekan KIRIM.');
   };
