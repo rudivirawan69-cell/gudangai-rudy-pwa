@@ -1,0 +1,12 @@
+# Private local ai-memory state. Never commit memory, indexes, or credentials.
+data/
+wiki/
+raw/
+db/
+models/
+auth-tokens/
+*.sqlite
+*.sqlite3
+*.db
+config.toml
+*.log
