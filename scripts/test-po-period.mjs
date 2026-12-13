@@ -130,7 +130,7 @@ test('fallback PO identity matching rejects prefix collisions such as PO-1 versu
 
 test('Worker preserves backend weekly PO period, summary and complete items without local recomputation', () => {
   const start = workerSource.indexOf('function buildPOPeriodResponse(');
-  const end = workerSource.indexOf('\\nfunction resolvePORequestPeriod', start);
+  const end = workerSource.indexOf('\nfunction resolvePORequestPeriod', start);
   const helper = workerSource.slice(start, end);
   assert.match(helper, /source\.periodStart && source\.periodEnd && source\.periodStatus && source\.summary/);
   assert.match(helper, /summary: source\.summary/);
