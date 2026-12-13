@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   fetchStock: vi.fn(async () => []),
   saveToHistory: vi.fn(),
   stagePendingTransaction: vi.fn(async ({ items }) => items.map((item) => item.clientItemId)),
+  getPendingQueue: vi.fn(() => []),
   updatePendingItemStates: vi.fn(async () => ({ success: true })),
   removePendingByClientIds: vi.fn(async () => ({ success: true })),
   finishPendingTransaction: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.fetchStock.mockResolvedValue([]);
+  api.getPendingQueue.mockReturnValue([]);
   api.callBackendAction.mockReset();
   api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' });
   pdf.extractTextFromImage.mockReset();
@@ -104,6 +106,44 @@ describe('InputPage PR 1', () => {
     }));
     expect(api.callBackendAction.mock.calls.some(([action]) => action === 'bulkTransaction')).toBe(false);
     expect(onNavigate).toHaveBeenCalledWith('sync');
+  });
+
+  it('retries a partial mutation handoff without duplicating an already queued row', async () => {
+    seedCart([]);
+    const draft = { draftId: 'MUTASI-PARTIAL', status: 'PENDING_APPROVAL', title: 'Mutasi CV → PT: Barang A (5 Pack)', transactions: [
+      { step: 1, entity: 'CV', type: 'Barang keluar', kodeBarang: 'CV-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'MUTASI KE PT' },
+      { step: 2, entity: 'PT', type: 'Barang masuk', kodeBarang: 'WK-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'DARI CV' },
+    ] };
+    const queuedItems = [];
+    let failSecondOnce = true;
+    api.getPendingQueue.mockImplementation(() => queuedItems.length ? [{ items: [...queuedItems] }] : []);
+    api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts'
+      ? { success: true, count: 1, drafts: [draft] }
+      : { success: true, status: 'APPLIED' });
+    api.stagePendingTransaction.mockImplementation(async ({ items }) => {
+      const staged = items[0];
+      if (staged.kode === 'WK-0001' && failSecondOnce) {
+        failSecondOnce = false;
+        throw new Error('Simulasi antrean kedua gagal');
+      }
+      queuedItems.push(staged);
+      return [staged.clientItemId];
+    });
+    render(<InputPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifikasi draft Agent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Muat ke Halaman Input' }));
+    const approve = await screen.findByRole('button', { name: 'KIRIM / APPROVE MUTASI' });
+    fireEvent.click(approve);
+    await waitFor(() => expect(screen.getByText(/Simulasi antrean kedua gagal/)).toBeInTheDocument());
+    expect(queuedItems).toHaveLength(1);
+    fireEvent.click(approve);
+    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-PARTIAL', decision: 'APPROVED' }, 'POST'));
+    expect(api.stagePendingTransaction).toHaveBeenCalledTimes(3);
+    expect(api.stagePendingTransaction.mock.calls.map(([payload]) => payload.items[0].kode)).toEqual(['CV-0001', 'WK-0001', 'WK-0001']);
+    expect(queuedItems.map((item) => item.clientItemId)).toEqual([
+      'AGENT-MUTASI-MUTASI-PARTIAL-1',
+      'AGENT-MUTASI-MUTASI-PARTIAL-2',
+    ]);
   });
 
   it('resolves a pending agent draft as REJECTED only after operator presses Tolak', async () => {
