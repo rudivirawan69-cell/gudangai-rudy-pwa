@@ -203,6 +203,23 @@ try {
       items: [{ kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 2, satuan: 'Pack' }],
       keterangan: 'CI note must not appear on the collapsed day card',
     }]));
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'CI-QUEUE-SYNC-001',
+      transactionId: 'CI-QUEUE-SYNC-001',
+      status: 'PENDING_VERIFY',
+      type: 'barangMasuk',
+      entity: 'CV',
+      tanggal: '01/11/2026',
+      items: [{
+        clientItemId: 'CI-QUEUE-SYNC-VERIFY-001',
+        kode: 'CV-0001',
+        nama: 'Ayam Fillet Dada',
+        qty: 2,
+        satuan: 'Pack',
+        queueStatus: 'PENDING_VERIFY',
+      }],
+    }]));
+    localStorage.setItem('gudangai_queue_rev', '1');
   }, {
     inputDraft: {
       version: 1, entity: 'CV', txType: 'masuk', tanggal: '01/11/2026',
@@ -827,6 +844,109 @@ try {
           if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
         }
         await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+        if (label === 'Input') {
+          const cart = page.locator('main[data-ui-page="input"] .input-cart-row').first();
+          await cart.waitFor({ state: 'visible', timeout: 10000 });
+          const cartVisual = await cart.evaluate((root) => {
+            const resolve = (value, property = 'color') => {
+              const probe = document.createElement('span');
+              probe.style[property] = value;
+              document.body.appendChild(probe);
+              const result = getComputedStyle(probe)[property];
+              probe.remove();
+              return result;
+            };
+            const title = root.querySelector('.cart-item-name');
+            const qty = root.querySelector('.cart-item-qty');
+            const note = root.querySelector('.cart-item-note');
+            const tokens = getComputedStyle(document.documentElement);
+            return {
+              surface: getComputedStyle(root).backgroundColor,
+              expectedSurface: resolve(tokens.getPropertyValue('--surface-glass-strong').trim(), 'backgroundColor'),
+              titleColor: getComputedStyle(title).color,
+              expectedText: resolve(tokens.getPropertyValue('--text-main').trim()),
+              qtyColor: getComputedStyle(qty).color,
+              qtyBackground: getComputedStyle(qty).backgroundColor,
+              expectedField: resolve(tokens.getPropertyValue('--field-bg').trim(), 'backgroundColor'),
+              noteColor: getComputedStyle(note).color,
+            };
+          });
+          assert.equal(cartVisual.surface, cartVisual.expectedSurface, `Input cart surface must follow ${theme}: ${JSON.stringify(cartVisual)}`);
+          assert.equal(cartVisual.titleColor, cartVisual.expectedText, `Input cart title must use readable theme text in ${theme}: ${JSON.stringify(cartVisual)}`);
+          assert.equal(cartVisual.qtyColor, cartVisual.expectedText, `Input cart quantity must use readable theme text in ${theme}: ${JSON.stringify(cartVisual)}`);
+          assert.equal(cartVisual.qtyBackground, cartVisual.expectedField, `Input cart quantity field must follow ${theme}: ${JSON.stringify(cartVisual)}`);
+          const cartRatio = contrastRatio(computedRgbToHex(cartVisual.qtyColor), computedRgbToHex(cartVisual.qtyBackground));
+          assert.ok(cartRatio >= 4.5, `Input cart quantity contrast below WCAG AA in ${theme}: ${cartRatio.toFixed(2)}:1`);
+        }
+        if (label === 'Sinkronisasi') {
+          const syncRoot = page.locator('main[data-ui-page="sync"]');
+          const queueItem = syncRoot.locator('.sq-queue-item').first();
+          await queueItem.waitFor({ state: 'visible', timeout: 10000 });
+          await syncRoot.locator('.sq-verify-panel').waitFor({ state: 'visible', timeout: 10000 });
+          const syncVisual = await syncRoot.evaluate((root) => {
+            const resolve = (value, property = 'color') => {
+              const probe = document.createElement('span');
+              probe.style[property] = value;
+              document.body.appendChild(probe);
+              const result = getComputedStyle(probe)[property];
+              probe.remove();
+              return result;
+            };
+            const tokens = getComputedStyle(document.documentElement);
+            const item = root.querySelector('.sq-queue-item');
+            const verify = root.querySelector('.sq-verify-panel');
+            const itemName = root.querySelector('.sq-item-name');
+            const qty = root.querySelector('.sq-item-qty-value');
+            const verifyCopy = root.querySelector('.sq-verify-copy');
+            const verifyButton = root.querySelector('.sq-action--verify');
+            return {
+              itemSurface: getComputedStyle(item).backgroundColor,
+              verifySurface: getComputedStyle(verify).backgroundColor,
+              expectedSurface: resolve(tokens.getPropertyValue('--surface-glass-strong').trim(), 'backgroundColor'),
+              itemText: getComputedStyle(itemName).color,
+              qtyText: getComputedStyle(qty).color,
+              expectedText: resolve(tokens.getPropertyValue('--text-main').trim()),
+              verifyCopy: getComputedStyle(verifyCopy).color,
+              expectedMuted: resolve(tokens.getPropertyValue('--text-muted').trim()),
+              verifyButtonText: getComputedStyle(verifyButton).color,
+              expectedVerifyText: resolve(tokens.getPropertyValue('--status-safe-text').trim()),
+            };
+          });
+          assert.equal(syncVisual.itemSurface, syncVisual.expectedSurface, `Sync queue card surface must follow ${theme}: ${JSON.stringify(syncVisual)}`);
+          assert.equal(syncVisual.verifySurface, syncVisual.expectedSurface, `Server verification card surface must follow ${theme}: ${JSON.stringify(syncVisual)}`);
+          assert.equal(syncVisual.itemText, syncVisual.expectedText, `Sync item title must follow ${theme}: ${JSON.stringify(syncVisual)}`);
+          assert.equal(syncVisual.qtyText, syncVisual.expectedText, `Sync item quantity must follow ${theme}: ${JSON.stringify(syncVisual)}`);
+          assert.equal(syncVisual.verifyCopy, syncVisual.expectedMuted, `Server verification helper text must follow ${theme}: ${JSON.stringify(syncVisual)}`);
+          assert.equal(syncVisual.verifyButtonText, syncVisual.expectedVerifyText, `Server verification action must follow semantic status tokens in ${theme}: ${JSON.stringify(syncVisual)}`);
+          const syncRatio = contrastRatio(computedRgbToHex(syncVisual.itemText), computedRgbToHex(syncVisual.itemSurface));
+          assert.ok(syncRatio >= 4.5, `Sync item text contrast below WCAG AA in ${theme}: ${syncRatio.toFixed(2)}:1`);
+          await syncRoot.getByRole('button', { name: /Tinjau Keranjang/ }).click();
+          const dialog = syncRoot.locator('.sq-review-dialog');
+          await dialog.waitFor({ state: 'visible', timeout: 10000 });
+          const reviewRow = dialog.locator('.sq-review-row').first();
+          await reviewRow.waitFor({ state: 'visible', timeout: 10000 });
+          const reviewVisual = await reviewRow.evaluate((row) => {
+            const title = row.querySelector('.sq-review-item-name');
+            const qty = row.querySelector('.sq-review-item-qty');
+            return {
+              background: getComputedStyle(row).backgroundColor,
+              titleColor: getComputedStyle(title).color,
+              qtyColor: getComputedStyle(qty).color,
+              qtyText: qty.textContent.trim(),
+            };
+          });
+          assert.equal(reviewVisual.titleColor, syncVisual.expectedText, `Cart review item name must follow ${theme}: ${JSON.stringify(reviewVisual)}`);
+          assert.equal(reviewVisual.qtyColor, syncVisual.expectedText, `Cart review quantity must follow ${theme}: ${JSON.stringify(reviewVisual)}`);
+          const reviewRatio = contrastRatio(computedRgbToHex(reviewVisual.qtyColor), computedRgbToHex(reviewVisual.background));
+          assert.ok(reviewRatio >= 4.5, `Cart review quantity contrast below WCAG AA in ${theme}: ${reviewRatio.toFixed(2)}:1`);
+          await page.screenshot({
+            path: `${screenshotRoot}/${theme}-sync-cart-review-${viewport.label}.png`,
+            fullPage: true,
+            animations: 'disabled',
+          });
+          await dialog.locator('.sq-review-header button').click();
+          await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+        }
         if (label === 'Stok') {
           await page.locator('main[data-ui-page="stok"] .sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
           const stockFilters = await page.evaluate(() => {
