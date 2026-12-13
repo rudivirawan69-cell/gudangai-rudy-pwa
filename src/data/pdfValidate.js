@@ -84,17 +84,17 @@ function groupPdfTextRows(items) {
   }
   return rows.map((row) => ({ ...row, words: row.words.sort((a, b) => a.x - b.x), text: row.words.map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim() }));
 }
-function parseRecapFromPdfTextItems(items, pageNo) {
+function parseRecapFromPdfTextItems(items, pageNo, referenceLayout = null) {
   const rows = groupPdfTextRows(items);
   const header = rows.find((row) => /nama/i.test(row.text) && /total/i.test(row.text));
-  if (!header) return { ok: false, pageNo, error: 'Header Nama Barang dan Total tidak ditemukan.' };
-  const nameHeader = header.words.find((word) => /nama/i.test(word.text));
-  const totalHeader = header.words.filter((word) => /total/i.test(word.text)).sort((a, b) => b.x - a.x)[0];
-  if (!nameHeader || !totalHeader || totalHeader.x <= nameHeader.x) return { ok: false, pageNo, error: 'Posisi kolom Nama Barang/Total tidak valid.' };
-  const intermediateHeaders = header.words.filter((word) => word.x > nameHeader.x && word.x < totalHeader.x && /^(qty|jumlah|satuan|size|harga|subtotal|outlet|cv|pt)$/i.test(word.text));
-  const nameEnd = intermediateHeaders.length ? Math.min(...intermediateHeaders.map((word) => word.x)) : totalHeader.x - 8;
-  const totalCenter = totalHeader.x + totalHeader.width / 2;
-  const headerIndex = rows.indexOf(header);
+  const nameHeader = header?.words.find((word) => /nama/i.test(word.text));
+  const totalHeader = header?.words.filter((word) => /total/i.test(word.text)).sort((a, b) => b.x - a.x)[0];
+  if ((!nameHeader || !totalHeader) && !referenceLayout) return { ok: false, pageNo, error: 'Header Nama Barang dan Total tidak ditemukan.' };
+  if (header && (!nameHeader || !totalHeader || totalHeader.x <= nameHeader.x)) return { ok: false, pageNo, error: 'Posisi kolom Nama Barang/Total tidak valid.' };
+  const intermediateHeaders = header?.words.filter((word) => word.x > nameHeader.x && word.x < totalHeader.x) || [];
+  const layout = header ? { nameStart: nameHeader.x, nameEnd: intermediateHeaders.length ? Math.min(...intermediateHeaders.map((word) => word.x)) : totalHeader.x - 8, totalCenter: totalHeader.x + totalHeader.width / 2 } : referenceLayout;
+  const { nameStart, nameEnd, totalCenter } = layout;
+  const headerIndex = header ? rows.indexOf(header) : -1;
   const items = [];
   let grandTotal = null;
   for (const row of rows.slice(headerIndex + 1)) {
@@ -104,7 +104,7 @@ function parseRecapFromPdfTextItems(items, pageNo) {
       continue;
     }
     if (/^(subtotal|total|page|halaman)\b/i.test(row.text)) continue;
-    const name = row.words.filter((word) => word.x >= nameHeader.x - 3 && word.x < nameEnd - 2).map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim();
+    const name = row.words.filter((word) => word.x >= nameStart - 3 && word.x < nameEnd - 2).map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim();
     const qtyCandidates = row.words.filter((word) => Number.isFinite(parseRecapQty(word.text)) && word.x >= totalCenter - 45);
     const qtyWord = qtyCandidates.sort((a, b) => Math.abs((a.x + a.width / 2) - totalCenter) - Math.abs((b.x + b.width / 2) - totalCenter))[0];
     const qty = qtyWord ? parseRecapQty(qtyWord.text) : NaN;
@@ -112,7 +112,7 @@ function parseRecapFromPdfTextItems(items, pageNo) {
       items.push({ nama: name, totalQty: qty, pageNo, sourceLine: row.text });
     }
   }
-  return { ok: true, pageNo, items, grandTotal };
+  return { ok: true, pageNo, items, grandTotal, layout };
 }
 
 /** Extract every PDF page; only Nama Barang and the rightmost Total column are retained. */
@@ -123,13 +123,15 @@ export async function extractOrderRecapFromPdf(file, onProgress) {
     const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
     const pageResults = [];
     const allText = [];
+    let recapLayout = null;
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
       onProgress?.(`Membaca rekap PDF halaman ${pageNo}/${pdf.numPages}...`);
       const page = await pdf.getPage(pageNo);
       const content = await page.getTextContent();
       const pageText = itemsToLines(content.items).join('\n');
       allText.push(pageText);
-      let parsed = parseRecapFromPdfTextItems(content.items, pageNo);
+      let parsed = parseRecapFromPdfTextItems(content.items, pageNo, recapLayout);
+      if (parsed.ok && parsed.layout) recapLayout = parsed.layout;
       if (!parsed.ok && typeof document !== 'undefined') {
         let Tesseract;
         try { Tesseract = (await import('tesseract.js')).default; } catch { Tesseract = null; }
@@ -141,7 +143,7 @@ export async function extractOrderRecapFromPdf(file, onProgress) {
           await page.render({ canvasContext: canvas.getContext('2d', { willReadFrequently: true }), viewport }).promise;
           const ocr = await Tesseract.recognize(canvas, 'ind+eng');
           const summary = parseOrderSummaryFromOcr(ocr?.data || {});
-          if (summary?.ok) parsed = { ok: true, pageNo, items: summary.items.map((item) => ({ nama: item.rawName, totalQty: Number(item.qty), pageNo, sourceLine: item.sourceLine || '' })), grandTotal: summary.grandTotal ?? null };
+          if (summary?.ok) parsed = { ok: true, pageNo, items: summary.items.map((item) => ({ nama: item.rawName, totalQty: Number(item.qty), pageNo, sourceLine: item.sourceLine || '' })), grandTotal: summary.grandTotal ?? null, layout: recapLayout };
         }
       }
       if (!parsed.ok) return { ok: false, error: `Halaman ${pageNo} belum terbaca lengkap: ${parsed.error}`, pageCount: pdf.numPages, failedPage: pageNo, items: [] };
