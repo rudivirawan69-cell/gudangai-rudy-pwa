@@ -133,4 +133,36 @@ describe('GudangAI unified UI theme system', () => {
     expect(designSystem).toContain('html[data-theme] .login-page');
     expect(designSystem).toContain('html[data-theme] .login-submit');
   });
+
+  it('gives Blue Pro Glass saturated cobalt identity with comfortable readable contrast', () => {
+    const block = themeBlock('soft_light');
+    const surface = token(block, 'bg-elevated');
+    const page = token(block, 'bg-app');
+    const main = token(block, 'text-main');
+    const muted = token(block, 'text-muted');
+    const strong = token(block, 'accent-strong');
+    const white = '#FFFFFF';
+    expect(token(block, 'accent')).toBe('#155EEF');
+    expect(strong).toBe('#174BC8');
+    expect(page).toBe('#E5EEFA');
+    expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(main, page)).toBeGreaterThanOrEqual(7);
+    expect(contrast(white, strong)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('isolates Blue Pro Glass depth and standalone Settings cards to soft_light only', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
+    expect(authority).toContain('html[data-theme="soft_light"] .settings-page');
+    expect(authority).toContain('.settings-menu-list > .settings-menu-row');
+    expect(authority).toContain('html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card,.surface,.stat-tile,.stock-card)');
+    expect(authority).toContain('prefers-reduced-motion: reduce');
+    expect(settings).toContain('className="settings-menu-list"');
+    expect(settings).toContain('settings-theme-card');
+    expect(settings).toContain('settings-auth-card');
+    expect(authority).not.toContain('html[data-theme="deep_ocean"] .settings-page');
+    expect(authority).not.toContain('html[data-theme="graphite_titanium"] .settings-page');
+  });
+
 });
