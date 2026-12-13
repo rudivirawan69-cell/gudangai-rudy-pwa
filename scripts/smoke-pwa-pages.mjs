@@ -548,12 +548,16 @@ try {
     { width: 1440, height: 900 },
   ];
   const assertNoHorizontalOverflow = async (label, viewport) => {
-    // CurvedMenu mirrors matchMedia into React state in an effect; wait for that
-    // state before measuring desktop-only launcher visibility to avoid a resize race.
+    // CurvedMenu mirrors matchMedia into React state in an effect. On desktop,
+    // wait for both the desktop state and the actual CSS-hidden launcher before measuring.
     await page.waitForFunction((desktop) => {
       const menu = document.querySelector('.curved-menu');
-      return !menu || menu.getAttribute('data-desktop') === String(desktop);
-    }, viewport.width >= 1100, { timeout: 5000 });
+      if (!menu) return true;
+      if (menu.getAttribute('data-desktop') !== String(desktop)) return false;
+      if (!desktop) return true;
+      const launcher = menu.querySelector('.curved-menu__launcher');
+      return !launcher || getComputedStyle(launcher).display === 'none';
+    }, viewport.width >= 1100, { timeout: 8000 });
     const dimensions = await page.evaluate(() => {
       const rect = (selector) => {
         const element = document.querySelector(selector);
@@ -579,7 +583,7 @@ try {
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
     if (viewport.width >= 1100) {
-      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0, 'Desktop layout must hide the mobile launcher.');
+      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0, `Desktop layout must hide the mobile launcher: ${JSON.stringify(dimensions)}`);
       if (label !== 'Agent') assert.ok(dimensions.menuPanel && dimensions.menuPanel.width <= 252, 'Desktop layout must expose the right-side navigation rail.');
     } else if (label === 'Agent') {
       assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
