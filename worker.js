@@ -13,7 +13,7 @@ const STOCK_ENTITY_BY_PREFIX = Object.freeze({
 const READ_ONLY_ACTIONS = new Set([
   'ping','status','getConfig','getDashboard','getDashboardData',
   'getAllStock','getStockAll','getStockByCode','searchByName',
-  'getLowStock','getTransactionHistory','getStatusPO','bootstrap',
+  'getLowStock','getTransactionHistory','getStatusPO','bootstrap','validateImportedItems',
   'getStockDelta','getSyncMetrics','getLastUpdate','getPOAnalysis',
   ...EXTRA_READ_ACTIONS,
 ]);
@@ -425,6 +425,8 @@ function validateLivePayload(action, raw, expected = {}) {
       if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
     } else if (raw.mode === 'context') {
       if (!raw.architecture || !raw.stockSummary || !raw.movement7Days || !raw.poStatus) return { ok:false, code:'AGENT_CONTEXT_SCHEMA_INVALID', error:'Konteks Agent belum lengkap.' };
+    } else if (raw.mode === 'mutasi') {
+      if (!Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Rekomendasi mutasi tidak valid.' };
     } else return { ok:false, code:'AGENT_KNOWLEDGE_MODE_INVALID', error:'Mode pengetahuan Agent tidak didukung.' };
   }
   if (action === 'getMutationRecommendations' && !Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Daftar rekomendasi mutasi tidak valid.' };
@@ -467,6 +469,7 @@ async function gatherLiveData(env, message) {
   const exactCode = extractExactStockCode(text);
   const actions = detectLiveActions(text).slice();
   const manifestRequest = actions.includes('getAgentKnowledge');
+  const mutationRequest = /mutasi|transfer stok|pindah stok|surplus.{0,30}(cv|pt)|(cv|pt).{0,30}kritis/i.test(text);
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS);
   const query = exactCode ? '' : extractStockQuery(text);
@@ -485,7 +488,14 @@ async function gatherLiveData(env, message) {
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = manifestRequest ? 'manifest' : 'context';
+    if (action === 'getAgentKnowledge') params.mode = manifestRequest ? 'manifest' : (mutationRequest ? 'mutasi' : 'context');
+    if (action === 'getMutationRecommendations') params.entitas = 'ALL';
+    if (action === 'validateImportedItems') {
+      params.entitas = 'ALL';
+      params.mergeDuplicates = params.mergeDuplicates !== false;
+      if (params.expectedItemCount != null) params.expectedItemCount = Number(params.expectedItemCount);
+      if (params.expectedGrandTotal != null) params.expectedGrandTotal = Number(params.expectedGrandTotal);
+    }
     if (action === 'getTransactionHistory') {
       if (!transactionSheet) return { action, ok:false, code:'TRANSACTION_TYPE_REQUIRED', error:'Jenis transaksi belum jelas. Tentukan Barang masuk, Barang keluar, atau Barang Rusak/LO.' };
       params.sheet = transactionSheet;
@@ -513,6 +523,7 @@ export function liveDataBlock(live) {
   const parts = live.results.map((item) => {
     if (!item.ok) return `[${item.action} | GAGAL ${item.code||'UNKNOWN'}] Data belum terkonfirmasi: ${item.error||'-'}`;
     // Manifest tervalidasi harus lengkap; budget hanya berlaku untuk payload live lainnya.
+    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'mutasi') return `[getAgentKnowledge | mode: mutasi | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
     if (item.action === 'getAgentKnowledge' && item.data?.mode === 'context') return `[getAgentKnowledge | mode: context | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
     if (item.action === 'getAgentKnowledge' && item.data?.mode === 'manifest' && Array.isArray(item.data.sheets)) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
