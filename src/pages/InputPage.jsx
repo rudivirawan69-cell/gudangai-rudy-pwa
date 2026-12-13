@@ -617,7 +617,7 @@ export default function InputPage({ onNavigate }) {
       id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
       step: tx.step || index + 1,
       entity: String(tx.entity || tx.entitas || '').toUpperCase() === 'PT' ? 'PT' : 'CV',
-      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || '')) ? 'masuk' : 'keluar',
+      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'masuk' : 'keluar',
       kode: String(tx.kode || tx.kodeBarang || tx.code || ''),
       nama: String(tx.nama || tx.name || ''),
       satuan: String(tx.satuan || tx.unit || ''),
@@ -766,7 +766,7 @@ export default function InputPage({ onNavigate }) {
           {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Tidak ada draft PENDING_APPROVAL.</p>}
           <div className="mt-3 space-y-3">{agentDrafts.map((draft) => <article key={draft.draftId || draft.id} className="rounded-xl border border-slate-200 p-3">
             <p className="text-sm font-bold text-slate-900">{draft.title || draft.draftId}</p><p className="mt-1 text-xs text-slate-600">{draft.reason || draft.reasonText || ''}</p>
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => openAgentDraft(draft)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Muat ke Halaman Input</button><button type="button" onClick={() => void rejectAgentDraft(draft)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Tolak</button></div>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => openAgentDraft(draft)} disabled={draftLoading} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Muat ke Halaman Input</button><button type="button" onClick={() => void rejectAgentDraft(draft)} disabled={draftLoading} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Tolak</button></div>
           </article>)}</div>
         </section>
       </div>}
