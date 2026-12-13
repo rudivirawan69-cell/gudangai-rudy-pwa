@@ -221,6 +221,7 @@ export default function AIAssistantPage({ onNavigate }) {
     if (/mutasi/i.test(message) && /siapkan|buatkan|buat|susun|draft/i.test(message)) {
       setDraft('');
       setError('');
+      setLoading(true);
       try {
         const response = await callBackendAction('getMutationRecommendations', { entitas: 'ALL' }, 'GET');
         if (response?.success !== true || !Array.isArray(response.recommendations)) throw new Error(response?.error || 'Rekomendasi mutasi belum tersedia dari backend.');
@@ -240,10 +241,13 @@ export default function AIAssistantPage({ onNavigate }) {
           if (result?.success !== true) throw new Error(result?.error || `Draft mutasi ${title} gagal disimpan.`);
           staged.push(title);
         }
-        appendImmediateReply(`Berhasil menyiapkan ${staged.length} draft mutasi untuk persetujuan operator. Tidak ada transaksi yang dikirim. Buka Halaman Input lalu ketuk lonceng Notifikasi untuk memeriksa dan menyetujui draft.\\n\\n${staged.join('\\n')}`);
+        appendImmediateReply(`Berhasil menyiapkan ${staged.length} draft mutasi untuk persetujuan operator. Tidak ada transaksi yang dikirim. Buka Halaman Input lalu ketuk lonceng Notifikasi untuk memeriksa dan menyetujui draft.\n\n${staged.join('\n')}`);
       } catch (err) {
         setError(err?.message || 'Draft mutasi belum berhasil disiapkan.');
         appendImmediateReply('Draft mutasi belum berhasil disiapkan. Tidak ada transaksi yang dikirim; periksa koneksi dan izin operator sebelum mencoba kembali.');
+      } finally {
+        setLoading(false);
+        voice.setIdle();
       }
       return;
     }
