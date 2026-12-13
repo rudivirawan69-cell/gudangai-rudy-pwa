@@ -256,6 +256,33 @@ function normalizeStatusPO(raw) {
   } : null;
   if (previousWeek && !previousWeek.items.length) previousWeek = null;
 
+  // Keep Dashboard period handling identical to StatusPOHub: expired PO is archived, never current.
+  const periodStatus = raw.periodStatus || raw.data?.periodStatus || '';
+  const periodStart = raw.periodStart || raw.data?.periodStart || '';
+  const periodEnd = raw.periodEnd || raw.data?.periodEnd || '';
+  const weekKey = raw.weekKey || raw.week || raw.data?.weekKey || raw.data?.week || '';
+  if (periodStatus === 'TERTUNDA' && items.length) {
+    previousWeek = {
+      weekKey: String(weekKey || ''),
+      noPO: raw.noPO || raw.data?.noPO || '',
+      periodStart,
+      periodEnd,
+      periodStatus: 'TERTUNDA',
+      readOnly: true,
+      items,
+      summary: {
+        totalItem: items.length,
+        itemMenunggu: menunggu,
+        itemSebagian: sebagian,
+        itemSelesai: selesai,
+      },
+    };
+    items = [];
+    menunggu = 0;
+    sebagian = 0;
+    selesai = 0;
+  }
+
 
   if (Array.isArray(itemsRaw)) {
     const counts = items.reduce((acc, item) => {
