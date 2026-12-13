@@ -10,7 +10,7 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, stagePendingTransaction, pushNotification, callBackendAction,
+  fetchStock, stagePendingTransaction, getPendingQueue, pushNotification, callBackendAction,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -674,7 +674,8 @@ export default function InputPage({ onNavigate }) {
   const submitMutationDraft = async () => {
     if (!activeMutationDraft || mutationSubmitting) return;
     const draftId = String(activeMutationDraft.draftId || activeMutationDraft.id || '');
-    const transactions = mutationRows.map((row) => {
+    const stableDraftKey = encodeURIComponent(draftId).slice(0, 96);
+    const transactions = mutationRows.map((row, index) => {
       const baseNote = String(row.keterangan || '').trim();
       const note = /mutasi/i.test(baseNote) ? baseNote : (baseNote ? `Mutasi antar entitas · ${baseNote}` : 'Mutasi antar entitas');
       return {
@@ -685,6 +686,7 @@ export default function InputPage({ onNavigate }) {
         satuan: row.satuan || '',
         qty: Number(row.qty),
         keterangan: note,
+        clientItemId: `AGENT-MUTASI-${stableDraftKey}-${index + 1}`,
       };
     });
     if (transactions.length !== 2 || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
@@ -693,8 +695,10 @@ export default function InputPage({ onNavigate }) {
     }
     setMutationSubmitting(true);
     try {
+      const alreadyQueued = new Set((getPendingQueue() || []).flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || ''))));
       for (let index = 0; index < transactions.length; index += 1) {
         const tx = transactions[index];
+        if (alreadyQueued.has(tx.clientItemId)) continue;
         await stagePendingTransaction({
           type: tx.queueType,
           entity: tx.entity,
@@ -705,10 +709,12 @@ export default function InputPage({ onNavigate }) {
             satuan: tx.satuan,
             qty: tx.qty,
             keterangan: tx.keterangan,
+            clientItemId: tx.clientItemId,
           }],
           status: 'PENDING_REVIEW',
           autoSend: index === transactions.length - 1,
         });
+        alreadyQueued.add(tx.clientItemId);
       }
       await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST').catch(() => null);
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
