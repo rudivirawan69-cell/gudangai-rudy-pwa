@@ -157,7 +157,9 @@ export default function AIAssistantPage({ onNavigate }) {
     const message = String(rawText || '').trim();
     if ((!message && !files.length) || loading || !online) return;
     setInputMode(source);
-    setHeroExpanded(true);
+    // Respect an explicit user choice to keep Rubee compact while replying.
+    // Auto mode still expands the hero on the first submitted message.
+    setHeroExpanded((current) => current === false ? false : true);
     setChatHistoryOpen(true);
     voice.stopListening();
     voice.cancelSpeech();
