@@ -52,6 +52,7 @@ describe('GudangAI unified UI theme system', () => {
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
     const block = themeBlock(id);
     const surface = token(block, 'bg-elevated');
+    const field = token(block, 'field-bg');
     const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
     const frontCta = token(block, 'choice-front-cta');
@@ -59,6 +60,8 @@ describe('GudangAI unified UI theme system', () => {
     const ctaText = token(block, 'choice-cta-text');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(main, field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(ctaText, frontCta)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
   });
