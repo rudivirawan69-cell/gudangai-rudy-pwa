@@ -51,6 +51,7 @@ const TransactionCard = memo(function TransactionCard({ tx, onCopy }) {
       </header>
       <div className="rw-tx-detail-meta">
         <span>Entitas: <b>{tx.entitas || "—"}</b></span>
+        {tx.transactionId ? <span>ID: <b className="break-all">{tx.transactionId}</b></span> : null}
         <span>{fmtCount(tx.jumlahItem)} item · {fmt(tx.totalQty)} total qty</span>
       </div>
       <ul className="rw-tx-items">
@@ -279,7 +280,7 @@ export default function RiwayatPage({ onNavigate }) {
         </div>
       </header>
 
-      <p className="rw-source-note" role="note">Sumber server saat ini: 3 sheet transaksi. Konsolidasi ke “Riwayat Transaksi” belum aktif di backend.</p>
+      <p className="rw-source-note" role="note">Sumber server: Riwayat Transaksi + Idempotency Ledger · seluruh halaman dimuat memakai cursor beforeRow tanpa duplikasi identitas.</p>
 
       {remoteError && (
         <div className="rw-remote-warning" role="status" aria-live="polite">
