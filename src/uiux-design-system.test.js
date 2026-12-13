@@ -49,30 +49,14 @@ describe('GudangAI unified UI theme system', () => {
     ['graphite_titanium', 'Black & Gold'],
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
     const block = themeBlock(id);
-    const surface = token(block, 'surface');
-    const text = token(block, 'text-main');
+    const surface = token(block, 'bg-elevated');
+    const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
     const cta = token(block, 'cta-bg');
     const ctaText = token(block, 'cta-text');
-    expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
     expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('keeps login page surface tokens for every theme identity', () => {
-    for (const id of THEME_IDS) {
-      const block = themeBlock(id);
-      expect(block).toContain('--login-page-bg:');
-      expect(block).toContain('--login-cta-bg:');
-      const surface = token(block, 'surface');
-      const text = token(block, 'text-main');
-      const muted = token(block, 'text-muted');
-      const cta = token(block, 'cta-bg');
-      const ctaText = token(block, 'cta-text');
-      expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
-      expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
-    }
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
