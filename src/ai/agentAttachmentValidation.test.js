@@ -39,6 +39,17 @@ describe('Rubee attachment validation', () => {
     expect(formatAgentAttachmentContext(result)).toContain('WK-0019 · Bumbu Mie Asmara: 25');
   });
 
+  it('keeps the backend completeness mismatch locked and exposes exact differences', async () => {
+    callBackendAction.mockResolvedValueOnce({
+      success: true,
+      completeness: { ok: false, code: 'RECAP_COUNT_MISMATCH', countDiff: -1, grandTotalDiff: 0 },
+      items: [],
+    });
+    const result = await readAndValidateAgentAttachment({ name: 'rekap.pdf', type: 'application/pdf', size: 1024 }, 'ALL');
+    expect(result.completeness).toMatchObject({ ok: false, code: 'RECAP_COUNT_MISMATCH', countDiff: -1, grandTotalDiff: 0 });
+    expect(formatAgentAttachmentContext(result)).toContain('selisih baris=-1');
+  });
+
   it('rejects oversized and unsupported files before extraction', async () => {
     await expect(readAndValidateAgentAttachment({ name: 'large.pdf', type: 'application/pdf', size: 12 * 1024 * 1024 + 1 }, 'ALL'))
       .rejects.toThrow('melebihi batas 12 MB');
