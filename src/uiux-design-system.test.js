@@ -101,6 +101,10 @@ describe('GudangAI unified UI theme system', () => {
     expect(unifiedCss).toContain('.pdf-review-row');
     expect(unifiedCss).toContain('.ai-rubee-hero');
     expect(unifiedCss).toContain('position:static!important');
+    expect(unifiedCss).toContain('.warehouse-choice-wrap--front .warehouse-choice__action');
+    expect(unifiedCss).toContain('.warehouse-choice-wrap--back .warehouse-choice__action');
+    expect(unifiedCss).toContain('-webkit-text-fill-color:var(--choice-cta-text,#FFFFFF)!important');
+    expect(unifiedCss).toContain('min-height:52px!important');
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
