@@ -19,7 +19,7 @@ const READ_ONLY_ACTIONS = new Set([
   ...EXTRA_READ_ACTIONS,
 ]);
 const LIVE_INTENTS = [
-  ...EXTRA_LIVE_INTENTS.filter((intent) => intent.action === 'getStockoutRisk'),
+  ...EXTRA_LIVE_INTENTS.filter((intent) => ['getStockoutRisk', 'getMutationRecommendations'].includes(intent.action)),
   { action: 'getDashboardData', pattern: /dashboard|ringkasan|rangkuman|kondisi gudang|overview/i },
   // Perintah analisis stok umum harus mengambil dataset, bukan diperlakukan sebagai
   // pencarian nama barang dengan query "analisis".
