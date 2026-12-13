@@ -7,6 +7,7 @@ export const EXTRA_READ_ACTIONS = [
 
 export const EXTRA_LIVE_INTENTS = [
   { action: 'getStockoutRisk', pattern: /3\s*(hari|day)|tiga hari|stok.{0,30}(habis|kosong)|habis.{0,20}(hari|tanggal)|prediksi.{0,30}stok|stockout|day.?s? of cover|berapa hari.{0,20}(stok|stock)/i },
+  { action: 'getMutationRecommendations', pattern: /mutasi|transfer stok|pindah stok|siapkan.{0,20}mutasi|draft.{0,20}mutasi|surplus.{0,30}(cv|pt)|(cv|pt).{0,30}kritis/i },
   { action: 'getStockDelta', pattern: /perubahan (stok|terakhir)|yang (baru|berubah) (saja|hari ini)|delta|sinkronisasi|apa yang berubah/i },
   { action: 'getSyncMetrics', pattern: /metrik (sync|sinkronisasi)|performa (sync|koneksi)|seberapa sering (error|gagal)|kesehatan (sync|sistem)/i },
   { action: 'getPOAnalysis', pattern: /analisis po|rekomendasi (po|pembelian)|apa yang (harus|perlu) (di)?(pesan|beli)/i },
