@@ -75,7 +75,7 @@ describe('InputPage PR 1', () => {
     const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
     await waitFor(() => expect(bell).toHaveTextContent('1'));
     fireEvent.click(bell);
-    expect(await screen.findByText(/Mutasi CV -> PT/)).toBeInTheDocument();
+    expect(await screen.findByText(/Mutasi CV\s*(?:→|->)\s*PT/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Muat ke Halaman Input' }));
     expect(await screen.findByRole('region', { name: 'Pemeriksaan draft mutasi' })).toBeInTheDocument();
     expect(screen.getByText('CV-0001 · Barang A')).toBeInTheDocument();
