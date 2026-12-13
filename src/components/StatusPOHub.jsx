@@ -32,7 +32,7 @@ function normalizeStatusPO(raw) {
     const quantityStatus = qtyPO > 0
       ? (qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu')
       : '';
-    let status = quantityStatus || statusRaw || 'Menunggu';
+    let status = statusRaw || quantityStatus || 'Menunggu';
     const low = status.toLowerCase();
     if (low.includes('sebagian') || low.includes('progress') || low.includes('partial')) status = 'Sebagian';
     else if (low.includes('selesai') || low === 'datang' || low.includes('complete') || low.includes('received')) status = 'Selesai';
