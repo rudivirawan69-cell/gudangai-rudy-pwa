@@ -40,7 +40,7 @@ describe("fetchRemoteTransactionHistory", () => {
       const first = cursor === 1000;
       const rows = first
         ? [{ row: 999, type: 'Barang masuk', tanggal: '2026-11-26', kode: 'CV-01', nama: 'Item A', qty: 1, transactionId: 'TX-A', entitas: 'CV' }]
-        : [{ row: 500, type: 'Barang masuk', tanggal: '2026-11-26', kode: 'CV-01', nama: 'Item A', qty: 1, transactionId: 'TX-A', entitas: 'CV' }, { row: 499, type: 'Barang keluar', tanggal: '2026-11-26', kode: 'WK-02', nama: 'Item B', qty: 2, transactionId: 'TX-B', entitas: 'PT' }];
+        : [{ row: 500, type: 'Barang masuk', tanggal: '2026-11-26', kode: 'CV-02', nama: 'Item A2', qty: 3, transactionId: 'TX-A', entitas: 'CV' }, { row: 499, type: 'Barang keluar', tanggal: '2026-11-26', kode: 'WK-02', nama: 'Item B', qty: 2, transactionId: 'TX-B', entitas: 'PT' }];
       return new Response(JSON.stringify({ success: true, data: rows, hasMore: first, nextBeforeRow: first ? 500 : null }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -49,6 +49,7 @@ describe("fetchRemoteTransactionHistory", () => {
     expect(new URL(String(fetchMock.mock.calls[1][0]), 'https://app.example').searchParams.get('beforeRow')).toBe('500');
     expect(result).toHaveLength(2);
     expect(new Set(result.map((row) => row.transactionId)).size).toBe(2);
+    expect(result.find((row) => row.transactionId === 'TX-A').items).toHaveLength(2);
   });
 
   it("rejects invalid beforeRow cursors rather than showing partial history", async () => {
