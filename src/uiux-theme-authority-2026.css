@@ -576,8 +576,10 @@ html[data-theme] .sq-page .sq-status--info {
   background: var(--accent-soft) !important;
   border-color: var(--surface-line) !important;
 }
+html[data-theme] main:is(.app-content,.page-content) .sq-page .sq-action:is(.sq-action--secondary,.sq-action--manual),
 html[data-theme] .sq-page :is(.sq-action--secondary,.sq-action--manual) {
   color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
   background: var(--bg-muted) !important;
   border-color: var(--border) !important;
 }
@@ -585,25 +587,31 @@ html[data-theme] .sq-page .sq-action--manual {
   background: var(--accent-soft) !important;
   border-color: var(--accent) !important;
 }
+html[data-theme] main:is(.app-content,.page-content) .sq-page .sq-action.sq-action--verify,
 html[data-theme] .sq-page .sq-action--verify {
   color: var(--status-safe-text) !important;
+  -webkit-text-fill-color: var(--status-safe-text) !important;
   background: var(--status-safe-bg) !important;
   border-color: var(--status-safe-text) !important;
 }
+html[data-theme] main:is(.app-content,.page-content) .sq-page .sq-action.sq-action--verify-primary,
 html[data-theme] .sq-page .sq-action--verify-primary {
   color: #FFFFFF !important;
   -webkit-text-fill-color: #FFFFFF !important;
   background: var(--action-in) !important;
   border-color: var(--action-in) !important;
 }
+html[data-theme] main:is(.app-content,.page-content) .sq-page .sq-action.sq-action--primary,
 html[data-theme] .sq-page .sq-action--primary {
   color: var(--text-on-accent) !important;
   -webkit-text-fill-color: var(--text-on-accent) !important;
   background: var(--accent-strong) !important;
   border-color: var(--accent-strong) !important;
 }
+html[data-theme] main:is(.app-content,.page-content) .sq-page .sq-action.sq-action--danger,
 html[data-theme] .sq-page .sq-action--danger {
   color: var(--status-danger-text) !important;
+  -webkit-text-fill-color: var(--status-danger-text) !important;
   background: var(--status-danger-bg) !important;
   border-color: var(--status-danger-text) !important;
 }
