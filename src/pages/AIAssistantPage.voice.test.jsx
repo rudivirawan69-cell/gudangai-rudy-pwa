@@ -2,6 +2,8 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../data/api', () => ({ callBackendAction: vi.fn(async () => ({ success: true, mode: 'context', sourceReadAt: '2026-12-13T05:00:00.000Z', architecture: {}, stockSummary: { Aman: 0, Waspada: 0, Kritis: 0, topKritis: [] }, topKritis: [], movement7Days: {}, poStatus: {} })) }));
+
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ accessToken: 'test-token', authStatus: 'authenticated', user: { id: 'operator-test' } }),
 }));
