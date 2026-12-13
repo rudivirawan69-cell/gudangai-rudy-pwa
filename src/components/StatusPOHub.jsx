@@ -140,10 +140,14 @@ function normalizeStatusPO(raw) {
     items,
     previousWeek,
     summary: {
-      totalItem: items.length || toQty(summaryRaw.totalItem) || (menunggu + sebagian + selesai),
-      itemMenunggu: menunggu,
-      itemSebagian: sebagian,
-      itemSelesai: selesai,
+      ...summaryRaw,
+      totalItem: toQty(summaryRaw.totalItem ?? items.length ?? (menunggu + sebagian + selesai)),
+      itemMenunggu: toQty(summaryRaw.itemMenunggu ?? summaryRaw.menunggu ?? menunggu),
+      itemSebagian: toQty(summaryRaw.itemSebagian ?? summaryRaw.sebagian ?? sebagian),
+      itemSelesai: toQty(summaryRaw.itemSelesai ?? summaryRaw.selesai ?? selesai),
+      totalQty: toQty(summaryRaw.totalQty ?? summaryRaw.totalPOQty ?? summaryRaw.qtyPO ?? 0),
+      datang: toQty(summaryRaw.datang ?? summaryRaw.totalDatang ?? summaryRaw.totalKonfirmasiQty ?? 0),
+      belumDatang: toQty(summaryRaw.belumDatang ?? summaryRaw.totalBelumDatang ?? summaryRaw.totalSisaQty ?? 0),
     },
   };
 }
@@ -312,7 +316,7 @@ function StatusPOHubPanel({ mode }) {
             <p className="text-sm font-extrabold text-slate-900">{statusTitle}</p>
               {data?.success && (
                 <p className="po-operational-context">
-                  {[data.noPO ? `No PO: ${data.noPO}` : '', data.periodStart && data.periodEnd ? `${formatPeriodDate(data.periodStart)} s.d. ${formatPeriodDate(data.periodEnd)}` : ''].filter(Boolean).join(' · ')}
+                  {[data.noPO ? `No PO: ${data.noPO}` : '', data.periodStart && data.periodEnd ? `${formatPeriodDate(data.periodStart)} s.d. ${formatPeriodDate(data.periodEnd)}` : '', data.periodStatus || ''].filter(Boolean).join(' · ')}
                 </p>
               )}
             </div>
@@ -321,19 +325,19 @@ function StatusPOHubPanel({ mode }) {
           </button>
         </div>
         {!loading && data?.success && (
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-slate-50 border border-slate-100 px-2 py-2 text-center">
-              <p className="text-[10px] font-bold text-slate-500 uppercase">Belum</p>
-              <p className="text-lg font-extrabold tabular-nums text-slate-800">{statusSummary.itemMenunggu ?? 0}</p>
-            </div>
-            <div className="rounded-xl bg-amber-50 border border-amber-100 px-2 py-2 text-center">
-              <p className="text-[10px] font-bold text-amber-700 uppercase">Sebagian</p>
-              <p className="text-lg font-extrabold tabular-nums text-amber-800">{statusSummary.itemSebagian ?? 0}</p>
-            </div>
-            <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-2 py-2 text-center">
-              <p className="text-[10px] font-bold text-emerald-700 uppercase">Datang</p>
-              <p className="text-lg font-extrabold tabular-nums text-emerald-800">{statusSummary.itemSelesai ?? 0}</p>
-            </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ['Total Item', statusSummary.totalItem ?? statusItems.length],
+              ['Menunggu', statusSummary.itemMenunggu ?? 0],
+              ['Sebagian', statusSummary.itemSebagian ?? 0],
+              ['Selesai', statusSummary.itemSelesai ?? 0],
+              ['Total Qty', statusSummary.totalQty ?? 0],
+              ['Datang', statusSummary.datang ?? 0],
+              ['Belum Datang', statusSummary.belumDatang ?? 0],
+            ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 text-center">
+              <p className="text-[10px] font-bold uppercase text-slate-500">{label}</p>
+              <p className="text-lg font-extrabold tabular-nums text-slate-800">{new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(value)||0)}</p>
+            </div>)}
           </div>
         )}
         {error && <p className="text-[12px] text-amber-700 font-medium">{error}</p>}
