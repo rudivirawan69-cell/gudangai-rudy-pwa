@@ -30,7 +30,7 @@ const definitions = [
   ["getAllStock", "stock.read", { entitas: common.entitas }, true],
   ["getStockAll", "stock.read", { entitas: common.entitas }, true],
   ["getStockByCode", "stock.read", { kode: { type: "string", minLength: 1, maxLength: 64 }, kodeBarang: { type: "string", minLength: 1, maxLength: 64 }, entitas: common.entitas }, true],
-  ["searchByName", "stock.search", { q: { type: "string", minLength: 1, maxLength: 120 }, query: { type: "string", minLength: 1, maxLength: 120 }, nama: { type: "string", minLength: 1, maxLength: 120 } }, true],
+  ["searchByName", "stock.search", { q: { type: "string", minLength: 1, maxLength: 120 }, query: { type: "string", minLength: 1, maxLength: 120 }, nama: { type: "string", minLength: 1, maxLength: 120 }, name: { type: "string", minLength: 1, maxLength: 120 } }, true],
   ["getLowStock", "stock.read", {}, true],
   ["getTransactionHistory", "transactions.read", {
     sheet: { type: "string", enum: ["Barang masuk", "Barang keluar", "Rusak"] },
