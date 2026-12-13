@@ -81,6 +81,22 @@ function buildPOPeriodResponse(source, period, now = new Date()) {
   if (!source || source.success === false) return source || {
     success: false, code: 'PO_SOURCE_EMPTY', error: 'Sumber Status PO tidak mengembalikan data.',
   };
+  // V6.7.5 backend period contract is authoritative. Never recompute or discard
+  // spreadsheet-calculated weekly totals when the source already supplies them.
+  if (Array.isArray(source.items) && source.periodStart && source.periodEnd && source.periodStatus && source.summary) {
+    const todayWIB = parseTanggal(now);
+    const items = source.items.map((item) => normalizePOItem(item, todayWIB));
+    return {
+      ...source,
+      items,
+      summary: source.summary,
+      ringkasan: source.summary,
+      periodStart: source.periodStart,
+      periodEnd: source.periodEnd,
+      periodStatus: source.periodStatus,
+      periode: { from: source.periodStart, to: source.periodEnd, label: `${source.periodStart} s.d. ${source.periodEnd}`, minggu: source.weekKey ?? null },
+    };
+  }
   const todayWIB = parseTanggal(now);
   const tanggalPO = parseTanggal(source.tanggalPO ?? source.tanggalPo ?? null);
   const sourceItems = Array.isArray(source.items) ? source.items : [];
