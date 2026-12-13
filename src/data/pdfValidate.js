@@ -138,7 +138,7 @@ export async function extractOrderRecapFromPdf(file, onProgress) {
       allText.push(pageText);
       let parsed = parseRecapFromPdfTextItems(content.items, pageNo, recapLayout);
       if (parsed.ok && parsed.layout) recapLayout = parsed.layout;
-      if (!parsed.ok && typeof document !== 'undefined') {
+      if ((!parsed.ok || (parsed.issues || []).length > 0 || !parsed.items?.length) && typeof document !== 'undefined') {
         let Tesseract;
         try { Tesseract = (await import('tesseract.js')).default; } catch { Tesseract = null; }
         if (Tesseract) {
