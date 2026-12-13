@@ -2,24 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { normalizeStatusPO } from './StatusPOHub';
 
 describe('Status PO quantity reconciliation', () => {
-  it('preserves the backend item status even when quantities appear inconsistent', () => {
+  it('derives item status and donut counts from received quantities, not stale text labels', () => {
     const result = normalizeStatusPO({
       success: true,
-      items: [{ itemNo: 1, nama: 'Ayam Fillet', qtyPO: 20, qtyDatang: 8, status: 'SELESAI' }],
+      summary: { itemMenunggu: 0, itemSebagian: 0, itemSelesai: 2 },
+      items: [
+        { itemNo: 1, nama: 'Ayam Fillet', qtyPO: 20, qtyDatang: 8, status: 'SELESAI' },
+        { itemNo: 2, nama: 'Sosis', qtyPO: 20, qtyDatang: 20, status: 'MENUNGGU' },
+      ],
     });
-    expect(result.items[0].status).toBe('Selesai');
-    expect(result.summary.itemSelesai).toBe(1);
-    expect(result.summary.itemSebagian).toBe(0);
+    expect(result.items.map((item) => item.status)).toEqual(['Sebagian', 'Selesai']);
+    expect(result.summary).toMatchObject({
+      totalItem: 2, itemMenunggu: 0, itemSebagian: 1, itemSelesai: 1,
+      totalQty: 40, datang: 28, belumDatang: 12,
+    });
   });
 
-  it('preserves the backend pending status when received quantity meets PO quantity', () => {
+  it('uses textual status only when PO quantity is unavailable', () => {
     const result = normalizeStatusPO({
       success: true,
-      items: [{ itemNo: 1, nama: 'Ayam Fillet', qtyPO: 20, qtyDatang: 20, status: 'MENUNGGU' }],
+      items: [{ itemNo: 1, nama: 'Ayam Fillet', status: 'SEBAGIAN' }],
     });
-    expect(result.items[0].status).toBe('Menunggu');
-    expect(result.summary.itemSelesai).toBe(0);
-    expect(result.summary.itemMenunggu).toBe(1);
+    expect(result.items[0].status).toBe('Sebagian');
+    expect(result.summary.itemSebagian).toBe(1);
   });
 
   it('keeps the textual status fallback when quantity data is unavailable', () => {

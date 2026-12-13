@@ -32,7 +32,8 @@ function normalizeStatusPO(raw) {
     const quantityStatus = qtyPO > 0
       ? (qtyDatang >= qtyPO ? 'Selesai' : qtyDatang > 0 ? 'Sebagian' : 'Menunggu')
       : '';
-    let status = statusRaw || quantityStatus || 'Menunggu';
+    // Backend quantities are authoritative; the text status is only a fallback when PO qty is absent.
+    let status = quantityStatus || statusRaw || 'Menunggu';
     const low = status.toLowerCase();
     if (low.includes('sebagian') || low.includes('progress') || low.includes('partial')) status = 'Sebagian';
     else if (low.includes('selesai') || low === 'datang' || low.includes('complete') || low.includes('received')) status = 'Selesai';
@@ -105,22 +106,18 @@ function normalizeStatusPO(raw) {
     selesai = 0;
   }
   if (previousWeek && previousWeek.items.length) {
-    const ps = previousWeek.summary || {};
-    let pMenunggu = toQty(ps.itemMenunggu ?? ps.menunggu ?? 0);
-    let pSebagian = toQty(ps.itemSebagian ?? ps.sebagian ?? 0);
-    let pSelesai = toQty(ps.itemSelesai ?? ps.selesai ?? 0);
-    if (pMenunggu + pSebagian + pSelesai === 0) {
-      for (const it of previousWeek.items) {
-        if (it.status === 'Selesai') pSelesai += 1;
-        else if (it.status === 'Sebagian') pSebagian += 1;
-        else pMenunggu += 1;
-      }
-    }
+    const previousSummary = previousWeek.items.reduce((acc, it) => {
+      if (it.status === 'Selesai') acc.itemSelesai += 1;
+      else if (it.status === 'Sebagian') acc.itemSebagian += 1;
+      else acc.itemMenunggu += 1;
+      acc.totalPOQty += Math.max(0, Number(it.qtyPO) || 0);
+      acc.totalKonfirmasiQty += Math.max(0, Number(it.qtyDatang) || 0);
+      return acc;
+    }, { itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0, totalPOQty: 0, totalKonfirmasiQty: 0 });
     previousWeek.summary = {
+      ...previousSummary,
       totalItem: previousWeek.items.length,
-      itemMenunggu: pMenunggu,
-      itemSebagian: pSebagian,
-      itemSelesai: pSelesai,
+      totalSisaQty: Math.max(0, previousSummary.totalPOQty - previousSummary.totalKonfirmasiQty),
     };
   } else if (previousWeek && !previousWeek.items.length) {
     previousWeek = null;
@@ -133,6 +130,14 @@ function normalizeStatusPO(raw) {
       else menunggu += 1;
     }
   }
+  const currentSummary = items.reduce((acc, it) => {
+    if (it.status === 'Selesai') acc.itemSelesai += 1;
+    else if (it.status === 'Sebagian') acc.itemSebagian += 1;
+    else acc.itemMenunggu += 1;
+    acc.totalQty += Math.max(0, Number(it.qtyPO) || 0);
+    acc.datang += Math.max(0, Number(it.qtyDatang) || 0);
+    return acc;
+  }, { itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0, totalQty: 0, datang: 0 });
   return {
     success: true,
     noPO: raw.noPO || raw.data?.noPO || summaryRaw.noPO || '',
@@ -145,13 +150,16 @@ function normalizeStatusPO(raw) {
     previousWeek,
     summary: {
       ...summaryRaw,
-      totalItem: toQty(summaryRaw.totalItem ?? items.length ?? (menunggu + sebagian + selesai)),
-      itemMenunggu: toQty(summaryRaw.itemMenunggu ?? summaryRaw.menunggu ?? menunggu),
-      itemSebagian: toQty(summaryRaw.itemSebagian ?? summaryRaw.sebagian ?? sebagian),
-      itemSelesai: toQty(summaryRaw.itemSelesai ?? summaryRaw.selesai ?? selesai),
-      totalQty: toQty(summaryRaw.totalQty ?? summaryRaw.totalPOQty ?? summaryRaw.qtyPO ?? 0),
-      datang: toQty(summaryRaw.datang ?? summaryRaw.totalDatang ?? summaryRaw.totalKonfirmasiQty ?? 0),
-      belumDatang: toQty(summaryRaw.belumDatang ?? summaryRaw.totalBelumDatang ?? summaryRaw.totalSisaQty ?? 0),
+      totalItem: items.length,
+      itemMenunggu: currentSummary.itemMenunggu,
+      itemSebagian: currentSummary.itemSebagian,
+      itemSelesai: currentSummary.itemSelesai,
+      totalQty: currentSummary.totalQty,
+      datang: currentSummary.datang,
+      belumDatang: Math.max(0, currentSummary.totalQty - currentSummary.datang),
+      totalPOQty: currentSummary.totalQty,
+      totalKonfirmasiQty: currentSummary.datang,
+      totalSisaQty: Math.max(0, currentSummary.totalQty - currentSummary.datang),
     },
   };
 }
