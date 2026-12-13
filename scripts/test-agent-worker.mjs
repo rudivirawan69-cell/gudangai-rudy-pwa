@@ -1189,3 +1189,29 @@ test('validateImportedItems forwards exact completeness contract and ALL entity 
     assert.equal(captured.items.length, 2);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('Agent includes timestamp-validated bootstrap knowledge as primary operational context', async () => {
+  const originalFetch = globalThis.fetch;
+  let systemPrompt = '';
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'knowledge-user' }), { status: 200 });
+    throw new Error('Unrelated message must not read spreadsheet');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: {
+      message: 'Halo', context: { agentKnowledge: {
+        mode: 'context', sourceReadAt: '2026-12-13T05:00:00.000Z',
+        architecture: { stockSheets: ['Stock CV','Stock PT'], protectedColumns: ['D','E'] },
+        stockSummary: { Aman: 12, Waspada: 3, Kritis: 2 }, topKritis: [{ kode: 'PT-0001', stockAkhir: 1 }],
+        movement7Days: { keluar: 42, masuk: 15 }, poStatus: { periodStatus: 'ACTIVE', summary: { totalItem: 4 } },
+      } },
+    } }), {
+      ...validEnv, AI: { run: async (_model, input) => { systemPrompt = input.messages[0].content; return { response: 'Halo.' }; } },
+    });
+    assert.equal(response.status, 200);
+    assert.match(systemPrompt, /KONTEKS OPERASIONAL APPS SCRIPT V6\.7\.5/);
+    assert.match(systemPrompt, /protectedColumns/);
+    assert.match(systemPrompt, /movement7Days/);
+    assert.match(systemPrompt, /poStatus/);
+  } finally { globalThis.fetch = originalFetch; }
+});
