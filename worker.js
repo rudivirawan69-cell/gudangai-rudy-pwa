@@ -465,6 +465,28 @@ function validateLivePayload(action, raw, expected = {}) {
   }
   return { ok:true };
 }
+const SKILL_LIVE_ACTIONS = Object.freeze({
+  stock: ['getAllStock'],
+  stockout: ['getStockoutRisk', 'getStatusPO'],
+  purchasing: ['getPOAnalysis', 'getStatusPO'],
+  codegs: ['getAgentKnowledge'],
+  audit: ['getTransactionHistory'],
+  cold: [],
+  sop: [],
+  report: ['getDashboardData', 'getStatusPO'],
+  meeting: ['getDashboardData', 'getStatusPO'],
+  voice: [],
+});
+
+export function getSkillLiveActions(skill, message = '') {
+  const text = String(message || '');
+  if (extractExactStockCode(text)) return ['getStockByCode'];
+  if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
+  if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
+  const configuredActions = SKILL_LIVE_ACTIONS[skill];
+  return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : detectLiveActions(text);
+}
+
 export function detectLiveActions(message) {
   const text = String(message||'');
   if (extractExactStockCode(text)) return ['getStockByCode'];
@@ -485,11 +507,11 @@ function extractStockQuery(message) {
   const stop = /\b(berapa|tolong|cek|lihat|tampilkan|stock|stok|akhir|sisa|saat ini|sekarang|untuk|yang|ada|mohon|info|informasi|entitas|cv|pt|wk|divisi)\b/gi;
   return String(message||'').replace(stop,' ').replace(/[^\w\s\-./]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
-async function gatherLiveData(env, message) {
+async function gatherLiveData(env, message, skill = 'general') {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
-  const actions = detectLiveActions(text).slice();
-  const manifestRequest = actions.includes('getAgentKnowledge');
+  const actions = getSkillLiveActions(skill, text);
+  const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
   const mutationRequest = /mutasi|transfer stok|pindah stok|surplus.{0,30}(cv|pt)|(cv|pt).{0,30}kritis/i.test(text);
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : mutationRequest ? ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS) : actions;
@@ -712,9 +734,11 @@ async function handleAgent(request, env, origin) {
     if (!validContext) delete context.agentKnowledge;
     else context.agentKnowledge = { ...agentKnowledge, topKritis };
   }
+  const skill = typeof context.skill === 'string' && Object.hasOwn(SKILL_LIVE_ACTIONS, context.skill) ? context.skill : 'general';
+  context.skill = skill;
   context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
-  const live = await gatherLiveData(env, message);
+  const live = await gatherLiveData(env, message, skill);
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
   if (ENUM_RE.test(message)) {
