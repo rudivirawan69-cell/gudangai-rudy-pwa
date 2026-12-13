@@ -535,7 +535,10 @@ try {
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
-    if (label === 'Agent') {
+    if (viewport.width >= 1100) {
+      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0, 'Desktop layout must hide the mobile launcher.');
+      if (label !== 'Agent') assert.ok(dimensions.menuPanel && dimensions.menuPanel.width <= 252, 'Desktop layout must expose the right-side navigation rail.');
+    } else if (label === 'Agent') {
       assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
     } else {
       assert.ok(
@@ -552,7 +555,12 @@ try {
   // Every primary page is opened at every target viewport.
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    await page.locator('.curved-menu__launcher').click();
+    if (viewport.width >= 1100) {
+      await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
+      assert.equal(await page.locator('.curved-menu__launcher').isVisible(), false, 'Desktop navigation must use the fixed right sidebar instead of the mobile launcher.');
+    } else {
+      await page.locator('.curved-menu__launcher').click();
+    }
     const navAudit = await page.locator('.curved-menu__panel').evaluate((panel) => ({
       width: panel.getBoundingClientRect().width,
       labels: [...panel.querySelectorAll('.curved-menu__item')].map((node) => ({
