@@ -84,8 +84,8 @@ function groupPdfTextRows(items) {
   }
   return rows.map((row) => ({ ...row, words: row.words.sort((a, b) => a.x - b.x), text: row.words.map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim() }));
 }
-function parseRecapFromPdfTextItems(items, pageNo, referenceLayout = null) {
-  const rows = groupPdfTextRows(items);
+function parseRecapFromPdfTextItems(textItems, pageNo, referenceLayout = null) {
+  const rows = groupPdfTextRows(textItems);
   const header = rows.find((row) => /nama/i.test(row.text) && /total/i.test(row.text));
   const nameHeader = header?.words.find((word) => /nama/i.test(word.text));
   const totalHeader = header?.words.filter((word) => /total/i.test(word.text)).sort((a, b) => b.x - a.x)[0];
