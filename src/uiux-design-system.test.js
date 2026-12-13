@@ -13,7 +13,7 @@ const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css')
 function themeBlock(id) {
   const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
   expect(match, `Missing design tokens for ${id}`).toBeTruthy();
-  return match[1];
+  return match[1].trim();
 }
 
 function token(block, name) {
@@ -63,7 +63,7 @@ describe('GudangAI unified UI theme system', () => {
 
 
   it.each(THEME_IDS)('snapshots the complete CSS token contract returned by themeBlock for %s', (id) => {
-    expect(themeBlock(id)).toMatchSnapshot();
+    expect(themeBlock(id).split(/\r?\n/).map((line) => line.trim())).toMatchSnapshot();
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
