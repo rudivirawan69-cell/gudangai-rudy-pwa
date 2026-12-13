@@ -7,6 +7,7 @@ import AgentReminderPanel from '../components/AgentReminderPanel';
 import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data/agentMemories';
 import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
 import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
+import { getAgentRealityReply } from '../ai/agentRealityResponses';
 import { callBackendAction } from '../data/api';
 import { AlarmClock, ArrowDown, ArrowRight, ArrowUp, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
@@ -184,6 +185,13 @@ export default function AIAssistantPage({ onNavigate }) {
       setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reply }]);
       presentReply(reply);
     };
+    const realityReply = files.length ? null : getAgentRealityReply(message, SKILLS);
+    if (realityReply) {
+      setDraft('');
+      setError('');
+      appendImmediateReply(realityReply);
+      return;
+    }
     const naturalReminder = parseNaturalReminder(message);
     if (naturalReminder) {
       setDraft('');
