@@ -1,0 +1,26 @@
+name: Agent Ecosystem Contract
+
+on:
+  pull_request:
+    paths:
+      - "docs/agent-ecosystem/**"
+      - "scripts/test-agent-ecosystem-lock.mjs"
+      - ".github/workflows/agent-ecosystem-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-contract:
+    name: Verify upstream pins and safety boundaries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate integration contract
+        run: node --test scripts/test-agent-ecosystem-lock.mjs
