@@ -633,7 +633,8 @@ html[data-theme] .input-cart-row .cart-item-warning {
   border-radius: 7px;
   padding: 3px 6px;
 }
-html[data-theme] .input-cart-row :is(.cart-item-qty,.cart-item-note) {
+html[data-theme] .input-cart-row .cart-item-qty,
+html[data-theme] .input-cart-row .cart-item-note {
   color: var(--text-main) !important;
   -webkit-text-fill-color: var(--text-main) !important;
   background: var(--field-bg) !important;
