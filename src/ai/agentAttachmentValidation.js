@@ -1,45 +1,36 @@
-import { extractTextFromImage, extractTextFromPdf, parseLinesFromText, validateItems } from '../data/pdfValidate';
+import { extractTextFromImage, extractOrderRecapFromPdf, validateItems } from '../data/pdfValidate';
+import { callBackendAction } from '../data/api';
 
-export async function readAndValidateAgentAttachment(file, entity) {
+export async function readAndValidateAgentAttachment(file, entity = 'ALL', onProgress) {
   const fileType = String(file?.type || '');
   if (!file || !(fileType === 'application/pdf' || fileType.startsWith('image/'))) throw new Error('Lampirkan PDF atau gambar yang didukung.');
   if (Number(file.size) > 12 * 1024 * 1024) throw new Error(`${file.name} melebihi batas 12 MB.`);
-  const extracted = fileType === 'application/pdf' ? await extractTextFromPdf(file) : await extractTextFromImage(file);
-  if (!extracted?.ok) throw new Error(`Lampiran ${file.name} tidak dapat dibaca: ${extracted?.error || 'format tidak didukung'}`);
-
-  const extractedText = String(extracted.text || '').slice(0, 18_000);
-  const sourceRows = extracted.orderSummary?.items?.length
-    ? extracted.orderSummary.items.map((row, index) => ({
-      rawName: row.rawName, qty: row.qty, sourceIndex: index + 1, sourceLine: row.sourceLine,
-    }))
-    : parseLinesFromText(extractedText);
-  const validation = validateItems(sourceRows, entity, { includeRawMaterials: false });
-  const totals = new Map();
-  validation.matched.forEach((row) => {
-    const key = `${row.kode || 'SKU?'} · ${row.name || row.rawName}`;
-    const current = totals.get(key) || { code: row.kode || null, name: row.name || row.rawName, qty: 0 };
-    current.qty += Number(row.qty || 0);
-    totals.set(key, current);
-  });
-  return {
-    fileName: String(file.name || 'lampiran').slice(0, 180),
-    entity,
-    method: extracted.method || (file.type === 'application/pdf' ? 'pdf-text' : 'image-ocr'),
-    extractedText,
-    totals: [...totals.values()],
-    matchedRows: validation.matched,
-    reviewRows: [...validation.ambiguous, ...validation.unmatched],
-    sourceRowCount: sourceRows.length,
-    orderSummary: extracted.orderSummary?.items || [],
-  };
+  const extracted = fileType === 'application/pdf' ? await extractOrderRecapFromPdf(file, onProgress) : await extractTextFromImage(file, onProgress);
+  if (!extracted?.ok) throw new Error(`Lampiran ${file.name} tidak dapat dibaca lengkap: ${extracted?.error || 'format tidak didukung'}`);
+  const recapRows = Array.isArray(extracted.items) && extracted.items.length
+    ? extracted.items.map((row, index) => ({ nama: String(row.nama || row.rawName || '').trim(), totalQty: Number(row.totalQty ?? row.qty), sourceIndex: index + 1, pageNo: row.pageNo }))
+    : (extracted.orderSummary?.items || []).map((row, index) => ({ nama: String(row.rawName || row.nama || '').trim(), totalQty: Number(row.qty ?? row.totalQty), sourceIndex: index + 1 }));
+  if (!recapRows.length || recapRows.some((row) => !row.nama || !Number.isFinite(row.totalQty) || row.totalQty < 0)) throw new Error('Ekstraksi rekap tidak lengkap: setiap baris harus memiliki Nama Barang dan Total Qty kolom paling kanan.');
+  const expectedItemCount = recapRows.length;
+  const expectedGrandTotal = recapRows.reduce((sum, row) => sum + row.totalQty, 0);
+  const items = recapRows.map(({ nama, totalQty }) => ({ nama, totalQty }));
+  const validation = await callBackendAction('validateImportedItems', { entitas: 'ALL', mergeDuplicates: true, expectedItemCount, expectedGrandTotal, items }, 'POST');
+  if (!validation || validation.success !== true) throw new Error(validation?.error || validation?.message || 'Backend tidak berhasil memvalidasi rekap order.');
+  const completeness = validation.completeness || { ok: false, code: 'COMPLETENESS_MISSING', countDiff: null, grandTotalDiff: null };
+  const reviewRows = (validation.items || []).filter((row) => String(row.status || '').toUpperCase() === 'REVIEW' || ['AMBIGUOUS_ENTITY_REVIEW', 'FUZZY_REVIEW'].includes(String(row.code || row.reviewCode || '').toUpperCase()));
+  const localValidation = validateItems(recapRows.map((row) => ({ rawName: row.nama, qty: row.totalQty, sourceIndex: row.sourceIndex })), 'PT', { includeRawMaterials: false });
+  return { fileName: String(file.name || 'lampiran').slice(0, 180), entity, method: extracted.method || (fileType === 'application/pdf' ? 'pdf-all-pages' : 'image-ocr'),
+    extractedText: String(extracted.text || '').slice(0, 100000), expectedItemCount, expectedGrandTotal, documentGrandTotal: extracted.documentGrandTotal ?? null,
+    pageCount: extracted.pageCount || 1, pagesRead: extracted.pagesRead || 1, sourceRows: recapRows, items: validation.items || [], completeness, reviewRows,
+    totals: (validation.items || []).map((row) => ({ code: row.kode || row.kodeBarang || null, name: row.nama || row.name || row.rawName, qty: Number(row.totalQty ?? row.qty) || 0, status: row.status || '' })),
+    matchedRows: localValidation.matched, reviewLocalRows: [...localValidation.ambiguous, ...localValidation.unmatched], sourceRowCount: expectedItemCount, orderSummary: recapRows };
 }
 
 export function formatAgentAttachmentContext(result) {
   const totals = result.totals.map((row) => `${row.code || 'SKU tidak tersedia'} · ${row.name}: ${row.qty}`).join('\n');
   const review = result.reviewRows.map((row) => `${row.rawName}: ${row.qty} (${row.note})`).join('\n');
-  const orderTotals = result.orderSummary.length
-    ? `\nAngka kolom TOTAL yang terbaca dari gambar: ${result.orderSummary.map((row) => `${row.rawName}: ${row.qty}`).join('; ')}`
-    : '';
+  const orderTotals = result.orderSummary.length ? `\nRekap ${result.pagesRead}/${result.pageCount} halaman: ${result.orderSummary.map((row) => `${row.nama}: ${row.totalQty}`).join('; ')}` : '';
+  const completeness = result.completeness?.ok === false ? `\nVALIDASI DITOLAK: ${result.completeness.code || 'MISMATCH'}; selisih baris=${result.completeness.countDiff ?? '—'}; selisih grand total=${result.completeness.grandTotalDiff ?? '—'}.` : '';
   const sourceText = result.sourceRowCount ? '' : `\nTeks sumber terbatas (bukan hasil validasi):\n${result.extractedText.slice(0, 3000)}`;
-  return `Lampiran ${result.fileName} (${result.method}, entitas ${result.entity}).\nHasil validasi master per baris, dikelompokkan deterministik per kode SKU:\n${totals || 'Belum ada baris yang cocok master.'}\nBaris yang perlu verifikasi manual:\n${review || 'Tidak ada.'}${orderTotals}${sourceText}`;
+  return `Lampiran ${result.fileName} (${result.method}, entitas ${result.entity}).\nHasil validasi master per baris, dikelompokkan deterministik per kode SKU:\n${totals || 'Belum ada baris yang cocok master.'}\nBaris yang perlu verifikasi manual:\n${review || 'Tidak ada.'}${orderTotals}${completeness}${sourceText}`;
 }
