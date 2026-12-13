@@ -257,3 +257,58 @@ html[data-theme] .warehouse-choice__action :is(svg,path) {
   stroke:currentColor!important;
 }
 html[data-theme] .warehouse-choice-wrap {overflow:visible!important;}
+
+
+/* 2026-12-13 — warehouse entry CTA: the buttons are siblings of the article,
+   so theme variables must be scoped from the wrapper, not the card itself. */
+html[data-theme] .warehouse-choice-wrap--front .warehouse-choice__action {
+  --choice-cta:var(--choice-front-cta,#0F766E);
+  --choice-accent:var(--choice-front-cta,#0F766E);
+  display:inline-flex!important;
+  position:relative!important;
+  inset:auto!important;
+  z-index:4!important;
+  width:100%!important;
+  max-width:none!important;
+  min-height:52px!important;
+  margin:0!important;
+  padding:0 16px!important;
+  color:var(--choice-cta-text,#FFFFFF)!important;
+  -webkit-text-fill-color:var(--choice-cta-text,#FFFFFF)!important;
+  background:var(--choice-cta)!important;
+  border:1px solid var(--choice-accent)!important;
+  border-radius:13px!important;
+  visibility:visible!important;
+  opacity:1!important;
+  box-shadow:0 7px 18px rgba(0,0,0,.22)!important;
+}
+html[data-theme] .warehouse-choice-wrap--back .warehouse-choice__action {
+  --choice-cta:var(--choice-back-cta,#075985);
+  --choice-accent:var(--choice-back-cta,#075985);
+  display:inline-flex!important;
+  position:relative!important;
+  inset:auto!important;
+  z-index:4!important;
+  width:100%!important;
+  max-width:none!important;
+  min-height:52px!important;
+  margin:0!important;
+  padding:0 16px!important;
+  color:var(--choice-cta-text,#FFFFFF)!important;
+  -webkit-text-fill-color:var(--choice-cta-text,#FFFFFF)!important;
+  background:var(--choice-cta)!important;
+  border:1px solid var(--choice-accent)!important;
+  border-radius:13px!important;
+  visibility:visible!important;
+  opacity:1!important;
+  box-shadow:0 7px 18px rgba(0,0,0,.22)!important;
+}
+html[data-theme] .warehouse-choice-wrap .warehouse-choice__action :is(svg,path) {
+  color:inherit!important;
+  -webkit-text-fill-color:currentColor!important;
+  stroke:currentColor!important;
+}
+html[data-theme] .warehouse-choice-wrap .warehouse-choice__action:focus-visible {
+  outline:3px solid var(--accent)!important;
+  outline-offset:4px!important;
+}
