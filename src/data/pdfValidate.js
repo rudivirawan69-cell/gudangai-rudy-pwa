@@ -67,7 +67,7 @@ function parseRecapQty(value) {
   const raw = String(value || '').replace(/[^0-9,.-]/g, '').trim();
   if (!raw) return NaN;
   if (raw.includes(',') && raw.includes('.')) return Number(raw.lastIndexOf(',') > raw.lastIndexOf('.') ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, ''));
-  if (raw.includes(',')) return Number(raw.replace(',', '.'));
+  if (raw.includes(',')) return /^\d{1,3}(?:,\d{3})+$/.test(raw) ? Number(raw.replace(/,/g, '')) : Number(raw.replace(',', '.'));
   if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) return Number(raw.replace(/\./g, ''));
   return Number(raw);
 }
