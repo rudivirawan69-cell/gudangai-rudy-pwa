@@ -1110,24 +1110,27 @@ try {
     assert.ok(bounds.selector <= bounds.viewport + 2,
       `WarehouseSelector exceeds viewport at ${viewport.width}px: ${JSON.stringify(bounds)}`);
     const selectorLayout = await selectorPage.evaluate(() => {
-      const cards = [...document.querySelectorAll('.warehouse-choice')];
-      const cardData = cards.map((card) => {
-        const art = card.querySelector(':scope > .warehouse-choice__art');
-        const action = card.querySelector(':scope > .warehouse-choice__action');
-        const cardBox = card.getBoundingClientRect();
+      const wrappers = [...document.querySelectorAll('.warehouse-choice-wrap')];
+      const cardData = wrappers.map((wrapper) => {
+        const card = wrapper.querySelector(':scope > .warehouse-choice');
+        const art = card?.querySelector(':scope > .warehouse-choice__art');
+        const action = wrapper.querySelector(':scope > .warehouse-choice__action');
+        const wrapperBox = wrapper.getBoundingClientRect();
         const artBox = art?.getBoundingClientRect();
         const actionBox = action?.getBoundingClientRect();
-        return { childCount: card.children.length, hasCopy: Boolean(card.querySelector('.warehouse-choice__content')),
-          artHeight: artBox?.height || 0, cardTop: cardBox.top, actionRight: actionBox?.right || 0,
-          cardRight: cardBox.right, actionLabel: action?.innerText?.trim() || '' };
+        return { childCount: wrapper.children.length, cardChildCount: card?.children.length || 0,
+          hasCopy: Boolean(card?.querySelector('.warehouse-choice__content')),
+          artHeight: artBox?.height || 0, cardTop: wrapperBox.top, actionRight: actionBox?.right || 0,
+          wrapperRight: wrapperBox.right, actionLabel: action?.innerText?.trim() || '' };
       });
       return { cards: cardData, visibleCopy: document.querySelector('.warehouse-selector__privacy,.warehouse-choice__description,.warehouse-choice__title') !== null };
     });
     assert.equal(selectorLayout.cards.length, 2, 'Warehouse selector must render exactly two choices.');
     assert.equal(selectorLayout.visibleCopy, false, 'Warehouse selector must not show unnecessary descriptive copy.');
-    assert.ok(selectorLayout.cards.every((card) => card.childCount === 2 && !card.hasCopy && card.artHeight >= 200
-      && card.actionLabel.length > 0 && card.actionRight <= card.cardRight + 1),
-      `Each warehouse card must contain only a large scene and a bottom-right entry button at ${viewport.width}px: ${JSON.stringify(selectorLayout)}`);
+    assert.ok(selectorLayout.cards.every((card) => card.childCount === 2 && card.cardChildCount === 1
+      && !card.hasCopy && card.artHeight >= 200 && card.actionLabel.length > 0
+      && card.actionRight <= card.wrapperRight + 1),
+      `Each warehouse wrapper must contain one large scene and one visible entry button at ${viewport.width}px: ${JSON.stringify(selectorLayout)}`);
     assert.ok(selectorLayout.cards[0].cardTop < selectorLayout.cards[1].cardTop,
       'Gudang Depan must remain above Gudang Belakang.');
 
