@@ -213,6 +213,8 @@ export function normTx(r, sumber = "lokal") {
   }
   return {
     id,
+    transactionId: String(r.transactionId || r.transaction_id || ''),
+    requestId: String(r.requestId || r.request_id || ''),
     kunci,
     tipe,
     entitas,

@@ -16,7 +16,7 @@ const DETERMINISTIC_BATCH_REJECTS = new Set([
   'SHEET_NOT_ALLOWED', 'SHEET_NOT_FOUND', 'PROTECTED_FIELD', 'UNKNOWN_FIELD',
   'DUPLICATE_MASTER_ITEM', 'DUPLICATE_ITEM', 'QUEUE_APPROVAL_REQUIRED',
 ]);
-const SAFE_WRITE_BACKEND_RE = /STOCK-READONLY|STOCK-SOURCE-LOCKED|6\.6\.5\+?(?:BULK[-_]?STABLE|DEPLOY[-_]?READY)|6\.6\.[5-9]|V?6\.6\.[5-9]|7\.0\.\d+|PERFORMANCE[-_]?CANDIDATE|RECONSTRUCTION|BULK[-_]?STABLE|DEPLOY[-_]?READY/i;
+const SAFE_WRITE_BACKEND_RE = /STOCK-READONLY|STOCK-SOURCE-LOCKED|6\.6\.5\+?(?:BULK[-_]?STABLE|DEPLOY[-_]?READY)|6\.6\.[5-9]|6\.7\.5\+ORDER-RECAP-VALIDATOR|V?6\.6\.[5-9]|7\.0\.\d+|PERFORMANCE[-_]?CANDIDATE|RECONSTRUCTION|BULK[-_]?STABLE|DEPLOY[-_]?READY/i;
 
 const APPLIED_KEY = 'gudangai_applied';
 const QUEUE_KEY = 'gudangai_queue';
@@ -246,11 +246,13 @@ async function assertSafeWriteBackend(requestedTanggal) {
   }
   const health = await healthCheck();
   const version = String(health?.data?.version ?? health?.data?.data?.version ?? health?.data?.title ?? '').trim();
+  const build = String(health?.data?.build ?? health?.data?.data?.build ?? '').trim();
+  const compatibleBuild = /^6\.7\.5\+ORDER-RECAP-VALIDATOR$/i.test(build);
   if (!health?.ok) {
     const detail = [health?.code, health?.status, health?.error].filter(Boolean).join(' · ');
     throw new Error('WRITE DITAHAN: backend tidak terverifikasi' + (detail ? ' — ' + detail : '') + '. Tidak ada transaksi yang dikirim.');
   }
-  if (!SAFE_WRITE_BACKEND_RE.test(version)) throw new Error('WRITE DITAHAN: backend belum LOCK Stock CV/PT. Versi: ' + (version || 'tidak diketahui'));
+  if (!SAFE_WRITE_BACKEND_RE.test(version) && !compatibleBuild) throw new Error('WRITE DITAHAN: backend belum LOCK Stock CV/PT. Versi: ' + (version || 'tidak diketahui') + (build ? ' · build ' + build : ''));
   assertRequestedPeriod(health, requestedTanggal);
   if (/6\.6\.5|BULK[-_]?STABLE|DEPLOY[-_]?READY/i.test(version)) _batchSupported = true;
   _safeBackendCache = { ok: true, at: now, health };
@@ -301,6 +303,15 @@ export async function fetchStock(entity, options = {}) {
   const raw = (data && (data.items || data.stock || data.data)) || [];
   return (Array.isArray(raw) ? raw : []).map((it) => mapStockItem(it, entity));
 }
+/** Authenticated Apps Script actions through the Worker proxy; secret stays server-side. */
+export async function callBackendAction(action, params = {}, method = 'POST') {
+  const normalizedMethod = String(method || 'POST').toUpperCase();
+  if (!/^[A-Za-z][A-Za-z0-9_]{1,80}$/.test(String(action || ''))) throw new Error('Action backend tidak valid.');
+  if (normalizedMethod === 'GET') return getJson(action, params);
+  if (normalizedMethod !== 'POST') throw new Error('Method backend tidak didukung.');
+  return postJson({ ...(params || {}), action, requestId: params?.requestId || newIds().requestId });
+}
+
 export async function getStatusPO() {
   try {
     let data = null;
@@ -1139,57 +1150,58 @@ export function saveToHistory(entry, { silent = false } = {}) {
 }
 export async function fetchRemoteTransactionHistory(days = 7) {
   const safeDays = Math.max(1, Math.min(31, Number(days) || 7));
-  const sheets = ["Barang masuk", "Barang keluar", "Barang Rusak"];
-  const histories = await Promise.all(sheets.map(async (sheet) => {
-    const collected = [];
-    let beforeRow = null;
-    let pageCount = 0;
-    let hasMore = true;
-    while (hasMore) {
-      pageCount += 1;
-      if (pageCount > 200) throw new Error(`Riwayat sheet ${sheet} melewati batas 200 halaman; pembacaan dihentikan agar tidak macet.`);
-      const params = {
-        sheet,
-        days: String(safeDays),
-        limit: "500",
-        ...(beforeRow != null ? { beforeRow: String(beforeRow) } : {}),
-      };
-      let data = null;
-      try { data = await getJson("getTransactionHistory", params); }
-      catch (_) {
-        data = await postJson({
-          action: "getTransactionHistory",
-          ...params,
-          days: safeDays,
-          limit: 500,
-          ...(beforeRow != null ? { beforeRow } : {}),
-          requestId: newIds().requestId,
-        });
-      }
-      if (!data || data.success !== true || data.code === "UNAUTHORIZED") {
-        throw new Error(data?.error || `Gagal mengambil riwayat sheet ${sheet}`);
-      }
-      if (data.sheet && data.sheet !== sheet) {
-        throw new Error(`Sumber riwayat tidak cocok: diminta ${sheet}, diterima ${data.sheet}`);
-      }
-      const rows = data.data || data.items || data.history || data.transactions || data.rows || [];
-      if (!Array.isArray(rows)) throw new Error(`Format riwayat sheet ${sheet} tidak valid`);
-      collected.push(...normalisasiRiwayatServer(rows, sheet));
-      hasMore = data.hasMore === true;
-      if (hasMore) {
-        const nextBeforeRow = Number(data.nextBeforeRow);
-        const previousBeforeRow = beforeRow == null ? Number.POSITIVE_INFINITY : beforeRow;
-        if (!Number.isFinite(nextBeforeRow) || nextBeforeRow <= 0 || nextBeforeRow >= previousBeforeRow) {
-          throw new Error(`Cursor riwayat sheet ${sheet} tidak valid; data parsial tidak akan ditampilkan sebagai lengkap.`);
+  const collected = [];
+  const byIdentity = new Map();
+  let beforeRow = null;
+  let pageCount = 0;
+  let hasMore = true;
+  while (hasMore) {
+    pageCount += 1;
+    if (pageCount > 200) throw new Error('Riwayat transaksi melewati batas 200 halaman; pembacaan dihentikan agar tidak macet.');
+    const params = { days: String(safeDays), limit: '500', ...(beforeRow != null ? { beforeRow: String(beforeRow) } : {}) };
+    let data;
+    try { data = await getJson('getTransactionHistory', params); }
+    catch (_) { data = await postJson({ action: 'getTransactionHistory', ...params, days: safeDays, limit: 500, ...(beforeRow != null ? { beforeRow } : {}), requestId: newIds().requestId }); }
+    if (!data || data.success !== true) throw new Error(data?.error || 'Gagal mengambil riwayat transaksi dari backend.');
+    const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.items) ? data.items : Array.isArray(data.transactions) ? data.transactions : Array.isArray(data.rows) ? data.rows : [];
+    if (!Array.isArray(rows)) throw new Error('Format riwayat transaksi gabungan tidak valid.');
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index] || {};
+      const typeValues = [row.type, row.jenis, row.jenisTransaksi, row.transactionType, row.tipe, row.sheet, row.sheetName, row.action].map((value) => String(value || '').toLowerCase());
+      const rawType = typeValues.find((value) => /masuk|keluar|rusak|inbound|outbound|damage/.test(value)) || '';
+      const sheet = /masuk|inbound/.test(rawType) ? 'Barang masuk' : /rusak|damage/.test(rawType) ? 'Barang Rusak' : /keluar|outbound/.test(rawType) ? 'Barang keluar' : '';
+      if (!sheet) continue;
+      const normalized = normalisasiRiwayatServer([row], sheet)[0];
+      if (!normalized) continue;
+      const identity = String(row.transactionId || row.transaction_id || row.requestId || row.request_id || normalized.id || '').trim();
+      const priorIndex = identity ? byIdentity.get(identity) : undefined;
+      if (priorIndex !== undefined) {
+        const prior = collected[priorIndex];
+        const mergedItems = [...(prior.items || [])];
+        const itemKeys = new Set(mergedItems.map((item) => [item.kode, item.nama, item.qty, item.satuan].join('|')));
+        for (const item of normalized.items || []) {
+          if (!item.kode && !item.nama) continue;
+          const key = [item.kode, item.nama, item.qty, item.satuan].join('|');
+          if (!itemKeys.has(key)) { itemKeys.add(key); mergedItems.push(item); }
         }
-        beforeRow = nextBeforeRow;
-      } else if (rows.length >= 500 && data.hasMore !== false) {
-        throw new Error(`Server riwayat sheet ${sheet} belum mendukung paginasi; data berpotensi terpotong. Perbarui Code.gs terlebih dahulu.`);
+        collected[priorIndex] = { ...prior, ...normalized, items: mergedItems, jumlahItem: mergedItems.length, totalQty: mergedItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0), transactionId: prior.transactionId || normalized.transactionId };
+        continue;
       }
+      if (!(normalized.items || []).some((item) => item.kode || item.nama)) continue;
+      if (identity) byIdentity.set(identity, collected.length);
+      collected.push(normalized);
     }
-    return collected;
-  }));
-  return histories.flat();
+    hasMore = data.hasMore === true;
+    if (hasMore) {
+      const nextBeforeRow = Number(data.nextBeforeRow);
+      const previous = beforeRow == null ? Number.POSITIVE_INFINITY : Number(beforeRow);
+      if (!Number.isFinite(nextBeforeRow) || nextBeforeRow <= 0 || nextBeforeRow >= previous) throw new Error('Cursor beforeRow riwayat tidak valid; data parsial tidak ditampilkan sebagai lengkap.');
+      beforeRow = nextBeforeRow;
+    } else if (rows.length >= 500 && data.hasMore !== false) {
+      throw new Error('Server mengembalikan 500 baris tanpa cursor paginasi; riwayat berpotensi terpotong.');
+    }
+  }
+  return collected;
 }
 function emitNotificationChange(detail = {}) {
   try {

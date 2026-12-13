@@ -286,6 +286,18 @@ try {
   });
 
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
+  const waitForNavigationReady = async () => {
+    const menu = page.locator('.curved-menu');
+    // The wrapper has only fixed-position children, so its own box can be 0x0.
+    // Wait for attachment, then assert the actual interactive desktop/mobile control.
+    await menu.waitFor({ state: 'attached', timeout: 15000 });
+    const desktop = await menu.getAttribute('data-desktop') === 'true';
+    if (desktop) {
+      await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
+    } else {
+      await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 10000 });
+    }
+  };
   const openCurvedPage = async (label, marker = null) => {
     const panel = page.locator('.curved-menu__panel');
     if (!(await panel.isVisible().catch(() => false))) {
@@ -294,9 +306,15 @@ try {
         await homeShortcut.click();
         await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
       }
-      const launcher = page.locator('.curved-menu__launcher');
-      await launcher.waitFor({ state: 'visible', timeout: 10000 });
-      await launcher.click();
+      const menu = page.locator('.curved-menu');
+      const desktop = await menu.getAttribute('data-desktop') === 'true';
+      if (desktop) {
+        await panel.waitFor({ state: 'visible', timeout: 10000 });
+      } else {
+        const launcher = page.locator('.curved-menu__launcher');
+        await launcher.waitFor({ state: 'visible', timeout: 10000 });
+        await launcher.click();
+      }
     }
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
@@ -312,7 +330,7 @@ try {
     }
     await locator.click();
   };
-  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  await waitForNavigationReady();
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).waitFor({ state: 'visible', timeout: 10000 });
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
   const stockComparison = page.locator('main[data-ui-page="dashboard"] [data-testid="stock-comparison"]');
@@ -419,6 +437,8 @@ try {
 
   // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
   // and root -> explicit exit confirmation that can be safely canceled.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Stok', 'Stok barang');
   await page.evaluate(() => history.back());
   await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
@@ -535,7 +555,10 @@ try {
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
-    if (label === 'Agent') {
+    if (viewport.width >= 1100) {
+      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0, 'Desktop layout must hide the mobile launcher.');
+      if (label !== 'Agent') assert.ok(dimensions.menuPanel && dimensions.menuPanel.width <= 252, 'Desktop layout must expose the right-side navigation rail.');
+    } else if (label === 'Agent') {
       assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
     } else {
       assert.ok(
@@ -552,7 +575,12 @@ try {
   // Every primary page is opened at every target viewport.
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    await page.locator('.curved-menu__launcher').click();
+    if (viewport.width >= 1100) {
+      await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
+      assert.equal(await page.locator('.curved-menu__launcher').isVisible(), false, 'Desktop navigation must use the fixed right sidebar instead of the mobile launcher.');
+    } else {
+      await page.locator('.curved-menu__launcher').click();
+    }
     const navAudit = await page.locator('.curved-menu__panel').evaluate((panel) => ({
       width: panel.getBoundingClientRect().width,
       labels: [...panel.querySelectorAll('.curved-menu__item')].map((node) => ({

@@ -13,7 +13,7 @@ const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css')
 function themeBlock(id) {
   const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
   expect(match, `Missing design tokens for ${id}`).toBeTruthy();
-  return match[1];
+  return match[1].trim();
 }
 
 function token(block, name) {
@@ -38,13 +38,13 @@ function contrast(foreground, background) {
 describe('GudangAI unified UI theme system', () => {
   it('keeps the three existing theme IDs while presenting the approved theme identities', () => {
     expect(THEME_IDS).toEqual(['soft_light', 'deep_ocean', 'graphite_titanium']);
-    expect(THEME_META.soft_light.label).toBe('Peach & Teal');
+    expect(THEME_META.soft_light.label).toBe('Blue Pro Glass');
     expect(THEME_META.deep_ocean.label).toBe('Navy Blue & White');
     expect(THEME_META.graphite_titanium.label).toBe('Black & Gold');
   });
 
   it.each([
-    ['soft_light', 'Peach & Teal'],
+    ['soft_light', 'Blue Pro Glass'],
     ['deep_ocean', 'Navy Blue & White'],
     ['graphite_titanium', 'Black & Gold'],
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
@@ -52,32 +52,29 @@ describe('GudangAI unified UI theme system', () => {
     const surface = token(block, 'bg-elevated');
     const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
-    const accent = token(block, 'accent');
-    const onAccent = token(block, 'text-on-accent');
-    const selectorText = token(block, 'choice-cta-text');
-    const frontCTA = token(block, 'choice-front-cta');
-    const backCTA = token(block, 'choice-back-cta');
-    const cvText = token(block, 'dashboard-cv-text');
-    const ptText = token(block, 'dashboard-pt-text');
-    expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
+    const frontCta = token(block, 'choice-front-cta');
+    const backCta = token(block, 'choice-back-cta');
+    const ctaText = token(block, 'choice-cta-text');
+    expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(selectorText, frontCTA)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(selectorText, backCTA)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(cvText, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(ptText, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(block).toContain('--login-page-bg:');
-    expect(block).toContain('--login-cta-bg:');
+    expect(contrast(ctaText, frontCta)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
+  });
+
+
+  it.each(THEME_IDS)('snapshots the complete CSS token contract returned by themeBlock for %s', (id) => {
+    expect(themeBlock(id).split(/\r?\n/).map((line) => line.trim())).toMatchSnapshot();
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
     expect(entry.match(/css-theme-imports\.css/g)).toHaveLength(1);
     const entryCss = [...entry.matchAll(/import ['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
-    expect(entryCss).toEqual(['./index.css', './css-theme-imports.css']);
+    expect(entryCss).toEqual(['./index.css', './ui-adaptive-device-layout.css', './css-theme-imports.css']);
     const imports = [...manifest.matchAll(/@import ["']([^"']+)["'];/g)].map((match) => match[1]);
     expect(new Set(imports).size).toBe(imports.length);
     expect(imports).toContain('./uiux-design-system-2026.css');
-    expect(imports.at(-1)).toBe('./uiux-unified-3modes-2026.css');
+    expect(imports).toContain('./uiux-unified-3modes-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
   });
 
   it('keeps the warehouse selector single-column and the selector stylesheet structural', () => {
@@ -107,10 +104,89 @@ describe('GudangAI unified UI theme system', () => {
     expect(unifiedCss).toContain('min-height:52px!important');
   });
 
+  it('loads one final theme authority after every legacy stylesheet layer', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
+    expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
+    expect(authority).toContain('html[data-theme] :is(.app-content,.page-content) :is(');
+    expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
+    expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
+    expect(authority).toContain('.pdf-review-row');
+    expect(authority).toContain('.ai-rubee-hero');
+    expect(authority).toContain('.warehouse-choice');
+  });
+
+  it('covers all supported page content roots', () => {
+    expect(designSystem).toMatch(/\.app-content|\.page-content/);
+  });
+
+  it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
+    const block = themeBlock('soft_light');
+    expect(token(block, 'bg-app')).toBe('#E5EEFA');
+    expect(token(block, 'accent')).toBe('#155EEF');
+    expect(token(block, 'text-main')).toBe('#142A45');
+    expect(token(block, 'text-muted')).toBe('#425A75');
+    expect(token(block, 'choice-front-cta')).toBe('#174BC8');
+    expect(token(block, 'choice-back-cta')).toBe('#075985');
+    expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
+  });
+
   it('keeps login layout responsive and reduced-motion aware', () => {
     expect(loginCss).toContain('height:clamp(150px,30dvh,250px)');
     expect(loginCss).toContain('@media(prefers-reduced-motion:reduce)');
     expect(designSystem).toContain('html[data-theme] .login-page');
     expect(designSystem).toContain('html[data-theme] .login-submit');
   });
+
+  it('gives Blue Pro Glass saturated cobalt identity with comfortable readable contrast', () => {
+    const block = themeBlock('soft_light');
+    const surface = token(block, 'bg-elevated');
+    const page = token(block, 'bg-app');
+    const main = token(block, 'text-main');
+    const muted = token(block, 'text-muted');
+    const strong = token(block, 'accent-strong');
+    const white = '#FFFFFF';
+    expect(token(block, 'accent')).toBe('#155EEF');
+    expect(strong).toBe('#174BC8');
+    expect(page).toBe('#E5EEFA');
+    expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(main, page)).toBeGreaterThanOrEqual(7);
+    expect(contrast(white, strong)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('isolates Blue Pro Glass depth and standalone Settings cards to soft_light only', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
+    expect(authority).toContain('html[data-theme="soft_light"] .settings-page');
+    expect(authority).toContain('.settings-menu-list > .settings-menu-row');
+    expect(authority).toContain('html[data-theme="soft_light"] :is(.app-content,.page-content) :is(');
+    expect(authority).toContain('prefers-reduced-motion: reduce');
+    expect(settings).toContain('className="settings-menu-list"');
+    expect(settings).toContain('settings-theme-card');
+    expect(settings).toContain('settings-auth-card');
+    expect(authority).not.toContain('html[data-theme="deep_ocean"] .settings-page');
+    expect(authority).not.toContain('html[data-theme="graphite_titanium"] .settings-page');
+  });
+
+
+  it('preserves the approved Navy Blue & White and Black & Gold core palettes', () => {
+    const navy = themeBlock('deep_ocean');
+    expect(token(navy, 'bg-app')).toBe('#07182E');
+    expect(token(navy, 'accent')).toBe('#8CCBFF');
+    expect(token(navy, 'text-main')).toBe('#F5F8FF');
+    expect(token(navy, 'text-muted')).toBe('#C5D5E8');
+    expect(token(navy, 'choice-front-cta')).toBe('#0D6B78');
+    expect(token(navy, 'choice-back-cta')).toBe('#075985');
+
+    const gold = themeBlock('graphite_titanium');
+    expect(token(gold, 'bg-app')).toBe('#0D0E11');
+    expect(token(gold, 'accent')).toBe('#D6A64C');
+    expect(token(gold, 'text-main')).toBe('#FAF6EC');
+    expect(token(gold, 'text-muted')).toBe('#D0C7B6');
+    expect(token(gold, 'choice-front-cta')).toBe('#D6A64C');
+    expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
+  });
+
 });

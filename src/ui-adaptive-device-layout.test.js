@@ -29,7 +29,7 @@ describe('adaptive PWA device layout', () => {
     }
     expect(back).toContain('createBackApi');
     expect(back).toContain('gudangai_back_transaction_draft_v1');
-    expect(back).toContain('api.submitTransaction');
+    expect(back).toContain('getApi().submitTransaction');
   });
 
   it('provides a right-side desktop navigation rail for Gudang Belakang', () => {

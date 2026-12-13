@@ -7,9 +7,9 @@ export const THEME_IDS = ['soft_light', 'deep_ocean', 'graphite_titanium'];
 export const THEME_META = {
   soft_light: {
     id: 'soft_light',
-    label: 'Peach & Teal',
-    short: 'Peach · Teal',
-    description: 'Peach lembut · Teal — hangat, bersih, dan profesional',
+    label: 'Blue Pro Glass',
+    short: 'Blue · Glass',
+    description: 'Ice blue · Crystal white · Pro blue — bersih, lembut, dan profesional',
   },
   deep_ocean: {
     id: 'deep_ocean',
@@ -26,7 +26,7 @@ export const THEME_META = {
 };
 
 const THEME_COLORS = {
-  soft_light: '#0F766E',
+  soft_light: '#2563EB',
   deep_ocean: '#75BFFF',
   graphite_titanium: '#D6A64C',
 };

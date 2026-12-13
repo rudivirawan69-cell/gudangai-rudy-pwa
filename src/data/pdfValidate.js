@@ -62,6 +62,110 @@ export function shouldOcrPdfPage(metrics) {
   return numericLineCount >= 8 && (candidateCount / numericLineCount) < 0.35;
 }
 
+
+function parseRecapQty(value) {
+  const raw = String(value || '').replace(/[^0-9,.-]/g, '').trim();
+  if (!raw) return NaN;
+  if (raw.includes(',') && raw.includes('.')) return Number(raw.lastIndexOf(',') > raw.lastIndexOf('.') ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, ''));
+  if (raw.includes(',')) return /^\d{1,3}(?:,\d{3})+$/.test(raw) ? Number(raw.replace(/,/g, '')) : Number(raw.replace(',', '.'));
+  if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) return Number(raw.replace(/\./g, ''));
+  return Number(raw);
+}
+function groupPdfTextRows(items) {
+  const words = (items || []).filter((item) => String(item.str || '').trim()).map((item) => ({
+    text: String(item.str).trim(), x: Number(item.transform?.[4]) || 0, y: Number(item.transform?.[5]) || 0,
+    width: Number(item.width) || Math.max(4, String(item.str).length * 3),
+  })).sort((a, b) => b.y - a.y || a.x - b.x);
+  const rows = [];
+  for (const word of words) {
+    let row = rows.find((candidate) => Math.abs(candidate.y - word.y) <= 3.5);
+    if (!row) { row = { y: word.y, words: [] }; rows.push(row); }
+    row.words.push(word);
+  }
+  return rows.map((row) => ({ ...row, words: row.words.sort((a, b) => a.x - b.x), text: row.words.map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim() }));
+}
+function parseRecapFromPdfTextItems(textItems, pageNo, referenceLayout = null) {
+  const rows = groupPdfTextRows(textItems);
+  const header = rows.find((row) => /nama/i.test(row.text) && /total/i.test(row.text));
+  const nameHeader = header?.words.find((word) => /nama/i.test(word.text));
+  const totalHeader = header?.words.filter((word) => /total/i.test(word.text)).sort((a, b) => b.x - a.x)[0];
+  if ((!nameHeader || !totalHeader) && !referenceLayout) return { ok: false, pageNo, error: 'Header Nama Barang dan Total tidak ditemukan.' };
+  if (header && (!nameHeader || !totalHeader || totalHeader.x <= nameHeader.x)) return { ok: false, pageNo, error: 'Posisi kolom Nama Barang/Total tidak valid.' };
+  const intermediateHeaders = header?.words.filter((word) => word.x > nameHeader.x && word.x < totalHeader.x) || [];
+  const layout = header ? { nameStart: nameHeader.x, nameEnd: intermediateHeaders.length ? Math.min(...intermediateHeaders.map((word) => word.x)) : totalHeader.x - 8, totalCenter: totalHeader.x + totalHeader.width / 2 } : referenceLayout;
+  const { nameStart, nameEnd, totalCenter } = layout;
+  const headerIndex = header ? rows.indexOf(header) : -1;
+  const items = [];
+  const issues = [];
+  let grandTotal = null;
+  for (const row of rows.slice(headerIndex + 1)) {
+    if (/grand\s*total|total\s*keseluruhan/i.test(row.text)) {
+      const nums = row.words.filter((word) => parseRecapQty(word.text) >= 0);
+      if (nums.length) grandTotal = parseRecapQty(nums[nums.length - 1].text);
+      continue;
+    }
+    if (/^(subtotal|total|page|halaman)\b/i.test(row.text)) continue;
+    const name = row.words.filter((word) => word.x >= nameStart - 3 && word.x < nameEnd - 2).map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim();
+    const qtyCandidates = row.words.filter((word) => Number.isFinite(parseRecapQty(word.text)) && word.x >= totalCenter - 45);
+    const qtyWord = qtyCandidates.sort((a, b) => Math.abs((a.x + a.width / 2) - totalCenter) - Math.abs((b.x + b.width / 2) - totalCenter))[0];
+    const qty = qtyWord ? parseRecapQty(qtyWord.text) : NaN;
+    if (name && !/^(nama barang|grand total)$/i.test(name)) {
+      if (Number.isFinite(qty) && qty >= 0) items.push({ nama: name, totalQty: qty, pageNo, sourceLine: row.text });
+      else issues.push({ nama: name, pageNo, sourceLine: row.text, reason: 'Total Qty pada kolom paling kanan tidak terbaca.' });
+    }
+  }
+  return { ok: true, pageNo, items, issues, grandTotal, layout };
+}
+
+export function parseOrderRecapPageTextItems(items, pageNo = 1, referenceLayout = null) {
+  return parseRecapFromPdfTextItems(items, pageNo, referenceLayout);
+}
+
+/** Extract every PDF page; only Nama Barang and the rightmost Total column are retained. */
+export async function extractOrderRecapFromPdf(file, onProgress) {
+  const lib = await loadPdfjs();
+  if (!lib) return { ok: false, error: 'pdfjs tidak tersedia' };
+  try {
+    const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pageResults = [];
+    const allText = [];
+    let recapLayout = null;
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
+      onProgress?.(`Membaca rekap PDF halaman ${pageNo}/${pdf.numPages}...`);
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      const pageText = itemsToLines(content.items).join('\n');
+      allText.push(pageText);
+      let parsed = parseRecapFromPdfTextItems(content.items, pageNo, recapLayout);
+      if (parsed.ok && parsed.layout) recapLayout = parsed.layout;
+      if ((!parsed.ok || (parsed.issues || []).length > 0 || !parsed.items?.length) && typeof document !== 'undefined') {
+        let Tesseract;
+        try { Tesseract = (await import('tesseract.js')).default; } catch { Tesseract = null; }
+        if (Tesseract) {
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.min(2400, Math.ceil(viewport.width));
+          canvas.height = Math.min(3400, Math.ceil(viewport.height));
+          await page.render({ canvasContext: canvas.getContext('2d', { willReadFrequently: true }), viewport }).promise;
+          const ocr = await Tesseract.recognize(canvas, 'ind+eng');
+          const summary = parseOrderSummaryFromOcr(ocr?.data || {});
+          if (summary?.ok && !(summary.issues || []).length) parsed = { ok: true, pageNo, items: summary.items.map((item) => ({ nama: item.rawName, totalQty: Number(item.qty), pageNo, sourceLine: item.sourceLine || '' })), issues: [], grandTotal: summary.grandTotal ?? null, layout: recapLayout };
+        }
+      }
+      if (!parsed.ok || (parsed.issues || []).length) return { ok: false, error: `Halaman ${pageNo} belum terbaca lengkap: ${parsed.error || parsed.issues?.[0]?.reason || 'Ada baris item yang Qty-nya tidak terbaca.'}`, pageCount: pdf.numPages, failedPage: pageNo, issues: parsed.issues || [], items: [] };
+      if (!parsed.items?.length && !Number.isFinite(parsed.grandTotal)) return { ok: false, error: `Halaman ${pageNo} tidak menghasilkan baris barang atau Grand Total yang dapat diverifikasi.`, pageCount: pdf.numPages, failedPage: pageNo, items: [] };
+      pageResults.push(parsed);
+    }
+    const items = pageResults.flatMap((page) => page.items);
+    const totals = pageResults.map((page) => page.grandTotal).filter((value) => Number.isFinite(value));
+    const grandTotal = totals.length ? totals[totals.length - 1] : null;
+    if (!items.length) return { ok: false, error: 'Tidak ada baris item yang terbaca dari seluruh halaman PDF.', pageCount: pdf.numPages, items: [] };
+    return { ok: true, pageCount: pdf.numPages, pagesRead: pageResults.length, items, expectedItemCount: items.length, expectedGrandTotal: items.reduce((sum, item) => sum + item.totalQty, 0), documentGrandTotal: grandTotal, text: allText.join('\n'), method: 'pdf-all-pages-rightmost-total' };
+  } catch (error) {
+    return { ok: false, error: error?.message || 'Gagal membaca seluruh halaman PDF.' };
+  }
+}
+
 export async function extractTextFromPdf(file, onProgress) {
   if (onProgress) onProgress('Membaca PDF...');
   const lib = await loadPdfjs();
@@ -374,9 +478,20 @@ export function parseOrderSummaryFromOcr(ocrData) {
   const items = [];
   const issues = [];
   let sourceSequence = 0;
+  let grandTotal = null;
   for (const row of bodyRows) {
     const rowText = row.map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim();
-    if (!rowText || /^(?:total|grand total|subtotal|sub total|jumlah|keterangan|catatan)\b/i.test(rowText)) continue;
+    if (!rowText) continue;
+    if (/^(?:grand\s*total|total\s*keseluruhan)\b/i.test(rowText)) {
+      const totalWords = row.filter((word) => isNumericOcrToken(word.text) && ((word.x0 + word.x1) / 2) >= totalCenter - 70)
+        .sort((a, b) => Math.abs(a.x1 - totalHeader.word.x1) - Math.abs(b.x1 - totalHeader.word.x1));
+      if (totalWords.length) {
+        const parsedGrand = parseWholeOrderQuantity(totalWords[0].text);
+        if (parsedGrand && !parsedGrand.reason) grandTotal = parsedGrand.value;
+      }
+      continue;
+    }
+    if (/^(?:total|subtotal|sub total|jumlah|keterangan|catatan)\b/i.test(rowText)) continue;
 
     const nameWords = row.filter((word) => word.x0 < nameBoundary);
     const rawName = cleanRekapProductName(nameWords.map((word) => word.text).join(' '));
@@ -421,6 +536,7 @@ export function parseOrderSummaryFromOcr(ocrData) {
     items,
     issues,
     totalColumnX: totalCenter,
+    grandTotal,
   };
 }
 

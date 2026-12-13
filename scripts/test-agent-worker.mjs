@@ -1140,3 +1140,78 @@ test('health API routes are handled by Worker and never fall through to ASSETS',
   assert.equal(response.status, 200);
   assert.equal((await response.json()).success, true);
 });
+
+test('mutation intent loads mutasi knowledge and explicit CV/PT recommendations without write actions', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    const sourceReadAt = '2026-12-13T05:00:00.000Z';
+    const payload = body.action === 'getAgentKnowledge'
+      ? { success: true, mode: 'mutasi', recommendations: [], sourceReadAt }
+      : { success: true, recommendations: [], sourceReadAt };
+    return new Response(JSON.stringify(payload), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message: 'Tolong cek mutasi stok CV ke PT' } }), {
+      ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+      AI: { run: async () => ({ response: 'Tidak ada rekomendasi mutasi.' }) },
+    });
+    assert.equal(response.status, 200);
+    assert.ok(calls.some((call) => call.action === 'getAgentKnowledge' && call.mode === 'mutasi'));
+    assert.ok(calls.some((call) => call.action === 'getMutationRecommendations' && call.entitas === 'ALL'));
+    assert.equal(calls.some((call) => ['addTransaction','bulkTransaction'].includes(call.action)), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('validateImportedItems forwards exact completeness contract and ALL entity through Worker', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'recap-operator' }), { status: 200 });
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({ success: true, completeness: { ok: true, countDiff: 0, grandTotalDiff: 0 }, items: [] }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', { method: 'POST', body: {
+      action: 'validateImportedItems', entitas: 'ALL', mergeDuplicates: true, expectedItemCount: 2,
+      expectedGrandTotal: 125, items: [{ nama: 'Barang A', totalQty: 100 }, { nama: 'Barang B', totalQty: 25 }],
+    } }), { ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret' });
+    assert.equal(response.status, 200);
+    assert.equal(captured.action, 'validateImportedItems');
+    assert.equal(captured.secret, 'server-secret');
+    assert.equal(captured.entitas, 'ALL');
+    assert.equal(captured.mergeDuplicates, true);
+    assert.equal(captured.expectedItemCount, 2);
+    assert.equal(captured.expectedGrandTotal, 125);
+    assert.equal(captured.items.length, 2);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Agent includes timestamp-validated bootstrap knowledge as primary operational context', async () => {
+  const originalFetch = globalThis.fetch;
+  let systemPrompt = '';
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'knowledge-user' }), { status: 200 });
+    throw new Error('Unrelated message must not read spreadsheet');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: {
+      message: 'Halo', context: { agentKnowledge: {
+        mode: 'context', sourceReadAt: '2026-12-13T05:00:00.000Z',
+        architecture: { stockSheets: ['Stock CV','Stock PT'], protectedColumns: ['D','E'] },
+        stockSummary: { Aman: 12, Waspada: 3, Kritis: 2 }, topKritis: [{ kode: 'PT-0001', stockAkhir: 1 }],
+        movement7Days: { keluar: 42, masuk: 15 }, poStatus: { periodStatus: 'ACTIVE', summary: { totalItem: 4 } },
+      } },
+    } }), {
+      ...validEnv, AI: { run: async (_model, input) => { systemPrompt = input.messages[0].content; return { response: 'Halo.' }; } },
+    });
+    assert.equal(response.status, 200);
+    assert.match(systemPrompt, /KONTEKS OPERASIONAL APPS SCRIPT V6\.7\.5/);
+    assert.match(systemPrompt, /protectedColumns/);
+    assert.match(systemPrompt, /movement7Days/);
+    assert.match(systemPrompt, /poStatus/);
+  } finally { globalThis.fetch = originalFetch; }
+});

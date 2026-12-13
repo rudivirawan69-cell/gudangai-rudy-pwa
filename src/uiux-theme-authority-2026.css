@@ -1,0 +1,499 @@
+/* GudangAI PRO — final theme authority.
+   Loaded after every legacy visual layer. Semantic tokens own color, typography,
+   surfaces, status, controls and elevation. No data/API behavior is changed. */
+
+:root {
+  --surface-radius: 18px;
+  --surface-radius-sm: 13px;
+  --motion-fast: 150ms;
+  --motion-standard: 220ms;
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --elevation-1: var(--shadow-1);
+  --elevation-2: var(--shadow-2);
+  --elevation-3: 0 22px 48px rgba(16,39,68,.18),0 5px 12px rgba(16,39,68,.08),inset 0 1px 0 rgba(255,255,255,.92);
+}
+
+html[data-theme="soft_light"] {
+  color-scheme: light;
+  --surface-glass: rgba(255,255,255,.88);
+  --surface-glass-strong: rgba(255,255,255,.96);
+  --surface-line: rgba(153,177,205,.48);
+  --surface-highlight: rgba(255,255,255,.96);
+  --surface-shadow: 0 3px 8px rgba(35,67,105,.045),0 12px 28px rgba(35,67,105,.085),inset 0 1px 0 rgba(255,255,255,.98);
+  --status-safe-bg: #E5F4EB;
+  --status-safe-text: #145B38;
+  --status-warning-bg: #FFF3D7;
+  --status-warning-text: #754B00;
+  --status-danger-bg: #FCE8EB;
+  --status-danger-text: #982333;
+  --status-neutral-bg: #EAF1F8;
+  --status-neutral-text: #405872;
+  --action-in: #176B50;
+  --action-out: #B42332;
+  --action-damage: #94600A;
+  --table-head-bg: #EAF1F9;
+  --table-row-hover: #F1F6FC;
+  --focus-visible: #1D4ED8;
+}
+
+html[data-theme="deep_ocean"] {
+  --surface-glass: rgba(16,43,75,.82);
+  --surface-glass-strong: rgba(16,43,75,.96);
+  --surface-line: rgba(174,205,237,.28);
+  --surface-highlight: rgba(255,255,255,.07);
+  --surface-shadow: 0 8px 22px rgba(0,0,0,.22),0 18px 38px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.07);
+  --status-safe-bg: rgba(101,214,174,.15);
+  --status-safe-text: #9BE8C9;
+  --status-warning-bg: rgba(255,210,122,.15);
+  --status-warning-text: #FFE0A0;
+  --status-danger-bg: rgba(255,137,151,.15);
+  --status-danger-text: #FFB0BA;
+  --status-neutral-bg: #17395D;
+  --status-neutral-text: #D2E1F1;
+  --action-in: #176B58;
+  --action-out: #9E3040;
+  --action-damage: #8B5C12;
+  --table-head-bg: #17395D;
+  --table-row-hover: #173451;
+  --focus-visible: #8CCBFF;
+}
+
+html[data-theme="graphite_titanium"] {
+  --surface-glass: rgba(27,29,35,.84);
+  --surface-glass-strong: rgba(27,29,35,.97);
+  --surface-line: rgba(224,190,121,.28);
+  --surface-highlight: rgba(255,255,255,.055);
+  --surface-shadow: 0 8px 22px rgba(0,0,0,.3),0 18px 38px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.06);
+  --status-safe-bg: rgba(109,213,164,.14);
+  --status-safe-text: #9BE8C1;
+  --status-warning-bg: rgba(245,205,119,.14);
+  --status-warning-text: #F8D995;
+  --status-danger-bg: rgba(255,137,151,.14);
+  --status-danger-text: #FFB0BA;
+  --status-neutral-bg: #292C34;
+  --status-neutral-text: #E0D8C8;
+  --action-in: #176B58;
+  --action-out: #9E3040;
+  --action-damage: #8B5C12;
+  --table-head-bg: #292C34;
+  --table-row-hover: #292C34;
+  --focus-visible: #E4B85B;
+}
+
+/* App canvas and global foreground — defeats stale root/body color declarations. */
+html[data-theme] body,
+html[data-theme] #root,
+html[data-theme] .app-shell,
+html[data-theme] :is(.app-content,.page-content) {
+  color: var(--text-main) !important;
+}
+html[data-theme] body,
+html[data-theme] #root,
+html[data-theme] .app-shell {
+  background: var(--bg-app-grad) !important;
+}
+html[data-theme] .app-bg {
+  background: var(--bg-app-grad) !important;
+  background-color: var(--bg-app) !important;
+}
+html[data-theme] :is(.page-title,.page-kicker,.section-label,.section-title,.page-header,.page-header h1,.page-header h2) {
+  color: var(--text-main) !important;
+}
+html[data-theme] :is(.page-subtitle,.page-description,.page-kicker + p,.section-description) {
+  color: var(--text-muted) !important;
+}
+
+/* Shared cards: one surface recipe, no inherited legacy peach/teal fills. */
+html[data-theme] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.section-card-header,.stat-tile,.stock-card,
+  .dashboard-panel,.dashboard-total-card,.dashboard-po-card,.dashboard-header-card,
+  .dashboard-quick-card,.menu-group,.menu-row,.page-header,.po-hub-card,.po-item-card,
+  .stock-metric-surface,.division-status-card,.po-shortcut,.more-sheet,.more-row,
+  .ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,.input-cart,.input-item-card
+) {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+  text-shadow: none !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.po-hub-card,.po-item-card,.po-shortcut,.ops-card,
+  .sk-item,.rw-row,.draft-card,.input-cart,.input-item-card
+) {
+  border-radius: var(--surface-radius) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(.card,.surface,.section-card,.stat-tile,.stock-card,.sk-item,.rw-row,.po-item-card) :is(
+  h1,h2,h3,h4,.page-title,.section-title,.card-title,.ops-card-title,.sk-item-nama,.rw-main b
+) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(.card,.surface,.section-card,.stat-tile,.stock-card,.sk-item,.rw-row,.po-item-card) :is(
+  p,small,.subtitle,.page-subtitle,.card-description,.ops-card-sub,.sk-item-kode,.rw-main small
+) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(.metric-value,.kpi-value,.stock-qty,.qty-value,.dashboard-total-value,.sk-item-qty b,.rw-audit-qty,.po-qty,.tabular-nums) {
+  color: var(--text-main) !important;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* CV/PT identity and charts retain their semantic colors, never legacy palette colors. */
+html[data-theme] .dashboard-stock-entity-cv,
+html[data-theme] .dashboard-stock-entity-cv :is(.dashboard-stock-entity-title,.metric-value,.stock-entity-value) {
+  --entity-color: var(--dashboard-cv-color);
+  color: var(--dashboard-cv-text) !important;
+}
+html[data-theme] .dashboard-stock-entity-pt,
+html[data-theme] .dashboard-stock-entity-pt :is(.dashboard-stock-entity-title,.metric-value,.stock-entity-value) {
+  --entity-color: var(--dashboard-pt-color);
+  color: var(--dashboard-pt-text) !important;
+}
+html[data-theme] .dashboard-stock-entity-cv .dashboard-stock-donut,
+html[data-theme] .dashboard-stock-entity-pt .dashboard-stock-donut {
+  filter: drop-shadow(0 4px 8px rgba(22,54,92,.14));
+}
+
+/* Status and review states use semantic pairs in every theme. */
+html[data-theme] :is(.sk-aman,.status-pill-success,.chip-safe,.status-safe,.dashboard-status-aman) {
+  color: var(--status-safe-text) !important;
+  background: var(--status-safe-bg) !important;
+  border-color: color-mix(in srgb,var(--status-safe-text) 24%,transparent) !important;
+}
+html[data-theme] :is(.sk-waspada,.status-pill-warning,.chip-warning,.status-warning,.dashboard-status-waspada) {
+  color: var(--status-warning-text) !important;
+  background: var(--status-warning-bg) !important;
+  border-color: color-mix(in srgb,var(--status-warning-text) 24%,transparent) !important;
+}
+html[data-theme] :is(.sk-kritis,.status-pill-danger,.chip-danger,.status-danger,.dashboard-status-kritis) {
+  color: var(--status-danger-text) !important;
+  background: var(--status-danger-bg) !important;
+  border-color: color-mix(in srgb,var(--status-danger-text) 24%,transparent) !important;
+}
+html[data-theme] :is(.status-pill-neutral,.chip-zero,.status-neutral) {
+  color: var(--status-neutral-text) !important;
+  background: var(--status-neutral-bg) !important;
+  border-color: var(--surface-line) !important;
+}
+
+/* Forms, tables, headings, labels and numerical columns. */
+html[data-theme] :is(.app-content,.page-content) :is(input,select,textarea,.form-control,.login-input) {
+  color: var(--text-main) !important;
+  background: var(--field-bg) !important;
+  border-color: var(--border) !important;
+  box-shadow: inset 0 1px 2px rgba(25,48,76,.045) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(input,select,textarea)::placeholder {
+  color: var(--text-muted) !important;
+  opacity: .88 !important;
+}
+html[data-theme] :is(.app-content,.page-content) table {
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] :is(.app-content,.page-content) table thead :is(th,td) {
+  color: var(--text-main) !important;
+  background: var(--table-head-bg) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] :is(.app-content,.page-content) table tbody :is(th,td) {
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] :is(.app-content,.page-content) table tbody tr:hover { background: var(--table-row-hover) !important; }
+html[data-theme] :is(.app-content,.page-content) :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,.text-gray-700) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(.text-slate-600,.text-slate-500,.text-slate-400,.text-gray-600,.text-gray-500,.text-gray-400) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+
+/* Buttons and active transaction modes: preserve action semantics with readable text. */
+html[data-theme] :is(.app-content,.page-content) .input-tx-btn.is-active {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  box-shadow: 0 7px 16px rgba(20,42,70,.2),inset 0 1px 0 rgba(255,255,255,.2) !important;
+}
+html[data-theme] :is(.app-content,.page-content) .input-tx-btn.tx-masuk.is-active { background: var(--action-in) !important; border-color: var(--action-in) !important; }
+html[data-theme] :is(.app-content,.page-content) .input-tx-btn.tx-keluar.is-active { background: var(--action-out) !important; border-color: var(--action-out) !important; }
+html[data-theme] :is(.app-content,.page-content) .input-tx-btn.tx-rusak.is-active { background: var(--action-damage) !important; border-color: var(--action-damage) !important; }
+html[data-theme] :is(.app-content,.page-content) :is(button,.btn-primary,.btn-secondary,.theme-picker-btn) {
+  transition: transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease),background-color var(--motion-standard) ease,border-color var(--motion-standard) ease;
+}
+html[data-theme] :is(.app-content,.page-content) :is(button,.btn-primary,.btn-secondary):focus-visible {
+  outline: 3px solid var(--focus-visible) !important;
+  outline-offset: 3px !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(button,.btn-primary,.btn-secondary):active { transform: translateY(1px) scale(.985); }
+
+/* Glass navigation and floating dialogs; blur is reserved for overlays. */
+html[data-theme] .nav-bar,
+html[data-theme] .curved-menu__panel,
+html[data-theme] .desktop-sidebar {
+  color: var(--text-main) !important;
+  background: var(--surface-glass) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--elevation-2) !important;
+  backdrop-filter: blur(18px) saturate(1.22);
+  -webkit-backdrop-filter: blur(18px) saturate(1.22);
+}
+html[data-theme] .nav-btn { color: var(--text-muted) !important; }
+html[data-theme] .nav-btn.is-active { color: var(--accent-strong) !important; }
+html[data-theme] .nav-btn.is-active .nav-icon-wrap { background: var(--accent-soft) !important; }
+html[data-theme] :is(.modal,.dialog,.popover,.more-sheet) {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--elevation-3) !important;
+}
+
+/* Blue Pro Glass 3D character: layered depth, restrained highlight, consistent motion. */
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card,.surface,.stat-tile,.stock-card,.dashboard-total-card,.dashboard-quick-card,.po-hub-card,.po-item-card,.ops-card,.sk-item,.rw-row) {
+  background-image: linear-gradient(145deg,rgba(255,255,255,.78),rgba(239,246,254,.38)) !important;
+  box-shadow: 0 2px 5px rgba(36,69,108,.04),0 9px 22px rgba(40,83,135,.075),inset 0 1px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(175,198,225,.18) !important;
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card-interactive,.pressable,.dashboard-quick-card,.po-shortcut,.ops-card) {
+  transform: translateZ(0);
+  transition: transform var(--motion-standard) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card-interactive,.pressable,.dashboard-quick-card,.po-shortcut,.ops-card):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--elevation-3) !important;
+  }
+}
+html[data-theme] :is(.app-content,.page-content) .pdf-review-row {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--accent) !important;
+}
+html[data-theme] :is(.app-content,.page-content) .pdf-review-row :is(.pdf-review-title,.pdf-review-meta,input,button) {
+  color: var(--text-main) !important;
+}
+html[data-theme] :is(.app-content,.page-content) .ai-rubee-hero {
+  color: var(--text-main) !important;
+  border-color: var(--surface-line) !important;
+  background: linear-gradient(145deg,var(--bg-muted),var(--bg-elevated)) !important;
+  box-shadow: var(--elevation-2) !important;
+}
+
+/* Login and warehouse art inherit tokens but keep their existing geometry and behavior. */
+html[data-theme] .login-page { color: var(--login-text) !important; background: var(--login-page-bg) !important; }
+html[data-theme] .login-card {
+  color: var(--login-text) !important;
+  background: var(--login-card-bg) !important;
+  border-color: var(--login-border) !important;
+  box-shadow: var(--elevation-3) !important;
+}
+html[data-theme] .login-card :is(h1,h2,h3,p,label,small) { color: inherit !important; }
+html[data-theme] .warehouse-selector { color: var(--text-main) !important; background: var(--bg-app-grad) !important; }
+html[data-theme] .warehouse-choice {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--elevation-3) !important;
+}
+html[data-theme] .warehouse-choice__action {
+  color: var(--choice-cta-text) !important;
+  -webkit-text-fill-color: var(--choice-cta-text) !important;
+}
+
+/* Prevent clipping and stale text fills without changing scroll or component geometry. */
+html[data-theme] :is(.app-content,.page-content) :is(.card,.surface,.section-card,.stat-tile,.stock-card,.sk-item,.rw-row,.po-item-card) :is(span,strong,b,em) {
+  overflow-wrap: anywhere;
+}
+html[data-theme] :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline-color: var(--focus-visible) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.app-content,.page-content) *,
+  html[data-theme] :is(.app-content,.page-content) *::before,
+  html[data-theme] :is(.app-content,.page-content) *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+ 
+/* BLUE PRO GLASS — high-definition cobalt surfaces and tactile elevation.
+   This visual treatment is intentionally isolated from Navy Blue & White and Black & Gold. */
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
+  .po-item-card,.ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
+  .settings-theme-card,.settings-profile-editor,.info-box
+) {
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F5F8FF 100%) !important;
+  box-shadow:
+    0 2px 5px rgba(20,48,86,.07),
+    0 9px 18px rgba(27,69,126,.10),
+    0 18px 34px rgba(27,69,126,.08),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.22) !important;
+  color: #142A45 !important;
+  text-shadow: none !important;
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
+  .po-item-card,.ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card
+) {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+    .card-interactive,.pressable,.dashboard-quick-card,.po-shortcut,.ops-card,
+    .settings-menu-row,.theme-picker-btn
+  ):hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 4px 8px rgba(20,48,86,.09),
+      0 16px 30px rgba(27,69,126,.16),
+      0 24px 44px rgba(27,69,126,.08),
+      inset 0 1px 0 rgba(255,255,255,.99) !important;
+  }
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  button,.btn-primary,.btn-secondary,.theme-picker-btn,.settings-menu-row
+):active {
+  transform: translateY(1px) scale(.99);
+  box-shadow:
+    inset 0 2px 5px rgba(16,47,92,.14),
+    0 1px 2px rgba(16,47,92,.08) !important;
+}
+
+/* Settings: each information group and each menu action is its own surface.
+   The list wrapper stays transparent; no card is nested inside a shared card. */
+html[data-theme="soft_light"] .settings-page {
+  display: grid;
+  gap: 14px !important;
+  align-content: start;
+}
+html[data-theme="soft_light"] .settings-page > .settings-menu-list {
+  display: grid !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
+  display: flex !important;
+  min-height: 58px !important;
+  padding: 10px 14px !important;
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
+  color: #142A45 !important;
+  box-shadow:
+    0 2px 4px rgba(20,48,86,.07),
+    0 9px 18px rgba(27,69,126,.11),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-title {
+  color: #142A45 !important;
+  -webkit-text-fill-color: #142A45 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-sub {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-icon {
+  border: 1px solid #C7D8EF;
+  background: #E8F0FC !important;
+  color: #174BC8 !important;
+}
+html[data-theme="soft_light"] .settings-profile-summary,
+html[data-theme="soft_light"] .settings-auth-card,
+html[data-theme="soft_light"] .settings-theme-card,
+html[data-theme="soft_light"] .settings-profile-editor,
+html[data-theme="soft_light"] .settings-connection-layout > div,
+html[data-theme="soft_light"] .settings-page > .info-box {
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
+  box-shadow:
+    0 3px 6px rgba(20,48,86,.07),
+    0 12px 24px rgba(27,69,126,.12),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+}
+html[data-theme="soft_light"] .settings-auth-card :is(button,p,strong,span,svg) {
+  color: #174BC8 !important;
+}
+html[data-theme="soft_light"] .settings-auth-card p {
+  color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card :is(p,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-800) {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card p:first-of-type {
+  color: #142A45 !important;
+  -webkit-text-fill-color: #142A45 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn {
+  min-height: 76px;
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 13px !important;
+  background: #F4F7FC !important;
+  color: #425A75 !important;
+  box-shadow: 0 2px 5px rgba(20,48,86,.07),inset 0 1px 0 #FFFFFF !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active {
+  border: 1px solid #174BC8 !important;
+  background: linear-gradient(145deg,#1B65E8,#174BC8) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 12px rgba(23,75,200,.28),inset 0 1px 0 rgba(255,255,255,.28) !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active :is(svg,span) {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn:not(.is-active) :is(svg,span) {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-page :is(input,select,textarea) {
+  border-color: #B8CAE1 !important;
+  background: #F7FAFF !important;
+  color: #142A45 !important;
+  box-shadow: inset 0 2px 4px rgba(20,48,86,.055) !important;
+}
+html[data-theme="soft_light"] .settings-page :is(button,a):focus-visible {
+  outline: 3px solid #155EEF !important;
+  outline-offset: 3px !important;
+}
+@media (max-width: 480px) {
+  html[data-theme="soft_light"] .settings-page { gap: 12px !important; }
+  html[data-theme="soft_light"] .settings-page > .settings-menu-list { gap: 9px !important; }
+  html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
+    min-height: 56px !important;
+    padding: 9px 12px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="soft_light"] .settings-page *,
+  html[data-theme="soft_light"] .settings-page *::before,
+  html[data-theme="soft_light"] .settings-page *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    transform: none !important;
+  }
+}

@@ -5,6 +5,7 @@ const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
 const MAX_HISTORY_ITEMS = 8;
 const LIVE_DATA_CHAR_BUDGET = 3500;
+const AGENT_CONTEXT_CHAR_BUDGET = 12000;
 const MAX_LIVE_ACTIONS = 2;
 const LAST_UPDATE_INTENT_PATTERN = /update terakhir|terakhir diperbarui|kapan.{0,20}(update|sinkronisasi)|kapan.{0,24}stok.{0,16}(berubah|diperbarui)|stok.{0,20}(terakhir|paling baru).{0,20}(berubah|update|diperbarui)/i;
 const STOCK_ENTITY_BY_PREFIX = Object.freeze({
@@ -13,12 +14,12 @@ const STOCK_ENTITY_BY_PREFIX = Object.freeze({
 const READ_ONLY_ACTIONS = new Set([
   'ping','status','getConfig','getDashboard','getDashboardData',
   'getAllStock','getStockAll','getStockByCode','searchByName',
-  'getLowStock','getTransactionHistory','getStatusPO','bootstrap',
+  'getLowStock','getTransactionHistory','getStatusPO','bootstrap','validateImportedItems',
   'getStockDelta','getSyncMetrics','getLastUpdate','getPOAnalysis',
   ...EXTRA_READ_ACTIONS,
 ]);
 const LIVE_INTENTS = [
-  ...EXTRA_LIVE_INTENTS.filter((intent) => intent.action === 'getStockoutRisk'),
+  ...EXTRA_LIVE_INTENTS.filter((intent) => ['getStockoutRisk', 'getMutationRecommendations'].includes(intent.action)),
   { action: 'getDashboardData', pattern: /dashboard|ringkasan|rangkuman|kondisi gudang|overview/i },
   // Perintah analisis stok umum harus mengambil dataset, bukan diperlakukan sebagai
   // pencarian nama barang dengan query "analisis".
@@ -80,6 +81,22 @@ function buildPOPeriodResponse(source, period, now = new Date()) {
   if (!source || source.success === false) return source || {
     success: false, code: 'PO_SOURCE_EMPTY', error: 'Sumber Status PO tidak mengembalikan data.',
   };
+  // V6.7.5 backend period contract is authoritative. Never recompute or discard
+  // spreadsheet-calculated weekly totals when the source already supplies them.
+  if (Array.isArray(source.items) && source.periodStart && source.periodEnd && source.periodStatus && source.summary) {
+    const todayWIB = parseTanggal(now);
+    const items = source.items.map((item) => normalizePOItem(item, todayWIB));
+    return {
+      ...source,
+      items,
+      summary: source.summary,
+      ringkasan: source.summary,
+      periodStart: source.periodStart,
+      periodEnd: source.periodEnd,
+      periodStatus: source.periodStatus,
+      periode: { from: source.periodStart, to: source.periodEnd, label: `${source.periodStart} s.d. ${source.periodEnd}`, minggu: source.weekKey ?? null },
+    };
+  }
   const todayWIB = parseTanggal(now);
   const tanggalPO = parseTanggal(source.tanggalPO ?? source.tanggalPo ?? null);
   const sourceItems = Array.isArray(source.items) ? source.items : [];
@@ -416,13 +433,25 @@ function validateLivePayload(action, raw, expected = {}) {
     if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
   }
   if (action === 'getAgentKnowledge') {
-    if (raw.mode !== 'manifest' || !String(raw.spreadsheetTitle || '').trim() || !Array.isArray(raw.sheets) ||
-        !Number.isInteger(Number(raw.sheetCount)) || Number(raw.sheetCount) !== raw.sheets.length) {
-      return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Manifest spreadsheet tidak lengkap atau tidak valid.' };
-    }
-    const names = raw.sheets.map((item) => String(item?.name || '').trim());
-    if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
+    if (raw.mode === 'manifest') {
+      if (!String(raw.spreadsheetTitle || '').trim() || !Array.isArray(raw.sheets) ||
+          !Number.isInteger(Number(raw.sheetCount)) || Number(raw.sheetCount) !== raw.sheets.length) {
+        return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Manifest spreadsheet tidak lengkap atau tidak valid.' };
+      }
+      const names = raw.sheets.map((item) => String(item?.name || '').trim());
+      if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
+    } else if (raw.mode === 'context') {
+      const summary = raw.stockSummary || {};
+      const counts = summary.statusCounts || summary.counts || summary;
+      const hasStatusCounts = ['Aman','Waspada','Kritis'].every((key) => Number.isFinite(Number(counts[key] ?? counts[key.toLowerCase()])));
+      const topKritis = summary.topKritis ?? raw.topKritis;
+      if (!raw.architecture || !raw.stockSummary || !hasStatusCounts || !Array.isArray(topKritis) || !raw.movement7Days || !raw.poStatus) return { ok:false, code:'AGENT_CONTEXT_SCHEMA_INVALID', error:'Konteks Agent belum lengkap: architecture, stockSummary Aman/Waspada/Kritis + topKritis, movement7Days, dan poStatus wajib tersedia.' };
+    } else if (raw.mode === 'mutasi') {
+      if (!Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Rekomendasi mutasi tidak valid.' };
+    } else return { ok:false, code:'AGENT_KNOWLEDGE_MODE_INVALID', error:'Mode pengetahuan Agent tidak didukung.' };
   }
+  if (action === 'getMutationRecommendations' && !Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Daftar rekomendasi mutasi tidak valid.' };
+  if (action === 'getPendingAgentDrafts' && !Array.isArray(raw.drafts)) return { ok:false, code:'AGENT_DRAFT_SCHEMA_INVALID', error:'Daftar draft Agent tidak valid.' };
   if (action === 'getAllStock' || action === 'getLowStock') {
     if (!Array.isArray(raw.items) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.items.length) {
       return { ok:false, code:'STOCK_SCHEMA_INVALID', error:'Struktur daftar stok tidak valid.' };
@@ -460,10 +489,13 @@ async function gatherLiveData(env, message) {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = detectLiveActions(text).slice();
+  const manifestRequest = actions.includes('getAgentKnowledge');
+  const mutationRequest = /mutasi|transfer stok|pindah stok|surplus.{0,30}(cv|pt)|(cv|pt).{0,30}kritis/i.test(text);
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
+  const plannedActions = manifestRequest ? ['getAgentKnowledge'] : mutationRequest ? ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS) : actions;
   const query = exactCode ? '' : extractStockQuery(text);
   const transactionSheet = resolveTransactionSheet(text);
-  const results = await Promise.all(actions.map(async (action) => {
+  const results = await Promise.all(plannedActions.map(async (action) => {
     const params = {};
     const expectedEntity = action === 'getStockByCode' ? resolveStockEntity(exactCode) : '';
     if (action === 'getStockByCode') {
@@ -477,7 +509,14 @@ async function gatherLiveData(env, message) {
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = 'manifest';
+    if (action === 'getAgentKnowledge') params.mode = manifestRequest ? 'manifest' : (mutationRequest ? 'mutasi' : 'context');
+    if (action === 'getMutationRecommendations') params.entitas = 'ALL';
+    if (action === 'validateImportedItems') {
+      params.entitas = 'ALL';
+      params.mergeDuplicates = params.mergeDuplicates !== false;
+      if (params.expectedItemCount != null) params.expectedItemCount = Number(params.expectedItemCount);
+      if (params.expectedGrandTotal != null) params.expectedGrandTotal = Number(params.expectedGrandTotal);
+    }
     if (action === 'getTransactionHistory') {
       if (!transactionSheet) return { action, ok:false, code:'TRANSACTION_TYPE_REQUIRED', error:'Jenis transaksi belum jelas. Tentukan Barang masuk, Barang keluar, atau Barang Rusak/LO.' };
       params.sheet = transactionSheet;
@@ -505,6 +544,8 @@ export function liveDataBlock(live) {
   const parts = live.results.map((item) => {
     if (!item.ok) return `[${item.action} | GAGAL ${item.code||'UNKNOWN'}] Data belum terkonfirmasi: ${item.error||'-'}`;
     // Manifest tervalidasi harus lengkap; budget hanya berlaku untuk payload live lainnya.
+    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'mutasi') return `[getAgentKnowledge | mode: mutasi | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
+    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'context') return `[getAgentKnowledge | mode: context | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
     if (item.action === 'getAgentKnowledge' && item.data?.mode === 'manifest' && Array.isArray(item.data.sheets)) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
       return `[getAgentKnowledge | mode: manifest | title: ${item.data.spreadsheetTitle || '-'} | total: ${item.data.sheetCount ?? names.length} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'}]\nDAFTAR SHEET (LENGKAP):\n${names.join('\n')}`;
@@ -656,6 +697,21 @@ async function handleAgent(request, env, origin) {
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
   const context = body?.context && typeof body.context==='object' ? body.context : {};
+  const agentKnowledge = context.agentKnowledge;
+  if (agentKnowledge) {
+    const summary = agentKnowledge.stockSummary || {};
+    const counts = summary.statusCounts || summary.counts || summary;
+    const topKritis = summary.topKritis ?? agentKnowledge.topKritis;
+    const validContext = agentKnowledge.mode === 'context'
+      && isValidSourceReadAt(agentKnowledge.sourceReadAt)
+      && Boolean(agentKnowledge.architecture)
+      && ['Aman','Waspada','Kritis'].every((key) => Number.isFinite(Number(counts[key] ?? counts[key.toLowerCase()])))
+      && Array.isArray(topKritis)
+      && Boolean(agentKnowledge.movement7Days)
+      && Boolean(agentKnowledge.poStatus);
+    if (!validContext) delete context.agentKnowledge;
+    else context.agentKnowledge = { ...agentKnowledge, topKritis };
+  }
   context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
   const live = await gatherLiveData(env, message);
@@ -722,11 +778,11 @@ async function handleReadOnlyData(request, env, origin) {
 const FRONT_READ_ACTIONS = new Set([
   ...READ_ONLY_ACTIONS,
   'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
-  'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk',
+  'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk','getPendingAgentDrafts',
 ]);
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
-  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
+  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival','stageAgentDraft','resolveAgentDraft',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 

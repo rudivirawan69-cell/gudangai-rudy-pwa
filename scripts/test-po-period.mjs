@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
+const workerSource = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 
 function block(name) {
   const start = source.indexOf('function ' + name + '(');
@@ -125,4 +126,16 @@ test('fallback PO identity matching rejects prefix collisions such as PO-1 versu
   assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', 'PO-1'), true);
   assert.equal(hasIdentity('No : PO-1 [ ITEM : 01 ]', 'PO-1'), true);
   assert.equal(hasIdentity('DATANG PO PO-1 [ITEM : 01]', ''), false);
+});
+
+test('Worker preserves backend weekly PO period, summary and complete items without local recomputation', () => {
+  const start = workerSource.indexOf('function buildPOPeriodResponse(');
+  const end = workerSource.indexOf('\nfunction resolvePORequestPeriod', start);
+  const helper = workerSource.slice(start, end);
+  assert.match(helper, /source\.periodStart && source\.periodEnd && source\.periodStatus && source\.summary/);
+  assert.match(helper, /summary: source\.summary/);
+  assert.match(helper, /items,/);
+  assert.match(helper, /periodStart: source\.periodStart/);
+  assert.match(helper, /periodEnd: source\.periodEnd/);
+  assert.match(helper, /periodStatus: source\.periodStatus/);
 });
