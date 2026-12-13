@@ -492,7 +492,7 @@ async function gatherLiveData(env, message) {
   const manifestRequest = actions.includes('getAgentKnowledge');
   const mutationRequest = /mutasi|transfer stok|pindah stok|surplus.{0,30}(cv|pt)|(cv|pt).{0,30}kritis/i.test(text);
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
-  const plannedActions = manifestRequest ? ['getAgentKnowledge'] : ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS);
+  const plannedActions = manifestRequest ? ['getAgentKnowledge'] : mutationRequest ? ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS) : actions;
   const query = exactCode ? '' : extractStockQuery(text);
   const transactionSheet = resolveTransactionSheet(text);
   const results = await Promise.all(plannedActions.map(async (action) => {
