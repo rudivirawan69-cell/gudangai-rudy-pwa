@@ -204,6 +204,9 @@ describe('GudangAI unified UI theme system', () => {
       '.input-cart-row .cart-item-note',
       '.sq-page .sq-action--verify',
       '.sq-page .sq-action--danger',
+      '.sq-page .sq-chip--neutral',
+      '.sq-page .sq-chip--accent',
+      '.sq-page .sq-item-date',
     ]) {
       expect(authority).toContain(selector);
     }
@@ -223,7 +226,7 @@ describe('GudangAI unified UI theme system', () => {
     ]) {
       expect(authority).toContain(tokenName);
     }
-    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-dialog', 'sq-review-row', 'sq-action--verify']) {
+    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-dialog', 'sq-review-row', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
       expect(syncQueuePage).toContain(hook);
     }
     for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
