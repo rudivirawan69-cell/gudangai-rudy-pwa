@@ -120,8 +120,8 @@ describe('GudangAI unified UI theme system', () => {
     const block = themeBlock('soft_light');
     expect(token(block, 'bg-app')).toBe('#E5EEFA');
     expect(token(block, 'accent')).toBe('#155EEF');
-    expect(token(block, 'text-main')).toBe('#172B45');
-    expect(token(block, 'text-muted')).toBe('#4B6078');
+    expect(token(block, 'text-main')).toBe('#142A45');
+    expect(token(block, 'text-muted')).toBe('#425A75');
     expect(token(block, 'choice-front-cta')).toBe('#174BC8');
     expect(token(block, 'choice-back-cta')).toBe('#164E80');
     expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
