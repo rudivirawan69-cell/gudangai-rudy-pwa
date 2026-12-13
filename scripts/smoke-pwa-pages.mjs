@@ -869,12 +869,15 @@ try {
               qtyBackground: getComputedStyle(qty).backgroundColor,
               expectedField: resolve(tokens.getPropertyValue('--field-bg').trim(), 'backgroundColor'),
               noteColor: getComputedStyle(note).color,
+              noteBackground: getComputedStyle(note).backgroundColor,
             };
           });
           assert.equal(cartVisual.surface, cartVisual.expectedSurface, `Input cart surface must follow ${theme}: ${JSON.stringify(cartVisual)}`);
           assert.equal(cartVisual.titleColor, cartVisual.expectedText, `Input cart title must use readable theme text in ${theme}: ${JSON.stringify(cartVisual)}`);
           assert.equal(cartVisual.qtyColor, cartVisual.expectedText, `Input cart quantity must use readable theme text in ${theme}: ${JSON.stringify(cartVisual)}`);
           assert.equal(cartVisual.qtyBackground, cartVisual.expectedField, `Input cart quantity field must follow ${theme}: ${JSON.stringify(cartVisual)}`);
+          assert.equal(cartVisual.noteColor, cartVisual.expectedText, `Input cart note text must follow ${theme}: ${JSON.stringify(cartVisual)}`);
+          assert.equal(cartVisual.noteBackground, cartVisual.expectedField, `Input cart note field must follow ${theme}: ${JSON.stringify(cartVisual)}`);
           const cartRatio = contrastRatio(computedRgbToHex(cartVisual.qtyColor), computedRgbToHex(cartVisual.qtyBackground));
           assert.ok(cartRatio >= 4.5, `Input cart quantity contrast below WCAG AA in ${theme}: ${cartRatio.toFixed(2)}:1`);
         }
