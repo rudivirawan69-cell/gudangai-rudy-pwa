@@ -25,8 +25,8 @@ import { validateItems } from '../data/pdfValidate';
 import { callBackendAction } from '../data/api';
 
 describe('Rubee attachment validation', () => {
-  it('extracts image TOTAL rows, validates the selected entity, and aggregates by SKU rather than overlapping names', async () => {
-    const result = await readAndValidateAgentAttachment({ name: 'rekap.jpg', type: 'image/jpeg', size: 1024 }, 'PT');
+  it('extracts every PDF page, validates only name/total columns, and sends completeness expectations', async () => {
+    const result = await readAndValidateAgentAttachment({ name: 'rekap.pdf', type: 'application/pdf', size: 1024 }, 'PT');
     expect(validateItems).toHaveBeenCalledWith(fixtureRows.map((row,index) => ({ rawName: row.rawName, qty: row.qty, sourceIndex: index + 1 })), 'PT', { includeRawMaterials: false });
     expect(callBackendAction).toHaveBeenCalledWith('validateImportedItems', { entitas: 'ALL', mergeDuplicates: true, expectedItemCount: 2, expectedGrandTotal: 125, items: [{ nama: 'Mie Asmara Baru', totalQty: 100 }, { nama: 'Bumbu Mie Asmara', totalQty: 25 }] }, 'POST');
     expect(result.pagesRead).toBe(2);
