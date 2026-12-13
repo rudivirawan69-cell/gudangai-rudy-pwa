@@ -616,6 +616,8 @@ export default function InputPage({ onNavigate }) {
   }, []);
   useEffect(() => { void loadAgentDrafts(false); }, [loadAgentDrafts]);
   const openAgentDraft = (draft) => {
+    const requestedDraftId = String(draft.draftId || draft.id || '');
+    if (mutationAppliedDraftId && mutationAppliedDraftId !== requestedDraftId) { setStatusBanner('Selesaikan status draft yang transaksinya sudah APPLIED terlebih dahulu. Jangan membuka draft lain sebelum antrean direkonsiliasi.'); return; }
     const rows = (draft.transactions || []).map((tx, index) => ({
       id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
       step: tx.step || index + 1,
