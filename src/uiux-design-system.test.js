@@ -191,6 +191,24 @@ describe('GudangAI unified UI theme system', () => {
     expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
   });
 
+  it('restores Blue Pro Glass tokens after the legacy unified stylesheet cascade', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const block = authority.match(/html\\[data-theme="soft_light"\\]\\s*\\{([^}]+)\\}/);
+    expect(block, 'Final authority must restore the canonical Blue Pro Glass token block').toBeTruthy();
+    for (const declaration of [
+      '--bg-app: #E5EEFA;',
+      '--bg-elevated: #FFFFFF;',
+      '--bg-muted: #E8F0FC;',
+      '--field-bg: #F7FAFF;',
+      '--text-main: #142A45;',
+      '--text-muted: #425A75;',
+      '--accent: #155EEF;',
+      '--accent-strong: #174BC8;',
+    ]) {
+      expect(block[1]).toContain(declaration);
+    }
+  });
+
   it('applies semantic theme surfaces and readable controls to synchronization and cart review in every mode', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     for (const selector of [
