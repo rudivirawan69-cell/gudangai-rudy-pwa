@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MASTER_PT } from './master';
+import { MASTER_PT, matchByAlias } from './master';
 import {
   detectEntityFromText,
   parsePdfLinesToItems,
@@ -148,6 +148,35 @@ describe('document entity detection ignores product supplier suffixes', () => {
       '2 Ayam Fillet Paha / CV. PD3 CHICKEN 250.00',
     ].join('\n');
     expect(detectEntityFromText(text)).toBe('PT');
+  });
+});
+
+describe('Asmara product matching regression', () => {
+  it('keeps Mie Asmara Baru and Bumbu Mie Asmara separate in one PDF document with exact quantities', () => {
+    const text = [
+      '1 Mie Asmara Baru 100',
+      '2 Bumbu Mie Asmara 37',
+    ].join('\n');
+    const parsed = parsePdfLinesToItems(text);
+    expect(parsed.map(({ rawName, qty }) => ({ rawName, qty }))).toEqual([
+      { rawName: 'Mie Asmara Baru', qty: 100 },
+      { rawName: 'Bumbu Mie Asmara', qty: 37 },
+    ]);
+
+    const validated = validatePdfItems('PT', parsed);
+    expect(validated.map(({ status, kode, nama, qty }) => ({ status, kode, nama, qty }))).toEqual([
+      { status: 'matched', kode: 'WK-0013', nama: 'Mie Asmara Baru', qty: 100 },
+      { status: 'matched', kode: 'WK-0019', nama: 'Bumbu Mie Asmara', qty: 37 },
+    ]);
+  });
+
+  it('does not let a short Mie alias steal a Bumbu product with a suffix', () => {
+    expect(matchByAlias('PT', 'Bumbu Mie Asmara (promo)')).toMatchObject({
+      item: { kode: 'WK-0019', nama: 'Bumbu Mie Asmara' },
+    });
+    expect(matchByAlias('PT', 'Mie Asmara Baru (promo)')).toMatchObject({
+      item: { kode: 'WK-0013', nama: 'Mie Asmara Baru' },
+    });
   });
 });
 

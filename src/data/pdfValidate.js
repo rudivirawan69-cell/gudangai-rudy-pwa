@@ -649,6 +649,12 @@ function levenshtein(a, b) {
   return prev[bb.length];
 }
 
+function hasConflictingProductIdentity(sourceName, candidateName) {
+  const source = new Set(normalizeMatchText(sourceName).split(' ').filter(Boolean));
+  const candidate = new Set(normalizeMatchText(candidateName).split(' ').filter(Boolean));
+  return ['bumbu', 'baru'].some((token) => source.has(token) !== candidate.has(token));
+}
+
 function fuzzyScore(a, b) {
   const x = normalizeMatchText(a);
   const y = normalizeMatchText(b);
@@ -672,6 +678,7 @@ function findFuzzyMasterMatch(entity, rawName, master) {
   if (!n || !list.length) return null;
 
   const scored = list
+    .filter((item) => !hasConflictingProductIdentity(n, item?.nama || ''))
     .map(item => ({ item, score: fuzzyScore(n, item?.nama || '') }))
     .sort((a, b) => b.score - a.score);
 
