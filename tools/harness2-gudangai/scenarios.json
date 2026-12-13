@@ -45,7 +45,7 @@
     {
       "id": "stock-delta",
       "domain": "operations",
-      "prompt": "Apa perubahan stok terakhir?",
+      "prompt": "Kapan stok terakhir diperbarui?",
       "expectedActions": [
         "getLastUpdate"
       ]
