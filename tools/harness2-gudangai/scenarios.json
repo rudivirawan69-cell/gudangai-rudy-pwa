@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "description": "Offline deterministic intent-routing scenarios. No production credentials or live spreadsheet data.",
+  "scenarios": [
+    {
+      "id": "stock-analysis",
+      "domain": "inventory",
+      "prompt": "Tolong analisis stok gudang",
+      "expectedActions": [
+        "getAllStock"
+      ]
+    },
+    {
+      "id": "po-status",
+      "domain": "purchasing",
+      "prompt": "Tampilkan status PO minggu ini",
+      "expectedActions": [
+        "getStatusPO"
+      ]
+    },
+    {
+      "id": "stockout-risk",
+      "domain": "inventory",
+      "prompt": "Prediksi stok habis dalam 3 hari",
+      "expectedActions": [
+        "getStockoutRisk"
+      ]
+    },
+    {
+      "id": "sheet-manifest",
+      "domain": "knowledge",
+      "prompt": "Tampilkan daftar nama tab sheet",
+      "expectedActions": [
+        "getAgentKnowledge"
+      ]
+    },
+    {
+      "id": "exact-sku",
+      "domain": "inventory",
+      "prompt": "Cek stok CV-0001",
+      "expectedActions": [
+        "getStockByCode"
+      ]
+    },
+    {
+      "id": "stock-delta",
+      "domain": "operations",
+      "prompt": "Apa perubahan stok terakhir?",
+      "expectedActions": [
+        "getLastUpdate"
+      ]
+    }
+  ]
+}
