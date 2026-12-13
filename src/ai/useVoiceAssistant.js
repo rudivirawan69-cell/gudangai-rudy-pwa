@@ -10,6 +10,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   const [speechAmplitude, setSpeechAmplitude] = useState(0);
   const recognitionRef = useRef(null);
   const utteranceRef = useRef(null);
+  const visualIntervalRef = useRef(null);
   const mountedRef = useRef(true);
   const onTranscriptRef = useRef(onTranscript);
   const stateRef = useRef(state);
@@ -17,6 +18,10 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   onTranscriptRef.current = onTranscript;
 
   const cancelSpeech = useCallback(() => {
+    if (visualIntervalRef.current !== null && typeof window !== 'undefined') {
+      window.clearInterval(visualIntervalRef.current);
+      visualIntervalRef.current = null;
+    }
     utteranceRef.current = null;
     if (mountedRef.current) setSpeechAmplitude(0);
     try {
@@ -94,6 +99,34 @@ export function useVoiceAssistant({ onTranscript } = {}) {
     if (mountedRef.current) setState('idle');
   }, []);
 
+  // Silent mode keeps Rubee visibly speaking in sync with the reply's word flow.
+  // This is a visual timing cue only; no audio is generated while Auto-baca is OFF.
+  const animateReply = useCallback((text) => {
+    const content = sanitizeSpeechText(text);
+    if (!content || typeof window === 'undefined') return false;
+    cancelSpeech();
+    const words = content.match(/\\S+/g) || [];
+    if (!words.length) return false;
+    let index = 0;
+    const tick = () => {
+      if (!mountedRef.current) return;
+      const word = words[index] || '';
+      const vowels = (word.toLocaleLowerCase('id-ID').match(/[aiueoáéíóú]/g) || []).length;
+      setSpeechAmplitude(Math.min(.9, .16 + vowels * .16));
+      index += 1;
+      if (index >= words.length) {
+        if (visualIntervalRef.current !== null) window.clearInterval(visualIntervalRef.current);
+        visualIntervalRef.current = null;
+        setSpeechAmplitude(0);
+        setState('idle');
+      }
+    };
+    setState('speaking');
+    tick();
+    if (index < words.length) visualIntervalRef.current = window.setInterval(tick, 260);
+    return true;
+  }, [cancelSpeech]);
+
   const speakReply = useCallback((text) => {
     const content = sanitizeSpeechText(text);
     if (!content) return false;
@@ -105,6 +138,10 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       return false;
     }
     try {
+      if (visualIntervalRef.current !== null) {
+        window.clearInterval(visualIntervalRef.current);
+        visualIntervalRef.current = null;
+      }
       window.speechSynthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(content);
       utteranceRef.current = utterance;
@@ -155,6 +192,8 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       mountedRef.current = false;
       try { recognitionRef.current?.abort?.(); } catch (_) {}
       recognitionRef.current = null;
+      if (visualIntervalRef.current !== null && typeof window !== 'undefined') window.clearInterval(visualIntervalRef.current);
+      visualIntervalRef.current = null;
       try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
     };
   }, []);
@@ -162,7 +201,7 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   return {
     state, message, autoRead, speechAmplitude,
     setAutoRead, startListening, stopListening, stopSpeaking,
-    speakReply, cancelSpeech, setThinking, setIdle,
+    speakReply, animateReply, cancelSpeech, setThinking, setIdle,
     supported: typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) && Boolean(window.speechSynthesis),
   };
 }
