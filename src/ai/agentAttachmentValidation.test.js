@@ -32,8 +32,8 @@ describe('Rubee attachment validation', () => {
     expect(result.pagesRead).toBe(2);
     expect(result.completeness.ok).toBe(true);
     expect(result.totals).toEqual([
-      { code: 'WK-0013', name: 'Mie Asmara Baru', qty: 100 },
-      { code: 'WK-0019', name: 'Bumbu Mie Asmara', qty: 25 },
+      { code: 'WK-0013', name: 'Mie Asmara Baru', qty: 100, status: 'MATCHED' },
+      { code: 'WK-0019', name: 'Bumbu Mie Asmara', qty: 25, status: 'MATCHED' },
     ]);
     expect(formatAgentAttachmentContext(result)).toContain('WK-0013 · Mie Asmara Baru: 100');
     expect(formatAgentAttachmentContext(result)).toContain('WK-0019 · Bumbu Mie Asmara: 25');
