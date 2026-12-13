@@ -22,6 +22,9 @@ test("accepts verified read actions with actual Apps Script parameter names", ()
   const delta = validateRubeeActionRequest({ action: "getStockDelta", params: { sinceTimestamp: "2026-12-13T10:00:00.000Z", entitas: "ALL" } });
   assert.equal(delta.valid, true);
   assert.equal(delta.executable, true);
+  const search = validateRubeeActionRequest({ action: "searchByName", params: { q: "ayam", query: "ayam", nama: "ayam", name: "ayam" } });
+  assert.equal(search.valid, true);
+  assert.equal(search.executable, true);
 });
 test("blocks Worker allowlist entries without a verified Apps Script handler", () => {
   for (const action of ["getMutationRecommendations", "getPendingAgentDrafts"]) {
