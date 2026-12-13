@@ -509,6 +509,12 @@ html[data-theme] .sq-page :is(.sq-queue-item,.sq-verify-panel,.sq-review-dialog,
   border-color: var(--surface-line) !important;
   box-shadow: var(--surface-shadow) !important;
 }
+html[data-theme] .sq-page .sq-verify-panel {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
 html[data-theme] .sq-page .sq-queue-item {
   border-radius: var(--surface-radius) !important;
 }
