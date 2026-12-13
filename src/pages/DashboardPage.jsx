@@ -256,54 +256,6 @@ function normalizeStatusPO(raw) {
   } : null;
   if (previousWeek && !previousWeek.items.length) previousWeek = null;
 
-  if (!previousWeek && items.length) {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const day = start.getDay();
-    start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
-    const prevStart = new Date(start); prevStart.setDate(prevStart.getDate() - 7);
-    const nextStart = new Date(start); nextStart.setDate(nextStart.getDate() + 7);
-    const toDate = (v) => {
-      if (v instanceof Date && !Number.isNaN(v.getTime())) return v;
-      const str = String(v || '').trim();
-      const m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-      const t = Date.parse(str);
-      return Number.isFinite(t) ? new Date(t) : null;
-    };
-    const currentItems = [];
-    const oldItems = [];
-    let dated = 0;
-    for (const it of items) {
-      const d = toDate(it.tglRencana);
-      if (!d) continue;
-      dated += 1;
-      if (d >= prevStart && d < start) oldItems.push(it);
-      else if (d >= start && d < nextStart) currentItems.push(it);
-    }
-    if (dated > 0 && currentItems.length > 0) {
-      items = currentItems;
-      menunggu = 0; sebagian = 0; selesai = 0;
-      for (const it of items) {
-        if (it.status === 'Selesai') selesai += 1;
-        else if (it.status === 'Sebagian') sebagian += 1;
-        else menunggu += 1;
-      }
-      if (oldItems.length) {
-        previousWeek = {
-          weekKey: 'Minggu Lalu',
-          items: oldItems,
-          summary: oldItems.reduce((acc, it) => {
-            if (it.status === 'Selesai') acc.itemSelesai += 1;
-            else if (it.status === 'Sebagian') acc.itemSebagian += 1;
-            else acc.itemMenunggu += 1;
-            acc.totalItem += 1;
-            return acc;
-          }, { totalItem: 0, itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0 }),
-        };
-      }
-    }
-  }
 
   if (Array.isArray(itemsRaw)) {
     const counts = items.reduce((acc, item) => {
@@ -316,14 +268,45 @@ function normalizeStatusPO(raw) {
     sebagian = counts.itemSebagian;
     selesai = counts.itemSelesai;
   }
-  const finalTotalItem = Array.isArray(itemsRaw) ? items.length : (toQty(summaryRaw.totalItem) || (menunggu + sebagian + selesai));
+  const currentQty = items.reduce((acc, item) => {
+    acc.totalPOQty += Math.max(0, Number(item.qtyPO) || 0);
+    acc.totalKonfirmasiQty += Math.max(0, Number(item.qtyDatang) || 0);
+    return acc;
+  }, { totalPOQty: 0, totalKonfirmasiQty: 0 });
+  if (previousWeek) {
+    const previousQty = previousWeek.items.reduce((acc, item) => {
+      acc.totalPOQty += Math.max(0, Number(item.qtyPO) || 0);
+      acc.totalKonfirmasiQty += Math.max(0, Number(item.qtyDatang) || 0);
+      return acc;
+    }, { totalPOQty: 0, totalKonfirmasiQty: 0 });
+    const previousCounts = previousWeek.items.reduce((acc, item) => {
+      if (item.status === 'Selesai') acc.itemSelesai += 1;
+      else if (item.status === 'Sebagian') acc.itemSebagian += 1;
+      else acc.itemMenunggu += 1;
+      return acc;
+    }, { itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0 });
+    previousWeek.summary = {
+      ...previousWeek.summary,
+      ...previousCounts,
+      totalItem: previousWeek.items.length,
+      totalQty: previousQty.totalPOQty,
+      datang: previousQty.totalKonfirmasiQty,
+      belumDatang: Math.max(0, previousQty.totalPOQty - previousQty.totalKonfirmasiQty),
+    };
+  }
+  const finalTotalItem = items.length;
+  const totalSisaQty = Math.max(0, currentQty.totalPOQty - currentQty.totalKonfirmasiQty);
   return {
     success: true,
     noPO: raw.noPO || summaryRaw.noPO || '',
     weekKey: raw.weekKey || raw.week || raw.data?.weekKey || '',
+    periodStart: raw.periodStart || raw.data?.periodStart || '',
+    periodEnd: raw.periodEnd || raw.data?.periodEnd || '',
+    periodStatus: raw.periodStatus || raw.data?.periodStatus || '',
+    isActivePeriod: raw.isActivePeriod === true || raw.data?.isActivePeriod === true,
     poStartDate: raw.poStartDate || raw.data?.poStartDate || '',
     poEndDate: raw.poEndDate || raw.data?.poEndDate || '',
-    tanggalPO: raw.tanggalPO || '',
+    tanggalPO: raw.tanggalPO || raw.data?.tanggalPO || '',
     previousWeek,
     items,
     summary: {
@@ -333,9 +316,12 @@ function normalizeStatusPO(raw) {
       itemSelesai: selesai,
       totalAktif: menunggu + sebagian,
       totalKonfirmasi: selesai,
-      totalPOQty: toQty(summaryRaw.totalPOQty),
-      totalKonfirmasiQty: toQty(summaryRaw.totalKonfirmasiQty),
-      totalSisaQty: toQty(summaryRaw.totalSisaQty),
+      totalQty: currentQty.totalPOQty,
+      datang: currentQty.totalKonfirmasiQty,
+      belumDatang: totalSisaQty,
+      totalPOQty: currentQty.totalPOQty,
+      totalKonfirmasiQty: currentQty.totalKonfirmasiQty,
+      totalSisaQty,
     },
   };
 }
