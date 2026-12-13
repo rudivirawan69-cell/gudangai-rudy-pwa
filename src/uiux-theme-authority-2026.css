@@ -707,3 +707,21 @@ html[data-theme] .sq-page .sq-review-row :is(.text-slate-400,.text-slate-500) {
 html[data-theme] .sq-page progress {
   accent-color: var(--accent-strong) !important;
 }
+
+html[data-theme] .sq-page .sq-chip--neutral {
+  color: var(--status-neutral-text) !important;
+  background: var(--status-neutral-bg) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-chip--accent {
+  color: var(--accent-strong) !important;
+  background: var(--accent-soft) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-item-date {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page .sq-empty-icon {
+  color: var(--status-safe-text) !important;
+}
