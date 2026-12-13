@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   getNotifications: vi.fn(() => []),
   markNotificationsRead: vi.fn(),
   unreadNotificationCount: vi.fn(() => 0),
+  callBackendAction: vi.fn(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' }),
 }));
 const pdf = vi.hoisted(() => ({
   extractTextFromPdf: vi.fn(),
