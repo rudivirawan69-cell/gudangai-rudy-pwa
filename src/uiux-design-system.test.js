@@ -38,13 +38,13 @@ function contrast(foreground, background) {
 describe('GudangAI unified UI theme system', () => {
   it('keeps the three existing theme IDs while presenting the approved theme identities', () => {
     expect(THEME_IDS).toEqual(['soft_light', 'deep_ocean', 'graphite_titanium']);
-    expect(THEME_META.soft_light.label).toBe('Peach & Teal');
+    expect(THEME_META.soft_light.label).toBe('Blue Pro Glass');
     expect(THEME_META.deep_ocean.label).toBe('Navy Blue & White');
     expect(THEME_META.graphite_titanium.label).toBe('Black & Gold');
   });
 
   it.each([
-    ['soft_light', 'Peach & Teal'],
+    ['soft_light', 'Blue Pro Glass'],
     ['deep_ocean', 'Navy Blue & White'],
     ['graphite_titanium', 'Black & Gold'],
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
@@ -105,6 +105,31 @@ describe('GudangAI unified UI theme system', () => {
     expect(unifiedCss).toContain('.warehouse-choice-wrap--back .warehouse-choice__action');
     expect(unifiedCss).toContain('-webkit-text-fill-color:var(--choice-cta-text,#FFFFFF)!important');
     expect(unifiedCss).toContain('min-height:52px!important');
+  });
+
+  it('loads one final theme authority after every legacy stylesheet layer', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
+    expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
+    expect(authority).toContain('html[data-theme] .app-content :is(');
+    expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
+    expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
+    expect(authority).toContain('.pdf-review-row');
+    expect(authority).toContain('.ai-rubee-hero');
+    expect(authority).toContain('.warehouse-choice');
+    expect(authority).toContain('@media (prefers-reduced-motion: reduce)');
+  });
+
+  it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
+    const block = themeBlock('soft_light');
+    expect(token(block, 'bg-app')).toBe('#EAF2FB');
+    expect(token(block, 'accent')).toBe('#2563EB');
+    expect(token(block, 'text-main')).toBe('#172B45');
+    expect(token(block, 'text-muted')).toBe('#4B6078');
+    expect(token(block, 'choice-front-cta')).toBe('#1D4ED8');
+    expect(token(block, 'choice-back-cta')).toBe('#164E80');
+    expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
