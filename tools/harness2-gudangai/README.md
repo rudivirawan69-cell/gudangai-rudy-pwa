@@ -6,7 +6,7 @@ This integration is CI-only and offline. It evaluates the real Worker intent rou
 
 The upstream Harness² CLI currently hard-codes its benchmark registry in harness2/cli/_common.py::make_adapter to JobBench, WorkBuddy-Bench, and LAB. The BenchmarkAdapter protocol is documented in harness2/core/spec.py. This repository therefore supplies a standalone evaluation adapter seam, not a claim of a native upstream CLI plugin.
 
-The v1 adapter provides stable task discovery, execution, trajectory capture, deliverable extraction, tree safety validation, and scoring. Candidate harness overlays are rejected. Model-backed Propose–Probe–Compose is not enabled until a separately reviewed runner can apply candidate prompts in an isolated test worker.
+The v1 adapter provides stable task discovery, execution, trajectory capture, deliverable extraction, tree safety validation, and scoring. Train/test splits are explicit in the scenario corpus; each task execution invokes only its selected scenario. Artifact run IDs are restricted to safe path components, and adapter regression tests cover split integrity, path safety, selected-task isolation, and result validation. Candidate harness overlays are rejected. Model-backed Propose–Probe–Compose is not enabled until a separately reviewed runner can apply candidate prompts in an isolated test worker.
 
 ## Run locally
 
@@ -14,6 +14,7 @@ Requirements: Node.js 22+ and Python 3.12+.
 
 ```bash
 node scripts/harness2-gudangai-probe.mjs
+python3 tools/harness2-gudangai/test_adapter.py
 python3 tools/harness2-gudangai/adapter.py
 npm run test:agent
 ```
@@ -22,7 +23,7 @@ The Node probe writes harness2-gudangai-report.json. The Python adapter writes p
 
 ## Evaluation contract
 
-A scenario passes only when the ordered actual read-action list exactly matches expectedActions. This measures intent routing, not factual warehouse answer quality. Expand with reviewed cases for PO arrival, SKU/entity separation, provenance, stockout assumptions, read-only restrictions, anti-duplicate handling, and unauthorized mutations.
+A scenario passes only when the ordered actual read-action list exactly matches expectedActions. This measures intent routing, not factual warehouse answer quality. Expand with reviewed cases for PO arrival, SKU/entity separation, provenance, stockout assumptions, read-only restrictions, anti-duplicate handling, and unauthorized mutations. The current train/test labels are deterministic routing-evaluation splits, not model-training data.
 
 ## Safety and limitations
 

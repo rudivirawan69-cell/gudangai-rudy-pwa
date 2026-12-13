@@ -44,6 +44,8 @@ jobs:
         run: npm run test:agent
       - name: Run Harness2 GudangAI offline probe
         run: node scripts/harness2-gudangai-probe.mjs --output harness2-gudangai-report.json
+      - name: Run adapter regression tests
+        run: python tools/harness2-gudangai/test_adapter.py
       - name: Run adapter contract evaluation
         run: python tools/harness2-gudangai/adapter.py
       - name: Upload evaluation evidence
