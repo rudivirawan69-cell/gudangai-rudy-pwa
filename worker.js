@@ -416,13 +416,19 @@ function validateLivePayload(action, raw, expected = {}) {
     if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
   }
   if (action === 'getAgentKnowledge') {
-    if (raw.mode !== 'manifest' || !String(raw.spreadsheetTitle || '').trim() || !Array.isArray(raw.sheets) ||
-        !Number.isInteger(Number(raw.sheetCount)) || Number(raw.sheetCount) !== raw.sheets.length) {
-      return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Manifest spreadsheet tidak lengkap atau tidak valid.' };
-    }
-    const names = raw.sheets.map((item) => String(item?.name || '').trim());
-    if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
+    if (raw.mode === 'manifest') {
+      if (!String(raw.spreadsheetTitle || '').trim() || !Array.isArray(raw.sheets) ||
+          !Number.isInteger(Number(raw.sheetCount)) || Number(raw.sheetCount) !== raw.sheets.length) {
+        return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Manifest spreadsheet tidak lengkap atau tidak valid.' };
+      }
+      const names = raw.sheets.map((item) => String(item?.name || '').trim());
+      if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
+    } else if (raw.mode === 'context') {
+      if (!raw.architecture || !raw.stockSummary || !raw.movement7Days || !raw.poStatus) return { ok:false, code:'AGENT_CONTEXT_SCHEMA_INVALID', error:'Konteks Agent belum lengkap.' };
+    } else return { ok:false, code:'AGENT_KNOWLEDGE_MODE_INVALID', error:'Mode pengetahuan Agent tidak didukung.' };
   }
+  if (action === 'getMutationRecommendations' && !Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Daftar rekomendasi mutasi tidak valid.' };
+  if (action === 'getPendingAgentDrafts' && !Array.isArray(raw.drafts)) return { ok:false, code:'AGENT_DRAFT_SCHEMA_INVALID', error:'Daftar draft Agent tidak valid.' };
   if (action === 'getAllStock' || action === 'getLowStock') {
     if (!Array.isArray(raw.items) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.items.length) {
       return { ok:false, code:'STOCK_SCHEMA_INVALID', error:'Struktur daftar stok tidak valid.' };
@@ -460,10 +466,12 @@ async function gatherLiveData(env, message) {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = detectLiveActions(text).slice();
+  const manifestRequest = actions.includes('getAgentKnowledge');
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
+  const plannedActions = manifestRequest ? ['getAgentKnowledge'] : ['getAgentKnowledge', ...actions.filter((action) => action !== 'getAgentKnowledge')].slice(0, MAX_LIVE_ACTIONS);
   const query = exactCode ? '' : extractStockQuery(text);
   const transactionSheet = resolveTransactionSheet(text);
-  const results = await Promise.all(actions.map(async (action) => {
+  const results = await Promise.all(plannedActions.map(async (action) => {
     const params = {};
     const expectedEntity = action === 'getStockByCode' ? resolveStockEntity(exactCode) : '';
     if (action === 'getStockByCode') {
@@ -477,7 +485,7 @@ async function gatherLiveData(env, message) {
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = 'manifest';
+    if (action === 'getAgentKnowledge') params.mode = manifestRequest ? 'manifest' : 'context';
     if (action === 'getTransactionHistory') {
       if (!transactionSheet) return { action, ok:false, code:'TRANSACTION_TYPE_REQUIRED', error:'Jenis transaksi belum jelas. Tentukan Barang masuk, Barang keluar, atau Barang Rusak/LO.' };
       params.sheet = transactionSheet;
@@ -505,6 +513,7 @@ export function liveDataBlock(live) {
   const parts = live.results.map((item) => {
     if (!item.ok) return `[${item.action} | GAGAL ${item.code||'UNKNOWN'}] Data belum terkonfirmasi: ${item.error||'-'}`;
     // Manifest tervalidasi harus lengkap; budget hanya berlaku untuk payload live lainnya.
+    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'context') return `[getAgentKnowledge | mode: context | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}';
     if (item.action === 'getAgentKnowledge' && item.data?.mode === 'manifest' && Array.isArray(item.data.sheets)) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
       return `[getAgentKnowledge | mode: manifest | title: ${item.data.spreadsheetTitle || '-'} | total: ${item.data.sheetCount ?? names.length} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'}]\nDAFTAR SHEET (LENGKAP):\n${names.join('\n')}`;
@@ -722,11 +731,11 @@ async function handleReadOnlyData(request, env, origin) {
 const FRONT_READ_ACTIONS = new Set([
   ...READ_ONLY_ACTIONS,
   'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
-  'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk',
+  'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk','getPendingAgentDrafts',
 ]);
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
-  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
+  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival','stageAgentDraft','resolveAgentDraft',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 
