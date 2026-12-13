@@ -61,6 +61,11 @@ describe('GudangAI unified UI theme system', () => {
     expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
   });
 
+
+  it.each(THEME_IDS)('snapshots the complete CSS token contract returned by themeBlock for %s', (id) => {
+    expect(themeBlock(id)).toMatchSnapshot();
+  });
+
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
     expect(entry.match(/css-theme-imports\.css/g)).toHaveLength(1);
     const entryCss = [...entry.matchAll(/import ['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
