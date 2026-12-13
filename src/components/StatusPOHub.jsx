@@ -54,7 +54,7 @@ function normalizeStatusPO(raw) {
       kode: it.kode || it.kodeBarang || '',
     };
   };
-  let items = (Array.isArray(itemsRaw) ? itemsRaw : []).map(mapItem).filter((it) => it.nama && it.nama !== '—');
+  let items = (Array.isArray(itemsRaw) ? itemsRaw : []).map(mapItem);
   const summaryRaw = raw.summary || raw.data?.summary || {};
   let menunggu = toQty(summaryRaw.itemMenunggu ?? summaryRaw.menunggu ?? 0);
   let sebagian = toQty(summaryRaw.itemSebagian ?? summaryRaw.sebagian ?? 0);
@@ -74,7 +74,7 @@ function normalizeStatusPO(raw) {
     periodEnd: previousRaw.periodEnd || '',
     periodStatus: previousRaw.periodStatus || 'TERTUNDA',
     readOnly: previousRaw.readOnly !== false,
-    items: (Array.isArray(previousRaw.items) ? previousRaw.items : []).map(mapItem).filter((it) => it.nama && it.nama !== '—'),
+    items: (Array.isArray(previousRaw.items) ? previousRaw.items : []).map(mapItem),
     summary: previousRaw.summary || null,
   } : null;
   // Bila PO pada sheet sudah melewati Minggu penutup tetapi rollover otomatis belum berjalan,
