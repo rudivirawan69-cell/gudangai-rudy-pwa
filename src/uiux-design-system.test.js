@@ -9,6 +9,8 @@ const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
 const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
 const warehouseComponent = readFileSync(resolve(process.cwd(), 'src/warehouse/WarehouseSelector.jsx'), 'utf8');
 const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css'), 'utf8');
+const syncQueuePage = readFileSync(resolve(process.cwd(), 'src/pages/SyncQueuePage.jsx'), 'utf8');
+const inputPage = readFileSync(resolve(process.cwd(), 'src/pages/InputPage.jsx'), 'utf8');
 
 function themeBlock(id) {
   const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
@@ -188,5 +190,46 @@ describe('GudangAI unified UI theme system', () => {
     expect(token(gold, 'choice-front-cta')).toBe('#D6A64C');
     expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
   });
+
+  it('applies semantic theme surfaces and readable controls to synchronization and cart review in every mode', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    for (const selector of [
+      '.sq-page .sq-queue-item',
+      '.sq-page .sq-verify-panel',
+      '.sq-page .sq-review-dialog',
+      '.sq-page .sq-review-row',
+      '.input-cart-row',
+      '.input-cart-row .cart-item-name',
+      '.input-cart-row .cart-item-qty',
+      '.input-cart-row .cart-item-note',
+      '.sq-page .sq-action--verify',
+      '.sq-page .sq-action--danger',
+    ]) {
+      expect(authority).toContain(selector);
+    }
+    for (const tokenName of [
+      '--surface-glass-strong',
+      '--surface-line',
+      '--surface-shadow',
+      '--status-safe-bg',
+      '--status-safe-text',
+      '--status-warning-bg',
+      '--status-warning-text',
+      '--status-danger-bg',
+      '--status-danger-text',
+      '--text-main',
+      '--text-muted',
+      '--field-bg',
+    ]) {
+      expect(authority).toContain(tokenName);
+    }
+    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-dialog', 'sq-review-row', 'sq-action--verify']) {
+      expect(syncQueuePage).toContain(hook);
+    }
+    for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
+      expect(inputPage).toContain(hook);
+    }
+  });
+
 
 });
