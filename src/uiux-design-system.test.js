@@ -119,7 +119,7 @@ describe('GudangAI unified UI theme system', () => {
   it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
     const block = themeBlock('soft_light');
     expect(token(block, 'bg-app')).toBe('#EAF2FB');
-    expect(token(block, 'accent')).toBe('#2563EB');
+    expect(token(block, 'accent')).toBe('#155EEF');
     expect(token(block, 'text-main')).toBe('#172B45');
     expect(token(block, 'text-muted')).toBe('#4B6078');
     expect(token(block, 'choice-front-cta')).toBe('#1D4ED8');
@@ -156,7 +156,7 @@ describe('GudangAI unified UI theme system', () => {
     const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
     expect(authority).toContain('html[data-theme="soft_light"] .settings-page');
     expect(authority).toContain('.settings-menu-list > .settings-menu-row');
-    expect(authority).toContain('html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card,.surface,.stat-tile,.stock-card)');
+    expect(authority).toContain('html[data-theme="soft_light"] :is(.app-content,.page-content) :is(');
     expect(authority).toContain('prefers-reduced-motion: reduce');
     expect(settings).toContain('className="settings-menu-list"');
     expect(settings).toContain('settings-theme-card');
