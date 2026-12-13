@@ -288,7 +288,9 @@ try {
   await page.goto(HOST, { waitUntil: 'domcontentloaded' });
   const waitForNavigationReady = async () => {
     const menu = page.locator('.curved-menu');
-    await menu.waitFor({ state: 'visible', timeout: 15000 });
+    // The wrapper has only fixed-position children, so its own box can be 0x0.
+    // Wait for attachment, then assert the actual interactive desktop/mobile control.
+    await menu.waitFor({ state: 'attached', timeout: 15000 });
     const desktop = await menu.getAttribute('data-desktop') === 'true';
     if (desktop) {
       await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 10000 });
