@@ -24,6 +24,8 @@ class GudangAIProbeAdapter:
         document = json.loads(self.scenarios_path.read_text(encoding="utf-8"))
         self.scenarios = document["scenarios"]
         self._by_id = {item["id"]: item for item in self.scenarios}
+        if any(not isinstance(item.get("id"), str) or not RUN_ID_PATTERN.fullmatch(item["id"]) for item in self.scenarios):
+            raise ValueError("scenario ids must be safe path identifiers")
         if len(self._by_id) != len(self.scenarios):
             raise ValueError("scenario ids must be unique")
         if any(item.get("split") not in {"train", "test"} for item in self.scenarios):
