@@ -196,8 +196,10 @@ describe('GudangAI unified UI theme system', () => {
 
   it('restores Blue Pro Glass tokens after the legacy unified stylesheet cascade', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
-    const block = authority.match(/html\\[data-theme="soft_light"\\]\\s*\\{([^}]+)\\}/);
-    expect(block, 'Final authority must restore the canonical Blue Pro Glass token block').toBeTruthy();
+    const blockStart = authority.indexOf('html[data-theme="soft_light"] {');
+    const blockEnd = authority.indexOf('}', blockStart);
+    expect(blockStart).toBeGreaterThanOrEqual(0);
+    const block = authority.slice(blockStart, blockEnd);
     for (const declaration of [
       '--bg-app: #E5EEFA;',
       '--bg-elevated: #FFFFFF;',
@@ -208,7 +210,7 @@ describe('GudangAI unified UI theme system', () => {
       '--accent: #155EEF;',
       '--accent-strong: #174BC8;',
     ]) {
-      expect(block[1]).toContain(declaration);
+      expect(block).toContain(declaration);
     }
   });
 
