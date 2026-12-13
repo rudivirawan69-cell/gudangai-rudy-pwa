@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { buildHoldMutationOption, findLowStockCrossEntityCandidates } from './mutationAdvisor';
+
+describe('mutationAdvisor', () => {
+  it('detects same-name CV/PT items when one entity has stock below 10 pack and partner has surplus', () => {
+    const stock = [
+      { kode: 'CV-001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 4, satuan: 'Pack' },
+      { kode: 'PT-001', nama: 'ayam  fillet dada', entitas: 'PT', stockAkhir: 25, satuan: 'Pack' },
+      { kode: 'CV-002', nama: 'Sosis Sapi', entitas: 'CV', stockAkhir: 12, satuan: 'Pack' },
+      { kode: 'PT-002', nama: 'Sosis Sapi', entitas: 'PT', stockAkhir: 18, satuan: 'Pack' },
+      { kode: 'CV-003', nama: 'Item Khusus CV', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+    ];
+
+    const candidates = findLowStockCrossEntityCandidates(stock, { threshold: 10 });
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      fromEntity: 'PT',
+      toEntity: 'CV',
+      fromKode: 'PT-001',
+      toKode: 'CV-001',
+      qtyDisarankan: 6,
+    });
+    expect(candidates[0].transactions).toHaveLength(2);
+    expect(candidates[0].transactions[0]).toMatchObject({ type: 'keluar', entity: 'PT', kode: 'PT-001', qty: 6 });
+    expect(candidates[0].transactions[1]).toMatchObject({ type: 'masuk', entity: 'CV', kode: 'CV-001', qty: 6 });
+  });
+
+  it('builds a cross-entity mutation option for HOLD / shortage queue rows when partner entity has stock', () => {
+    const stock = [
+      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+      { kode: 'PT-010', nama: 'Chicken Wing Crispy', entitas: 'PT', stockAkhir: 14, satuan: 'Pack' },
+    ];
+    const row = {
+      queueStatus: 'HOLD',
+      type: 'keluar',
+      entity: 'CV',
+      kode: 'CV-010',
+      nama: 'Chicken Wing Crispy',
+      qty: 5,
+      satuan: 'Pack',
+    };
+
+    const option = buildHoldMutationOption(row, stock);
+    expect(option).toBeTruthy();
+    expect(option).toMatchObject({
+      fromEntity: 'PT',
+      toEntity: 'CV',
+      fromKode: 'PT-010',
+      toKode: 'CV-010',
+      currentStock: 2,
+      partnerStock: 14,
+      suggestedQty: 3,
+      canCoverFull: true,
+    });
+    expect(option.transactions).toHaveLength(2);
+  });
+
+  it('returns null for non-hold rows or when no partner entity holds stock', () => {
+    const stock = [
+      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+    ];
+    expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
+  });
+});
