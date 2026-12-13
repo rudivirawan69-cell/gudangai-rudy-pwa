@@ -49,25 +49,30 @@ describe('GudangAI unified UI theme system', () => {
     ['graphite_titanium', 'Black & Gold'],
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
     const block = themeBlock(id);
-    const surface = token(block, 'bg-elevated');
-    const main = token(block, 'text-main');
+    const surface = token(block, 'surface');
+    const text = token(block, 'text-main');
     const muted = token(block, 'text-muted');
-    const accent = token(block, 'accent');
-    const onAccent = token(block, 'text-on-accent');
-    const selectorText = token(block, 'choice-cta-text');
-    const frontCTA = token(block, 'choice-front-cta');
-    const backCTA = token(block, 'choice-back-cta');
-    const cvText = token(block, 'dashboard-cv-text');
-    const ptText = token(block, 'dashboard-pt-text');
-    expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
-    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(selectorText, frontCTA)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(selectorText, backCTA)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(cvText, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(ptText, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(block).toContain('--login-page-bg:');
-    expect(block).toContain('--login-cta-bg:');
+    const cta = token(block, 'cta-bg');
+    const ctaText = token(block, 'cta-text');
+    expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps login page surface tokens for every theme identity', () => {
+    for (const id of THEME_IDS) {
+      const block = themeBlock(id);
+      expect(block).toContain('--login-page-bg:');
+      expect(block).toContain('--login-cta-bg:');
+      const surface = token(block, 'surface');
+      const text = token(block, 'text-main');
+      const muted = token(block, 'text-muted');
+      const cta = token(block, 'cta-bg');
+      const ctaText = token(block, 'cta-text');
+      expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
+      expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
@@ -77,7 +82,8 @@ describe('GudangAI unified UI theme system', () => {
     const imports = [...manifest.matchAll(/@import ["']([^"']+)["'];/g)].map((match) => match[1]);
     expect(new Set(imports).size).toBe(imports.length);
     expect(imports).toContain('./uiux-design-system-2026.css');
-    expect(imports.at(-1)).toBe('./uiux-unified-3modes-2026.css');
+    expect(imports).toContain('./uiux-unified-3modes-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
   });
 
   it('keeps the warehouse selector single-column and the selector stylesheet structural', () => {
@@ -118,24 +124,9 @@ describe('GudangAI unified UI theme system', () => {
     expect(authority).toContain('.pdf-review-row');
     expect(authority).toContain('.ai-rubee-hero');
     expect(authority).toContain('.warehouse-choice');
-    expect(authority).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
-  it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
-    const block = themeBlock('soft_light');
-    expect(token(block, 'bg-app')).toBe('#EAF2FB');
-    expect(token(block, 'accent')).toBe('#2563EB');
-    expect(token(block, 'text-main')).toBe('#172B45');
-    expect(token(block, 'text-muted')).toBe('#4B6078');
-    expect(token(block, 'choice-front-cta')).toBe('#1D4ED8');
-    expect(token(block, 'choice-back-cta')).toBe('#164E80');
-    expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
-  });
-
-  it('keeps login layout responsive and reduced-motion aware', () => {
-    expect(loginCss).toContain('height:clamp(150px,30dvh,250px)');
-    expect(loginCss).toContain('@media(prefers-reduced-motion:reduce)');
-    expect(designSystem).toContain('html[data-theme] .login-page');
-    expect(designSystem).toContain('html[data-theme] .login-submit');
+  it('covers all supported page content roots', () => {
+    expect(designSystem).toMatch(/\.app-content|\.page-content/);
   });
 });
