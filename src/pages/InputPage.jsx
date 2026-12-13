@@ -636,6 +636,7 @@ export default function InputPage({ onNavigate }) {
     setTxType('keluar');
     setActiveMutationDraft(draft);
     setMutationRows(rows);
+    setMutationAppliedDraftId(null);
     setDraftPanelOpen(false);
     setStatusBanner('Draft mutasi dimuat. Periksa entitas, kode, Qty, dan keterangan sebelum menekan KIRIM.');
   };
@@ -662,7 +663,7 @@ export default function InputPage({ onNavigate }) {
       if (resolved?.success !== true && resolved?.status !== 'APPLIED') throw new Error(resolved?.error || 'Draft belum berhasil diselesaikan.');
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
       setAgentDraftCount((count) => Math.max(0, count - 1));
-      setActiveMutationDraft(null); setMutationRows([]); setMutationAppliedDraftId(null); setMutationAppliedDraftId(null);
+      setActiveMutationDraft(null); setMutationRows([]); setMutationAppliedDraftId(null);
       setStatusBanner('Status draft berhasil diselesaikan setelah transaksi APPLIED.');
     } catch (error) { setStatusBanner(error?.message || 'Penyelesaian draft gagal. Transaksi sudah APPLIED; jangan kirim ulang.'); }
     finally { setMutationSubmitting(false); }
@@ -695,7 +696,7 @@ export default function InputPage({ onNavigate }) {
       if (resolved?.success !== true && resolved?.status !== 'APPLIED') throw new Error('Transaksi APPLIED, tetapi status draft belum berhasil diperbarui. Jangan kirim ulang; periksa antrean draft.');
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
       setAgentDraftCount((count) => Math.max(0, count - 1));
-      setActiveMutationDraft(null); setMutationRows([]);
+      setActiveMutationDraft(null); setMutationRows([]); setMutationAppliedDraftId(null);
       setStatusBanner('Mutasi berhasil APPLIED dan draft telah diselesaikan.');
     } catch (error) { setStatusBanner(error?.message || 'Mutasi belum berhasil dikonfirmasi. Draft dipertahankan.'); }
     finally { setMutationSubmitting(false); }
