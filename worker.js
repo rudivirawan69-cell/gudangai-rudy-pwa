@@ -697,6 +697,21 @@ async function handleAgent(request, env, origin) {
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
   const context = body?.context && typeof body.context==='object' ? body.context : {};
+  const agentKnowledge = context.agentKnowledge;
+  if (agentKnowledge) {
+    const summary = agentKnowledge.stockSummary || {};
+    const counts = summary.statusCounts || summary.counts || summary;
+    const topKritis = summary.topKritis ?? agentKnowledge.topKritis;
+    const validContext = agentKnowledge.mode === 'context'
+      && isValidSourceReadAt(agentKnowledge.sourceReadAt)
+      && Boolean(agentKnowledge.architecture)
+      && ['Aman','Waspada','Kritis'].every((key) => Number.isFinite(Number(counts[key] ?? counts[key.toLowerCase()])))
+      && Array.isArray(topKritis)
+      && Boolean(agentKnowledge.movement7Days)
+      && Boolean(agentKnowledge.poStatus);
+    if (!validContext) delete context.agentKnowledge;
+    else context.agentKnowledge = { ...agentKnowledge, topKritis };
+  }
   context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
   const live = await gatherLiveData(env, message);
