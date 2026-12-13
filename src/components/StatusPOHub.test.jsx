@@ -18,6 +18,23 @@ describe('Status PO quantity reconciliation', () => {
     });
   });
 
+  it('moves an expired PO into the previous period without leaving stale current totals', () => {
+    const result = normalizeStatusPO({
+      success: true,
+      periodStatus: 'TERTUNDA',
+      summary: { totalPOQty: 40, totalKonfirmasiQty: 15, totalSisaQty: 25, itemSebagian: 1 },
+      items: [{ itemNo: 1, nama: 'Ayam Fillet', qtyPO: 40, qtyDatang: 15, status: 'SEBAGIAN' }],
+    });
+    expect(result.items).toHaveLength(0);
+    expect(result.summary).toMatchObject({
+      totalItem: 0, totalQty: 0, datang: 0, belumDatang: 0,
+      itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0,
+    });
+    expect(result.previousWeek.summary).toMatchObject({
+      totalItem: 1, totalQty: 40, datang: 15, belumDatang: 25, itemSebagian: 1,
+    });
+  });
+
   it('uses textual status only when PO quantity is unavailable', () => {
     const result = normalizeStatusPO({
       success: true,

@@ -305,7 +305,7 @@ function normalizeStatusPO(raw) {
     }
   }
 
-  if (items.length) {
+  if (Array.isArray(itemsRaw)) {
     const counts = items.reduce((acc, item) => {
       if (item.status === 'Selesai') acc.itemSelesai += 1;
       else if (item.status === 'Sebagian') acc.itemSebagian += 1;
@@ -316,7 +316,7 @@ function normalizeStatusPO(raw) {
     sebagian = counts.itemSebagian;
     selesai = counts.itemSelesai;
   }
-  const finalTotalItem = items.length || toQty(summaryRaw.totalItem) || (menunggu + sebagian + selesai);
+  const finalTotalItem = Array.isArray(itemsRaw) ? items.length : (toQty(summaryRaw.totalItem) || (menunggu + sebagian + selesai));
   return {
     success: true,
     noPO: raw.noPO || summaryRaw.noPO || '',

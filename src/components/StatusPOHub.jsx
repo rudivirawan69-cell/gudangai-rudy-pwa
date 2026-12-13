@@ -114,10 +114,14 @@ function normalizeStatusPO(raw) {
       acc.totalKonfirmasiQty += Math.max(0, Number(it.qtyDatang) || 0);
       return acc;
     }, { itemMenunggu: 0, itemSebagian: 0, itemSelesai: 0, totalPOQty: 0, totalKonfirmasiQty: 0 });
+    const previousSisaQty = Math.max(0, previousSummary.totalPOQty - previousSummary.totalKonfirmasiQty);
     previousWeek.summary = {
       ...previousSummary,
       totalItem: previousWeek.items.length,
-      totalSisaQty: Math.max(0, previousSummary.totalPOQty - previousSummary.totalKonfirmasiQty),
+      totalQty: previousSummary.totalPOQty,
+      datang: previousSummary.totalKonfirmasiQty,
+      belumDatang: previousSisaQty,
+      totalSisaQty: previousSisaQty,
     };
   } else if (previousWeek && !previousWeek.items.length) {
     previousWeek = null;
@@ -151,6 +155,8 @@ function normalizeStatusPO(raw) {
     summary: {
       ...summaryRaw,
       totalItem: items.length,
+      totalAktif: currentSummary.itemMenunggu + currentSummary.itemSebagian,
+      totalKonfirmasi: currentSummary.itemSelesai,
       itemMenunggu: currentSummary.itemMenunggu,
       itemSebagian: currentSummary.itemSebagian,
       itemSelesai: currentSummary.itemSelesai,
