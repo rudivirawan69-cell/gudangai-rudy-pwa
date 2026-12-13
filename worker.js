@@ -5,6 +5,7 @@ const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
 const MAX_HISTORY_ITEMS = 8;
 const LIVE_DATA_CHAR_BUDGET = 3500;
+const AGENT_CONTEXT_CHAR_BUDGET = 12000;
 const MAX_LIVE_ACTIONS = 2;
 const LAST_UPDATE_INTENT_PATTERN = /update terakhir|terakhir diperbarui|kapan.{0,20}(update|sinkronisasi)|kapan.{0,24}stok.{0,16}(berubah|diperbarui)|stok.{0,20}(terakhir|paling baru).{0,20}(berubah|update|diperbarui)/i;
 const STOCK_ENTITY_BY_PREFIX = Object.freeze({
