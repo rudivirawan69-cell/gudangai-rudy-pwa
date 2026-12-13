@@ -477,9 +477,20 @@ export function parseOrderSummaryFromOcr(ocrData) {
   const items = [];
   const issues = [];
   let sourceSequence = 0;
+  let grandTotal = null;
   for (const row of bodyRows) {
     const rowText = row.map((word) => word.text).join(' ').replace(/\s+/g, ' ').trim();
-    if (!rowText || /^(?:total|grand total|subtotal|sub total|jumlah|keterangan|catatan)\b/i.test(rowText)) continue;
+    if (!rowText) continue;
+    if (/^(?:grand\s*total|total\s*keseluruhan)\b/i.test(rowText)) {
+      const totalWords = row.filter((word) => isNumericOcrToken(word.text) && ((word.x0 + word.x1) / 2) >= totalCenter - 70)
+        .sort((a, b) => Math.abs(a.x1 - totalHeader.word.x1) - Math.abs(b.x1 - totalHeader.word.x1));
+      if (totalWords.length) {
+        const parsedGrand = parseWholeOrderQuantity(totalWords[0].text);
+        if (parsedGrand && !parsedGrand.reason) grandTotal = parsedGrand.value;
+      }
+      continue;
+    }
+    if (/^(?:total|subtotal|sub total|jumlah|keterangan|catatan)\b/i.test(rowText)) continue;
 
     const nameWords = row.filter((word) => word.x0 < nameBoundary);
     const rawName = cleanRekapProductName(nameWords.map((word) => word.text).join(' '));
@@ -524,6 +535,7 @@ export function parseOrderSummaryFromOcr(ocrData) {
     items,
     issues,
     totalColumnX: totalCenter,
+    grandTotal,
   };
 }
 
