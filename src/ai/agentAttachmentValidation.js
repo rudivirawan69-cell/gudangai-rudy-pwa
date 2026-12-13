@@ -18,8 +18,8 @@ export async function readAndValidateAgentAttachment(file, entity = 'ALL', onPro
   if (!validation || validation.success !== true) throw new Error(validation?.error || validation?.message || 'Backend tidak berhasil memvalidasi rekap order.');
   let completeness = validation.completeness || { ok: false, code: 'COMPLETENESS_MISSING', countDiff: null, grandTotalDiff: null };
   const documentGrandTotal = extracted.documentGrandTotal ?? extracted.orderSummary?.grandTotal ?? null;
-  if (documentGrandTotal == null || !Number.isFinite(Number(documentGrandTotal))) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISSING', grandTotalDiff: null };
-  else if (Math.abs(Number(documentGrandTotal) - expectedGrandTotal) > 0.000001) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISMATCH', grandTotalDiff: expectedGrandTotal - Number(documentGrandTotal) };
+  if (fileType === 'application/pdf' && (documentGrandTotal == null || !Number.isFinite(Number(documentGrandTotal)))) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISSING', grandTotalDiff: null };
+  else if (documentGrandTotal != null && Math.abs(Number(documentGrandTotal) - expectedGrandTotal) > 0.000001) completeness = { ...completeness, ok: false, code: 'SOURCE_GRAND_TOTAL_MISMATCH', grandTotalDiff: expectedGrandTotal - Number(documentGrandTotal) };
   const reviewRows = (validation.items || []).filter((row) => String(row.status || '').toUpperCase() === 'REVIEW' || ['AMBIGUOUS_ENTITY_REVIEW', 'FUZZY_REVIEW'].includes(String(row.code || row.reviewCode || '').toUpperCase()));
   const localValidation = validateItems(recapRows.map((row) => ({ rawName: row.nama, qty: row.totalQty, sourceIndex: row.sourceIndex })), 'PT', { includeRawMaterials: false });
   return { fileName: String(file.name || 'lampiran').slice(0, 180), entity, method: extracted.method || (fileType === 'application/pdf' ? 'pdf-all-pages' : 'image-ocr'),
