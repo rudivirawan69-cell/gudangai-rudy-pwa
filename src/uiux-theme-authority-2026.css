@@ -15,6 +15,20 @@
 
 html[data-theme="soft_light"] {
   color-scheme: light;
+  /* Restore canonical Blue Pro Glass tokens after the legacy unified stylesheet. */
+  --bg-app: #E5EEFA;
+  --bg-app-grad: linear-gradient(145deg,#F1F6FF 0%,#E5EEFA 52%,#DCE8F8 100%);
+  --bg-elevated: #FFFFFF;
+  --bg-muted: #E8F0FC;
+  --field-bg: #F7FAFF;
+  --text-main: #142A45;
+  --text-muted: #425A75;
+  --text-on-accent: #FFFFFF;
+  --border: #B8CAE1;
+  --accent: #155EEF;
+  --accent-strong: #174BC8;
+  --accent-soft: rgba(21,94,239,.14);
+  --modal-backdrop: rgba(20,39,64,.42);
   --surface-glass: rgba(255,255,255,.88);
   --surface-glass-strong: rgba(255,255,255,.96);
   --surface-line: rgba(153,177,205,.48);
