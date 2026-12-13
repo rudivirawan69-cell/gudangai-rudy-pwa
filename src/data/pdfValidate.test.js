@@ -5,6 +5,7 @@ import {
   parsePdfLinesToItems,
   validatePdfItems,
   parseOrderSummaryFromOcr,
+  parseOrderRecapPageTextItems,
 } from './pdfValidate';
 
 describe('PDF chicken fillet supplier suffixes', () => {
@@ -197,3 +198,41 @@ describe('recap aliases resolve only to the selected entity master', () => {
   });
 
 });
+
+
+function pdfTextItem(str, x, y, width = 24) {
+  return { str, width, transform: [1, 0, 0, 1, x, y] };
+}
+
+describe('PDF all-page recap extraction and duplicate source rows', () => {
+  it('reads only Nama Barang and the rightmost Total column, preserving duplicate source rows', () => {
+    const items = [
+      pdfTextItem('Nama Barang', 10, 700, 95), pdfTextItem('Qty Outlet A', 200, 700, 85), pdfTextItem('Total', 420, 700, 30),
+      pdfTextItem('Ayam Fillet Dada', 10, 670, 130), pdfTextItem('12', 210, 670, 15), pdfTextItem('400', 425, 670, 24),
+      pdfTextItem('Ayam Fillet Dada', 10, 640, 130), pdfTextItem('8', 210, 640, 15), pdfTextItem('250', 425, 640, 24),
+      pdfTextItem('Grand Total', 10, 610, 70), pdfTextItem('650', 425, 610, 24),
+    ];
+    const parsed = parseOrderRecapPageTextItems(items, 1);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.items.map(({ nama, totalQty }) => ({ nama, totalQty }))).toEqual([
+      { nama: 'Ayam Fillet Dada', totalQty: 400 },
+      { nama: 'Ayam Fillet Dada', totalQty: 250 },
+    ]);
+    expect(parsed.grandTotal).toBe(650);
+    expect(parsed.items).toHaveLength(2);
+  });
+
+  it('reuses the first-page column layout on continuation pages without dropping repeated products', () => {
+    const first = parseOrderRecapPageTextItems([
+      pdfTextItem('Nama Barang', 10, 700, 95), pdfTextItem('Qty Outlet A', 200, 700, 85), pdfTextItem('Total', 420, 700, 30),
+      pdfTextItem('Saus Ayam', 10, 670, 80), pdfTextItem('3', 210, 670, 15), pdfTextItem('90', 425, 670, 20),
+    ], 1);
+    const second = parseOrderRecapPageTextItems([
+      pdfTextItem('Saus Ayam', 10, 700, 80), pdfTextItem('5', 210, 700, 15), pdfTextItem('150', 425, 700, 25),
+      pdfTextItem('Grand Total', 10, 670, 70), pdfTextItem('240', 425, 670, 25),
+    ], 2, first.layout);
+    expect(second.items).toEqual([expect.objectContaining({ nama: 'Saus Ayam', totalQty: 150, pageNo: 2 })]);
+    expect(second.grandTotal).toBe(240);
+  });
+});
+
