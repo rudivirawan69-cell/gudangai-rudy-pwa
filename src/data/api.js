@@ -1151,7 +1151,7 @@ export function saveToHistory(entry, { silent = false } = {}) {
 export async function fetchRemoteTransactionHistory(days = 7) {
   const safeDays = Math.max(1, Math.min(31, Number(days) || 7));
   const collected = [];
-  const seen = new Set();
+  const byIdentity = new Map();
   let beforeRow = null;
   let pageCount = 0;
   let hasMore = true;
@@ -1167,14 +1167,28 @@ export async function fetchRemoteTransactionHistory(days = 7) {
     if (!Array.isArray(rows)) throw new Error('Format riwayat transaksi gabungan tidak valid.');
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index] || {};
-      const rawType = String(row.type || row.jenis || row.tipe || row.sheet || row.action || '').toLowerCase();
-      const sheet = rawType.includes('masuk') ? 'Barang masuk' : rawType.includes('rusak') ? 'Barang Rusak' : rawType.includes('keluar') ? 'Barang keluar' : '';
+      const typeValues = [row.type, row.jenis, row.jenisTransaksi, row.transactionType, row.tipe, row.sheet, row.sheetName, row.action].map((value) => String(value || '').toLowerCase());
+      const rawType = typeValues.find((value) => /masuk|keluar|rusak|inbound|outbound|damage/.test(value)) || '';
+      const sheet = /masuk|inbound/.test(rawType) ? 'Barang masuk' : /rusak|damage/.test(rawType) ? 'Barang Rusak' : /keluar|outbound/.test(rawType) ? 'Barang keluar' : '';
       if (!sheet) continue;
       const normalized = normalisasiRiwayatServer([row], sheet)[0];
       if (!normalized) continue;
       const identity = String(row.transactionId || row.transaction_id || row.requestId || row.request_id || normalized.id || '').trim();
-      if (identity && seen.has(identity)) continue;
-      if (identity) seen.add(identity);
+      const priorIndex = identity ? byIdentity.get(identity) : undefined;
+      if (priorIndex !== undefined) {
+        const prior = collected[priorIndex];
+        const mergedItems = [...(prior.items || [])];
+        const itemKeys = new Set(mergedItems.map((item) => [item.kode, item.nama, item.qty, item.satuan].join('|')));
+        for (const item of normalized.items || []) {
+          if (!item.kode && !item.nama) continue;
+          const key = [item.kode, item.nama, item.qty, item.satuan].join('|');
+          if (!itemKeys.has(key)) { itemKeys.add(key); mergedItems.push(item); }
+        }
+        collected[priorIndex] = { ...prior, ...normalized, items: mergedItems, jumlahItem: mergedItems.length, totalQty: mergedItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0), transactionId: prior.transactionId || normalized.transactionId };
+        continue;
+      }
+      if (!(normalized.items || []).some((item) => item.kode || item.nama)) continue;
+      if (identity) byIdentity.set(identity, collected.length);
       collected.push(normalized);
     }
     hasMore = data.hasMore === true;
