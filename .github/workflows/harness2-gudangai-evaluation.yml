@@ -1,0 +1,58 @@
+name: Harness2 GudangAI Offline Evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "worker.js"
+      - "cloudflare/agentSkills.js"
+      - "scripts/harness2-gudangai-probe.mjs"
+      - "tools/harness2-gudangai/**"
+      - "scripts/test-agent-worker.mjs"
+      - "package.json"
+      - ".github/workflows/harness2-gudangai-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness2-gudangai-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-agent-evaluation:
+    name: Offline Rubee intent evaluation (no production access)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Check Worker syntax
+        run: node --check worker.js
+      - name: Run existing Agent regression suite
+        run: npm run test:agent
+      - name: Run Harness2 GudangAI offline probe
+        run: node scripts/harness2-gudangai-probe.mjs --output harness2-gudangai-report.json
+      - name: Run adapter contract evaluation
+        run: python tools/harness2-gudangai/adapter.py
+      - name: Upload evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: harness2-gudangai-evaluation
+          path: |
+            harness2-gudangai-report.json
+            artifacts/harness2-gudangai/
+          if-no-files-found: ignore
+          retention-days: 14
