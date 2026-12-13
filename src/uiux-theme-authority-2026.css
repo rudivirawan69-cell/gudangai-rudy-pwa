@@ -15,6 +15,20 @@
 
 html[data-theme="soft_light"] {
   color-scheme: light;
+  /* Restore canonical Blue Pro Glass tokens after the legacy unified stylesheet. */
+  --bg-app: #E5EEFA;
+  --bg-app-grad: linear-gradient(145deg,#F1F6FF 0%,#E5EEFA 52%,#DCE8F8 100%);
+  --bg-elevated: #FFFFFF;
+  --bg-muted: #E8F0FC;
+  --field-bg: #F7FAFF;
+  --text-main: #142A45;
+  --text-muted: #425A75;
+  --text-on-accent: #FFFFFF;
+  --border: #B8CAE1;
+  --accent: #155EEF;
+  --accent-strong: #174BC8;
+  --accent-soft: rgba(21,94,239,.14);
+  --modal-backdrop: rgba(20,39,64,.42);
   --surface-glass: rgba(255,255,255,.88);
   --surface-glass-strong: rgba(255,255,255,.96);
   --surface-line: rgba(153,177,205,.48);
@@ -496,4 +510,243 @@ html[data-theme="soft_light"] .settings-page :is(button,a):focus-visible {
     animation-duration: .01ms !important;
     transform: none !important;
   }
+}
+
+/* Synchronization, server verification and cart review — semantic theme contract.
+   All three modes use their own surface, text, field and status tokens. */
+html[data-theme] .sq-page {
+  color: var(--text-main) !important;
+}
+html[data-theme] .sq-page :is(.sq-queue-item,.sq-verify-panel,.sq-review-dialog,.sq-review-row,.sq-review-footer,.sq-result) {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .sq-page .sq-verify-panel {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .sq-page .sq-queue-item {
+  border-radius: var(--surface-radius) !important;
+}
+html[data-theme] .sq-page :is(.sq-item-name,.sq-item-qty-value,.sq-review-item-name,.sq-review-item-qty) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .sq-page :is(.sq-item-qty-label,.sq-review-item-meta,.sq-review-item-label,.sq-verify-copy) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page .sq-status-chip {
+  border: 1px solid var(--surface-line) !important;
+  font-weight: 800 !important;
+}
+html[data-theme] .sq-page .sq-status-chip--warning,
+html[data-theme] .sq-page .sq-status--warning {
+  color: var(--status-warning-text) !important;
+  background: var(--status-warning-bg) !important;
+  border-color: color-mix(in srgb,var(--status-warning-text) 32%,transparent) !important;
+}
+html[data-theme] .sq-page .sq-status-chip--danger,
+html[data-theme] .sq-page .sq-status--danger {
+  color: var(--status-danger-text) !important;
+  background: var(--status-danger-bg) !important;
+  border-color: color-mix(in srgb,var(--status-danger-text) 32%,transparent) !important;
+}
+html[data-theme] .sq-page .sq-status-chip--neutral {
+  color: var(--status-neutral-text) !important;
+  background: var(--status-neutral-bg) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-status--success {
+  color: var(--status-safe-text) !important;
+  background: var(--status-safe-bg) !important;
+  border-color: color-mix(in srgb,var(--status-safe-text) 32%,transparent) !important;
+}
+html[data-theme] .sq-page .sq-status--info {
+  color: var(--text-main) !important;
+  background: var(--accent-soft) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page :is(.sq-action--secondary,.sq-action--manual) {
+  color: var(--text-main) !important;
+  background: var(--bg-muted) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] .sq-page .sq-action--manual {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent) !important;
+}
+html[data-theme] .sq-page .sq-action--verify {
+  color: var(--status-safe-text) !important;
+  background: var(--status-safe-bg) !important;
+  border-color: var(--status-safe-text) !important;
+}
+html[data-theme] .sq-page .sq-action--verify-primary {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  background: var(--action-in) !important;
+  border-color: var(--action-in) !important;
+}
+html[data-theme] .sq-page .sq-action--primary {
+  color: var(--text-on-accent) !important;
+  -webkit-text-fill-color: var(--text-on-accent) !important;
+  background: var(--accent-strong) !important;
+  border-color: var(--accent-strong) !important;
+}
+html[data-theme] .sq-page .sq-action--danger {
+  color: var(--status-danger-text) !important;
+  background: var(--status-danger-bg) !important;
+  border-color: var(--status-danger-text) !important;
+}
+html[data-theme] .sq-page :is(.sq-review-header,.sq-review-footer) {
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-review-footer {
+  background: var(--bg-elevated) !important;
+}
+html[data-theme] .sq-page .sq-review-dialog {
+  border: 1px solid var(--surface-line) !important;
+  border-radius: 22px !important;
+  overflow: hidden;
+}
+html[data-theme] .sq-page .sq-review-row {
+  background: var(--bg-muted) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] .sq-page .sq-review-overlay {
+  background: var(--modal-backdrop) !important;
+}
+html[data-theme] .sq-page :is(.sq-action,.sq-status-chip):focus-visible {
+  outline: 3px solid var(--focus-visible) !important;
+  outline-offset: 3px !important;
+}
+html[data-theme] .sq-page .sq-action:disabled {
+  opacity: .58 !important;
+  filter: saturate(.65);
+}
+
+/* Per-item cart: strong quantity hierarchy, legible fields and mode-matched states. */
+html[data-theme] main[data-ui-page="input"]:is(.app-content,.page-content) .input-page .input-cart-row,
+html[data-theme] :is(.app-content,.page-content) .input-cart-row {
+  color: var(--text-main) !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .input-cart-row .cart-item-name {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  font-weight: 800 !important;
+}
+html[data-theme] .input-cart-row .cart-item-meta {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .input-cart-row .cart-item-warning {
+  color: var(--status-warning-text) !important;
+  -webkit-text-fill-color: var(--status-warning-text) !important;
+  background: var(--status-warning-bg) !important;
+  border-radius: 7px;
+  padding: 3px 6px;
+}
+html[data-theme] main[data-ui-page="input"]:is(.app-content,.page-content) .input-page .input-cart-row input:is(.cart-item-qty,.cart-item-note),
+html[data-theme] .input-cart-row .cart-item-qty,
+html[data-theme] .input-cart-row .cart-item-note {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  background: var(--field-bg) !important;
+  border: 1px solid var(--border) !important;
+  caret-color: var(--accent) !important;
+}
+/* Keep cart controls above generic input/theme utility selectors in the cascade. */
+html[data-theme] .input-cart-row input.cart-item-qty,
+html[data-theme] .input-cart-row input.cart-item-note {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  background-color: var(--field-bg) !important;
+  border-color: var(--border) !important;
+}
+
+html[data-theme] .input-cart-row .cart-item-qty {
+  font-weight: 900 !important;
+  font-size: 15px !important;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.09) !important;
+}
+html[data-theme] .input-cart-row :is(.cart-item-qty,.cart-item-note)::placeholder {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+  opacity: 1 !important;
+}
+html[data-theme] .input-cart-row .cart-item-stepper {
+  color: var(--text-main) !important;
+  background: var(--bg-muted) !important;
+  border: 1px solid var(--border) !important;
+}
+html[data-theme] .input-cart-row .cart-item-remove {
+  color: var(--status-danger-text) !important;
+}
+html[data-theme] .input-cart-row :is(input,button):focus-visible {
+  outline: 3px solid var(--focus-visible) !important;
+  outline-offset: 2px !important;
+}
+html[data-theme] .pdf-review-row {
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--status-warning-text) !important;
+}
+html[data-theme] .pdf-review-row .pdf-review-title {
+  color: var(--status-warning-text) !important;
+  -webkit-text-fill-color: var(--status-warning-text) !important;
+}
+html[data-theme] .pdf-review-row .pdf-review-ignore {
+  color: var(--status-danger-text) !important;
+  background: var(--status-danger-bg) !important;
+  border-color: var(--status-danger-text) !important;
+}
+
+/* Dialog heading, empty-state feedback and progress details remain legible in dark modes. */
+html[data-theme] .sq-page .sq-review-header :is(p,small,strong) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+html[data-theme] .sq-page .sq-review-header p + p,
+html[data-theme] .sq-page .sq-review-header .text-slate-500 {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page .sq-review-header-icon {
+  color: var(--accent-strong) !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-review-row :is(.text-slate-400,.text-slate-500) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page progress {
+  accent-color: var(--accent-strong) !important;
+}
+
+html[data-theme] .sq-page .sq-chip--neutral {
+  color: var(--status-neutral-text) !important;
+  background: var(--status-neutral-bg) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-chip--accent {
+  color: var(--accent-strong) !important;
+  background: var(--accent-soft) !important;
+  border-color: var(--surface-line) !important;
+}
+html[data-theme] .sq-page .sq-item-date {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] .sq-page .sq-empty-icon {
+  color: var(--status-safe-text) !important;
 }

@@ -9,6 +9,8 @@ const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
 const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
 const warehouseComponent = readFileSync(resolve(process.cwd(), 'src/warehouse/WarehouseSelector.jsx'), 'utf8');
 const loginCss = readFileSync(resolve(process.cwd(), 'src/pages/login-page.css'), 'utf8');
+const syncQueuePage = readFileSync(resolve(process.cwd(), 'src/pages/SyncQueuePage.jsx'), 'utf8');
+const inputPage = readFileSync(resolve(process.cwd(), 'src/pages/InputPage.jsx'), 'utf8');
 
 function themeBlock(id) {
   const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
@@ -50,6 +52,7 @@ describe('GudangAI unified UI theme system', () => {
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
     const block = themeBlock(id);
     const surface = token(block, 'bg-elevated');
+    const field = token(block, 'field-bg');
     const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
     const frontCta = token(block, 'choice-front-cta');
@@ -57,6 +60,8 @@ describe('GudangAI unified UI theme system', () => {
     const ctaText = token(block, 'choice-cta-text');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(main, field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(ctaText, frontCta)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
   });
@@ -188,5 +193,69 @@ describe('GudangAI unified UI theme system', () => {
     expect(token(gold, 'choice-front-cta')).toBe('#D6A64C');
     expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
   });
+
+  it('restores Blue Pro Glass tokens after the legacy unified stylesheet cascade', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const blockStart = authority.indexOf('html[data-theme="soft_light"] {');
+    const blockEnd = authority.indexOf('}', blockStart);
+    expect(blockStart).toBeGreaterThanOrEqual(0);
+    const block = authority.slice(blockStart, blockEnd);
+    for (const declaration of [
+      '--bg-app: #E5EEFA;',
+      '--bg-elevated: #FFFFFF;',
+      '--bg-muted: #E8F0FC;',
+      '--field-bg: #F7FAFF;',
+      '--text-main: #142A45;',
+      '--text-muted: #425A75;',
+      '--accent: #155EEF;',
+      '--accent-strong: #174BC8;',
+    ]) {
+      expect(block).toContain(declaration);
+    }
+  });
+
+  it('applies semantic theme surfaces and readable controls to synchronization and cart review in every mode', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    for (const selector of [
+      '.sq-page .sq-queue-item',
+      '.sq-page .sq-verify-panel',
+      '.sq-page .sq-review-dialog',
+      '.sq-page .sq-review-row',
+      '.input-cart-row',
+      '.input-cart-row .cart-item-name',
+      '.input-cart-row .cart-item-qty',
+      '.input-cart-row .cart-item-note',
+      '.sq-page .sq-action--verify',
+      '.sq-page .sq-action--danger',
+      '.sq-page .sq-chip--neutral',
+      '.sq-page .sq-chip--accent',
+      '.sq-page .sq-item-date',
+    ]) {
+      expect(authority).toContain(selector);
+    }
+    for (const tokenName of [
+      '--surface-glass-strong',
+      '--surface-line',
+      '--surface-shadow',
+      '--status-safe-bg',
+      '--status-safe-text',
+      '--status-warning-bg',
+      '--status-warning-text',
+      '--status-danger-bg',
+      '--status-danger-text',
+      '--text-main',
+      '--text-muted',
+      '--field-bg',
+    ]) {
+      expect(authority).toContain(tokenName);
+    }
+    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-dialog', 'sq-review-row', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
+      expect(syncQueuePage).toContain(hook);
+    }
+    for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
+      expect(inputPage).toContain(hook);
+    }
+  });
+
 
 });
