@@ -55,6 +55,45 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('InputPage PR 1', () => {
+
+  it('loads paired mutation drafts into Input and resolves only after explicit APPLIED approval', async () => {
+    seedCart([]);
+    const draft = { draftId: 'MUTASI-123', status: 'PENDING_APPROVAL', title: 'Mutasi CV → PT: Barang A (5 Pack)', reason: 'PT kritis, CV surplus', transactions: [
+      { step: 1, entity: 'CV', type: 'Barang keluar', kodeBarang: 'CV-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'MUTASI KE PT' },
+      { step: 2, entity: 'PT', type: 'Barang masuk', kodeBarang: 'WK-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'DARI CV' },
+    ] };
+    api.callBackendAction.mockImplementation(async (action) => {
+      if (action === 'getPendingAgentDrafts') return { success: true, count: 1, drafts: [draft] };
+      if (action === 'bulkTransaction') return { success: true, status: 'APPLIED', results: [{ success: true, status: 'APPLIED' }, { success: true, status: 'APPLIED' }] };
+      if (action === 'resolveAgentDraft') return { success: true, status: 'APPLIED' };
+      return { success: true };
+    });
+    render(<InputPage />);
+    const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
+    await waitFor(() => expect(bell).toHaveTextContent('1'));
+    fireEvent.click(bell);
+    expect(await screen.findByText(/Mutasi CV → PT/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Muat ke Halaman Input' }));
+    expect(await screen.findByRole('region', { name: 'Pemeriksaan draft mutasi' })).toBeInTheDocument();
+    expect(screen.getByText('CV-0001 · Barang A')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'KIRIM / APPROVE MUTASI' }));
+    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-123', decision: 'APPROVED' }, 'POST'));
+    const calls = api.callBackendAction.mock.calls;
+    expect(calls.find(([action]) => action === 'bulkTransaction')?.[1]).toMatchObject({ draftId: 'MUTASI-123', transactions: expect.arrayContaining([expect.objectContaining({ entity: 'CV', type: 'Barang keluar' }), expect.objectContaining({ entity: 'PT', type: 'Barang masuk' })]) });
+  });
+
+  it('resolves a pending agent draft as REJECTED only after operator presses Tolak', async () => {
+    seedCart([]);
+    const draft = { draftId: 'MUTASI-REJECT', status: 'PENDING_APPROVAL', title: 'Mutasi uji', transactions: [] };
+    api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts'
+      ? { success: true, count: 1, drafts: [draft] }
+      : { success: true, status: 'APPLIED' });
+    render(<InputPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifikasi draft Agent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tolak' }));
+    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-REJECT', decision: 'REJECTED' }, 'POST'));
+  });
+
   it('melepas busy saat OCR foto gagal dan mengaktifkan semua tombol input', async () => {
     seedCart([]);
     pdf.extractTextFromImage.mockResolvedValue({ ok: false, error: 'OCR gagal' });
