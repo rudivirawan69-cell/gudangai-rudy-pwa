@@ -73,7 +73,7 @@ describe('GudangAI unified UI theme system', () => {
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
     expect(entry.match(/css-theme-imports\.css/g)).toHaveLength(1);
     const entryCss = [...entry.matchAll(/import ['"]([^'"]+\.css)['"]/g)].map((match) => match[1]);
-    expect(entryCss).toEqual(['./index.css', './css-theme-imports.css']);
+    expect(entryCss).toEqual(['./index.css', './ui-adaptive-device-layout.css', './css-theme-imports.css']);
     const imports = [...manifest.matchAll(/@import ["']([^"']+)["'];/g)].map((match) => match[1]);
     expect(new Set(imports).size).toBe(imports.length);
     expect(imports).toContain('./uiux-design-system-2026.css');
