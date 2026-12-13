@@ -57,16 +57,16 @@
   .back-app {
     padding-bottom: 24px;
   }
-  .back-topbar {
+  .back-app .back-topbar {
     padding-right: max(270px, calc((100vw - 1120px) / 2));
   }
-  .back-main {
+  .back-app .back-main {
     width: min(1120px, calc(100vw - 320px));
     max-width: none;
     margin-left: auto;
     margin-right: 270px;
   }
-  .back-tabs {
+  .back-app .back-tabs {
     position: fixed;
     z-index: 40;
     top: 88px;
@@ -79,7 +79,7 @@
     padding: 10px;
     border-radius: 16px;
   }
-  .back-tabs button {
+  .back-app .back-tabs button {
     min-height: 50px;
     justify-content: flex-start;
     gap: 12px;
