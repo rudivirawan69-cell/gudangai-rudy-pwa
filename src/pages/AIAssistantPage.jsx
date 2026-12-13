@@ -26,6 +26,7 @@ const SKILLS = [
   { id: 'sop', title: 'SOP & Checklist', description: 'Susun langkah kerja dan pemeriksaan operator.', icon: ShieldCheck, prompt: 'Susun SOP/checklist operasional gudang yang ringkas, berurutan, dan mudah dijalankan untuk kebutuhan berikut:' },
   { id: 'report', title: 'Laporan Operasional', description: 'Rangkum progres, kendala, dan rencana tindak lanjut.', icon: PackageCheck, prompt: 'Susun laporan operasional gudang berdasarkan data read-only yang tersedia dan catatan operator. Jika sumber live tidak tersedia, minta catatan atau data pendukung. Kelompokkan hasil, kendala, risiko, dan tindak lanjut. Jangan menambah fakta yang tidak tersedia.' },
   { id: 'meeting', title: 'Meeting Internal', description: 'Siapkan briefing berbasis data live dan sumber.', icon: Presentation, prompt: 'Siapkan materi meeting internal berdasarkan data live yang tersedia. Cantumkan waktu baca dan sumber, ringkasan CV/PT/Bahan Baku, PO, risiko, kendala, keputusan yang diperlukan, dan tindak lanjut hanya bila datanya tersedia. Tandai setiap informasi yang belum terkonfirmasi; jangan mengarang angka atau penanggung jawab.' },
+  { id: 'voice', title: 'Narasi & Komunikasi Rubee', description: 'Susun jawaban alami, runtut, dan nyaman didengarkan.', icon: Volume2, prompt: 'Sampaikan jawaban dengan bahasa Indonesia yang alami dan mudah diucapkan. Mulai dengan inti jawaban, lanjutkan fakta dan alasan secara runtut, lalu simpulkan tindakan berikutnya. Gunakan kalimat yang jelas, hindari simbol, tabel yang sulit dibacakan, pengulangan, dan singkatan tanpa penjelasan. Pertahankan angka, satuan, tanggal, sumber, serta batas ketidakpastian secara akurat. Jangan menambahkan fakta yang tidak tersedia.' },
 ];
 
 function getReply(payload) {
@@ -156,15 +157,17 @@ export default function AIAssistantPage({ onNavigate }) {
     const message = String(rawText || '').trim();
     if ((!message && !files.length) || loading || !online) return;
     setInputMode(source);
-    setHeroExpanded(source === 'voice');
-    setChatHistoryOpen(source === 'text');
+    setHeroExpanded(true);
+    setChatHistoryOpen(true);
     voice.stopListening();
     voice.cancelSpeech();
     voice.setThinking();
+    const presentReply = (reply) => {
+      if (!voice.autoRead || !voice.speakReply(reply)) voice.animateReply(reply);
+    };
     const appendImmediateReply = (reply) => {
       setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reply }]);
-      if (source === 'voice') voice.speakReply(reply);
-      else voice.setIdle();
+      presentReply(reply);
     };
     const naturalReminder = parseNaturalReminder(message);
     if (naturalReminder) {
@@ -260,8 +263,7 @@ export default function AIAssistantPage({ onNavigate }) {
         next[next.length - 1] = { role: 'assistant', content: reply, model: payload.model, provider: payload.provider };
         return next;
       });
-      if (source === 'voice') voice.speakReply(reply);
-      else voice.setIdle();
+      presentReply(reply);
     } catch (err) {
       if (err.name !== 'AbortError') {
         voice.setIdle();
@@ -273,7 +275,7 @@ export default function AIAssistantPage({ onNavigate }) {
       setAttachmentBusy(false);
       setLoading(false);
     }
-  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
+  }, [accessToken, activeSkill, attachmentEntity, attachmentFiles, authStatus, createReminder, loading, memories, messages, online, reminders, removeReminder, voice.animateReply, voice.autoRead, voice.cancelSpeech, voice.stopListening, voice.setThinking, voice.setIdle, voice.speakReply]);
   sendMessageRef.current = sendMessage;
 
   const chooseSkill = (skill) => {
@@ -385,7 +387,7 @@ export default function AIAssistantPage({ onNavigate }) {
         {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
           <button type="button" onClick={startVoiceMode} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
           <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={inputMode === 'voice' && voice.autoRead} disabled={inputMode === 'text'} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{inputMode === 'voice' && voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF</>}</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF · Animasi saja</>}</button>
           <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee"><ArrowDown className="mr-2 inline h-4 w-4"/>Perkecil</button>
         </div>}
       </div>

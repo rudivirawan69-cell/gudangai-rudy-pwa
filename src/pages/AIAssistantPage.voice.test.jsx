@@ -21,6 +21,8 @@ const voiceHarness = vi.hoisted(() => ({
   setIdle: vi.fn(),
   setAutoRead: vi.fn(),
   speakReply: vi.fn(() => true),
+  animateReply: vi.fn(() => true),
+  autoRead: true,
   state: 'idle',
 }));
 vi.mock('../ai/useVoiceAssistant', () => ({
@@ -29,7 +31,7 @@ vi.mock('../ai/useVoiceAssistant', () => ({
     return {
       state: voiceHarness.state,
       message: '',
-      autoRead: true,
+      autoRead: voiceHarness.autoRead,
       startListening: voiceHarness.startListening,
       stopListening: voiceHarness.stopListening,
       stopSpeaking: voiceHarness.stopSpeaking,
@@ -38,6 +40,7 @@ vi.mock('../ai/useVoiceAssistant', () => ({
       setIdle: voiceHarness.setIdle,
       setAutoRead: voiceHarness.setAutoRead,
       speakReply: voiceHarness.speakReply,
+      animateReply: voiceHarness.animateReply,
       speechAmplitude: 0,
     };
   },
@@ -46,7 +49,7 @@ vi.mock('../ai/useVoiceAssistant', () => ({
 import AIAssistantPage from './AIAssistantPage';
 
 describe('AIAssistantPage Rubee voice controls', () => {
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); voiceHarness.state = 'idle'; });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); voiceHarness.state = 'idle'; voiceHarness.autoRead = true; });
 
   it('renders voice, camera, attachment, sharing, and reminder controls beside the Agent chat', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -110,7 +113,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.change(messageBox, { target: { value: 'Analisis kondisi gudang' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
 
-    await waitFor(() => expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact'));
+    await waitFor(() => expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full'));
     expect(await screen.findByText(/Baris jawaban 50/)).toBeInTheDocument();
     expect(screen.getByRole('log')).toHaveClass('overflow-y-auto');
     expect(screen.getByTestId('rubee-composer').querySelector('textarea')).toBe(messageBox);
@@ -149,7 +152,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.queryByRole('log', { name: 'Percakapan dengan Rubee' })).not.toBeInTheDocument();
   });
 
-  it('switches to text mode on submit, minimizes Rubee, and does not speak the reply', async () => {
+  it('keeps Rubee full and reads text replies aloud when the global voice setting is ON', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, status: 'ok' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, reply: 'Jawaban teks saja.', model: 'test-model' }) }));
@@ -158,11 +161,12 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.change(input, { target: { value: 'Periksa stok gudang' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     await waitFor(() => expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-input-mode', 'text'));
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(await screen.findByText('Jawaban teks saja.')).toBeInTheDocument();
     expect(screen.getByRole('log', { name: 'Percakapan dengan Rubee' })).toBeInTheDocument();
     expect(voiceHarness.cancelSpeech).toHaveBeenCalled();
-    expect(voiceHarness.speakReply).not.toHaveBeenCalled();
+    expect(voiceHarness.speakReply).toHaveBeenCalledWith('Jawaban teks saja.');
+    expect(voiceHarness.animateReply).not.toHaveBeenCalled();
   });
 
   it('switches from text chat to full voice mode and routes voice transcripts to speech output', async () => {
@@ -172,7 +176,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.change(input, { target: { value: 'Tampilkan ringkasan stok' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     await screen.findByText('Jawaban suara Rubee.');
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     fireEvent.click(screen.getByRole('button', { name: 'Mulai bicara ke Rubee' }));
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-input-mode', 'voice');
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
@@ -194,8 +198,25 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     await screen.findByText('Jawaban teks baru.');
     expect(voiceHarness.cancelSpeech).toHaveBeenCalled();
+    expect(voiceHarness.speakReply).toHaveBeenCalledWith('Jawaban teks baru.');
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
+  });
+
+
+  it('keeps the mascot visibly speaking but leaves audio off when the global voice setting is OFF', async () => {
+    voiceHarness.autoRead = false;
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, status: 'ok' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, reply: 'Jawaban yang dibaca manual.', model: 'test-model' }) }));
+    render(<AIAssistantPage />);
+    const input = await screen.findByRole('textbox', { name: 'Instruksi untuk Rubee' });
+    fireEvent.change(input, { target: { value: 'Periksa stok gudang' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
+    expect(await screen.findByText('Jawaban yang dibaca manual.')).toBeInTheDocument();
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
+    expect(screen.getByRole('button', { name: /Auto-baca OFF/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(voiceHarness.animateReply).toHaveBeenCalledWith('Jawaban yang dibaca manual.');
     expect(voiceHarness.speakReply).not.toHaveBeenCalled();
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
   });
 
 });
