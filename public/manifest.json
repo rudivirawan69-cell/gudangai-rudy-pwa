@@ -10,7 +10,7 @@
   "theme_color": "#247ba8",
   "lang": "id-ID",
   "scope": "/",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "id": "/",
   "icons": [
     { "src": "/icons/icon-72x72.png", "sizes": "72x72", "type": "image/png", "purpose": "any" },

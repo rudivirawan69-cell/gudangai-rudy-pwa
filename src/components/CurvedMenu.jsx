@@ -26,7 +26,16 @@ export default function CurvedMenu({
   onOpenChange,
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [desktopMode, setDesktopMode] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1100px)');
+    const sync = () => setDesktopMode(query.matches);
+    sync();
+    query.addEventListener?.('change', sync);
+    return () => query.removeEventListener?.('change', sync);
+  }, []);
   const open = typeof controlledOpen === 'boolean' ? controlledOpen : internalOpen;
+  const panelOpen = desktopMode || open;
   const setOpen = (nextValue) => {
     const nextOpen = typeof nextValue === 'function' ? nextValue(open) : nextValue;
     if (typeof controlledOpen !== 'boolean') setInternalOpen(nextOpen);
@@ -84,9 +93,9 @@ export default function CurvedMenu({
   const panelSide = launcherX !== null && launcherX < window.innerWidth / 2 ? 'curved-menu__panel--left' : 'curved-menu__panel--right';
 
   return (
-    <div className="curved-menu" data-open={open ? 'true' : 'false'}>
-      {open && <button type="button" className="curved-menu__scrim" aria-label="Tutup navigasi" onClick={() => setOpen(false)} />}
-      {open && (
+    <div className="curved-menu" data-open={panelOpen ? 'true' : 'false'} data-desktop={desktopMode ? 'true' : 'false'}>
+      {panelOpen && !desktopMode && <button type="button" className="curved-menu__scrim" aria-label="Tutup navigasi" onClick={() => setOpen(false)} />}
+      {panelOpen && (
         <nav id="curved-menu-panel" ref={panelRef} className={`curved-menu__panel ${panelSide}`} aria-label="Navigasi utama">
           <div className="curved-menu__panel-head">
             <span>NAVIGASI</span>
@@ -121,7 +130,7 @@ export default function CurvedMenu({
         type="button"
         className={`curved-menu__launcher${open ? ' is-open' : ''}${dragging ? ' is-dragging' : ''}`}
         style={launcherStyle}
-        aria-expanded={open}
+        aria-expanded={panelOpen}
         aria-controls="curved-menu-panel"
         aria-label={open ? 'Tutup navigasi' : 'Buka navigasi'}
         onPointerDown={onPointerDown}
