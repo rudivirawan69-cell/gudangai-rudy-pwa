@@ -711,7 +711,9 @@ try {
     await page.locator('.rw-day-details').first().waitFor({ state: 'visible', timeout: 5000 });
     assert.equal(await page.getByText('Keterangan: CI note must not appear on the collapsed day card', { exact: true }).count(), 1, 'Transaction notes should appear once in the expanded detail, not on the collapsed card.');
     await openMorePage('Pengaturan', 'Mode Tampilan');
-    await assertNoHorizontalOverflow('Pengaturan', viewport);
+    // This section explicitly resets the browser to 412px; do not reuse the
+    // outer-loop viewport (which may still be 1280/1440px from the prior pass).
+    await assertNoHorizontalOverflow('Pengaturan', { width: 412, height: 915 });
     const settingsCards = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.settings-page .settings-menu-list .settings-menu-row')];
       const boxes = rows.map((node) => node.getBoundingClientRect());
