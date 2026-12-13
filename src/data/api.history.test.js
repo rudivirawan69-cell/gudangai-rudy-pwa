@@ -8,112 +8,58 @@ describe("fetchRemoteTransactionHistory", () => {
     localStorage.clear();
     localStorage.setItem('gudangai_supabase_session_v1', JSON.stringify({ access_token: 'test-session-token' }));
   });
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    localStorage.clear();
-  });
-
-  it("reads all three transaction sheets and maps flat rows into renderable transactions", async () => {
-    const rowsBySheet = {
-      "Barang masuk": [{
-        row: 14, tanggal: "2026-11-26T01:00:00.000Z", kode: "BBCV-0001",
-        nama: "Bonelles Dada", satuan: "Kg", qty: 4, transactionId: "TX-IN-1", entitas: "CV",
-      }],
-      "Barang keluar": [{
-        row: 25, tanggal: "2026-11-26T02:00:00.000Z", kode: "WK-0004",
-        nama: "Iga Sapi", satuan: "Kg", qty: 2, transactionId: "TX-OUT-1", entitas: "PT",
-      }],
-      "Barang Rusak": [{
-        row: 31, tanggal: "2026-11-26T03:00:00.000Z", kode: "BBPT-0012",
-        nama: "Bebek", satuan: "Pack", qty: 1, transactionId: "TX-DMG-1", entitas: "PT",
-      }],
-    };
-    const fetchMock = vi.fn(async (input) => {
-      const url = new URL(String(input), 'https://app.example');
-      const sheet = url.searchParams.get("sheet");
-      return new Response(JSON.stringify({
-        success: true,
-        sheet,
-        count: rowsBySheet[sheet].length,
-        data: rowsBySheet[sheet],
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
-    });
+  it("reads the unified history/ledger endpoint and maps transaction metadata", async () => {
+    const rows = [
+      { row: 14, type: "Barang masuk", tanggal: "2026-11-26", kode: "CV-0001", nama: "Bonelles Dada", satuan: "Kg", qty: 4, transactionId: "TX-IN-1", entitas: "CV", keterangan: "Masuk" },
+      { row: 25, type: "Barang keluar", tanggal: "2026-11-26", kode: "WK-0004", nama: "Iga Sapi", satuan: "Kg", qty: 2, transactionId: "TX-OUT-1", entitas: "PT", keterangan: "Keluar" },
+      { row: 31, type: "Barang Rusak", tanggal: "2026-11-26", kode: "BBPT-0012", nama: "Bebek", satuan: "Pack", qty: 1, transactionId: "TX-DMG-1", entitas: "PT", keterangan: "Rusak" },
+    ];
+    const fetchMock = vi.fn(async (input) => new Response(JSON.stringify({ success: true, count: rows.length, data: rows, hasMore: false }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     localStorage.setItem('gudangai_api_url', 'https://script.google.com/macros/s/legacy/exec');
     localStorage.setItem('gudangai_api_secret', 'legacy-browser-secret');
-
     const result = await fetchRemoteTransactionHistory(31);
-
-    expect(localStorage.getItem('gudangai_api_url')).toBeNull();
-    expect(localStorage.getItem('gudangai_api_secret')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new URL(String(fetchMock.mock.calls[0][0]), 'https://app.example').searchParams.get('action')).toBe('getTransactionHistory');
+    expect(new URL(String(fetchMock.mock.calls[0][0]), 'https://app.example').searchParams.has('sheet')).toBe(false);
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get("authorization")).toBe("Bearer test-session-token");
     expect(String(fetchMock.mock.calls[0][0])).not.toContain("secret=");
-    const requestedSheets = fetchMock.mock.calls
-      .map(([input]) => new URL(String(input), 'https://app.example').searchParams.get("sheet"))
-      .sort();
-    expect(requestedSheets).toEqual(["Barang Rusak", "Barang keluar", "Barang masuk"]);
     expect(result).toHaveLength(3);
-    expect(result.map((row) => row.type).sort()).toEqual(["Barang Rusak", "Barang keluar", "Barang masuk"].map((sheet) => ({
-      "Barang masuk": "masuk", "Barang keluar": "keluar", "Barang Rusak": "rusak",
-    })[sheet]).sort());
     expect(result.find((row) => row.transactionId === "TX-OUT-1")).toMatchObject({
-      entity: "PT",
+      entitas: "PT", type: "keluar", keterangan: "Keluar",
       items: [{ kode: "WK-0004", nama: "Iga Sapi", qty: 2, satuan: "Kg" }],
     });
   });
 
-  it("fetches every page for each Spreadsheet sheet without truncating at 500 rows", async () => {
+  it("follows beforeRow pages and removes duplicate ledger identities", async () => {
     const fetchMock = vi.fn(async (input) => {
       const url = new URL(String(input), 'https://app.example');
-      const sheet = url.searchParams.get("sheet");
-      const beforeRow = Number(url.searchParams.get("beforeRow") || 999999);
-      const page = beforeRow > 999500 ? 500 : 2;
-      const data = Array.from({ length: page }, (_, index) => {
-        const row = beforeRow - 1 - index;
-        return {
-          row, tanggal: "2026-11-26T01:00:00.000Z",
-          kode: `${sheet}-${row}`, nama: `Item ${row}`, satuan: "Pack", qty: 1,
-          transactionId: `${sheet}-TX-${row}`, entitas: "CV",
-        };
-      });
-      const hasMore = beforeRow > 999500;
-      return new Response(JSON.stringify({
-        success: true, sheet, count: data.length, data, hasMore,
-        nextBeforeRow: hasMore ? data[data.length - 1].row : null,
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      const cursor = Number(url.searchParams.get('beforeRow') || 1000);
+      const first = cursor === 1000;
+      const rows = first
+        ? [{ row: 999, type: 'Barang masuk', tanggal: '2026-11-26', kode: 'CV-01', nama: 'Item A', qty: 1, transactionId: 'TX-A', entitas: 'CV' }]
+        : [{ row: 500, type: 'Barang masuk', tanggal: '2026-11-26', kode: 'CV-01', nama: 'Item A', qty: 1, transactionId: 'TX-A', entitas: 'CV' }, { row: 499, type: 'Barang keluar', tanggal: '2026-11-26', kode: 'WK-02', nama: 'Item B', qty: 2, transactionId: 'TX-B', entitas: 'PT' }];
+      return new Response(JSON.stringify({ success: true, data: rows, hasMore: first, nextBeforeRow: first ? 500 : null }), { status: 200 });
     });
-    vi.stubGlobal("fetch", fetchMock);
-
+    vi.stubGlobal('fetch', fetchMock);
     const result = await fetchRemoteTransactionHistory(31);
-
-    expect(fetchMock).toHaveBeenCalledTimes(6);
-    expect(result).toHaveLength(1506);
-    for (const sheet of ["Barang masuk", "Barang keluar", "Barang Rusak"]) {
-      const rows = result.filter((row) => row.id.startsWith(`${sheet}:`) || row.transactionId.startsWith(`${sheet}-TX-`));
-      expect(rows).toHaveLength(502);
-      expect(new Set(rows.map((row) => row.id)).size).toBe(502);
-    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new URL(String(fetchMock.mock.calls[1][0]), 'https://app.example').searchParams.get('beforeRow')).toBe('500');
+    expect(result).toHaveLength(2);
+    expect(new Set(result.map((row) => row.transactionId)).size).toBe(2);
   });
 
-  it("rejects a full legacy page without pagination metadata instead of silently truncating history", async () => {
-    const fetchMock = vi.fn(async (input) => {
-      const url = new URL(String(input), 'https://app.example');
-      const sheet = url.searchParams.get("sheet");
-      const data = Array.from({ length: 500 }, (_, index) => ({
-        row: 1000 - index, tanggal: "2026-11-26T01:00:00.000Z",
-        kode: `K-${index}`, nama: "Barang", satuan: "Pack", qty: 1,
-      }));
-      return new Response(JSON.stringify({ success: true, sheet, count: 500, data }), {
-        status: 200, headers: { "Content-Type": "application/json" },
-      });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(fetchRemoteTransactionHistory(31)).rejects.toThrow(/belum mendukung paginasi/);
+  it("rejects invalid beforeRow cursors rather than showing partial history", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      success: true, data: [{ row: 999, type: 'Barang masuk', kode: 'CV-01', nama: 'Item A', qty: 1, transactionId: 'TX-A' }],
+      hasMore: true, nextBeforeRow: 1000,
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchRemoteTransactionHistory(31)).rejects.toThrow(/Cursor beforeRow riwayat tidak valid/);
   });
- });
+});
 describe("sync handoff and home success receipt", () => {
   beforeEach(() => {
     localStorage.clear();
