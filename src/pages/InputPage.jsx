@@ -10,7 +10,7 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, stagePendingTransaction, pushNotification, callBackendAction,
+  fetchStock, stagePendingTransaction, getPendingQueue, pushNotification, callBackendAction,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -674,34 +674,61 @@ export default function InputPage({ onNavigate }) {
   const submitMutationDraft = async () => {
     if (!activeMutationDraft || mutationSubmitting) return;
     const draftId = String(activeMutationDraft.draftId || activeMutationDraft.id || '');
-    const transactions = mutationRows.map((row, index) => ({
-      step: index + 1, entity: row.entity, entitas: row.entity,
-      type: row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar',
-      jenis: row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar',
-      kode: row.kode, kodeBarang: row.kode, nama: row.nama, satuan: row.satuan,
-      qty: Number(row.qty), keterangan: row.keterangan,
-    }));
-    if (transactions.length !== 2 || transactions.some((row) => !['CV','PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
+    const stableDraftKey = encodeURIComponent(draftId).slice(0, 96);
+    const transactions = mutationRows.map((row, index) => {
+      const baseNote = String(row.keterangan || '').trim();
+      const note = /mutasi/i.test(baseNote) ? baseNote : (baseNote ? `Mutasi antar entitas · ${baseNote}` : 'Mutasi antar entitas');
+      return {
+        entity: row.entity,
+        queueType: row.txType === 'masuk' ? 'barangMasuk' : 'barangKeluar',
+        kode: row.kode,
+        nama: row.nama || '',
+        satuan: row.satuan || '',
+        qty: Number(row.qty),
+        keterangan: note,
+        clientItemId: `AGENT-MUTASI-${stableDraftKey}-${index + 1}`,
+      };
+    });
+    if (transactions.length !== 2 || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
       setStatusBanner('Mutasi harus berisi dua baris valid dengan entitas CV/PT dan Qty positif.');
       return;
     }
     setMutationSubmitting(true);
     try {
-      const result = await callBackendAction('bulkTransaction', {
-        draftId, entitas: 'ALL', queueApproved: true, transactions, items: transactions,
-      }, 'POST');
-      const applied = (result?.success === true && result?.status === 'APPLIED')
-        || (Array.isArray(result?.results) && result.results.length === 2 && result.results.every((item) => item?.status === 'APPLIED' && item?.success === true));
-      if (!applied) throw new Error(result?.error || result?.message || 'Backend belum mengonfirmasi status APPLIED. Draft tetap menunggu persetujuan/verifikasi.');
-      setMutationAppliedDraftId(draftId);
-      const resolved = await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST');
-      if (resolved?.success !== true && resolved?.status !== 'APPLIED') throw new Error('Transaksi APPLIED, tetapi status draft belum berhasil diperbarui. Jangan kirim ulang; periksa antrean draft.');
+      const alreadyQueued = new Set((getPendingQueue() || []).flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || ''))));
+      for (let index = 0; index < transactions.length; index += 1) {
+        const tx = transactions[index];
+        if (alreadyQueued.has(tx.clientItemId)) continue;
+        await stagePendingTransaction({
+          type: tx.queueType,
+          entity: tx.entity,
+          tanggal,
+          items: [{
+            kode: tx.kode,
+            nama: tx.nama,
+            satuan: tx.satuan,
+            qty: tx.qty,
+            keterangan: tx.keterangan,
+            clientItemId: tx.clientItemId,
+          }],
+          status: 'PENDING_REVIEW',
+          autoSend: index === transactions.length - 1,
+        });
+        alreadyQueued.add(tx.clientItemId);
+      }
+      await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST').catch(() => null);
       setAgentDrafts((items) => items.filter((item) => String(item.draftId || item.id) !== draftId));
       setAgentDraftCount((count) => Math.max(0, count - 1));
-      setActiveMutationDraft(null); setMutationRows([]); setMutationAppliedDraftId(null);
-      setStatusBanner('Mutasi berhasil APPLIED dan draft telah diselesaikan.');
-    } catch (error) { setStatusBanner(error?.message || 'Mutasi belum berhasil dikonfirmasi. Draft dipertahankan.'); }
-    finally { setMutationSubmitting(false); }
+      setActiveMutationDraft(null);
+      setMutationRows([]);
+      setMutationAppliedDraftId(null);
+      setStatusBanner('2 transaksi mutasi diserahkan ke Sinkronisasi. Pengiriman ke server berjalan di latar belakang dan akan masuk ke Riwayat dengan keterangan mutasi.');
+      onNavigate?.('sync');
+    } catch (error) {
+      setStatusBanner(error?.message || 'Mutasi belum berhasil dimasukkan ke antrean Sinkronisasi. Draft dipertahankan.');
+    } finally {
+      setMutationSubmitting(false);
+    }
   };
 
   const handleSubmit = async () => {

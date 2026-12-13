@@ -490,6 +490,11 @@ export function getSkillLiveActions(skill, message = '') {
 export function detectLiveActions(message) {
   const text = String(message||'');
   if (extractExactStockCode(text)) return ['getStockByCode'];
+  // A time-bounded stockout forecast is more specific than the generic low-stock
+  // detector. Keep it to one read action so the forecast is not diluted by a
+  // second, threshold-only low-stock lookup.
+  const stockoutIntent = EXTRA_LIVE_INTENTS.find((intent) => intent.action === 'getStockoutRisk');
+  if (stockoutIntent?.pattern.test(text)) return ['getStockoutRisk'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   // A direct stock-analysis request is a single inventory intent. Do not also
   // trigger the generic "ringkasan" dashboard intent or fuzzy item search.
