@@ -214,7 +214,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     expect(await screen.findByText('Jawaban yang dibaca manual.')).toBeInTheDocument();
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
-    expect(screen.getByRole('button', { name: /Suara OFF/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Auto-baca OFF/ })).toHaveAttribute('aria-pressed', 'false');
     expect(voiceHarness.animateReply).toHaveBeenCalledWith('Jawaban yang dibaca manual.');
     expect(voiceHarness.speakReply).not.toHaveBeenCalled();
   });
