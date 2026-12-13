@@ -70,18 +70,40 @@ describe('InputPage PR 1', () => {
       if (action === 'resolveAgentDraft') return { success: true, status: 'APPLIED' };
       return { success: true };
     });
-    render(<InputPage />);
+    const onNavigate = vi.fn();
+    render(<InputPage onNavigate={onNavigate} />);
     const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
     await waitFor(() => expect(bell).toHaveTextContent('1'));
     fireEvent.click(bell);
-    expect(await screen.findByText(/Mutasi CV → PT/)).toBeInTheDocument();
+    expect(await screen.findByText(/Mutasi CV\s*(?:→|->)\s*PT/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Muat ke Halaman Input' }));
     expect(await screen.findByRole('region', { name: 'Pemeriksaan draft mutasi' })).toBeInTheDocument();
     expect(screen.getByText('CV-0001 · Barang A')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'KIRIM / APPROVE MUTASI' }));
     await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-123', decision: 'APPROVED' }, 'POST'));
-    const calls = api.callBackendAction.mock.calls;
-    expect(calls.find(([action]) => action === 'bulkTransaction')?.[1]).toMatchObject({ draftId: 'MUTASI-123', transactions: expect.arrayContaining([expect.objectContaining({ entity: 'CV', type: 'Barang keluar' }), expect.objectContaining({ entity: 'PT', type: 'Barang masuk' })]) });
+    expect(api.stagePendingTransaction).toHaveBeenCalledTimes(2);
+    expect(api.stagePendingTransaction).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      type: 'barangKeluar',
+      entity: 'CV',
+      autoSend: false,
+      items: [expect.objectContaining({
+        kode: 'CV-0001',
+        qty: 5,
+        keterangan: expect.stringMatching(/mutasi/i),
+      })],
+    }));
+    expect(api.stagePendingTransaction).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      type: 'barangMasuk',
+      entity: 'PT',
+      autoSend: true,
+      items: [expect.objectContaining({
+        kode: 'WK-0001',
+        qty: 5,
+        keterangan: expect.stringMatching(/mutasi/i),
+      })],
+    }));
+    expect(api.callBackendAction.mock.calls.some(([action]) => action === 'bulkTransaction')).toBe(false);
+    expect(onNavigate).toHaveBeenCalledWith('sync');
   });
 
   it('resolves a pending agent draft as REJECTED only after operator presses Tolak', async () => {
