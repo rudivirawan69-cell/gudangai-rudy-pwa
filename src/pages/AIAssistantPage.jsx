@@ -276,7 +276,7 @@ export default function AIAssistantPage({ onNavigate }) {
           if (result.reviewRows?.length) throw new Error('Ada item REVIEW. Pilih entitas CV/PT pada setiap item sebelum memuat rekap ke Halaman Input.');
           parts.push(formatAgentAttachmentContext(result));
         }
-        attachmentContext = `\n\nKONTEKS LAMPIRAN (hasil ekstraksi lokal; bukan bukti semua baris terbaca):\n${parts.join('\n\n')}`;
+        attachmentContext = `\n\nKONTEKS LAMPIRAN (ekstraksi seluruh halaman dan validasi kelengkapan backend):\n${parts.join('\n\n')}`;
         setAttachmentFiles([]);
       }
       const response = await fetch(`${AGENT_API}/api/agent`, {
@@ -563,7 +563,7 @@ export default function AIAssistantPage({ onNavigate }) {
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={shareLatest} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-200" aria-label="Bagikan ringkasan Rubee"><Share2 className="size-4" /></button>
-            <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online || attachmentValidation?.completeness?.ok === false} className="flex size-11 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
+            <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online || attachmentValidation?.completeness?.ok === false || (attachmentValidation?.reviewRows?.length > 0)} className="flex size-11 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
               {loading ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send className="size-4" />}
             </button>
           </div>
