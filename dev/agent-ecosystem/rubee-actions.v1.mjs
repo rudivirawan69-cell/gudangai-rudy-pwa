@@ -43,7 +43,9 @@ export const RUBEE_ACTIONS = Object.freeze(Object.fromEntries(definitions.map(([
 ])));
 const DENIED_ACTIONS = new Set(["addTransaction", "bulkTransaction", "stageAgentDraft", "deleteAll", "updateStock", "createPurchaseOrder", "writeCell", "setFormula"]);
 function validDate(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || value.length !== 10 || value[4] !== "-" || value[7] !== "-") return false;
+  const parts = value.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part))) return false;
   const date = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
