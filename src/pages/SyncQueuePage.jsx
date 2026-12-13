@@ -115,7 +115,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
             <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-100">{row.entity || '—'}</span>
             {row.tanggal ? <span className="text-[10px] text-slate-400">{row.tanggal}</span> : null}
-            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
+            <span className={`sq-status-chip text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'sq-status-chip--warning bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'sq-status-chip--danger bg-red-100 text-red-800' : 'sq-status-chip--neutral bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
           <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
           <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
@@ -509,12 +509,12 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             </button>
           </div>
           {result && (
-            <div className={`mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
+            <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
               <p className="font-semibold">{result.message}</p>
             </div>
           )}
           {error && (
-            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-left text-xs text-red-900" role="alert">
+            <div className="sq-result sq-status--danger mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-left text-xs text-red-900" role="alert">
               <p>{error}</p>
             </div>
           )}
@@ -619,13 +619,13 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           )}
 
           {result && (
-            <div className={`rounded-2xl border px-3 py-2.5 text-xs ${result.failed > 0 || result.skipped ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+            <div className={`sq-result rounded-2xl border px-3 py-2.5 text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
               <p className="font-semibold">{result.message}</p>
             </div>
           )}
 
           {error && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900 flex gap-2">
+            <div className="sq-result sq-status--danger rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900 flex gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <p>{error}</p>
             </div>
