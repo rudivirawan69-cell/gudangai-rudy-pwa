@@ -320,3 +320,180 @@ html[data-theme] :is(button,a,input,select,textarea,[tabindex]):focus-visible {
     animation-duration: .01ms !important;
   }
 }
+ 
+/* BLUE PRO GLASS — high-definition cobalt surfaces and tactile elevation.
+   This visual treatment is intentionally isolated from Navy Blue & White and Black & Gold. */
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
+  .po-item-card,.ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
+  .settings-theme-card,.settings-profile-editor,.info-box
+) {
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F5F8FF 100%) !important;
+  box-shadow:
+    0 2px 5px rgba(20,48,86,.07),
+    0 9px 18px rgba(27,69,126,.10),
+    0 18px 34px rgba(27,69,126,.08),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.22) !important;
+  color: #142A45 !important;
+  text-shadow: none !important;
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
+  .po-item-card,.ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card
+) {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+    .card-interactive,.pressable,.dashboard-quick-card,.po-shortcut,.ops-card,
+    .settings-menu-row,.theme-picker-btn
+  ):hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 4px 8px rgba(20,48,86,.09),
+      0 16px 30px rgba(27,69,126,.16),
+      0 24px 44px rgba(27,69,126,.08),
+      inset 0 1px 0 rgba(255,255,255,.99) !important;
+  }
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  button,.btn-primary,.btn-secondary,.theme-picker-btn,.settings-menu-row
+):active {
+  transform: translateY(1px) scale(.99);
+  box-shadow:
+    inset 0 2px 5px rgba(16,47,92,.14),
+    0 1px 2px rgba(16,47,92,.08) !important;
+}
+
+/* Settings: each information group and each menu action is its own surface.
+   The list wrapper stays transparent; no card is nested inside a shared card. */
+html[data-theme="soft_light"] .settings-page {
+  display: grid;
+  gap: 14px !important;
+  align-content: start;
+}
+html[data-theme="soft_light"] .settings-page > .settings-menu-list {
+  display: grid !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
+  display: flex !important;
+  min-height: 58px !important;
+  padding: 10px 14px !important;
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
+  color: #142A45 !important;
+  box-shadow:
+    0 2px 4px rgba(20,48,86,.07),
+    0 9px 18px rgba(27,69,126,.11),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-title {
+  color: #142A45 !important;
+  -webkit-text-fill-color: #142A45 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-sub {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-icon {
+  border: 1px solid #C7D8EF;
+  background: #E8F0FC !important;
+  color: #174BC8 !important;
+}
+html[data-theme="soft_light"] .settings-profile-summary,
+html[data-theme="soft_light"] .settings-auth-card,
+html[data-theme="soft_light"] .settings-theme-card,
+html[data-theme="soft_light"] .settings-profile-editor,
+html[data-theme="soft_light"] .settings-connection-layout > div,
+html[data-theme="soft_light"] .settings-page > .info-box {
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
+  box-shadow:
+    0 3px 6px rgba(20,48,86,.07),
+    0 12px 24px rgba(27,69,126,.12),
+    inset 0 1px 0 rgba(255,255,255,.99),
+    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+}
+html[data-theme="soft_light"] .settings-auth-card :is(button,p,strong,span,svg) {
+  color: #174BC8 !important;
+}
+html[data-theme="soft_light"] .settings-auth-card p {
+  color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card :is(p,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-800) {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card p:first-of-type {
+  color: #142A45 !important;
+  -webkit-text-fill-color: #142A45 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn {
+  min-height: 76px;
+  border: 1px solid #B8CAE1 !important;
+  border-radius: 13px !important;
+  background: #F4F7FC !important;
+  color: #425A75 !important;
+  box-shadow: 0 2px 5px rgba(20,48,86,.07),inset 0 1px 0 #FFFFFF !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active {
+  border: 1px solid #174BC8 !important;
+  background: linear-gradient(145deg,#1B65E8,#174BC8) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 12px rgba(23,75,200,.28),inset 0 1px 0 rgba(255,255,255,.28) !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active :is(svg,span) {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn:not(.is-active) :is(svg,span) {
+  color: #425A75 !important;
+  -webkit-text-fill-color: #425A75 !important;
+}
+html[data-theme="soft_light"] .settings-page :is(input,select,textarea) {
+  border-color: #B8CAE1 !important;
+  background: #F7FAFF !important;
+  color: #142A45 !important;
+  box-shadow: inset 0 2px 4px rgba(20,48,86,.055) !important;
+}
+html[data-theme="soft_light"] .settings-page :is(button,a):focus-visible {
+  outline: 3px solid #155EEF !important;
+  outline-offset: 3px !important;
+}
+@media (max-width: 480px) {
+  html[data-theme="soft_light"] .settings-page { gap: 12px !important; }
+  html[data-theme="soft_light"] .settings-page > .settings-menu-list { gap: 9px !important; }
+  html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
+    min-height: 56px !important;
+    padding: 9px 12px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="soft_light"] .settings-page *,
+  html[data-theme="soft_light"] .settings-page *::before,
+  html[data-theme="soft_light"] .settings-page *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    transform: none !important;
+  }
+}
