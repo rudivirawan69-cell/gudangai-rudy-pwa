@@ -52,11 +52,13 @@ describe('GudangAI unified UI theme system', () => {
     const surface = token(block, 'bg-elevated');
     const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
-    const cta = token(block, 'cta-bg');
-    const ctaText = token(block, 'cta-text');
+    const frontCta = token(block, 'choice-front-cta');
+    const backCta = token(block, 'choice-back-cta');
+    const ctaText = token(block, 'choice-cta-text');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(3);
-    expect(contrast(ctaText, cta)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ctaText, frontCta)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
