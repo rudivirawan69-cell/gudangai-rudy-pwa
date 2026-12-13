@@ -633,7 +633,7 @@ html[data-theme] .sq-page .sq-action:disabled {
 /* Per-item cart: strong quantity hierarchy, legible fields and mode-matched states. */
 html[data-theme] :is(.app-content,.page-content) .input-cart-row {
   color: var(--text-main) !important;
-  background: var(--surface-glass-strong) !important;
+  background: var(--bg-elevated) !important;
   border-color: var(--surface-line) !important;
   box-shadow: var(--surface-shadow) !important;
 }
@@ -661,6 +661,15 @@ html[data-theme] .input-cart-row .cart-item-note {
   border-color: var(--border) !important;
   caret-color: var(--accent) !important;
 }
+/* Keep cart controls above generic input/theme utility selectors in the cascade. */
+html[data-theme] :is(.app-content,.page-content) .input-cart-row input.cart-item-qty,
+html[data-theme] :is(.app-content,.page-content) .input-cart-row input.cart-item-note {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  background-color: var(--field-bg) !important;
+  border-color: var(--border) !important;
+}
+
 html[data-theme] .input-cart-row .cart-item-qty {
   font-weight: 900 !important;
   font-size: 15px !important;
