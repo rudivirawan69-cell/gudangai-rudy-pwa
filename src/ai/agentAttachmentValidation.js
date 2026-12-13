@@ -13,7 +13,7 @@ export async function readAndValidateAgentAttachment(file, entity = 'ALL', onPro
   if (!recapRows.length || recapRows.some((row) => !row.nama || !Number.isFinite(row.totalQty) || row.totalQty < 0)) throw new Error('Ekstraksi rekap tidak lengkap: setiap baris harus memiliki Nama Barang dan Total Qty kolom paling kanan.');
   const duplicateMap = new Map();
   for (const row of recapRows) {
-    const key = row.nama.normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+    const key = row.nama.normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     if (!duplicateMap.has(key)) duplicateMap.set(key, []);
     duplicateMap.get(key).push(row);
   }
