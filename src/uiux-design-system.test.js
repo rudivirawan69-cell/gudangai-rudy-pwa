@@ -165,4 +165,23 @@ describe('GudangAI unified UI theme system', () => {
     expect(authority).not.toContain('html[data-theme="graphite_titanium"] .settings-page');
   });
 
+
+  it('preserves the approved Navy Blue & White and Black & Gold core palettes', () => {
+    const navy = themeBlock('deep_ocean');
+    expect(token(navy, 'bg-app')).toBe('#07182E');
+    expect(token(navy, 'accent')).toBe('#8CCBFF');
+    expect(token(navy, 'text-main')).toBe('#F5F8FF');
+    expect(token(navy, 'text-muted')).toBe('#C5D5E8');
+    expect(token(navy, 'choice-front-cta')).toBe('#0D6B78');
+    expect(token(navy, 'choice-back-cta')).toBe('#075985');
+
+    const gold = themeBlock('graphite_titanium');
+    expect(token(gold, 'bg-app')).toBe('#0D0E11');
+    expect(token(gold, 'accent')).toBe('#D6A64C');
+    expect(token(gold, 'text-main')).toBe('#FAF6EC');
+    expect(token(gold, 'text-muted')).toBe('#D0C7B6');
+    expect(token(gold, 'choice-front-cta')).toBe('#D6A64C');
+    expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
+  });
+
 });
