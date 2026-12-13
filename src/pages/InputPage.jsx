@@ -628,6 +628,9 @@ export default function InputPage({ onNavigate }) {
       setStatusBanner('Draft mutasi tidak valid: harus berisi tepat dua transaksi berpasangan dengan kode dan Qty.');
       return;
     }
+    setTanggal(todayStr());
+    setEntity(rows[0].entity);
+    setTxType('keluar');
     setActiveMutationDraft(draft);
     setMutationRows(rows);
     setDraftPanelOpen(false);
@@ -665,7 +668,7 @@ export default function InputPage({ onNavigate }) {
       const result = await callBackendAction('bulkTransaction', {
         draftId, entitas: 'ALL', queueApproved: true, transactions, items: transactions,
       }, 'POST');
-      const applied = result?.status === 'APPLIED'
+      const applied = (result?.success === true && result?.status === 'APPLIED')
         || (Array.isArray(result?.results) && result.results.length === 2 && result.results.every((item) => item?.status === 'APPLIED' && item?.success === true));
       if (!applied) throw new Error(result?.error || result?.message || 'Backend belum mengonfirmasi status APPLIED. Draft tetap menunggu persetujuan/verifikasi.');
       const resolved = await callBackendAction('resolveAgentDraft', { draftId, decision: 'APPROVED' }, 'POST');
@@ -768,7 +771,8 @@ export default function InputPage({ onNavigate }) {
         </section>
       </div>}
       {activeMutationDraft && <section className="rounded-2xl border-2 border-cyan-300 bg-cyan-50 p-3" aria-label="Pemeriksaan draft mutasi">
-        <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-cyan-950">Pemeriksaan Mutasi CV ↔ PT</h2><p className="text-xs text-cyan-900">{activeMutationDraft.title || activeMutationDraft.draftId}</p></div><button type="button" onClick={() => { setActiveMutationDraft(null); setMutationRows([]); }} className="rounded-lg p-1" aria-label="Tutup draft"><X className="size-4" /></button></div>
+        <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-cyan-950">Pemeriksaan Mutasi CV ↔ PT · Mode Batch</h2><p className="text-xs text-cyan-900">{activeMutationDraft.title || activeMutationDraft.draftId}</p></div><button type="button" onClick={() => { setActiveMutationDraft(null); setMutationRows([]); }} className="rounded-lg p-1" aria-label="Tutup draft"><X className="size-4" /></button></div>
+        <label className="mt-3 block text-xs font-bold text-cyan-950">Tanggal transaksi<input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200 bg-white p-2 text-sm text-slate-900" /></label>
         {mutationRows.map((row, index) => <div key={row.id} className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">
           <p className="text-xs font-extrabold text-slate-700">Langkah {index + 1} · {row.txType === 'masuk' ? 'Barang masuk' : 'Barang keluar'}</p>
           <div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[11px] font-semibold text-slate-600">Entitas<select value={row.entity} onChange={(e) => updateMutationRow(row.id,'entity',e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm"><option>CV</option><option>PT</option></select></label>
