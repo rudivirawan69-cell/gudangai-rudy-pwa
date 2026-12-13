@@ -513,7 +513,7 @@ export function liveDataBlock(live) {
   const parts = live.results.map((item) => {
     if (!item.ok) return `[${item.action} | GAGAL ${item.code||'UNKNOWN'}] Data belum terkonfirmasi: ${item.error||'-'}`;
     // Manifest tervalidasi harus lengkap; budget hanya berlaku untuk payload live lainnya.
-    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'context') return `[getAgentKnowledge | mode: context | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}';
+    if (item.action === 'getAgentKnowledge' && item.data?.mode === 'context') return `[getAgentKnowledge | mode: context | sourceReadAt: ${item.sourceReadAt || '-'}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
     if (item.action === 'getAgentKnowledge' && item.data?.mode === 'manifest' && Array.isArray(item.data.sheets)) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
       return `[getAgentKnowledge | mode: manifest | title: ${item.data.spreadsheetTitle || '-'} | total: ${item.data.sheetCount ?? names.length} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'}]\nDAFTAR SHEET (LENGKAP):\n${names.join('\n')}`;
