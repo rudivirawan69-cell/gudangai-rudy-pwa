@@ -423,7 +423,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     <div className="sq-page pb-4 animate-fade-in space-y-3.5">
       <div className="flex items-center gap-3">
         <button type="button" onClick={onBack}
-          className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-sm"
+          className="sq-action sq-action--secondary w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-sm"
           aria-label="Kembali">
           <ArrowLeft className="w-5 h-5" />
         </button>
@@ -434,7 +434,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               onClick={handleRefreshAndVerify}
               disabled={isBusy}
               title="Muat ulang antrean dan verifikasi server untuk semua item"
-              className="page-title-icon w-9 h-9 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center disabled:opacity-50 active:scale-95 transition"
+              className="sq-action sq-action--manual page-title-icon w-9 h-9 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center disabled:opacity-50 active:scale-95 transition"
               aria-label="Refresh dan verifikasi semua"
             >
               <RefreshCw className={`h-4 w-4 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -499,12 +499,12 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           <p className="text-xs text-slate-500">Tidak ada transaksi yang menunggu sinkronisasi di perangkat ini.</p>
           <div className="mt-3 flex flex-col sm:flex-row items-center justify-center gap-2">
             <button type="button" onClick={() => onNavigate?.('riwayat')}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold"
+              className="sq-action sq-action--primary w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold"
               aria-label="Buka Riwayat">
               Buka Riwayat
             </button>
             <button type="button" onClick={onBack}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold">
+              className="sq-action sq-action--secondary w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold">
               Kembali
             </button>
           </div>
@@ -533,7 +533,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               />
             ))}
             {rows.length > limit && (
-              <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
+              <button type="button" onClick={loadMore} className="sq-action sq-action--secondary w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
                 Tampilkan lebih banyak ({rows.length - limit} tersisa)
               </button>
             )}
@@ -544,7 +544,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               type="button"
               onClick={handleBulkVerify}
               disabled={isBusy || verifyCandidates.length === 0}
-              className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+              className="sq-action sq-action--verify-primary w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
             >
               <ShieldCheck className="w-4 h-4" />
               {bulkVerifyProgress
@@ -553,7 +553,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             </button>
             <button type="button" onClick={() => setReviewing(true)}
               disabled={isBusy || total === 0 || circuit.open}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50">
+              className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50">
               <ClipboardList className="w-4 h-4" />
               {circuit.open ? 'Dijeda Sementara' : 'Tinjau Keranjang & Sinkronisasi (' + total + ')'}
             </button>
@@ -563,7 +563,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             <div className="sq-review-overlay fixed inset-0 z-[70] bg-slate-950/70 p-3 flex items-end sm:items-center justify-center">
               <div className="sq-review-dialog w-full max-w-md max-h-[88vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
                 <div className="sq-review-header px-4 py-3.5 border-b border-slate-200 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
+                  <div className="sq-review-header-icon w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
                     <ClipboardList className="w-5 h-5" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -571,7 +571,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                     <p className="text-[11px] text-slate-500">{total} item di keranjang</p>
                   </div>
                   <button type="button" onClick={() => setReviewing(false)}
-                    className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">×</button>
+                    className="sq-action sq-action--secondary w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">×</button>
                 </div>
                 <div className="overflow-y-auto p-3 space-y-2">
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
@@ -593,7 +593,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                     </div>
                   ))}
                   {summaryRows.length > limit && (
-                    <button type="button" onClick={loadMore} className="w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
+                    <button type="button" onClick={loadMore} className="sq-action sq-action--secondary w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
                       Tampilkan ringkasan lainnya ({summaryRows.length - limit} tersisa)
                     </button>
                   )}
