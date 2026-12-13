@@ -246,11 +246,13 @@ async function assertSafeWriteBackend(requestedTanggal) {
   }
   const health = await healthCheck();
   const version = String(health?.data?.version ?? health?.data?.data?.version ?? health?.data?.title ?? '').trim();
+  const build = String(health?.data?.build ?? health?.data?.data?.build ?? '').trim();
+  const compatibleBuild = /^6\.7\.5\+ORDER-RECAP-VALIDATOR$/i.test(build);
   if (!health?.ok) {
     const detail = [health?.code, health?.status, health?.error].filter(Boolean).join(' · ');
     throw new Error('WRITE DITAHAN: backend tidak terverifikasi' + (detail ? ' — ' + detail : '') + '. Tidak ada transaksi yang dikirim.');
   }
-  if (!SAFE_WRITE_BACKEND_RE.test(version)) throw new Error('WRITE DITAHAN: backend belum LOCK Stock CV/PT. Versi: ' + (version || 'tidak diketahui'));
+  if (!SAFE_WRITE_BACKEND_RE.test(version) && !compatibleBuild) throw new Error('WRITE DITAHAN: backend belum LOCK Stock CV/PT. Versi: ' + (version || 'tidak diketahui') + (build ? ' · build ' + build : ''));
   assertRequestedPeriod(health, requestedTanggal);
   if (/6\.6\.5|BULK[-_]?STABLE|DEPLOY[-_]?READY/i.test(version)) _batchSupported = true;
   _safeBackendCache = { ok: true, at: now, health };
@@ -301,6 +303,15 @@ export async function fetchStock(entity, options = {}) {
   const raw = (data && (data.items || data.stock || data.data)) || [];
   return (Array.isArray(raw) ? raw : []).map((it) => mapStockItem(it, entity));
 }
+/** Authenticated Apps Script actions through the Worker proxy; secret stays server-side. */
+export async function callBackendAction(action, params = {}, method = 'POST') {
+  const normalizedMethod = String(method || 'POST').toUpperCase();
+  if (!/^[A-Za-z][A-Za-z0-9_]{1,80}$/.test(String(action || ''))) throw new Error('Action backend tidak valid.');
+  if (normalizedMethod === 'GET') return getJson(action, params);
+  if (normalizedMethod !== 'POST') throw new Error('Method backend tidak didukung.');
+  return postJson({ ...(params || {}), action, requestId: params?.requestId || newIds().requestId });
+}
+
 export async function getStatusPO() {
   try {
     let data = null;
