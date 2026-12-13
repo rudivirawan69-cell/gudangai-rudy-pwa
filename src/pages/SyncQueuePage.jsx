@@ -108,7 +108,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
   return (
-    <div className="sq-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
+    <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
         <div className="w-full min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -117,12 +117,12 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
             {row.tanggal ? <span className="text-[10px] text-slate-400">{row.tanggal}</span> : null}
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
-          <p className="mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
-          <p className="mt-1 text-sm font-semibold text-slate-600">Qty: <span className="text-slate-900 tabular-nums">{row.qty}</span></p>
+          <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
+          <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
           <div className="mt-3 grid grid-cols-3 gap-2">
-            <button type="button" onClick={verify} disabled={syncing} className="min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
-            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
-            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
+            <button type="button" onClick={verify} disabled={syncing} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
+            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
+            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
           </div>
         </div>
       </div>
@@ -450,15 +450,15 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
       {/* Tombol aksi massal verifikasi — selalu tampil jika ada item */}
       {total > 0 && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 space-y-2">
-          <p className="text-[11px] text-emerald-900 leading-snug">
+        <div className="sq-surface sq-verify-panel rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 space-y-2">
+          <p className="sq-verify-copy text-[11px] text-emerald-900 leading-snug">
             Jika notifikasi sukses sudah muncul dan data sudah tertulis di Spreadsheet utama, gunakan <b>Verifikasi semua</b>. Tidak mengirim ulang — hanya memindahkan item yang sudah terkonfirmasi server ke Riwayat.
           </p>
           <button
             type="button"
             onClick={handleBulkVerify}
             disabled={isBusy || verifyCandidates.length === 0}
-            className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50 active:scale-[0.99] transition"
+            className="sq-action sq-action--verify-primary w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50 active:scale-[0.99] transition"
           >
             {bulkVerifyProgress ? (
               <>
@@ -479,14 +479,14 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       )}
 
       {syncing && progress && (
-        <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs text-cyan-900" role="status">
+        <div className="sq-surface sq-status--info rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs text-cyan-900" role="status">
           <p className="font-semibold">Mengirim {progress.sent || 0}/{progress.total || 0} · terkonfirmasi {progress.success || 0} · perlu verifikasi {progress.failed || 0}</p>
           <progress className="mt-2 h-1.5 w-full accent-cyan-700" aria-label="Progres sinkronisasi" max={Math.max(1, progress.total || 1)} value={Math.min(progress.total || 0, progress.sent || 0)} />
         </div>
       )}
 
       {circuit.open && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
+        <div className="sq-surface sq-status--warning rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
           <p className="font-bold">Sinkronisasi dijeda sementara</p>
           <p className="mt-0.5 text-amber-800/90">Pengaman write aktif selama {Math.ceil(circuit.retryAfterMs / 1000)} detik. Jangan kirim ulang item yang sudah di sheet.</p>
         </div>
@@ -560,9 +560,9 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           </div>
 
           {reviewing && (
-            <div className="fixed inset-0 z-[70] bg-slate-950/70 p-3 flex items-end sm:items-center justify-center">
-              <div className="w-full max-w-md max-h-[88vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
-                <div className="px-4 py-3.5 border-b border-slate-200 flex items-center gap-3">
+            <div className="sq-review-overlay fixed inset-0 z-[70] bg-slate-950/70 p-3 flex items-end sm:items-center justify-center">
+              <div className="sq-review-dialog w-full max-w-md max-h-[88vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
+                <div className="sq-review-header px-4 py-3.5 border-b border-slate-200 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
                     <ClipboardList className="w-5 h-5" />
                   </div>
@@ -578,16 +578,16 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                     <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan. Jika data sudah tertulis di spreadsheet, gunakan Verifikasi semua.
                   </div>
                   {visibleSummaryRows.map((row) => (
-                    <div key={row.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div key={row.key} className="sq-review-row rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900 truncate">{row.nama}</p>
-                          <p className="text-[11px] text-slate-500">{TYPE_LABEL[row.type] || row.type} · {row.entity} · {row.tanggal || '—'}</p>
+                          <p className="sq-review-item-name text-sm font-bold text-slate-900 truncate">{row.nama}</p>
+                          <p className="sq-review-item-meta text-[11px] text-slate-500">{TYPE_LABEL[row.type] || row.type} · {row.entity} · {row.tanggal || '—'}</p>
                           {row.count > 1 && <p className="text-[10px] text-slate-400">{row.count} baris digabung</p>}
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-lg font-black text-slate-900 tabular-nums">{row.qty}</p>
-                          <p className="text-[10px] text-slate-500">TOTAL QTY</p>
+                          <p className="sq-review-item-qty text-lg font-black text-slate-900 tabular-nums">{row.qty}</p>
+                          <p className="sq-review-item-label text-[10px] text-slate-500">TOTAL QTY</p>
                         </div>
                       </div>
                     </div>
@@ -598,19 +598,19 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                     </button>
                   )}
                 </div>
-                <div className="p-3 border-t border-slate-200 space-y-2 bg-white">
+                <div className="sq-review-footer p-3 border-t border-slate-200 space-y-2 bg-white">
                   <button type="button" onClick={handleBulkVerify} disabled={isBusy || verifyCandidates.length === 0}
-                    className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
+                    className="sq-action sq-action--verify-primary w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
                     <ShieldCheck className="w-4 h-4" />
                     Verifikasi semua di server dulu
                   </button>
                   <button type="button" onClick={handleSendAll} disabled={isBusy || total === 0 || circuit.open}
-                    className="w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
+                    className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
                     {syncing && !bulkVerifyProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     {syncing && !bulkVerifyProgress ? 'Mengirim…' : 'Konfirmasi & Kirim ke Spreadsheet'}
                   </button>
                   <button type="button" onClick={() => setReviewing(false)} disabled={isBusy}
-                    className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">
+                    className="sq-action sq-action--secondary w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">
                     Kembali / Periksa Lagi
                   </button>
                 </div>
