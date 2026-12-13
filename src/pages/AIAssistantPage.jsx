@@ -40,6 +40,8 @@ export default function AIAssistantPage({ onNavigate }) {
   const [attachmentFiles, setAttachmentFiles] = useState([]);
   const [attachmentEntity, setAttachmentEntity] = useState('PT');
   const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentValidation, setAttachmentValidation] = useState(null);
+  const [attachmentReviewChoices, setAttachmentReviewChoices] = useState({});
   const reminderKey = accessToken && user?.id ? ['agent-reminders', user.id] : null;
   const { data: reminders = [], error: reminderLoadError, isLoading: remindersLoading, mutate: mutateReminders } = useSWR(reminderKey, () => listAgentReminders(accessToken), { revalidateOnFocus: true, dedupingInterval: 30_000, suspense: false });
   const memoryKey = accessToken && user?.id ? ['agent-memories', user.id] : null;
@@ -221,7 +223,13 @@ export default function AIAssistantPage({ onNavigate }) {
         setAttachmentBusy(true);
         const parts = [];
         for (const file of files.slice(0, 4)) {
-          const result = await readAndValidateAgentAttachment(file, attachmentEntity);
+          const result = await readAndValidateAgentAttachment(file, 'ALL');
+          setAttachmentValidation(result);
+          if (result.completeness?.ok !== true) {
+            const mismatch = result.completeness || {};
+            throw new Error(`Rekap belum lengkap (${mismatch.code || 'COMPLETENESS_MISMATCH'}). Selisih baris: ${mismatch.countDiff ?? '—'}; selisih Grand Total: ${mismatch.grandTotalDiff ?? '—'}. Tombol kirim dikunci sampai data lengkap.`);
+          }
+          if (result.reviewRows?.length) throw new Error('Ada item REVIEW. Pilih entitas CV/PT pada setiap item sebelum memuat rekap ke Halaman Input.');
           parts.push(formatAgentAttachmentContext(result));
         }
         attachmentContext = `\n\nKONTEKS LAMPIRAN (hasil ekstraksi lokal; bukan bukti semua baris terbaca):\n${parts.join('\n\n')}`;
@@ -476,12 +484,30 @@ export default function AIAssistantPage({ onNavigate }) {
 
       <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>
-        <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentValidation(null); setAttachmentReviewChoices({}); setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
         <input ref={(node) => { fileInputRef.current = node; }} type="file" accept="image/*,application/pdf" multiple className="sr-only" aria-label="Pilih foto atau PDF" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
+        {attachmentValidation && <section className="mb-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700" aria-label="Hasil validasi rekap order">
+          <p className="font-extrabold text-slate-800 dark:text-white">Validasi rekap · {attachmentValidation.pagesRead}/{attachmentValidation.pageCount} halaman · {attachmentValidation.expectedItemCount} baris · Total {attachmentValidation.expectedGrandTotal}</p>
+          {attachmentValidation.completeness?.ok === false && <div role="alert" className="mt-2 rounded-lg border border-rose-300 bg-rose-50 p-2 font-bold text-rose-800">REKAP TIDAK LENGKAP · {attachmentValidation.completeness.code || 'MISMATCH'} · Selisih baris: {attachmentValidation.completeness.countDiff ?? '—'} · Selisih Grand Total: {attachmentValidation.completeness.grandTotalDiff ?? '—'}. Tombol Kirim dikunci.</div>}
+          {attachmentValidation.reviewRows?.length > 0 && <div className="mt-2 space-y-2"><p className="font-bold text-amber-700">Pilih entitas untuk item REVIEW:</p>
+            {attachmentValidation.reviewRows.map((row,index) => <label key={row.id || row.kode || row.nama || index} className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 p-2 text-amber-950"><span className="min-w-0 truncate">{row.nama || row.rawName || row.name || 'Item perlu review'}</span><select aria-label={`Entitas item review ${index+1}`} value={attachmentReviewChoices[index] || ''} onChange={(e) => setAttachmentReviewChoices((current) => ({ ...current, [index]: e.target.value }))} className="rounded-lg border bg-white p-1.5"><option value="">Pilih CV/PT</option><option value="CV">CV</option><option value="PT">PT</option></select></label>)}
+          </div>}
+          {attachmentValidation.completeness?.ok === true && attachmentValidation.reviewRows?.length === 0 && <p className="mt-1 text-emerald-700">Jumlah baris dan Grand Total lolos validasi backend.</p>}
+          <button type="button" disabled={attachmentValidation.completeness?.ok !== true || (attachmentValidation.reviewRows || []).some((_,index) => !attachmentReviewChoices[index])} onClick={() => {
+            const rows = attachmentValidation.items || [];
+            const reviewByName = new Map((attachmentValidation.reviewRows || []).map((row,index) => [String(row.nama || row.rawName || row.name || ''), attachmentReviewChoices[index]]));
+            const mapped = rows.map((row,index) => ({ ...row, entity: row.entitas || row.entity || reviewByName.get(String(row.nama || row.rawName || row.name || '')) || attachmentEntity }));
+            const entities = [...new Set(mapped.map((row) => String(row.entity || '').toUpperCase()).filter((value) => value === 'CV' || value === 'PT'))];
+            if (entities.length !== 1 || mapped.some((row) => !row.kode && !row.kodeBarang)) { setError('Hasil rekap harus memiliki kode master dan satu entitas yang konsisten. Pisahkan rekap CV dan PT bila hasilnya campuran.'); return; }
+            const cart = mapped.map((row,index) => ({ kode: row.kode || row.kodeBarang, nama: row.nama || row.name || row.rawName || '', satuan: row.satuan || 'Pack', qty: Number(row.totalQty ?? row.qty), keterangan: 'REKAP ORDER PDF', clientItemId: `PDF-${Date.now()}-${index}` }));
+            localStorage.setItem('gudangai_input_draft_v1', JSON.stringify({ version:1, savedAt:Date.now(), entity:entities[0], txType:'masuk', tanggal:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()), accuracy:null, cart, pdfReview:[], reviewSourceLabel:'PDF' }));
+            onNavigate?.('input');
+          }} className="mt-3 w-full rounded-lg bg-cyan-700 px-3 py-2 font-bold text-white disabled:opacity-40">Muat hasil tervalidasi ke Halaman Input</button>
+        </section>}
         {attachmentFiles.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Lampiran terpilih">
           <label htmlFor="attachment-entity" className="sr-only">Entitas master SKU</label>
           <select id="attachment-entity" value={attachmentEntity} onChange={(event) => setAttachmentEntity(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white" aria-label="Entitas SKU lampiran"><option value="PT">Master PT</option><option value="CV">Master CV</option></select>
-          {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index))} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
+          {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => { setAttachmentValidation(null); setAttachmentReviewChoices({}); setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index)); }} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
           {attachmentBusy && <span role="status" className="text-[11px] text-slate-500">Membaca lampiran…</span>}
         </div>}
         <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 ${heroCompact ? 'min-h-10' : 'min-h-11'} w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
@@ -492,7 +518,7 @@ export default function AIAssistantPage({ onNavigate }) {
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={shareLatest} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-200" aria-label="Bagikan ringkasan Rubee"><Share2 className="size-4" /></button>
-            <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online} className="flex size-11 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
+            <button type="submit" disabled={(!draft.trim() && !attachmentFiles.length) || loading || !online || attachmentValidation?.completeness?.ok === false} className="flex size-11 items-center justify-center rounded-xl bg-[#0b2a55] text-white disabled:opacity-40" aria-label="Kirim ke Rubee">
               {loading ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send className="size-4" />}
             </button>
           </div>
