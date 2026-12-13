@@ -39,9 +39,11 @@ test("rejects invalid dates, bounds and malformed requests", () => {
 
 test("contract action names exactly match the existing Worker read allowlist", () => {
   const workerSource = readFileSync(new URL("../../worker.js", import.meta.url), "utf8");
-  const block = workerSource.match(/const READ_ONLY_ACTIONS = new Set\(\[([\s\S]*?)\]\);/);
-  assert.ok(block, "Worker READ_ONLY_ACTIONS declaration must remain discoverable");
-  const workerNames = [...block[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  const start = workerSource.indexOf("const READ_ONLY_ACTIONS = new Set([");
+  const end = workerSource.indexOf("]);", start);
+  assert.ok(start >= 0 && end > start, "Worker READ_ONLY_ACTIONS declaration must remain discoverable");
+  const block = workerSource.slice(start, end);
+  const workerNames = [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const expected = [...new Set([...workerNames, ...EXTRA_READ_ACTIONS])].sort();
   assert.deepEqual(Object.keys(RUBEE_ACTIONS).sort(), expected);
 });
