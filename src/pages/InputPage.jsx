@@ -599,7 +599,7 @@ export default function InputPage({ onNavigate }) {
   const onReviewIgnore = useCallback((reviewId) => ignorePdfReview(reviewId), [ignorePdfReview]);
 
 
-  const loadAgentDrafts = async (open = true) => {
+  const loadAgentDrafts = useCallback(async (open = true) => {
     setDraftLoading(true);
     if (open) setDraftPanelOpen(true);
     try {
@@ -610,8 +610,8 @@ export default function InputPage({ onNavigate }) {
     } catch (error) {
       setStatusBanner(error?.message || 'Gagal memuat draft Agent.');
     } finally { setDraftLoading(false); }
-  };
-  useEffect(() => { void loadAgentDrafts(false); }, []);
+  }, []);
+  useEffect(() => { void loadAgentDrafts(false); }, [loadAgentDrafts]);
   const openAgentDraft = (draft) => {
     const rows = (draft.transactions || []).map((tx, index) => ({
       id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
