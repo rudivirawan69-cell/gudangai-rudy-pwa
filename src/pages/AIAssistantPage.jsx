@@ -162,10 +162,12 @@ export default function AIAssistantPage({ onNavigate }) {
     voice.stopListening();
     voice.cancelSpeech();
     voice.setThinking();
+    const presentReply = (reply) => {
+      if (!voice.autoRead || !voice.speakReply(reply)) voice.animateReply(reply);
+    };
     const appendImmediateReply = (reply) => {
       setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reply }]);
-      if (voice.autoRead) voice.speakReply(reply);
-      else voice.animateReply(reply);
+      presentReply(reply);
     };
     const naturalReminder = parseNaturalReminder(message);
     if (naturalReminder) {
@@ -261,8 +263,7 @@ export default function AIAssistantPage({ onNavigate }) {
         next[next.length - 1] = { role: 'assistant', content: reply, model: payload.model, provider: payload.provider };
         return next;
       });
-      if (voice.autoRead) voice.speakReply(reply);
-      else voice.animateReply(reply);
+      presentReply(reply);
     } catch (err) {
       if (err.name !== 'AbortError') {
         voice.setIdle();
@@ -386,7 +387,7 @@ export default function AIAssistantPage({ onNavigate }) {
         {!heroCompact && <div className="ai-rubee-hero__controls mt-3 grid w-full grid-cols-2 gap-2" role="group" aria-label="Kontrol maskot Rubee">
           <button type="button" onClick={startVoiceMode} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#073b43] px-2 py-2 text-[11px] font-extrabold text-white sm:text-xs" aria-label="Mulai bicara ke Rubee"><Mic className="mr-2 inline h-4 w-4"/>Mulai bicara</button>
           <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Stop atau mute suara"><Square className="mr-2 inline h-3.5 w-3.5"/>Stop / Mute</button>
-          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Suara ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Suara OFF · Animasi saja</>}</button>
+          <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 disabled:opacity-50 sm:text-xs">{voice.autoRead ? <><Volume2 className="mr-2 inline h-4 w-4"/>Auto-baca ON</> : <><VolumeX className="mr-2 inline h-4 w-4"/>Auto-baca OFF · Animasi saja</>}</button>
           <button type="button" onClick={() => setHeroExpanded(false)} className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-teal-200/30 px-2 py-2 text-[11px] font-bold text-teal-50 sm:text-xs" aria-label="Perkecil kartu Rubee"><ArrowDown className="mr-2 inline h-4 w-4"/>Perkecil</button>
         </div>}
       </div>
