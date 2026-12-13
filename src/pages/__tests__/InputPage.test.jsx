@@ -49,6 +49,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.fetchStock.mockResolvedValue([]);
+  api.callBackendAction.mockReset();
+  api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' });
   pdf.extractTextFromImage.mockReset();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
