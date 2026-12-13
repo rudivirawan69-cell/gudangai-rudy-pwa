@@ -112,7 +112,7 @@ describe('GudangAI unified UI theme system', () => {
     const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
     expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
     expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
-    expect(authority).toContain('html[data-theme] .app-content :is(');
+    expect(authority).toContain('html[data-theme] :is(.app-content,.page-content) :is(');
     expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
     expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
     expect(authority).toContain('.pdf-review-row');
