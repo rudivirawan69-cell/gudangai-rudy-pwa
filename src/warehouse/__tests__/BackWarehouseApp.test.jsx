@@ -61,6 +61,25 @@ describe('BackWarehouseApp transaction flow', () => {
     expect(screen.getByRole('button', { name: /^Rusak/ })).toBeInTheDocument();
   });
 
+  it('shows item code, name, remaining stock, and requires the operator to set quantity', async () => {
+    await openTransaction();
+    fireEvent.change(screen.getByRole('searchbox', { name: /Cari barang/i }), { target: { value: 'Ayam' } });
+    const result = await screen.findByRole('button', { name: /Tambah Ayam Fillet/i });
+    expect(result).toHaveTextContent('CV-0001');
+    expect(result).toHaveTextContent('Stok 10 kg');
+    fireEvent.click(result);
+
+    expect(screen.getByRole('textbox', { name: /Jumlah Ayam Fillet/i })).toHaveValue('');
+    expect(screen.getByText(/Sisa stok entitas CV: 10 kg/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tinjau transaksi/i })).toBeDisabled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Jumlah Ayam Fillet/i }), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tinjau transaksi/i }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Sisa stok: 10 kg');
+    expect(screen.getByRole('dialog')).toHaveTextContent('CV-0001');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Ayam Fillet');
+  });
+
   it('submits a confirmed BACK transaction with a stable idempotency ID and BACK-only items', async () => {
     await openTransaction();
     fireEvent.click(screen.getByRole('button', { name: /^Masuk/ }));
