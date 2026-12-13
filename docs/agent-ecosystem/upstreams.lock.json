@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-14",
+  "integrationStatus": "foundation-only-runtime-disabled",
+  "upstreams": [
+    {
+      "id": "agent-native",
+      "repository": "BuilderIO/agent-native",
+      "url": "https://github.com/BuilderIO/agent-native",
+      "commit": "05cafd30a86b9da40ab81ff1fa8fee094e15c27f",
+      "license": "MIT",
+      "role": "shared-action-contracts-and-reviewable-agent-assisted-development",
+      "integrationMode": "selective-pattern-adoption-not-runtime-dependency"
+    },
+    {
+      "id": "ai-memory",
+      "repository": "akitaonrails/ai-memory",
+      "url": "https://github.com/akitaonrails/ai-memory",
+      "commit": "ac164bc1dfa60a57b6783bfd165de54536f9319b",
+      "version": "3.7.5",
+      "license": "MIT",
+      "role": "development-agent-long-term-memory",
+      "integrationMode": "separate-rust-cli-mcp-service-not-cloudflare-worker-embedded"
+    }
+  ],
+  "safety": {
+    "runtimeConnectorEnabled": false,
+    "productionDeploymentAuthorized": false,
+    "operationalDataIngestion": false,
+    "rubeeMemoryWriteToolsAllowed": false,
+    "autonomousProductionCodeEdits": false
+  }
+}
