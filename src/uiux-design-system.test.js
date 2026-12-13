@@ -255,6 +255,9 @@ describe('GudangAI unified UI theme system', () => {
     for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
       expect(inputPage).toContain(hook);
     }
+    expect(authority).toContain('main:is(.app-content,.page-content) .sq-page .sq-queue-item.sq-queue-item');
+    expect(authority).toContain('main:is(.app-content,.page-content) .sq-page .sq-review-dialog.sq-review-dialog');
+    expect(authority).toContain('main:is(.app-content,.page-content) .sq-page .sq-review-row.sq-review-row');
   });
 
 

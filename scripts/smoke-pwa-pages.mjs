@@ -203,7 +203,9 @@ try {
       items: [{ kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 2, satuan: 'Pack' }],
       keterangan: 'CI note must not appear on the collapsed day card',
     }]));
-    localStorage.setItem('gudangai_queue', JSON.stringify([{
+    if (!localStorage.getItem('gudangai_queue_smoke_seeded')) {
+      localStorage.setItem('gudangai_queue_smoke_seeded', '1');
+      localStorage.setItem('gudangai_queue', JSON.stringify([{
       id: 'CI-QUEUE-SYNC-001',
       transactionId: 'CI-QUEUE-SYNC-001',
       status: 'PENDING_VERIFY',
@@ -219,7 +221,8 @@ try {
         queueStatus: 'PENDING_VERIFY',
       }],
     }]));
-    localStorage.setItem('gudangai_queue_rev', '1');
+      localStorage.setItem('gudangai_queue_rev', '1');
+    }
   }, {
     inputDraft: {
       version: 1, entity: 'CV', txType: 'masuk', tanggal: '01/11/2026',
@@ -1138,6 +1141,15 @@ try {
     }
   }
 
+  await page.evaluate(() => {
+    localStorage.setItem('gudangai_queue', '[]');
+    localStorage.setItem('gudangai_queue_rev', String(Number(localStorage.getItem('gudangai_queue_rev') || '1') + 1));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const warehouseBtn = page.getByRole('button', { name: /Masuk Gudang Depan/i });
+  if (await warehouseBtn.isVisible().catch(() => false)) {
+    await warehouseBtn.click();
+  }
   // Drafts must survive page unmount/remount caused by bottom navigation.
   await openCurvedPage('Input', 'Draft transaksi dipulihkan');
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
