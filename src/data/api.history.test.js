@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchRemoteTransactionHistory, claimPendingAutoSend, getPendingHomeSuccessReceipt, acknowledgeHomeSuccessReceipt } from "./api.js";
+import { parseOrderRecapPageTextItems } from "./pdfValidate.js";
 
 vi.mock("./offlineStore", () => ({ persistQueueBackup: vi.fn(async () => {}), hydrateQueueBackup: vi.fn(async () => ({ queue: [], revision: 0 })) }));
 
@@ -61,6 +62,41 @@ describe("fetchRemoteTransactionHistory", () => {
     await expect(fetchRemoteTransactionHistory(31)).rejects.toThrow(/Cursor beforeRow riwayat tidak valid/);
   });
 });
+
+describe("all-page PDF order recap parser", () => {
+  const word = (str, x, y, width = 24) => ({ str, width, transform: [1, 0, 0, 1, x, y] });
+  it("extracts only Nama Barang and the rightmost Total column and reuses layout on continuation pages", () => {
+    const firstPage = [
+      word('Nama Barang', 10, 700, 82), word('Qty', 120, 700), word('Subtotal', 200, 700, 55), word('Total', 300, 700, 32),
+      word('Ayam Fillet', 10, 680, 70), word('7', 120, 680), word('999', 200, 680), word('125', 300, 680),
+      word('Grand Total', 10, 660, 70), word('125', 300, 660),
+    ];
+    const first = parseOrderRecapPageTextItems(firstPage, 1);
+    expect(first.ok).toBe(true);
+    expect(first.items).toEqual([expect.objectContaining({ nama: 'Ayam Fillet', totalQty: 125, pageNo: 1 })]);
+    expect(first.grandTotal).toBe(125);
+
+    const secondPage = [
+      word('Bumbu Rendang', 10, 680, 90), word('4', 120, 680), word('500', 200, 680), word('25', 300, 680),
+      word('Grand Total', 10, 660, 70), word('150', 300, 660),
+    ];
+    const second = parseOrderRecapPageTextItems(secondPage, 2, first.layout);
+    expect(second.ok).toBe(true);
+    expect(second.items).toEqual([expect.objectContaining({ nama: 'Bumbu Rendang', totalQty: 25, pageNo: 2 })]);
+    expect(second.grandTotal).toBe(150);
+  });
+
+  it("fails closed when a named item row has no readable value in the rightmost Total column", () => {
+    const page = [
+      word('Nama Barang', 10, 700, 82), word('Qty', 120, 700), word('Total', 300, 700, 32),
+      word('Daging Sapi', 10, 680, 75), word('5', 120, 680),
+    ];
+    const result = parseOrderRecapPageTextItems(page, 1);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([expect.objectContaining({ nama: 'Daging Sapi', reason: expect.stringMatching(/Total Qty/) })]);
+  });
+});
+
 describe("sync handoff and home success receipt", () => {
   beforeEach(() => {
     localStorage.clear();
