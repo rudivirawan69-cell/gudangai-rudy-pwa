@@ -71,6 +71,8 @@ The same action name appearing in the PWA, Worker allowlist, or test fixture doe
 
 ## Follow-up execution — 2026-12-15
 
+The evidence-reference section above records the pre-fix repository state from the audit date. The 2026-12-15 branch removes the corresponding PWA calls and Worker execution paths; see the fail-closed table below for the updated status.
+
 The original cross-layer gaps remain unimplemented in root Apps Script; this branch does not fabricate handlers or persistence. It closes the runtime exposure instead:
 
 | Capability | Verified backend | Branch behavior | Current state |
