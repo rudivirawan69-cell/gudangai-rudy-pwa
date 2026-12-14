@@ -1,0 +1,35 @@
+name: Notion Read-only Adapter Contract
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "server/notion-read-only-adapter.js"
+      - "tests/notion-read-only-adapter.test.mjs"
+      - "package.json"
+      - ".github/workflows/notion-read-only-adapter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notion-read-only-adapter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-tests:
+    name: Notion adapter contract (no secrets, no production access)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Run isolated Notion adapter contract tests
+        run: npm run test:notion
