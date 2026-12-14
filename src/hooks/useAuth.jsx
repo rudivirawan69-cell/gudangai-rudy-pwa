@@ -12,7 +12,8 @@ import {
 
 const AuthContext = createContext(null);
 const PROFILE_KEY = 'gudangai_profile';
-const DEFAULT_PIN = '6969';
+// DEFAULT_PIN intentionally removed from production path (Issue #346).
+// Local PIN auth is restricted to development builds only.
 
 export { DEFAULT_PROFILE_PHOTO };
 
@@ -162,10 +163,21 @@ export function AuthProvider({ children }) {
     return nextSession;
   }, [applySession]);
 
+  /**
+   * Legacy local PIN login.
+   * Restricted to development builds only (import.meta.env.DEV).
+   * Production builds always return false — no default credential remains reachable.
+   * See Issue #346.
+   */
   const loginLocal = useCallback((pin) => {
+    // Production / non-DEV builds: disable local PIN authentication entirely.
+    if (!import.meta.env.DEV) {
+      return false;
+    }
     try {
-      const expected = localStorage.getItem('gudangai_pin') || DEFAULT_PIN;
-      if (String(pin || '') !== String(expected)) return false;
+      // In DEV only: require an explicitly stored PIN. No hard-coded default.
+      const expected = localStorage.getItem('gudangai_pin');
+      if (!expected || String(pin || '') !== String(expected)) return false;
       const savedPhoto = localStorage.getItem('gudangai_photo');
       const localUser = {
         name: localStorage.getItem('gudangai_username') || 'Rudi Virawan',
@@ -215,9 +227,10 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  // Legacy device PIN setting is retained for UI compatibility only.
-  // It is not used to authenticate users or authorize API requests.
+  // Legacy device PIN setting is retained for UI compatibility in DEV only.
+  // It is not used to authenticate users or authorize API requests in production.
   const changePin = useCallback((newPin) => {
+    if (!import.meta.env.DEV) return;
     if (/^[0-9]{4,6}$/.test(String(newPin || ''))) {
       localStorage.setItem('gudangai_pin', String(newPin));
     }
