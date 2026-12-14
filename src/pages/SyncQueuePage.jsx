@@ -288,7 +288,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult(null);
   }, [syncing]);
 
-  const handleManualResolve =  const handleManualResolve = useCallback(async (row) => {
+  const handleManualResolve = useCallback(async (row) => {
     if (!row?.clientItemId || syncing || bulkRunningRef.current) return;
     const sheet = ({ masuk: 'Barang masuk', barangMasuk: 'Barang masuk', keluar: 'Barang keluar', barangKeluar: 'Barang keluar', rusak: 'Barang Rusak', barangRusak: 'Barang Rusak' })[row.type] || 'sheet transaksi';
     const confirmed = window.confirm(
