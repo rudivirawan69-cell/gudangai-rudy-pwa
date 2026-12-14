@@ -99,7 +99,18 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     await page.getByRole('button', { name: 'Perkecil kartu Rubee' }).click();
     await expect(hero).toHaveAttribute('data-mode', 'compact');
     await expectVisibleRubeeMascot(page, 'compact');
-    await expect(page.locator('.curved-menu__launcher')).toHaveCount(0);
+    const navigationLauncher = page.locator('.curved-menu__launcher');
+    await expect(navigationLauncher).toHaveCount(1);
+    const composerBounds = await page.getByTestId('rubee-composer').boundingBox();
+    const navigationBounds = await navigationLauncher.boundingBox();
+    expect(composerBounds).not.toBeNull();
+    expect(navigationBounds).not.toBeNull();
+    expect(navigationBounds.y - (composerBounds.y + composerBounds.height)).toBeGreaterThanOrEqual(8);
+    await navigationLauncher.click();
+    const navigationPanel = page.getByRole('navigation', { name: 'Navigasi utama' });
+    await expect(navigationPanel).toBeVisible();
+    await expect(navigationPanel.getByRole('button', { name: 'Agent Rubee AI' })).toBeVisible();
+    await navigationLauncher.click();
     await page.getByRole('button', { name: 'Perbesar kartu Rubee' }).click();
     await expect(hero).toHaveAttribute('data-mode', 'full');
     await expectVisibleRubeeMascot(page, 'full');
@@ -123,7 +134,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
       height: element.getBoundingClientRect().height,
       children: Array.from(element.children).map((child) => ({ tag: child.tagName, className: child.className, height: child.getBoundingClientRect().height })),
     }));
-    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.60);
+    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.52);
     const scrollCoverage = await transcript.evaluate((element) => {
       element.style.scrollBehavior = 'auto';
       element.scrollTop = 0;

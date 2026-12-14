@@ -59,7 +59,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [inputMode, setInputMode] = useState('voice');
-  const [heroExpanded, setHeroExpanded] = useState(null);
+  const [heroExpanded, setHeroExpanded] = useState(true);
   const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const [activeSkill, setActiveSkill] = useState('general');
   const [loading, setLoading] = useState(false);
@@ -230,9 +230,6 @@ export default function AIAssistantPage({ onNavigate }) {
     const message = String(rawText || '').trim();
     if ((!message && !files.length) || loading || !online) return;
     setInputMode(source);
-    // Respect an explicit user choice to keep Rubee compact while replying.
-    // Auto mode still expands the hero on the first submitted message.
-    setHeroExpanded((current) => current === false ? false : true);
     setChatHistoryOpen(true);
     voice.stopListening();
     voice.cancelSpeech();
@@ -242,6 +239,7 @@ export default function AIAssistantPage({ onNavigate }) {
     };
     const appendImmediateReply = (reply) => {
       setMessages((current) => [...current, { role: 'user', content: message }, { role: 'assistant', content: reply }]);
+      if (source === 'text') setHeroExpanded(false);
       presentReply(reply);
     };
     const realityReply = files.length ? null : getAgentRealityReply(message, SKILLS);
@@ -401,6 +399,7 @@ export default function AIAssistantPage({ onNavigate }) {
         next[next.length - 1] = { role: 'assistant', content: reply, model: payload.model, provider: payload.provider };
         return next;
       });
+      if (source === 'text') setHeroExpanded(false);
       presentReply(reply);
     } catch (err) {
       if (err.name !== 'AbortError') {
@@ -428,6 +427,7 @@ export default function AIAssistantPage({ onNavigate }) {
     setMessages([]);
     setError('');
     setLoading(false);
+    setHeroExpanded(true);
     stickRef.current = true;
     setShowJump(false);
   };
@@ -442,7 +442,7 @@ export default function AIAssistantPage({ onNavigate }) {
     voice.startListening();
   };
   const dueReminders = reminders.filter((item) => new Date(item.due_at).getTime() <= Date.now());
-  const heroCompact = heroExpanded === null ? inputMode === 'text' : !heroExpanded;
+  const heroCompact = !heroExpanded;
   const resizeComposer = (element) => {
     element.style.height = 'auto';
     const lineHeight = Number.parseFloat(window.getComputedStyle(element).lineHeight) || 24;
@@ -479,7 +479,7 @@ export default function AIAssistantPage({ onNavigate }) {
       className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box' }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box', paddingBottom: '3rem' }}
       aria-label="Agent Rubee Intelligence"
     >
       <header className={`shrink-0 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-header--compact py-1' : 'py-2.5'}`}>
@@ -519,6 +519,7 @@ export default function AIAssistantPage({ onNavigate }) {
           {heroCompact && <div className="ai-rubee-hero__compact-actions">
             <button type="button" onClick={startVoiceMode} className="ai-rubee-hero__icon-button" aria-label="Mulai bicara ke Rubee"><Mic aria-hidden="true" /></button>
             <button type="button" onClick={() => { voice.stopListening(); voice.stopSpeaking(); }} className="ai-rubee-hero__icon-button" aria-label="Stop atau mute suara"><Square aria-hidden="true" /></button>
+            <button type="button" onClick={() => voice.setAutoRead(!voice.autoRead)} aria-pressed={voice.autoRead} className="ai-rubee-hero__icon-button" aria-label={voice.autoRead ? 'Auto-baca ON' : 'Auto-baca OFF'} title={voice.autoRead ? 'Auto-baca ON' : 'Auto-baca OFF'}>{voice.autoRead ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}</button>
             <button type="button" onClick={() => setHeroExpanded(true)} className="ai-rubee-hero__icon-button" aria-label="Perbesar kartu Rubee"><ArrowUp aria-hidden="true" /></button>
           </div>}
         </div>
@@ -609,6 +610,7 @@ export default function AIAssistantPage({ onNavigate }) {
           </button>
         )}
       </div>
+      {!chatHistoryOpen && <div className="min-h-0 flex-1" data-testid="rubee-composer-spacer" aria-hidden="true" />}
 
       <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>

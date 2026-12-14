@@ -425,8 +425,10 @@ try {
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
-  // AI intentionally has no floating MENU launcher; use the page's safe Home shortcut.
-  await page.getByRole('button', { name: 'Ke beranda' }).click();
+  // Agent shares the same bottom navigation launcher as every operational page.
+  await page.getByRole('button', { name: 'Buka navigasi' }).click();
+  await page.getByRole('navigation', { name: 'Navigasi utama' }).waitFor({ state: 'visible', timeout: 5000 });
+  await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('button', { name: 'Beranda' }).click();
   await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
@@ -593,9 +595,7 @@ try {
     );
     if (viewport.width >= 1100) {
       assert.ok(!dimensions.launcher || dimensions.launcher.width === 0, `Desktop layout must hide the mobile launcher: ${JSON.stringify(dimensions)}`);
-      if (label !== 'Agent') assert.ok(dimensions.menuPanel && dimensions.menuPanel.width <= 252, 'Desktop layout must expose the right-side navigation rail.');
-    } else if (label === 'Agent') {
-      assert.equal(dimensions.launcher, null, 'Agent must not show the removed floating MENU launcher.');
+      assert.ok(dimensions.menuPanel && dimensions.menuPanel.width <= 252, 'Desktop layout must expose the right-side navigation rail on every page.');
     } else {
       assert.ok(
         dimensions.launcher && dimensions.launcher.left >= 0 && dimensions.launcher.right <= dimensions.viewport + 1,
