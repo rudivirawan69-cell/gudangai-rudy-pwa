@@ -182,7 +182,7 @@ describe('AIAssistantPage Rubee voice controls', () => {
     expect(screen.queryByRole('log', { name: 'Percakapan dengan Rubee' })).not.toBeInTheDocument();
   });
 
-  it('keeps Rubee full and reads text replies aloud when the global voice setting is ON', async () => {
+  it('auto-compacts after text replies and reads them aloud when the global voice setting is ON', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, status: 'ok' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, reply: 'Jawaban teks saja.', model: 'test-model' }) }));
@@ -191,8 +191,9 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.change(input, { target: { value: 'Periksa stok gudang' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     await waitFor(() => expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-input-mode', 'text'));
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(await screen.findByText('Jawaban teks saja.')).toBeInTheDocument();
+    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
     expect(screen.getByRole('log', { name: 'Percakapan dengan Rubee' })).toBeInTheDocument();
     expect(voiceHarness.cancelSpeech).toHaveBeenCalled();
     expect(voiceHarness.speakReply).toHaveBeenCalledWith('Jawaban teks saja.');
