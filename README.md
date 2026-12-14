@@ -21,10 +21,12 @@ npm run dev
 
 Spreadsheet ID yang digunakan: `1YAJKGm5JHQH_eYrDMeZEorfGTHhHxu9L4t4pYp7rqww`
 
+> **Catatan keamanan**: Pastikan spreadsheet di Google Drive tetap berstatus private (bukan "Anyone with the link"). ID saja tidak memberikan akses tanpa permission yang tepat.
+
 ## Vercel
 
 Project sudah disiapkan. Setelah semua file ter-push, hubungkan repo di Vercel Dashboard jika belum otomatis.
 
-## Default Login
+## Autentikasi
 
-PIN: `6969`
+Aplikasi menggunakan Supabase Auth (email + password). Tidak ada kredensial default yang dipublikasikan. Untuk pengembangan lokal, konfigurasi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` sesuai environment Anda.
