@@ -15,6 +15,7 @@ import {
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
+import { validateMutationPair } from '../data/mutationValidation.js';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -621,16 +622,17 @@ export default function InputPage({ onNavigate }) {
     const rows = (draft.transactions || []).map((tx, index) => ({
       id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
       step: tx.step || index + 1,
-      entity: String(tx.entity || tx.entitas || '').toUpperCase() === 'PT' ? 'PT' : 'CV',
-      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'masuk' : 'keluar',
+      entity: String(tx.entity || tx.entitas || '').trim().toUpperCase(),
+      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'masuk' : /keluar|outbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'keluar' : '',
       kode: String(tx.kode || tx.kodeBarang || tx.code || ''),
       nama: String(tx.nama || tx.name || ''),
       satuan: String(tx.satuan || tx.unit || ''),
       qty: Number(tx.qty ?? tx.jumlah ?? 0),
       keterangan: String(tx.keterangan || tx.note || ''),
     }));
-    if (rows.length !== 2 || rows.some((row) => !row.kode || !(row.qty > 0))) {
-      setStatusBanner('Draft mutasi tidak valid: harus berisi tepat dua transaksi berpasangan dengan kode dan Qty.');
+    const pairValidation = validateMutationPair(rows);
+    if (!pairValidation.valid) {
+      setStatusBanner('Draft mutasi tidak valid: ' + pairValidation.reason);
       return;
     }
     setTanggal(todayStr());
@@ -689,8 +691,9 @@ export default function InputPage({ onNavigate }) {
         clientItemId: `AGENT-MUTASI-${stableDraftKey}-${index + 1}`,
       };
     });
-    if (transactions.length !== 2 || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
-      setStatusBanner('Mutasi harus berisi dua baris valid dengan entitas CV/PT dan Qty positif.');
+    const pairValidation = validateMutationPair(transactions.map((row) => ({ entity: row.entity, txType: row.queueType === 'barangMasuk' ? 'masuk' : 'keluar', kode: row.kode, qty: row.qty })));
+    if (!pairValidation.valid || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
+      setStatusBanner('Mutasi tidak valid: ' + (pairValidation.reason || 'periksa kembali entitas, kode, dan Qty.'));
       return;
     }
     setMutationSubmitting(true);

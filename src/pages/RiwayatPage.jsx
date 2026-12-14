@@ -280,8 +280,6 @@ export default function RiwayatPage({ onNavigate }) {
         </div>
       </header>
 
-      <p className="rw-source-note" role="note">Sumber server: Riwayat Transaksi + Idempotency Ledger · seluruh halaman dimuat memakai cursor beforeRow tanpa duplikasi identitas.</p>
-
       {remoteError && (
         <div className="rw-remote-warning" role="status" aria-live="polite">
           <div>
