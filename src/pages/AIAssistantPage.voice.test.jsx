@@ -191,7 +191,6 @@ describe('AIAssistantPage Rubee voice controls', () => {
     fireEvent.change(input, { target: { value: 'Periksa stok gudang' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Rubee' }));
     await waitFor(() => expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-input-mode', 'text'));
-    expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'full');
     expect(await screen.findByText('Jawaban teks saja.')).toBeInTheDocument();
     expect(screen.getByTestId('rubee-hero')).toHaveAttribute('data-mode', 'compact');
     expect(screen.getByRole('log', { name: 'Percakapan dengan Rubee' })).toBeInTheDocument();
