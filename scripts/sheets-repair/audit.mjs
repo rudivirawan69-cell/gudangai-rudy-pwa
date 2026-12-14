@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { google } from 'googleapis';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const READ_ONLY_SCOPES = [
+  'https://www.googleapis.com/auth/spreadsheets.readonly',
+  'https://www.googleapis.com/auth/drive.metadata.readonly',
+];
 const DEFAULT_RANGE_END_ROW = 20000;
 const DEFAULT_RANGE_END_COLUMN = 'ZZ';
 
@@ -79,6 +80,7 @@ export function buildWorkbookReport(metadata, valueResults, observedAt = new Dat
     schemaVersion: 1,
     mode: 'READ_ONLY_DRY_RUN',
     observedAt,
+    driveMetadata: metadata?.driveMetadata ?? null,
     spreadsheet: {
       spreadsheetId: spreadsheet.spreadsheetId ?? null,
       title: spreadsheet.properties?.title ?? null,
@@ -88,7 +90,7 @@ export function buildWorkbookReport(metadata, valueResults, observedAt = new Dat
     },
     tabs,
     safety: {
-      credentialScope: READ_ONLY_SCOPE,
+      credentialScopes: READ_ONLY_SCOPES,
       writesAttempted: false,
       productionMutationSupported: false,
       note: 'This utility contains no Sheets write or Drive copy operation.',
@@ -134,23 +136,36 @@ function printHelp() {
 async function createSheetsClient() {
   const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   if (!keyFile) throw new Error('GOOGLE_APPLICATION_CREDENTIALS is required; no credential file is bundled.');
-  const auth = new google.auth.GoogleAuth({ keyFile, scopes: [READ_ONLY_SCOPE] });
+  const auth = new google.auth.GoogleAuth({ keyFile, scopes: READ_ONLY_SCOPES });
   const authClient = await auth.getClient();
-  return google.sheets({ version: 'v4', auth: authClient });
+  return {
+    sheets: google.sheets({ version: 'v4', auth: authClient }),
+    drive: google.drive({ version: 'v3', auth: authClient }),
+  };
 }
 
-async function auditWorkbook(sheetsApi, spreadsheetId) {
-  const metadata = await sheetsApi.spreadsheets.get({
+async function auditWorkbook(clients, spreadsheetId) {
+  const [metadata, driveFile] = await Promise.all([
+    clients.sheets.spreadsheets.get({
     spreadsheetId,
     includeGridData: false,
-    fields: 'spreadsheetId,properties(title,locale,timeZone),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),protectedRanges(protectedRangeId,description,warningOnly,range,editors))',
-  });
+    fields: 'spreadsheetId,properties(title,locale,timeZone),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),protectedRanges(protectedRangeId,description,warningOnly,range))',
+    }),
+    clients.drive.files.get({ fileId: spreadsheetId, fields: 'id,name,mimeType,modifiedTime,webViewLink' }),
+  ]);
+  metadata.data.driveMetadata = {
+    id: driveFile.data.id ?? null,
+    name: driveFile.data.name ?? null,
+    mimeType: driveFile.data.mimeType ?? null,
+    modifiedTime: driveFile.data.modifiedTime ?? null,
+    webViewLink: driveFile.data.webViewLink ?? null,
+  };
   const valueResults = new Map();
   for (const sheet of metadata.data.sheets ?? []) {
     const title = sheet.properties?.title;
     if (!title) continue;
     const range = `${quoteSheetTitle(title)}!A1:${DEFAULT_RANGE_END_COLUMN}${DEFAULT_RANGE_END_ROW}`;
-    const response = await sheetsApi.spreadsheets.values.get({
+    const response = await clients.sheets.spreadsheets.values.get({
       spreadsheetId,
       range,
       majorDimension: 'ROWS',
@@ -175,10 +190,10 @@ async function main() {
     throw new Error('Set GUDANGAI_FRONT_SPREADSHEET_ID and/or GUDANGAI_BACK_SPREADSHEET_ID.');
   }
 
-  const sheetsApi = await createSheetsClient();
+  const clients = await createSheetsClient();
   const reports = [];
   for (const spreadsheetId of spreadsheetIds) {
-    reports.push(await auditWorkbook(sheetsApi, spreadsheetId));
+    reports.push(await auditWorkbook(clients, spreadsheetId));
   }
 
   const report = {
@@ -195,7 +210,7 @@ async function main() {
   process.stdout.write(`Read-only audit completed: ${reports.length} workbook(s)\nReport: ${outputPath}\n`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   main().catch((error) => {
     process.stderr.write(`AUDIT BLOCKED: ${error.message}\n`);
     process.exitCode = 1;
