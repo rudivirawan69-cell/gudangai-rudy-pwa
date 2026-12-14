@@ -7,7 +7,6 @@ import {
   saveToHistory,
   getWriteCircuitState,
 fetchStock,
-callBackendAction,
 } from '../data/api';
 import {
   ArrowLeft,
