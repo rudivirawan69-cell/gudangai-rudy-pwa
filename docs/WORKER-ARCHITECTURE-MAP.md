@@ -4,6 +4,8 @@
 
 Audit implementation/test commit SHA: `4d59ac45095b3e17c050b1aeb3b2dbf0a09d1ad8`; draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/351.
 
+PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the platform build-rate limit (retry in 24 hours); Supabase Preview skipped. No successful deployment is evidenced.
+
 - Local source map: **VERIFIED** from `worker.js`, `server/notion-rubee.js`, `server/notion-read-only-adapter.js`, and `wrangler.jsonc`.
 - Production deployment/configuration parity: **BLOCKED**; the Cloudflare API token was not available to the execution environment (project env file absent), and no Cloudflare-specific inspection tool was available. No claim is made about live production state.
 - Production deployment: **NOT TESTED** and intentionally not performed.
