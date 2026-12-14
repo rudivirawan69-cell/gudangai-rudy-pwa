@@ -353,7 +353,7 @@ test('uses Anthropic Claude only when enabled and Workers AI fails', async () =>
     }
     assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
     assert.equal(options.headers['x-api-key'], 'anthropic-test-key');
-    assert.equal(options.headers['anthropic-version'], '2026-10-21');
+    assert.equal(options.headers['anthropic-version'], '2023-06-01');
     captured = JSON.parse(options.body);
     return new Response(JSON.stringify({
       model:'claude-sonnet-5-5',
@@ -378,6 +378,65 @@ test('uses Anthropic Claude only when enabled and Workers AI fails', async () =>
     assert.equal(captured.messages.at(-1).content, 'Uji fallback Claude');
     assert.equal(JSON.stringify(payload).includes('anthropic-test-key'), false);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Anthropic fallback reports safe codes for auth, model, rate-limit, provider, malformed JSON, and timeout failures', async () => {
+  const requestFallback = async (anthropicResponse, { timeout = false } = {}) => {
+    const originalFetch = globalThis.fetch;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    globalThis.fetch = async (url, options) => {
+      if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+        return new Response(JSON.stringify({ id:'anthropic-error-test-user' }), { status:200 });
+      }
+      assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
+      if (timeout) {
+        return new Promise((_, reject) => options.signal.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')), { once:true }));
+      }
+      return anthropicResponse;
+    };
+    if (timeout) {
+      globalThis.setTimeout = (callback) => { queueMicrotask(callback); return 1; };
+      globalThis.clearTimeout = () => {};
+    }
+    try {
+      return await worker.fetch(makeRequest('/api/agent', {
+        method:'POST', body:{ message:'Uji kegagalan Anthropic' },
+      }), {
+        ...validEnv,
+        ANTHROPIC_FALLBACK_ENABLED:'true',
+        ANTHROPIC_API_KEY:'anthropic-test-key',
+        ANTHROPIC_MODEL:'claude-sonnet-5-5',
+        AI:{ run:async () => { throw new Error('Workers AI unavailable'); } },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+  };
+
+  const cases = [
+    [401, 'ANTHROPIC_AUTH_INVALID'],
+    [404, 'ANTHROPIC_MODEL_UNAVAILABLE'],
+    [429, 'ANTHROPIC_RATE_LIMITED'],
+    [503, 'ANTHROPIC_PROVIDER_ERROR'],
+  ];
+  for (const [status, code] of cases) {
+    const response = await requestFallback(new Response(JSON.stringify({ error:{ message:'sensitive upstream body' } }), { status }));
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.providerCode, code);
+    assert.equal(payload.detail.includes('sensitive upstream body'), false);
+    assert.equal(JSON.stringify(payload).includes('anthropic-test-key'), false);
+  }
+
+  const malformed = await requestFallback(new Response('not JSON', { status:200 }));
+  assert.equal((await malformed.json()).providerCode, 'ANTHROPIC_INVALID_RESPONSE');
+
+  const timedOut = await requestFallback(null, { timeout:true });
+  assert.equal((await timedOut.json()).providerCode, 'ANTHROPIC_TIMEOUT');
 });
 
 test('rejects unknown origins instead of trusting every request origin', async () => {
@@ -1356,7 +1415,7 @@ test('Rubee denies Notion intent when Supabase user is not in Notion user allowl
       AI: { run: async () => { throw new Error('AI must not run for denied Notion access'); } },
     });
     assert.equal(response.status, 403);
-    assert.equal((await response.json()).code, 'NOTION_ACCESS_FORBIDDEN');
+    assert.equal((await response.json()).code, 'NOTION_USER_FORBIDDEN');
     assert.equal(notionCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
