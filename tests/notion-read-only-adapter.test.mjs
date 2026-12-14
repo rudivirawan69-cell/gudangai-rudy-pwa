@@ -15,7 +15,7 @@ test('adapter is read-only and requires a server token plus explicit allowlist',
   assert.deepEqual(NOTION_READ_ONLY_CONTRACT.operations, ['search', 'getPage']);
   assert.equal(NOTION_READ_ONLY_CONTRACT.writable, false);
   assert.throws(() => createNotionReadOnlyAdapter({ token: '', allowedPageIds: [ALLOWED] }), /NOTION_API_KEY/);
-  assert.throws(() => createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [] }), /allowlist/);
+  assert.throws(() => createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [] }), /NOTION_ALLOWED_PAGE_IDS/);
 });
 test('search sends a read query and returns only explicitly allowlisted pages', async () => {
   const calls = [];
