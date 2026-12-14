@@ -36,7 +36,7 @@ test('search bounds query length and result count', async () => {
 test('getPage rejects non-allowlisted IDs before network access', async () => {
   let calls = 0; const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
     fetchImpl: async () => { calls += 1; return jsonResponse({}); } });
-  await assert.rejects(adapter.getPage(OTHER), { status: 403 }); assert.equal(calls, 0);
+  await assert.rejects(adapter.getPage(OTHER), { status: 403, code: 'NOTION_PAGE_NOT_ALLOWLISTED' }); assert.equal(calls, 0);
 });
 test('getPage reads metadata and block children using GET only', async () => {
   const calls = []; const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
@@ -57,8 +57,48 @@ test('provider errors are sanitized and never echo response body or token', asyn
   const adapter = createNotionReadOnlyAdapter({ token: 'top-secret-token', allowedPageIds: [ALLOWED],
     fetchImpl: async () => jsonResponse({ message: 'sensitive provider detail' }, 401) });
   await assert.rejects(adapter.search('docs'), (error) => {
-    assert.equal(error.message, 'Notion authorization failed.');
+    assert.equal(error.code, 'NOTION_AUTH_INVALID');
+    assert.equal(error.status, 502);
     assert.equal(error.message.includes('top-secret-token'), false);
     assert.equal(error.message.includes('sensitive provider detail'), false); return true;
   });
+});
+
+test('Notion 403 and 404 are inaccessible-resource errors, not invalid-token errors', async () => {
+  for (const [status, expectedStatus] of [[403, 502], [404, 404]]) {
+    const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
+      fetchImpl: async () => jsonResponse({}, status) });
+    await assert.rejects(adapter.getPage(ALLOWED), (error) => {
+      assert.equal(error.code, 'NOTION_PAGE_NOT_ACCESSIBLE');
+      assert.equal(error.status, expectedStatus);
+      assert.match(error.message, /akses integration, ID, dan keberadaan halaman/);
+      return true;
+    });
+  }
+});
+
+test('rate limits and provider failures use stable safe error codes', async () => {
+  const cases = [[429, 'NOTION_RATE_LIMITED', 503], [500, 'NOTION_PROVIDER_ERROR', 502]];
+  for (const [httpStatus, code, status] of cases) {
+    const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
+      fetchImpl: async () => jsonResponse({ private: 'not exposed' }, httpStatus) });
+    await assert.rejects(adapter.search('docs'), (error) => {
+      assert.equal(error.code, code);
+      assert.equal(error.status, status);
+      assert.equal(error.message.includes('not exposed'), false);
+      return true;
+    });
+  }
+});
+
+test('timeouts and malformed provider JSON are classified safely', async () => {
+  const timed = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED], timeoutMs: 5,
+    fetchImpl: (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+    }) });
+  await assert.rejects(timed.search('docs'), { code: 'NOTION_TIMEOUT', status: 504 });
+
+  const malformed = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
+    fetchImpl: async () => new Response('{', { status: 200 }) });
+  await assert.rejects(malformed.search('docs'), { code: 'NOTION_PROVIDER_ERROR', status: 502 });
 });

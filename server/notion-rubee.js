@@ -35,8 +35,8 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
 
   const allowedUsers = new Set(parseAllowedNotionUserIds(env?.NOTION_ALLOWED_USER_IDS));
   if (!USER_ID_PATTERN.test(String(userId || '')) || !allowedUsers.has(String(userId).toLowerCase())) {
-    return { ok: false, status: 403, code: 'NOTION_ACCESS_FORBIDDEN',
-      error: 'Akun ini belum diizinkan membaca dokumentasi Notion melalui Rubee.' };
+    return { ok: false, status: 403, code: 'NOTION_USER_FORBIDDEN',
+      error: 'Pengguna tidak diizinkan mengakses dokumentasi Notion.' };
   }
 
   const token = String(env?.NOTION_API_KEY || '').trim();
@@ -51,32 +51,72 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
     const query = extractNotionSearchQuery(message);
     // The allowlist is the discovery index. Never widen scope to workspace-wide search.
     const pageIds = allowedPageIds.slice(0, MAX_NOTION_PAGES);
-    const pages = await Promise.all(pageIds.map(async (pageId) => {
+    const pages = [];
+    const failures = [];
+    for (const pageId of pageIds) {
       try {
         const result = await adapter.getPage(pageId);
-        return {
+        const content = String(result.content || '').slice(0, MAX_PAGE_CONTENT_CHARS);
+        const retrievedAt = new Date().toISOString();
+        pages.push({
           id: result.page.id,
           title: result.page.title,
+          source: 'notion',
+          retrievedAt,
           lastEditedTime: result.page.lastEditedTime,
-          content: String(result.content || '').slice(0, MAX_PAGE_CONTENT_CHARS),
+          content,
+          empty: content.trim().length === 0,
           truncated: result.truncated === true || String(result.content || '').length > MAX_PAGE_CONTENT_CHARS,
-        };
-      } catch {
-        return null;
+        });
+      } catch (error) {
+        failures.push({
+          id: pageId,
+          code: error?.code || 'NOTION_PROVIDER_ERROR',
+          status: Number.isInteger(error?.status) ? error.status : undefined,
+          message: error?.message || 'Pembacaan halaman Notion gagal.',
+        });
       }
-    }));
-    const readablePages = pages.filter(Boolean);
+    }
+    const retrievedAt = new Date().toISOString();
+    if (pages.length === 0) {
+      const firstFailure = failures[0];
+      return {
+        ok: false,
+        status: firstFailure?.status || 502,
+        code: firstFailure?.code || 'NOTION_PROVIDER_ERROR',
+        error: firstFailure?.message || 'Tidak ada halaman Notion yang dapat dibaca.',
+        query,
+        searchedCount: pageIds.length,
+        failures,
+        retrievedAt,
+      };
+    }
+    const empty = pages.every((page) => page.empty);
+    if (empty && failures.length > 0) {
+      const firstFailure = failures[0];
+      return {
+        ok: false,
+        status: firstFailure.status || 502,
+        code: firstFailure.code || 'NOTION_PROVIDER_ERROR',
+        error: firstFailure.message || 'Pembacaan halaman Notion gagal.',
+        query,
+        searchedCount: pageIds.length,
+        failures,
+        retrievedAt,
+      };
+    }
     return {
       ok: true,
       query,
-      pages: readablePages,
-      retrievedAt: new Date().toISOString(),
+      pages,
+      retrievedAt,
       searchedCount: pageIds.length,
+      failures,
+      partial: failures.length > 0,
+      ...(empty ? { code: 'NOTION_EMPTY_CONTENT' } : {}),
     };
   } catch (error) {
-    const messageText = String(error?.message || '');
-    const timeout = /timed out/i.test(messageText);
-    return { ok: false, status: 502, code: timeout ? 'NOTION_TIMEOUT' : 'NOTION_READ_FAILED',
-      error: timeout ? 'Pembacaan dokumentasi Notion melewati batas waktu.' : 'Dokumentasi Notion belum dapat dibaca.' };
+    return { ok: false, status: error?.status || 502, code: error?.code || 'NOTION_PROVIDER_ERROR',
+      error: error?.message || 'Dokumentasi Notion belum dapat dibaca.' };
   }
 }
