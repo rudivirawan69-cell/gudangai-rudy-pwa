@@ -762,3 +762,41 @@ html[data-theme] [data-ui-page="po"] { min-width: 0; overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme] .po-page .po-item-card { scroll-behavior: auto; }
 }
+
+/* Full-screen mutation review: a focused workspace, not a cramped modal/card. */
+html[data-theme] .mutation-draft-page,
+html[data-theme] .mutation-review-page {
+  color: var(--text-main) !important;
+  background: var(--bg-app) !important;
+  box-sizing: border-box;
+}
+html[data-theme] .mutation-draft-page > *,
+html[data-theme] .mutation-review-page > * {
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
+}
+html[data-theme] .mutation-draft-page article,
+html[data-theme] .mutation-review-page > div > div {
+  border-color: var(--border) !important;
+  background: var(--bg-elevated) !important;
+  color: var(--text-main) !important;
+}
+html[data-theme] .mutation-draft-page :is(h2,p),
+html[data-theme] .mutation-review-page :is(h2,p,label) {
+  color: var(--text-main);
+}
+html[data-theme] .mutation-review-page input,
+html[data-theme] .mutation-review-page select {
+  color: var(--text-main) !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme] .mutation-review-page button[aria-label="Tutup draft"],
+html[data-theme] .mutation-draft-page button[aria-label="Tutup draft"] {
+  color: var(--text-main) !important;
+}
+@media (max-width: 430px) {
+  html[data-theme] .mutation-draft-page,
+  html[data-theme] .mutation-review-page { padding: 14px 12px 112px !important; }
+}
