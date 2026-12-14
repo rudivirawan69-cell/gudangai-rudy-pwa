@@ -25,9 +25,10 @@ export function extractNotionSearchQuery(message) {
 }
 
 /**
- * Reads project documentation for an already-authenticated Rubee request.
- * Both the Supabase user ID and Notion page IDs are explicit allowlists.
- * Returns null for non-Notion messages and never exposes provider errors.
+ * Reads only explicitly allowlisted project pages for an authenticated Rubee request.
+ * Notion's /search endpoint searches page titles, not arbitrary page body text. Therefore
+ * discovery starts from the configured page IDs and reads those pages directly; this avoids
+ * silently missing a generic-titled hub when the operator asks about a topic in its body.
  */
 export async function gatherNotionDocumentation(env, userId, message, fetchImpl = globalThis.fetch) {
   if (!isNotionDocumentationIntent(message)) return null;
@@ -48,11 +49,11 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
   try {
     const adapter = createNotionReadOnlyAdapter({ token, allowedPageIds, fetchImpl });
     const query = extractNotionSearchQuery(message);
-    const search = await adapter.search(query, { limit: MAX_NOTION_PAGES });
-    const summaries = Array.isArray(search?.results) ? search.results.slice(0, MAX_NOTION_PAGES) : [];
-    const pages = await Promise.all(summaries.map(async (summary) => {
+    // The allowlist is the discovery index. Never widen scope to workspace-wide search.
+    const pageIds = allowedPageIds.slice(0, MAX_NOTION_PAGES);
+    const pages = await Promise.all(pageIds.map(async (pageId) => {
       try {
-        const result = await adapter.getPage(summary.id);
+        const result = await adapter.getPage(pageId);
         return {
           id: result.page.id,
           title: result.page.title,
@@ -70,7 +71,7 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
       query,
       pages: readablePages,
       retrievedAt: new Date().toISOString(),
-      searchedCount: summaries.length,
+      searchedCount: pageIds.length,
     };
   } catch (error) {
     const messageText = String(error?.message || '');

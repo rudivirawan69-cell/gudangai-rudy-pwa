@@ -37,37 +37,55 @@ test('Notion reader fails closed when server token or page allowlist is missing'
   assert.equal(noPages.code, 'NOTION_NOT_CONFIGURED');
 });
 
-test('Notion reader searches and reads only allowlisted pages with bounded content', async () => {
+test('Rubee reads an allowlisted hub even when the requested topic is not in its page title', async () => {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
     const parsed = new URL(String(url));
     calls.push({ url: parsed.toString(), options });
     assert.equal(options.headers.Authorization, 'Bearer server-only-token');
     assert.equal(parsed.origin, 'https://api.notion.com');
-    if (parsed.pathname === '/v1/search') {
-      return new Response(JSON.stringify({ results: [
-        { object: 'page', id: PAGE, properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Architecture' }] } } },
-        { object: 'page', id: OTHER_PAGE, properties: { title: { type: 'title', title: [{ plain_text: 'Not allowlisted' }] } } },
-      ] }), { status: 200 });
-    }
+    assert.notEqual(parsed.pathname, '/v1/search', 'Rubee must not depend on Notion title-only search');
     if (parsed.pathname === `/v1/pages/${PAGE.replace(/-/g, '')}`) {
-      return new Response(JSON.stringify({ object: 'page', id: PAGE, properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Architecture' }] } } }), { status: 200 });
+      return new Response(JSON.stringify({ object: 'page', id: PAGE,
+        properties: { title: { type: 'title', title: [{ plain_text: 'GudangAI PWA — Hub Dokumentasi Proyek' }] } } }), { status: 200 });
     }
     if (parsed.pathname === `/v1/blocks/${PAGE.replace(/-/g, '')}/children`) {
       return new Response(JSON.stringify({ results: [
-        { id: 'block-1', type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'Dokumentasi arsitektur Rubee.' }] } },
+        { id: 'block-1', type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'Arsitektur Rubee menggunakan Workers AI dan adapter Notion read-only.' }] } },
       ], has_more: false }), { status: 200 });
     }
     throw new Error(`Unexpected Notion endpoint: ${parsed.pathname}`);
   };
-  const result = await gatherNotionDocumentation(env, USER, 'Tolong cari dokumentasi Notion tentang Rubee', fetchImpl);
+  const result = await gatherNotionDocumentation(env, USER,
+    'Cari dokumentasi Notion tentang arsitektur Rubee dan integrasi Notion', fetchImpl);
   assert.equal(result.ok, true);
   assert.equal(result.pages.length, 1);
   assert.equal(result.pages[0].id, PAGE.replace(/-/g, ''));
-  assert.equal(result.pages[0].title, 'Rubee Architecture');
-  assert.match(result.pages[0].content, /Dokumentasi arsitektur Rubee/);
-  assert.equal(calls.length, 3);
-  assert.equal(calls.some((call) => call.url.includes(OTHER_PAGE.replace(/-/g, ''))), false);
+  assert.equal(result.pages[0].title, 'GudangAI PWA — Hub Dokumentasi Proyek');
+  assert.match(result.pages[0].content, /Arsitektur Rubee menggunakan Workers AI/);
+  assert.equal(calls.length, 2);
+});
+
+test('Notion reader never reads a page outside the explicit allowlist', async () => {
+  const calls = [];
+  const singlePageEnv = { ...env, NOTION_ALLOWED_PAGE_IDS: PAGE };
+  const fetchImpl = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    calls.push(parsed.pathname);
+    assert.equal(options.headers.Authorization, 'Bearer server-only-token');
+    if (parsed.pathname === `/v1/pages/${PAGE.replace(/-/g, '')}`) {
+      return new Response(JSON.stringify({ object: 'page', id: PAGE,
+        properties: { title: { type: 'title', title: [{ plain_text: 'Allowed page' }] } } }), { status: 200 });
+    }
+    if (parsed.pathname === `/v1/blocks/${PAGE.replace(/-/g, '')}/children`) {
+      return new Response(JSON.stringify({ results: [], has_more: false }), { status: 200 });
+    }
+    throw new Error(`Unexpected or non-allowlisted Notion endpoint: ${parsed.pathname}`);
+  };
+  const result = await gatherNotionDocumentation(singlePageEnv, USER, 'Cari dokumentasi Notion', fetchImpl);
+  assert.equal(result.ok, true);
+  assert.equal(result.pages.length, 1);
+  assert.equal(calls.some((path) => path.includes(OTHER_PAGE.replace(/-/g, ''))), false);
 });
 
 test('non-Notion messages do not access Notion', async () => {
