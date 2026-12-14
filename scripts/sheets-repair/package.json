@@ -1,0 +1,13 @@
+{
+  "name": "gudangai-sheets-readonly-audit",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "audit": "node audit.mjs",
+    "test": "node --test audit.test.mjs"
+  },
+  "dependencies": {
+    "googleapis": "150.0.1"
+  }
+}
