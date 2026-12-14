@@ -4,7 +4,7 @@ This package is deliberately separate from the PWA runtime, Cloudflare Worker, A
 
 ## Safety contract
 
-- The only OAuth scope is `spreadsheets.readonly`.
+- The only OAuth scopes are `spreadsheets.readonly` and `drive.metadata.readonly` (Drive file metadata only; no Drive write scope).
 - The script calls Sheets `spreadsheets.get` and `spreadsheets.values.get` only.
 - There is no `batchUpdate`, `values.update`, Drive copy, Apps Script deployment, or production write path.
 - Default operation is `READ_ONLY_DRY_RUN`.
@@ -15,7 +15,7 @@ This package is deliberately separate from the PWA runtime, Cloudflare Worker, A
 ## 1. Create a Google Service Account
 
 1. In Google Cloud Console, create/select a dedicated project for GudangAI workbook auditing.
-2. Enable **Google Sheets API**.
+2. Enable **Google Sheets API** and **Google Drive API** (metadata read only is used to capture the workbook's modified timestamp).
 3. Create a Service Account named for read-only workbook audit (not the production Worker).
 4. Do not create/download a key until the account is approved under the organization's credential policy. Prefer workload identity federation where available; if a JSON key is required, store it outside the repository with filesystem permissions restricted to the operator.
 5. Share only the authoritative December FRONT and BACK workbooks with the service-account email as **Viewer**. Do not use public link sharing and do not grant Editor for this read-only phase.
@@ -52,7 +52,7 @@ npm test
 npm run audit -- --output /secure/output/issue-348-read-only-audit.json
 ```
 
-The audit captures workbook ID/title, tab names and sheet IDs, grid dimensions, last non-empty row observed within A:ZZ and rows 1–20000, formula count and exact formula cells, and protected-range metadata.
+The audit captures workbook ID/title, Drive modified timestamp, tab names and sheet IDs, grid dimensions, last non-empty row observed within A:ZZ and rows 1–20000, formula count and exact formula cells, and protected-range metadata.
 
 Important limitation: the reported last non-empty row is bounded by the audit scan window (A:ZZ, rows 1–20000). If a workbook has content outside that window, extend the scan deliberately and document it. Grid row count is not the same as last populated row.
 
