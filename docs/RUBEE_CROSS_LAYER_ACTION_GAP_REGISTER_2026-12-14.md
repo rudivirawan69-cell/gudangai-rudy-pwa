@@ -68,3 +68,19 @@ The same action name appearing in the PWA, Worker allowlist, or test fixture doe
 - `stageAgentDraft/resolveAgentDraft`: WORKER FRONT WRITE ROUTE EXISTS; ROOT CODE.GS HANDLER NOT FOUND; BLOCKED PENDING PERSISTENCE-OWNER AUDIT.
 - Production Apps Script deployment equivalence: UNVERIFIED.
 - Live end-to-end authenticated action results: NOT TESTED.
+
+## Follow-up execution — 2026-12-15
+
+The evidence-reference section above records the pre-fix repository state from the audit date. The 2026-12-15 branch removes the corresponding PWA calls and Worker execution paths; see the fail-closed table below for the updated status.
+
+The original cross-layer gaps remain unimplemented in root Apps Script; this branch does not fabricate handlers or persistence. It closes the runtime exposure instead:
+
+| Capability | Verified backend | Branch behavior | Current state |
+|---|---|---|---|
+| `getAgentKnowledge manifest` | Root `Code.gs` handler exists. | Allowed only in manifest mode. | **SOURCE VERIFIED** |
+| `getAgentKnowledge context/mutasi` | No verified handler. | Rejected before Sheets gateway. | **BLOCKED / FAIL-CLOSED** |
+| `getMutationRecommendations` | No verified handler. | Removed from executable read registry; operational mutation intent returns 501 before data/model calls. | **BLOCKED / FAIL-CLOSED** |
+| `getPendingAgentDrafts` | No verified handler/persistence owner. | Removed from executable Front read registry; explicit 501. | **BLOCKED / FAIL-CLOSED** |
+| `stageAgentDraft` / `resolveAgentDraft` | No verified handler/persistence owner. | Removed from executable Front write registry; explicit 501. | **BLOCKED / FAIL-CLOSED** |
+
+The PWA assistant no longer auto-creates mutation drafts or falls back to demo/local stock to stage them. Re-enabling these capabilities requires a separate approved persistence and operator-approval design. No warehouse write behavior is added by this PR.

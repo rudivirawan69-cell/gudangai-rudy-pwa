@@ -7,7 +7,6 @@ import {
   saveToHistory,
   getWriteCircuitState,
 fetchStock,
-callBackendAction,
 } from '../data/api';
 import {
   ArrowLeft,
@@ -129,7 +128,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
               <p>
                 Stok {row.entity} kurang (sisa {mutationOption.currentStock} {mutationOption.satuan}). {mutationOption.fromEntity} memiliki {mutationOption.partnerStock} {mutationOption.satuan} untuk barang yang sama.
               </p>
-              <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Siapkan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
+              <button type="button" disabled title="Fitur draft mutasi dinonaktifkan sampai backend dan penyimpanan terverifikasi" className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Draft mutasi belum tersedia</button>
             </div>
           )}
     <div className="mt-3 grid grid-cols-3 gap-2">
@@ -283,32 +282,10 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     }
   }, [syncing]);
 
-  const handleStageHoldMutation = useCallback(async (row, option) => {
-    if (!option || syncing || bulkRunningRef.current) return;
-    setSyncing(true);
-    setError(null);
+  const handleStageHoldMutation = useCallback(async (_row, _option) => {
+    if (syncing || bulkRunningRef.current) return;
+    setError('Fitur draft mutasi dinonaktifkan sampai handler Apps Script dan penyimpanan draft terverifikasi.');
     setResult(null);
-    try {
-      await callBackendAction(
-        'stageAgentDraft',
-        {
-          draftId: 'MUTASI-HOLD-' + Date.now(),
-          title: option.title,
-          reason: option.reason,
-          transactions: option.transactions,
-        },
-        'POST'
-      );
-      setResult({
-        synced: 0,
-        failed: 0,
-        message: `Draft mutasi ${option.fromEntity} → ${option.toEntity} (${option.suggestedQty} ${option.satuan}) telah disiapkan ke lonceng Notifikasi Halaman Input untuk persetujuan operator (tanpa mengirim transaksi langsung).`,
-      });
-    } catch (err) {
-      setError(err?.message || 'Gagal menyiapkan draft mutasi.');
-    } finally {
-      setSyncing(false);
-    }
   }, [syncing]);
 
   const handleManualResolve = useCallback(async (row) => {

@@ -53,3 +53,33 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 ## Rollback
 
 Revert the isolated PR commit to restore prior adapter, Rubee result mapping, telemetry, tests, docs, and Wrangler observability config. Since no production deployment or schema/data mutation occurred, no production rollback or data restoration is needed.
+
+## Issue #343 fail-closed execution update — 2026-12-15
+
+### Implemented on isolated branch
+- Removed `getMutationRecommendations` and `getPendingAgentDrafts` from executable Worker read action declarations.
+- Removed mutation recommendation intent routing from Rubee's live-action registry.
+- Added explicit HTTP 501 responses for unsupported mutation/draft actions before Apps Script access.
+- Restricted `getAgentKnowledge` to the only verified Apps Script mode, `manifest`; `context` and `mutasi` fail closed.
+- Removed assistant initialization's unsupported context-mode request.
+- Removed automatic mutation scan, local/demo stock fallback, and automatic/manual draft staging calls from the assistant UI.
+- Added regression tests for mutation intent, direct read actions, Front draft read/write actions, and absence of UI staging calls.
+
+### Validation state at commit creation
+- **PENDING CI:** focused agent tests, full regression suite, lint, production build, security checks, and browser smoke tests must be confirmed from GitHub Actions for this branch.
+- **NOT TESTED:** live Notion token validation, approved-user/page success, unauthorized-user/page denial against production, Cloudflare trace receipt, and live Anthropic invocation.
+- **BLOCKED:** Cloudflare production configuration inventory and version/traffic read-back; no authorized Cloudflare account API tool is available in this execution context.
+- **NOT IMPLEMENTED:** Gemini adapter; repository search found no runtime use of `GEMINI_API_KEY` or `GEMINI-API-KEY`.
+- **VERIFIED FROM EXISTING SOURCE/TESTS, NOT LIVE:** Anthropic fallback has sanitized handling and test fixtures; `claude-sonnet-5-5` is retained because the official model reference was already verified in the issue discussion. Live provider invocation remains blocked without an authorized key.
+
+### Additional Issue #343 controls
+- Notion responses now return a correlation ID to the caller and attach it to the `notionSearch` data source. Partial page failure is summarized by a boolean and failure count; only sanitized failure codes/status classes are passed to the model context.
+- Notion HTTP 403 now reports `NOTION_CAPABILITY_MISSING`, distinct from HTTP 404 `NOTION_PAGE_NOT_ACCESSIBLE`; HTTP 401 remains `NOTION_AUTH_INVALID`. Regression tests cover these provider distinctions.
+- `/api/front` also rejects non-manifest `getAgentKnowledge` requests, closing the second gateway path in addition to `/api/data`.
+- Regression tests assert the correlation ID is present for successful, denied, and unconfigured Notion paths. CI must still confirm these tests execute and pass.
+
+### Safety
+No production secrets or variables were read, printed, changed, or migrated. No Supabase schema/Auth/RLS, Apps Script, spreadsheet, stock/PO transaction, SyncQueue, `BACKEND_VERSION`, or production Worker setting was changed. No production deploy or merge was performed.
+
+### Rollback
+Revert this isolated PR's Worker, assistant UI, skill registry, test, and documentation commits. No data migration or production rollback is required because production was not changed.

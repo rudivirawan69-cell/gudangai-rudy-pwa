@@ -60,102 +60,15 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('InputPage PR 1', () => {
 
-  it('loads paired mutation drafts into Input and resolves only after explicit APPLIED approval', async () => {
+  it('keeps Agent mutation drafts disabled until a verified backend and persistence owner exist', async () => {
     seedCart([]);
-    const draft = { draftId: 'MUTASI-123', status: 'PENDING_APPROVAL', title: 'Mutasi CV → PT: Barang A (5 Pack)', reason: 'PT kritis, CV surplus', transactions: [
-      { step: 1, entity: 'CV', type: 'Barang keluar', kodeBarang: 'CV-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'MUTASI KE PT' },
-      { step: 2, entity: 'PT', type: 'Barang masuk', kodeBarang: 'WK-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'DARI CV' },
-    ] };
-    api.callBackendAction.mockImplementation(async (action) => {
-      if (action === 'getPendingAgentDrafts') return { success: true, count: 1, drafts: [draft] };
-      if (action === 'bulkTransaction') return { success: true, status: 'APPLIED', results: [{ success: true, status: 'APPLIED' }, { success: true, status: 'APPLIED' }] };
-      if (action === 'resolveAgentDraft') return { success: true, status: 'APPLIED' };
-      return { success: true };
-    });
-    const onNavigate = vi.fn();
-    render(<InputPage onNavigate={onNavigate} />);
+    render(<InputPage />);
     const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
-    await waitFor(() => expect(bell).toHaveTextContent('1'));
     fireEvent.click(bell);
-    expect(await screen.findByText(/Mutasi CV\s*(?:→|->)\s*PT/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Muat ke Halaman Input' }));
-    expect(await screen.findByRole('region', { name: 'Pemeriksaan draft mutasi' })).toBeInTheDocument();
-    expect(screen.getByText('CV-0001 · Barang A')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'KIRIM / APPROVE MUTASI' }));
-    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-123', decision: 'APPROVED' }, 'POST'));
-    expect(api.stagePendingTransaction).toHaveBeenCalledTimes(2);
-    expect(api.stagePendingTransaction).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      type: 'barangKeluar',
-      entity: 'CV',
-      autoSend: false,
-      items: [expect.objectContaining({
-        kode: 'CV-0001',
-        qty: 5,
-        keterangan: expect.stringMatching(/mutasi/i),
-      })],
-    }));
-    expect(api.stagePendingTransaction).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      type: 'barangMasuk',
-      entity: 'PT',
-      autoSend: true,
-      items: [expect.objectContaining({
-        kode: 'WK-0001',
-        qty: 5,
-        keterangan: expect.stringMatching(/mutasi/i),
-      })],
-    }));
-    expect(api.callBackendAction.mock.calls.some(([action]) => action === 'bulkTransaction')).toBe(false);
-    expect(onNavigate).toHaveBeenCalledWith('sync');
-  });
-
-  it('retries a partial mutation handoff without duplicating an already queued row', async () => {
-    seedCart([]);
-    const draft = { draftId: 'MUTASI-PARTIAL', status: 'PENDING_APPROVAL', title: 'Mutasi CV → PT: Barang A (5 Pack)', transactions: [
-      { step: 1, entity: 'CV', type: 'Barang keluar', kodeBarang: 'CV-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'MUTASI KE PT' },
-      { step: 2, entity: 'PT', type: 'Barang masuk', kodeBarang: 'WK-0001', nama: 'Barang A', qty: 5, satuan: 'Pack', keterangan: 'DARI CV' },
-    ] };
-    const queuedItems = [];
-    let failSecondOnce = true;
-    api.getPendingQueue.mockImplementation(() => queuedItems.length ? [{ items: [...queuedItems] }] : []);
-    api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts'
-      ? { success: true, count: 1, drafts: [draft] }
-      : { success: true, status: 'APPLIED' });
-    api.stagePendingTransaction.mockImplementation(async ({ items }) => {
-      const staged = items[0];
-      if (staged.kode === 'WK-0001' && failSecondOnce) {
-        failSecondOnce = false;
-        throw new Error('Simulasi antrean kedua gagal');
-      }
-      queuedItems.push(staged);
-      return [staged.clientItemId];
-    });
-    render(<InputPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifikasi draft Agent' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Muat ke Halaman Input' }));
-    const approve = await screen.findByRole('button', { name: 'KIRIM / APPROVE MUTASI' });
-    fireEvent.click(approve);
-    await waitFor(() => expect(screen.getByText(/Simulasi antrean kedua gagal/)).toBeInTheDocument());
-    expect(queuedItems).toHaveLength(1);
-    fireEvent.click(approve);
-    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-PARTIAL', decision: 'APPROVED' }, 'POST'));
-    expect(api.stagePendingTransaction).toHaveBeenCalledTimes(3);
-    expect(api.stagePendingTransaction.mock.calls.map(([payload]) => payload.items[0].kode)).toEqual(['CV-0001', 'WK-0001', 'WK-0001']);
-    expect(queuedItems.map((item) => item.clientItemId)).toEqual([
-      'AGENT-MUTASI-MUTASI-PARTIAL-1',
-      'AGENT-MUTASI-MUTASI-PARTIAL-2',
-    ]);
-  });
-
-  it('resolves a pending agent draft as REJECTED only after operator presses Tolak', async () => {
-    seedCart([]);
-    const draft = { draftId: 'MUTASI-REJECT', status: 'PENDING_APPROVAL', title: 'Mutasi uji', transactions: [] };
-    api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts'
-      ? { success: true, count: 1, drafts: [draft] }
-      : { success: true, status: 'APPLIED' });
-    render(<InputPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifikasi draft Agent' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tolak' }));
-    await waitFor(() => expect(api.callBackendAction).toHaveBeenCalledWith('resolveAgentDraft', { draftId: 'MUTASI-REJECT', decision: 'REJECTED' }, 'POST'));
+    await waitFor(() => expect(screen.getByText(/Fitur draft mutasi dinonaktifkan/)).toBeInTheDocument());
+    expect(api.callBackendAction).not.toHaveBeenCalled();
+    expect(api.stagePendingTransaction).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'KIRIM / APPROVE MUTASI' })).not.toBeInTheDocument();
   });
 
   it('melepas busy saat OCR foto gagal dan mengaktifkan semua tombol input', async () => {

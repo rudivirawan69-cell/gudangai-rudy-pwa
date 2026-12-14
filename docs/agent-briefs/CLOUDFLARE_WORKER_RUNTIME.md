@@ -16,8 +16,9 @@ Make Rubee's production runtime source-grounded, permission-safe, observable, an
 - Health reports `agentStage: read_only_live_data`.
 - Notion adapter and Rubee integration are merged (#337/#338), and discovery fix is merged (#341).
 - `NOTION_API_KEY`, `NOTION_ALLOWED_PAGE_IDS`, and `NOTION_ALLOWED_USER_IDS` must remain server-side; never disclose their values.
-- `worker.js` currently advertises `getMutationRecommendations` and `getPendingAgentDrafts`, but the development typed contract marks both non-executable because no matching Apps Script handlers are verified.
-- Root `Code.gs` has `getAgentKnowledge` in manifest mode only. It returns sheet metadata, not full Code.gs context or formula relationships. PWA currently requests context/mutasi modes; these require a cross-layer contract fix.
+- The 2026-12-15 Issue #343 branch removes `getMutationRecommendations` and `getPendingAgentDrafts` from the executable Worker action registry and rejects draft read/write actions before Apps Script access.
+- Root `Code.gs` has `getAgentKnowledge` in manifest mode only. The branch accepts only `mode: manifest`; context/mutasi return `AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED` before Sheets access.
+- The PWA assistant, Input page, and SyncQueue no longer auto-create or submit unverified mutation drafts. These capabilities remain disabled pending a reviewed handler, persistence owner, authorization, and idempotency contract.
 - Harness² is an offline CI-only evaluation adapter, not a production runtime.
 - The local AI-memory scaffold is development-only; no production operational memory has been proven.
 - Gemini AI Studio is not identified as a configured production provider by live health.

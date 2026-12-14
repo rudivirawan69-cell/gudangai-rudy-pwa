@@ -64,14 +64,18 @@ test('provider errors are sanitized and never echo response body or token', asyn
   });
 });
 
-test('Notion 403 and 404 are inaccessible-resource errors, not invalid-token errors', async () => {
-  for (const [status, expectedStatus] of [[403, 502], [404, 404]]) {
+test('Notion 403 capability failures and 404 inaccessible pages have distinct safe codes', async () => {
+  const cases = [
+    [403, 'NOTION_CAPABILITY_MISSING', 502, /capability read content/],
+    [404, 'NOTION_PAGE_NOT_ACCESSIBLE', 404, /tidak ditemukan atau belum dibagikan/],
+  ];
+  for (const [status, expectedCode, expectedStatus, messagePattern] of cases) {
     const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
       fetchImpl: async () => jsonResponse({}, status) });
     await assert.rejects(adapter.getPage(ALLOWED), (error) => {
-      assert.equal(error.code, 'NOTION_PAGE_NOT_ACCESSIBLE');
+      assert.equal(error.code, expectedCode);
       assert.equal(error.status, expectedStatus);
-      assert.match(error.message, /akses integration, ID, dan keberadaan halaman/);
+      assert.match(error.message, messagePattern);
       return true;
     });
   }

@@ -71,9 +71,13 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
         if (status === 401) {
           throw notionError('NOTION_AUTH_INVALID', 502, 'Token Notion tidak valid atau sudah dicabut.');
         }
-        if (status === 403 || status === 404) {
-          throw notionError('NOTION_PAGE_NOT_ACCESSIBLE', status === 403 ? 502 : 404,
-            'Resource Notion tidak dapat diakses: periksa pembagian akses integration, ID, dan keberadaan halaman.');
+        if (status === 403) {
+          throw notionError('NOTION_CAPABILITY_MISSING', 502,
+            'Integration Notion tidak memiliki capability read content yang diperlukan.');
+        }
+        if (status === 404) {
+          throw notionError('NOTION_PAGE_NOT_ACCESSIBLE', 404,
+            'Halaman Notion tidak ditemukan atau belum dibagikan kepada integration.');
         }
         if (status === 429) {
           const retryAfter = response.headers?.get?.('Retry-After');

@@ -66,7 +66,7 @@ test("rejects invalid dates, bounds and malformed requests", () => {
   assert.equal(validateRubeeActionRequest(null).valid, false);
   assert.equal(validateRubeeActionRequest({ action: "getAllStock", params: [] }).valid, false);
 });
-test("contract action names exactly match the existing Worker read allowlist", () => {
+test("executable contract action names exactly match the Worker read allowlist", () => {
   const workerSource = readFileSync(new URL("../../worker.js", import.meta.url), "utf8");
   const start = workerSource.indexOf("const READ_ONLY_ACTIONS = new Set([");
   const end = workerSource.indexOf("]);", start);
@@ -74,5 +74,6 @@ test("contract action names exactly match the existing Worker read allowlist", (
   const block = workerSource.slice(start, end);
   const workerNames = [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const expected = [...new Set([...workerNames, ...EXTRA_READ_ACTIONS])].sort();
-  assert.deepEqual(Object.keys(RUBEE_ACTIONS).sort(), expected);
+  const executableContractNames = Object.values(RUBEE_ACTIONS).filter((action) => action.security.backendVerified).map((action) => action.name).sort();
+  assert.deepEqual(executableContractNames, expected);
 });

@@ -147,6 +147,15 @@ test('partial Notion failures preserve readable pages and report failures by sta
   assert.equal(result.failures[0].code, 'NOTION_PAGE_NOT_ACCESSIBLE');
 });
 
+test('missing Notion read-content capability is reported distinctly from a page allowlist failure', async () => {
+  const result = await gatherNotionDocumentation(env, USER, 'Cari dokumentasi Notion', async () =>
+    new Response('{}', { status: 403 }));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'NOTION_CAPABILITY_MISSING');
+  assert.equal(result.status, 502);
+  assert.match(result.error, /capability read content/);
+});
+
 test('invalid Notion token is classified separately from a missing or unshared page', async () => {
   const result = await gatherNotionDocumentation(env, USER, 'Cari dokumentasi Notion', async () =>
     new Response('{}', { status: 401 }));
