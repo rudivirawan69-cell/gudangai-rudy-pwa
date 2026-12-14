@@ -61,6 +61,7 @@ Production version/config parity, real Notion token validity, allowlisted page r
 - **VERIFIED:** only read operations are exposed; token use is server-side.
 - **VERIFIED:** provider failures use sanitized stable codes; empty readable content is distinct from provider failure; partial results retain explicit failure metadata.
 - **VERIFIED:** structured Worker log source includes a correlation identifier and bounded operational metadata only.
+- **VERIFIED ON BRANCH / CI PENDING:** Notion success, failure, empty-content, and AI-provider-failure responses now return the same request correlation ID; the `dataSources` entry also includes it, along with partial-result and failure-count metadata.
 
 ### Live acceptance status
 - **BLOCKED:** Worker-side `NOTION_API_KEY` validity cannot be proven from `notionConfigured: true`; health reports only non-empty configuration.
