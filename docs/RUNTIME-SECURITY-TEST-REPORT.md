@@ -3,7 +3,7 @@
 ## Summary
 
 - Notion authorization and bounded read path: **VERIFIED** at source level; local test results are recorded after execution below.
-- Live production security acceptance: **BLOCKED** by absent Cloudflare CLI authentication, unreadable write-only secret values, and unavailable official Supabase test identity.
+- Live production security acceptance: **BLOCKED** because the Cloudflare API token was not available to this sandbox process and no authorized Supabase test identity was available. Secret values remain write-only and were not read, printed, or stored.
 - Production deploy: **NOT TESTED**; intentionally not run.
 - Change scope excludes auth/schema changes, warehouse writes, Apps Script, spreadsheet formulas, stock/PO/sync transactions, and additional persistence services.
 
@@ -20,19 +20,20 @@
 | Partial/all-page failure not represented as success-empty | **VERIFIED** after test execution | Integration regression tests. |
 | Logs exclude bearer, prompt, page text, user IDs, and transaction data | **VERIFIED** by implementation review | Structured event contains route/provider/correlation/stage/outcome/status class/code/counts/latency only. |
 | Trace sampling and query redaction in checked-in config | **VERIFIED** in source config | `wrangler.jsonc`; production activation remains **BLOCKED** until deployment and trace lookup. |
-| Live token, live allowlists, and production route verified | **BLOCKED** | Wrangler authentication unavailable; secret values are intentionally unreadable. |
+| Live token, live allowlists, and production route verified | **BLOCKED** | Cloudflare API token unavailable to this sandbox; secret values are intentionally unreadable. |
 
 ## Test command results
 
-- `npm run test:agent` — **VERIFIED**, exit 0; 134 passed, 0 failed. Includes Notion auth/allowlist/read/error fixtures and Worker authentication/routing checks.
+- `npm run test:agent` — **VERIFIED**, exit 0; 135 passed, 0 failed. Includes Notion auth/allowlist/read/error fixtures, empty-readable-plus-failed-page regression, Anthropic fallback fixtures, and Worker authentication/routing checks.
 - `npm test` — **VERIFIED**, exit 0. The test command ran the repository's PWA, Vitest, and data/guard suites.
 - `npm run lint` — **VERIFIED**, exit 0; 187 warnings and 0 errors (warnings are outside the touched server/test/config/docs files).
 - `npm run build` — **VERIFIED**, exit 0; Vite production build completed. Generated build output is excluded from the patch.
-- `npm run test:e2e` — **BLOCKED**, exit 1 before test execution because the Playwright Chromium headless executable is missing. No browser was installed.
-- Manual `agent-browser` public sign-in-shell smoke — **VERIFIED** at 1280×800 and 390×844; document width equals viewport width at mobile. This does not test the authenticated assistant or Notion.
-- `npx wrangler deploy --dry-run` — **VERIFIED**, exit 0; configuration/package check only.
-- Production unauthenticated `POST /api/agent` — **VERIFIED**, HTTP 401; no authenticated or Notion request was made.
-- `npx wrangler whoami` — **BLOCKED**, Wrangler reports this workspace is not authenticated. Production configuration/version and trace query were not inspected.
+- `npm audit --json` — **FAILED**, exit 1, 6 dependency findings (1 moderate, 3 high, 2 critical; reported package graph includes build/test dependencies such as Vite/Vitest). `npm audit --omit=dev --json` — **VERIFIED**, exit 0, zero production dependency findings. No dependency versions were changed as this audit is scoped to Worker/Notion and no safe minimal dependency remediation was established.
+- `npm run test:e2e` — **BLOCKED**, exit 1. Initial attempt lacked the Chromium executable; `npx playwright install chromium` completed, but retry could not launch Chromium because system library `libnspr4.so` is missing. The E2E spec did not execute. Responsive contract tests did pass within `npm test`; no authenticated assistant/Notion browser flow was verified.
+- Manual `agent-browser` public sign-in-shell smoke — **NOT TESTED** in this execution. A prior checked-in report records a smoke at 1280×800 and 390×844; it did not test authenticated assistant or Notion.
+- `npx wrangler deploy --dry-run` — **VERIFIED**, exit 0 for local config/bundle validation only; no production configuration was queried and no deployment occurred.
+- Production unauthenticated `POST /api/agent` — **VERIFIED**, exit 0 from the probe command; HTTP 401. This proves only unauthenticated rejection, not authenticated routing or Notion integration.
+- Cloudflare API configuration inspection — **BLOCKED**: `CLOUDFLARE_API_TOKEN` was listed as a project variable name but was not available in the sandbox process; `/vercel/share/.env.project` was absent. No production version/configuration or trace query was retrieved.
 - Anthropic model string `claude-sonnet-5-5` is retained and appears in Anthropic's official model documentation: https://docs.anthropic.com/en/docs/about-claude/models. Local fixtures cover success/error/timeout/invalid-response handling; live Anthropic invocation remains **BLOCKED** because the API key is not available to this workspace.
 - Gemini provider implementation/live invocation — **NOT IMPLEMENTED**. Repository runtime search found no Gemini adapter/use; the Cloudflare secret binding itself was not inspectable without Wrangler authentication.
 - Live Notion `GET /v1/users/me`, allowlisted page read, and production trace capture — **BLOCKED**; no secret was retrieved or printed.

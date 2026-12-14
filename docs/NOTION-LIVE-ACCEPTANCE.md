@@ -2,12 +2,13 @@
 
 ## Decision
 
-Overall live production acceptance: **BLOCKED**. This workspace has no authenticated Cloudflare Wrangler session, no recoverable Worker secret value, and no authorized Supabase test session for the Worker endpoint. No mock/local test is represented as production evidence. One unauthenticated production `POST /api/agent` probe returned HTTP 401; no authenticated production request, Notion API read, or deployment was performed.
+Overall live production acceptance: **BLOCKED**. `CLOUDFLARE_API_TOKEN` was not available to the sandbox process and `/vercel/share/.env.project` was absent; no authorized Supabase test identity was available. No mock/local test is represented as production evidence. A live unauthenticated production `POST /api/agent` probe in this execution returned HTTP 401. This verifies only the unauthenticated boundary; no authenticated production request, Notion API read, or deployment was performed.
 
 ## Configuration evidence
 
+- Initial condition / source change: source already included the read-only Notion adapter and auth/page allowlists; this audit added a regression guard so all-empty successes cannot hide another page failure. No production config or secret was modified.
 - Repository Worker name: `gudangai-rudy-pwa-69` in `wrangler.jsonc` — **VERIFIED locally**.
-- Cloudflare production version, traffic allocation, routes, bindings, variables, secret names, and production-vs-preview parity: **BLOCKED** in this execution; CLI authentication check returned “You are not authenticated.”
+- Cloudflare production version, traffic allocation, routes, bindings, variables, secret names, and production-vs-preview parity: **BLOCKED** in this execution; the Cloudflare API token was not available and no Cloudflare-specific MCP/tool could inspect the Worker.
 - Secret values are write-only and were not read, printed, or stored.
 - `NOTION_API_KEY`, `NOTION_ALLOWED_PAGE_IDS`, and `NOTION_ALLOWED_USER_IDS` remain unchanged in type/value; no secret migration was attempted.
 - Source-level Notion feature and allowlist flow: **VERIFIED** from checked-in code. This is not proof that the live Worker has those changes.
@@ -38,10 +39,10 @@ Overall live production acceptance: **BLOCKED**. This workspace has no authentic
 
 ## Local verification evidence
 
-- `npm run test:agent`: **VERIFIED**, 134 passed / 0 failed. The adapter and Rubee suites include safe fixtures for 401, 403/404, 429, provider 5xx, timeout, malformed JSON, authorized/unauthorized users, denied pages, partial/all-page failure, empty content, and non-Notion zero-fetch behavior.
-- `npm test`: **VERIFIED**, exit 0. `npm run lint`: **VERIFIED**, exit 0 (187 warnings, 0 errors). `npm run build`: **VERIFIED**, exit 0. `npx wrangler deploy --dry-run`: **VERIFIED**, exit 0; this is a local packaging/config check, not a deployment.
-- Production unauthenticated `POST /api/agent` returned HTTP 401. It verifies only the fail-closed auth boundary; it did not use a Supabase identity or invoke Notion.
-- `npm run test:e2e`: **BLOCKED** because Playwright's Chromium headless executable is not installed. The manual browser smoke was limited to the public sign-in shell and is not evidence of authenticated Notion behavior.
+- `npm run test:notion`: **VERIFIED**, 10 passed / 0 failed. `npm run test:agent`: **VERIFIED**, 135 passed / 0 failed. The adapter and Rubee suites include safe fixtures for 401, 403/404, 429, provider 5xx, timeout, malformed JSON, authorized/unauthorized users, denied pages, partial/all-page failure (including empty-readable plus failed-page), empty content, and non-Notion zero-fetch behavior.
+- `npm run test:notion`: **VERIFIED**, exit 0 (10 passed); `npm run test:agent`: **VERIFIED**, 135 passed / 0 failed; `npm test`: **VERIFIED**, exit 0 (40 Vitest files / 205 tests, plus 26 Node tests and 6 PWA assertions). `npm run lint`: **VERIFIED**, exit 0 (187 warnings, 0 errors). `npm run build`: **VERIFIED**, exit 0. `npm audit --omit=dev --no-package-lock --audit-level=moderate`: **VERIFIED**, exit 0, no production dependency findings. `npx wrangler deploy --dry-run`: **VERIFIED**, exit 0 for local config/bundle only; this did not read production config or deploy. `npm run test:e2e`: **BLOCKED**, exit 1 because Chromium could not start without system library `libnspr4.so`.
+- Production unauthenticated `POST /api/agent`: **NOT TESTED** in this execution; a prior checked-in report records HTTP 401, which would evidence only the fail-closed auth boundary, not authenticated access or Notion.
+- `npm run test:e2e`: **BLOCKED**, exit 1. The initial attempt lacked Chromium; `npx playwright install chromium` completed, but retry could not launch the browser because system library `libnspr4.so` is missing. The E2E spec did not execute. Responsive contract tests passed within `npm test`; no authenticated Notion flow was tested in a browser.
 
 ## Residual risk and rollback
 

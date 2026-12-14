@@ -92,6 +92,19 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
       };
     }
     const empty = pages.every((page) => page.empty);
+    if (empty && failures.length > 0) {
+      const firstFailure = failures[0];
+      return {
+        ok: false,
+        status: firstFailure.status || 502,
+        code: firstFailure.code || 'NOTION_PROVIDER_ERROR',
+        error: firstFailure.message || 'Pembacaan halaman Notion gagal.',
+        query,
+        searchedCount: pageIds.length,
+        failures,
+        retrievedAt,
+      };
+    }
     return {
       ok: true,
       query,

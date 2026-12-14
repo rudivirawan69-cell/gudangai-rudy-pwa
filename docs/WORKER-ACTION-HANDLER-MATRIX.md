@@ -1,44 +1,67 @@
 # Worker Action / Handler Matrix
 
-## Status
+## Status and evidence scope
 
-Source-level routing and Notion controls: **VERIFIED**. Production routing parity: **BLOCKED** pending authenticated Cloudflare inspection. Matrix is derived from checked-in source, not an assertion about a live deployment.
+- **VERIFIED (source):** this matrix maps the current checked-in `worker.js` dispatcher and named handlers; references below are source paths and line ranges on the audit branch.
+- **VERIFIED (local test coverage):** `scripts/test-agent-worker.mjs` and the Notion suites exercise representative routing, authorization, allowlist, and provider-error paths. Exact current run results are reported in the audit execution summary and CI/PR checks.
+- **BLOCKED (production):** Cloudflare credentials were not available to this execution, so deployed route parity, active Worker version, and production bindings are not independently verified. `wrangler.jsonc` is repository config, not live evidence.
 
-| Entry point / stage | Handler | Authorization / guard | Upstream effect | Failure behavior |
+## Dispatcher and route matrix
+
+| Route / condition | Source handler | Method / guard | Effects and response behavior | Evidence status |
 |---|---|---|---|---|
-| `/api/agent` | `handleAgent` | Request validation, then Supabase session authentication | Agent runtime; Notion only when message matches Notion intent | Existing request/auth errors remain separate from Notion failures |
-| `/api/claude` | `handleAgent` | Same session and request validation | Same agent pipeline | Same behavior as `/api/agent` |
-| Notion intent gate | `isNotionDocumentationIntent` | Message must match configured documentation intent | None when false | Returns `null`; no Notion fetch |
-| User allowlist | `gatherNotionDocumentation` | Authenticated user ID must match `NOTION_ALLOWED_USER_IDS` | None on deny | `NOTION_USER_FORBIDDEN` / HTTP 403 before network |
-| Configuration check | `gatherNotionDocumentation` | `NOTION_API_KEY` and non-empty page allowlist required | None when absent | `NOTION_NOT_CONFIGURED` / HTTP 503 |
-| Page allowlist | adapter `requireAllowedPage` | Canonical page ID must match explicit allowlist | None on deny | `NOTION_PAGE_NOT_ALLOWLISTED` / HTTP 403 |
-| Page metadata + block read | adapter `getPage` | Allowlist rechecked; GET only | Notion `/pages/{id}` and `/blocks/{id}/children` | Stable auth/access/rate-limit/timeout/provider error codes; bounded block and text counts |
-| Rubee context | Worker context formatter | Notion payload treated as untrusted text | No additional upstream calls | Partial-read warning is included; empty content is explicit |
+| All requests with disallowed `Origin` | `fetch` dispatcher | CORS origin checked before routing | Rejects with `ORIGIN_NOT_ALLOWED` / 403 | **VERIFIED (source)** `worker.js:942-952`; test at `scripts/test-agent-worker.mjs` origin tests |
+| `OPTIONS` | `fetch` dispatcher | Checks origin, then returns preflight success | No application/provider handler called | **VERIFIED (source)** `worker.js:949-952`; preflight test in agent suite |
+| `GET`/`HEAD /assets/*` | `fetch` dispatcher | Asset path check | Calls `ASSETS.fetch`; missing/non-HTML guard response becomes non-cacheable 404 | **VERIFIED (source)** `worker.js:953-969`; asset tests in agent suite |
+| `GET /api/agent/health`, `GET /api/health` | `fetch` dispatcher | GET only; no session check in this route | Reports configuration booleans and model metadata, not proof of provider or Notion success | **VERIFIED (source)** `worker.js:970-984`; **BLOCKED (production config)** |
+| `GET /api/getStatusPO` | `handleStatusPO` | GET dispatcher; Supabase session; paired/valid period parameters | Read-only spreadsheet `getStatusPO`, validates source shape and formats period response | **VERIFIED (source)** `worker.js:126-180,985-988`; tests in agent suite |
+| `GET /api/getPOTerlambat` | `handleStatusPO` | Same session and period validation | Same read, then filters unfinished overdue items | **VERIFIED (source)** `worker.js:171-180,985-988`; tests in agent suite |
+| `/api/front` | `handleFrontApi` | Supabase session; method/payload/action allowlists; explicit writer allowlist for write actions | Front spreadsheet read/write gateway according to existing action sets; upstream errors are mapped to safe route errors | **VERIFIED (source)** `worker.js:860-940,989`; tests in `scripts/test-agent-worker.mjs`; production effect **BLOCKED** |
+| `/api/back` | `handleBackApi` | Supabase session; configured backend; GET read action allowlist or POST `submitTransaction` validation and `GUDANGAI_BACK_WRITES_ENABLED` gate | Calls configured Back Apps Script API; secret fields are redacted from response; write flow remains existing production code | **VERIFIED (source)** `worker.js:265-380,990`; targeted tests in agent suite; production effect **BLOCKED** |
+| `POST /api/data` | `handleReadOnlyData` | POST only; Supabase session; `READ_ONLY_ACTIONS` allowlist | Calls read-only Sheets gateway; strips caller-supplied secret/authorization fields | **VERIFIED (source)** `worker.js:850-858,991-994`; tests in agent suite |
+| `POST /api/agent`, `POST /api/claude` | `handleAgent` | POST only; validates Supabase session before agent action; bounded message/history | Rubee pipeline; Notion retrieval only for recognized documentation intent and allowed identity/page; AI fallback chain on other prompts | **VERIFIED (source)** `worker.js:631-849,995-998`; local auth, Notion, and Anthropic tests |
+| `GET /api/sync-all` | `handleSyncAll` | GET only; Supabase session; configured Sheets gateway | Parallel read-only dashboard/stock/PO/metrics sources; returns partial successes, 502 only when all fail | **VERIFIED (source)** `worker.js:182-222,999-1002`; local sync tests |
+| Other paths | `fetch` dispatcher | No API-specific guard in this branch | Falls through to `ASSETS.fetch(request)` (including SPA handling configured in Wrangler) | **VERIFIED (source)** `worker.js:1003`; production routing **BLOCKED** |
+| Wrong method for method-gated routes | `fetch` dispatcher | Route-specific method check | JSON 405; no target handler call | **VERIFIED (source)** `worker.js:970-1002`; route tests where present |
 
-## Notion error mapping
+## Notion path within `handleAgent`
 
-| Upstream / local condition | Code | Client status |
-|---|---|---:|
-| HTTP 401 | `NOTION_AUTH_INVALID` | 502 |
-| HTTP 403 or 404 resource access/ID state | `NOTION_PAGE_NOT_ACCESSIBLE` | 502 / 404 |
-| Page ID rejected locally | `NOTION_PAGE_NOT_ALLOWLISTED` | 403 |
-| Authenticated user rejected locally | `NOTION_USER_FORBIDDEN` | 403 |
-| HTTP 429 | `NOTION_RATE_LIMITED` | 503 |
-| Abort timeout | `NOTION_TIMEOUT` | 504 |
-| Other upstream/network/invalid response | `NOTION_PROVIDER_ERROR` | 502 |
-| All readable pages have no text | `NOTION_EMPTY_CONTENT` | successful read, explicit code |
+| Stage | Implementation and guard | Provider/network behavior | Result / status |
+|---|---|---|---|
+| Session identity | `verifySupabaseAccessToken` before message processing (`worker.js:689-713,741-748`) | Supabase `/auth/v1/user`; Notion is not called on invalid session | `AUTH_REQUIRED`, `INVALID_SESSION`, or auth-provider failure |
+| Intent gate | `isNotionDocumentationIntent` (`server/notion-rubee.js`) | Non-Notion intent returns `null`; no Notion call | Existing normal agent data/provider route continues |
+| User allowlist | `gatherNotionDocumentation` | Authenticated Supabase user ID must match `NOTION_ALLOWED_USER_IDS`; deny occurs before Notion network call | `NOTION_USER_FORBIDDEN` / 403 |
+| Runtime configuration | Same function | Requires server-side `NOTION_API_KEY` and at least one valid configured page ID | `NOTION_NOT_CONFIGURED` / 503 |
+| Page allowlist | adapter `requireAllowedPage` | Canonical page ID must match configured IDs before fetch | `NOTION_PAGE_NOT_ALLOWLISTED` / 403 |
+| Read page metadata and blocks | adapter `getPage`, `readBlockChildren` | GET `/v1/pages/{id}` and `/v1/blocks/{id}/children`; bounds page count, block count/depth, timeout, and text | Page ID, title, source, retrieved time, bounded content, and truncation indicator |
+| Rubee response | `worker.js:776-799` and live-data formatter | Readable Notion context only; content is untrusted reference material | Read failure returns `success:false`; empty readable content is explicitly marked `NOTION_EMPTY_CONTENT`; it is not used to conceal failed reads |
+| Observability | `worker.js:768-787` | Structured intent/result events include route/provider/correlation/stage/outcome/status class/code/counts/latency; no prompt, token, user ID, page content | Source-level logging **VERIFIED**; production log/trace receipt **BLOCKED** |
 
-Notion's HTTP 404 does not identify whether an ID is invalid, deleted, or not shared with the integration. The response deliberately groups these as inaccessible rather than claiming to distinguish them.
+## Notion error mapping (source-level)
 
-## Side-effect boundary
+| Upstream/local condition | Code | Adapter/Worker status | Interpretation |
+|---|---|---:|---|
+| Notion HTTP 401 | `NOTION_AUTH_INVALID` | 502 | Credential rejected; distinct from page access errors |
+| Notion HTTP 403 | `NOTION_PAGE_NOT_ACCESSIBLE` | 502 | Resource access denied/inaccessible |
+| Notion HTTP 404 | `NOTION_PAGE_NOT_ACCESSIBLE` | 404 | Missing/inaccessible resource; Notion does not disclose whether unshared, deleted, or invalid ID |
+| Page ID denied before request | `NOTION_PAGE_NOT_ALLOWLISTED` | 403 | Local allowlist denial; zero provider call |
+| Supabase identity denied before request | `NOTION_USER_FORBIDDEN` | 403 | Local user allowlist denial; zero provider call |
+| Notion HTTP 429 | `NOTION_RATE_LIMITED` | 503 | Provider rate limit |
+| Abort timeout | `NOTION_TIMEOUT` | 504 | Request exceeded adapter timeout |
+| Network/5xx/malformed response/other provider failure | `NOTION_PROVIDER_ERROR` | 502 | Sanitized provider failure |
+| Page read succeeded but returned no text | `NOTION_EMPTY_CONTENT` | successful read marked explicitly | Empty is distinct from page-fetch failure |
 
-Notion operations are read-only. This change does not touch Supabase schema/auth, warehouse actions, Apps Script, spreadsheet formulas, PO, SyncQueue, stock transactions, or write permissions.
+## Anthropic fallback test design review
 
-## Validation, residual risk, and rollback
+`runAnthropic` is private in `worker.js`; it is not exported. It uses the Messages API endpoint, `x-api-key`, `anthropic-version: 2023-06-01`, a 25-second `AbortController` timeout, explicit `AbortError` mapping, and stable handling for 401, 404, 429, other non-2xx, malformed JSON/shape, and empty text. `scripts/test-agent-worker.mjs` already tests this through the public `/api/agent` route, including success, disabled fallback, auth/model/rate-limit/provider errors, malformed JSON, and timeout. Thus a Vitest-only direct unit suite or export is **NOT NEEDED** by the verified current implementation; adding an export solely for tests would expand the production module surface without adding untested behavior. This is local fixture evidence only; Anthropic live API invocation remains **BLOCKED / NOT TESTED** without an authorized provider credential.
 
-- `npm run test:agent`: **VERIFIED**, 134 passed / 0 failed. Includes user-deny-before-fetch, page-deny-before-fetch, invalid token, ambiguous 404, partial/all-page failure, non-Notion no-fetch, auth routing, and Anthropic fallback fixtures.
-- `npm test`: **VERIFIED**, exit 0. `npm run lint`: **VERIFIED**, exit 0 (187 warnings, 0 errors). `npm run build`: **VERIFIED**, exit 0.
-- `npm run test:e2e`: **BLOCKED**, Chromium headless executable absent. Manual sign-in-shell smoke is not a substitute for the assistant E2E test.
-- Production endpoint unauthenticated `POST /api/agent`: **VERIFIED**, HTTP 401. Authenticated production behavior remains **NOT TESTED**.
-- Residual risk: production routing/authorization parity and real Notion responses are unverified; 404 cannot distinguish invalid, deleted, or unshared page IDs.
-- Rollback: revert only the associated Notion/telemetry source changes. No production deployment or schema/data change occurred.
+## Initial condition, changes, tests, risks, and rollback
+
+- Initial condition: the repo already had Notion routing, auth, and provider-level tests, but a mixed outcome where every readable allowlisted page was empty while another configured page failed could be returned as successful `NOTION_EMPTY_CONTENT`.
+- Change included: `server/notion-rubee.js` now returns the first explicit failure when all successful page reads are empty and at least one configured page failed; `tests/notion-rubee.test.mjs` locks this down. This preserves true successful-empty behavior only when there was no failed page. The handler matrix was expanded from Notion-only rows to all current dispatcher endpoints based on `worker.js`.
+- Test evidence: `npm run test:agent` — **VERIFIED**, 135 passed / 0 failed; `npm test` — **VERIFIED**, exit 0; `npm run lint` — **VERIFIED**, exit 0 with existing warnings; `npm run build` — **VERIFIED**, exit 0. Playwright smoke — **BLOCKED**, exit 1: after Chromium was installed, launch failed because system library `libnspr4.so` is unavailable; the test did not execute. Production config/live acceptance — **BLOCKED**. `npm audit --omit=dev --no-package-lock --audit-level=moderate` — **VERIFIED**, exit 0, 0 production dependency vulnerabilities.
+- Notion adapter exposes read-only `search`/`getPage`; no Notion write is implemented. Warehouse/Back routes are mapped for auditing but are not part of the functional code change.
+- Production configuration, active version/deployment ID, traffic allocation, routes/bindings, production Notion read, actual trace receipt, and provider live invocations are **BLOCKED** until authorized credentials and test identities are available.
+- A Notion 404 cannot distinguish unshared, deleted, and invalid page IDs. Do not report it as a confirmed share failure.
+- Residual risk: production routing/version parity, actual Notion credentials/content, and trace ingestion are not confirmed; Notion 404 remains ambiguous; Playwright smoke did not execute because the sandbox lacks `libnspr4.so`. No package manifest or lockfile changed; `npm install --no-package-lock` affected sandbox-only `node_modules`. That install reported 3 vulnerabilities across the full dependency tree (1 moderate, 2 critical); production-only audit found 0.
+- Rollback: revert the isolated PR changes to `server/notion-rubee.js`, `tests/notion-rubee.test.mjs`, and the audit documents. No production deployment, schema migration, secret change, or warehouse data mutation occurred.
