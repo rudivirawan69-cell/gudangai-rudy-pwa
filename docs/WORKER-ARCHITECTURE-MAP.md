@@ -2,8 +2,12 @@
 
 ## Status
 
+Audit implementation/test commit SHA: `4d59ac45095b3e17c050b1aeb3b2dbf0a09d1ad8`; draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/351.
+
+PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the platform build-rate limit (retry in 24 hours); Supabase Preview skipped. No successful deployment is evidenced.
+
 - Local source map: **VERIFIED** from `worker.js`, `server/notion-rubee.js`, `server/notion-read-only-adapter.js`, and `wrangler.jsonc`.
-- Production deployment/configuration parity: **BLOCKED**; Cloudflare Wrangler reports this workspace is not authenticated. No claim is made about live production state.
+- Production deployment/configuration parity: **BLOCKED**; the Cloudflare API token was not available to the execution environment (project env file absent), and no Cloudflare-specific inspection tool was available. No claim is made about live production state.
 - Production deployment: **NOT TESTED** and intentionally not performed.
 
 ## Request path
@@ -13,7 +17,7 @@
 3. `isNotionDocumentationIntent` gates the Notion path. Non-Notion messages return `null` from `gatherNotionDocumentation` and do not contact Notion.
 4. `gatherNotionDocumentation` checks the authenticated user against `NOTION_ALLOWED_USER_IDS`, verifies server-side configuration, and reads at most three IDs from `NOTION_ALLOWED_PAGE_IDS`.
 5. `createNotionReadOnlyAdapter` re-checks every page ID against the explicit page allowlist. It uses Notion API read operations only, with timeout, bounded block traversal, and bounded text output.
-6. The Worker returns explicit errors for failures, a deterministic empty-content result when every readable page has no text, and passes readable page metadata/content to Rubee. Partial results are marked so the model is instructed not to claim complete coverage.
+6. The Worker returns explicit errors for failures and passes readable page metadata/content to Rubee. Empty content is reported as `NOTION_EMPTY_CONTENT` only when all configured page reads succeeded; if no page has usable text and any page read failed, the request remains a failure. Partial results with usable content are marked so the model is instructed not to claim complete coverage.
 
 ## Configuration boundary
 
@@ -28,9 +32,9 @@
 
 ## Validation, residual risk, and rollback
 
-- **VERIFIED local:** `npm run test:agent` — 134/134 tests pass; `npm test` — exit 0; `npm run lint` — exit 0, 187 warnings and 0 errors; `npm run build` — exit 0; `npx wrangler deploy --dry-run` — exit 0, no deploy.
-- **VERIFIED production auth boundary only:** unauthenticated `POST /api/agent` to the configured workers.dev URL returned HTTP 401. This did not authenticate a user or invoke Notion.
-- **BLOCKED production parity/traces:** `wrangler whoami` reports not authenticated. Active version, traffic, routes, bindings, secret names/types, and trace query could not be read.
-- **BLOCKED end-to-end:** Playwright lacks its Chromium headless executable. Manual agent-browser smoke covered only the unauthenticated login shell at 1280×800 and 390×844; it did not cover the authenticated assistant or Notion.
+- **VERIFIED local:** `npm run test:agent` — **VERIFIED**, 135/135 pass, 0 fail; `npm test` — **VERIFIED**, exit 0 (40 Vitest files / 205 tests and 26 Node tests, plus 6 PWA assertions); `npm run lint` — **VERIFIED**, exit 0 with existing warnings; `npm run build` — **VERIFIED**, exit 0; `npm run test:e2e` — **BLOCKED**, exit 1: Chromium installation completed, but launch failed because system library `libnspr4.so` is missing; the spec did not execute; `npx wrangler deploy --dry-run` was not run in this execution.
+- **Previously documented production auth boundary:** an earlier checked-in audit records unauthenticated `POST /api/agent` returning HTTP 401. This was not repeated in this execution; no authenticated user or Notion call is evidenced here.
+- **BLOCKED production parity/traces:** the Cloudflare API token was unavailable to this execution. Active version, traffic, routes, bindings, secret names/types, and trace query could not be read.
+- **FAILED end-to-end:** Chromium installed, but the Playwright worker failed to load because `node_modules/playwright/lib/common/index.js` could not resolve `../globals`. No browser smoke ran in this execution.
 - Residual risk: the production Worker may differ from this source branch; trace settings in `wrangler.jsonc` are not effective until an approved deployment.
 - Rollback: revert the Notion service/adapter/Worker/test/doc changes and restore the prior `observability` blocks in `wrangler.jsonc`. No production rollback is required because no deployment was made.

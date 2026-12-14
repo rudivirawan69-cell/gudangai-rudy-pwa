@@ -102,6 +102,27 @@ test('all page read failures return an explicit failure instead of successful em
   assert.equal(result.failures.length, 1);
 });
 
+test('empty readable pages do not hide a failure from another allowlisted page', async () => {
+  const twoPages = { ...env, NOTION_ALLOWED_PAGE_IDS: `${PAGE},${OTHER_PAGE}` };
+  const fetchImpl = async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === `/v1/pages/${PAGE.replace(/-/g, '')}`) {
+      return new Response(JSON.stringify({ object: 'page', id: PAGE,
+        properties: { title: { type: 'title', title: [{ plain_text: 'Empty hub' }] } } }), { status: 200 });
+    }
+    if (path === `/v1/blocks/${PAGE.replace(/-/g, '')}/children`) {
+      return new Response(JSON.stringify({ results: [], has_more: false }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  const result = await gatherNotionDocumentation(twoPages, USER, 'Cari dokumentasi Notion', fetchImpl);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'NOTION_PAGE_NOT_ACCESSIBLE');
+  assert.equal(result.status, 404);
+  assert.equal(result.failures.length, 1);
+  assert.equal(Object.hasOwn(result, 'pages'), false);
+});
+
 test('partial Notion failures preserve readable pages and report failures by stable code', async () => {
   const twoPages = { ...env, NOTION_ALLOWED_PAGE_IDS: `${PAGE},${OTHER_PAGE}` };
   const fetchImpl = async (url) => {
