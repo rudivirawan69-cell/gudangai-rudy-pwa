@@ -59,7 +59,8 @@ Production version/config parity, real Notion token validity, allowlisted page r
 - **VERIFIED:** `NOTION_ALLOWED_USER_IDS` denial occurs before any Notion request.
 - **VERIFIED:** page IDs are normalized and checked against `NOTION_ALLOWED_PAGE_IDS` before each page/block read.
 - **VERIFIED:** only read operations are exposed; token use is server-side.
-- **VERIFIED:** provider failures use sanitized stable codes; empty readable content is distinct from provider failure; partial results retain explicit failure metadata.
+- **VERIFIED:** provider failures use sanitized stable codes; HTTP 401 maps to invalid token, HTTP 403 maps to `NOTION_CAPABILITY_MISSING` (missing read-content capability), and HTTP 404 maps to `NOTION_PAGE_NOT_ACCESSIBLE` (missing/unshared page); empty readable content is distinct from provider failure; partial results retain explicit failure metadata.
+- **VERSION DECISION:** the adapter remains pinned to raw HTTP API version `2022-06-28`. Notion's current versioning guidance says older API versions remain supported; `2026-12-01` introduces breaking changes, so this branch does not perform an unrelated API-version migration.
 - **VERIFIED:** structured Worker log source includes a correlation identifier and bounded operational metadata only.
 - **VERIFIED ON BRANCH / CI PENDING:** Notion success, failure, empty-content, and AI-provider-failure responses now return the same request correlation ID; the `dataSources` entry also includes it, along with partial-result and failure-count metadata.
 
