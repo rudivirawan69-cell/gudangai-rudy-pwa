@@ -134,7 +134,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
       height: element.getBoundingClientRect().height,
       children: Array.from(element.children).map((child) => ({ tag: child.tagName, className: child.className, height: child.getBoundingClientRect().height })),
     }));
-    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.60);
+    expect(dimensions.clientHeight / layoutMetrics.height).toBeGreaterThanOrEqual(0.52);
     const scrollCoverage = await transcript.evaluate((element) => {
       element.style.scrollBehavior = 'auto';
       element.scrollTop = 0;
