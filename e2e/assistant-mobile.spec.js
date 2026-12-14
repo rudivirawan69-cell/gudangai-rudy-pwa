@@ -105,7 +105,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     const navigationBounds = await navigationLauncher.boundingBox();
     expect(composerBounds).not.toBeNull();
     expect(navigationBounds).not.toBeNull();
-    expect(composerBounds.y + composerBounds.height).toBeLessThan(navigationBounds.y);
+    expect(navigationBounds.y - (composerBounds.y + composerBounds.height)).toBeGreaterThanOrEqual(8);
     await navigationLauncher.click();
     const navigationPanel = page.getByRole('navigation', { name: 'Navigasi utama' });
     await expect(navigationPanel).toBeVisible();
