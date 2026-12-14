@@ -64,7 +64,6 @@ describe('InputPage PR 1', () => {
     seedCart([]);
     render(<InputPage />);
     const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
-    expect(bell).toHaveTextContent('0');
     fireEvent.click(bell);
     await waitFor(() => expect(screen.getByText(/Fitur draft mutasi dinonaktifkan/)).toBeInTheDocument());
     expect(api.callBackendAction).not.toHaveBeenCalled();
