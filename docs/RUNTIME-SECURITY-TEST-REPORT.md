@@ -74,6 +74,7 @@ Revert the isolated PR commit to restore prior adapter, Rubee result mapping, te
 
 ### Additional Issue #343 controls
 - Notion responses now return a correlation ID to the caller and attach it to the `notionSearch` data source. Partial page failure is summarized by a boolean and failure count; only sanitized failure codes/status classes are passed to the model context.
+- Notion HTTP 403 now reports `NOTION_CAPABILITY_MISSING`, distinct from HTTP 404 `NOTION_PAGE_NOT_ACCESSIBLE`; HTTP 401 remains `NOTION_AUTH_INVALID`. Regression tests cover these provider distinctions.
 - `/api/front` also rejects non-manifest `getAgentKnowledge` requests, closing the second gateway path in addition to `/api/data`.
 - Regression tests assert the correlation ID is present for successful, denied, and unconfigured Notion paths. CI must still confirm these tests execute and pass.
 
