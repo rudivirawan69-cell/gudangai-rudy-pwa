@@ -37,6 +37,11 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Test isolated Google Sheets read-only audit utility
+        working-directory: scripts/sheets-repair
+        run: |
+          npm install --package-lock=false --ignore-scripts --no-audit --no-fund
+          npm test
       - name: Check Worker syntax and canonical Wrangler target
         run: |
           node --check worker.js
