@@ -1329,15 +1329,16 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
   try {
     const env = { ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
     const requests = [
-      makeRequest('/api/front?action=getPendingAgentDrafts', { method: 'GET' }),
-      makeRequest('/api/front', { method: 'POST', body: { action: 'stageAgentDraft', draftId: 'draft-test' } }),
-      makeRequest('/api/front', { method: 'POST', body: { action: 'resolveAgentDraft', draftId: 'draft-test', decision: 'APPROVED' } }),
+      [makeRequest('/api/front?action=getPendingAgentDrafts', { method: 'GET' }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
+      [makeRequest('/api/front?action=getAgentKnowledge&mode=context', { method: 'GET' }), 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [makeRequest('/api/front', { method: 'POST', body: { action: 'stageAgentDraft', draftId: 'draft-test' } }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
+      [makeRequest('/api/front', { method: 'POST', body: { action: 'resolveAgentDraft', draftId: 'draft-test', decision: 'APPROVED' } }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
     ];
-    for (const request of requests) {
+    for (const [request, expectedCode] of requests) {
       const response = await worker.fetch(request, env);
       const payload = await response.json();
       assert.equal(response.status, 501);
-      assert.equal(payload.code, 'AGENT_ACTION_NOT_IMPLEMENTED');
+      assert.equal(payload.code, expectedCode);
     }
     assert.equal(upstreamCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
