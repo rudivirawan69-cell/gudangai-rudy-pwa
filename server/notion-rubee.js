@@ -16,7 +16,7 @@ export function isNotionDocumentationIntent(message) {
 
 export function extractNotionSearchQuery(message) {
   const query = String(message || '')
-    .replace(/\b(?:tolong|mohon|bisa|coba|cari|carikan|temukan|baca|lihat|tampilkan|ringkas|jelaskan|notion|dokumentasi|dokumen|catatan|pengembangan|proyek|gudangai|rubee|tentang|mengenai|di|pada|apa|untuk)\b/gi, ' ')
+    .replace(/\b(?:tolong|mohon|bisa|coba|cari|carikan|temukan|baca|lihat|tampilkan|ringkas|jelaskan|notion|dokumentasi|dokumen|catatan|pengembangan|tentang|mengenai|di|pada|apa|untuk)\b/gi, ' ')
     .replace(/[^\p{L}\p{N}\s._-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
