@@ -68,7 +68,7 @@ test('Rubee reads an allowlisted hub even when the requested topic is not in its
 
 test('Notion reader never reads a page outside the explicit allowlist', async () => {
   const calls = [];
-  const multiPageEnv = { ...env, NOTION_ALLOWED_PAGE_IDS: `${PAGE},${OTHER_PAGE}` };
+  const singlePageEnv = { ...env, NOTION_ALLOWED_PAGE_IDS: PAGE };
   const fetchImpl = async (url, options = {}) => {
     const parsed = new URL(String(url));
     calls.push(parsed.pathname);
@@ -82,7 +82,7 @@ test('Notion reader never reads a page outside the explicit allowlist', async ()
     }
     throw new Error(`Unexpected or non-allowlisted Notion endpoint: ${parsed.pathname}`);
   };
-  const result = await gatherNotionDocumentation(multiPageEnv, USER, 'Cari dokumentasi Notion', fetchImpl);
+  const result = await gatherNotionDocumentation(singlePageEnv, USER, 'Cari dokumentasi Notion', fetchImpl);
   assert.equal(result.ok, true);
   assert.equal(result.pages.length, 1);
   assert.equal(calls.some((path) => path.includes(OTHER_PAGE.replace(/-/g, ''))), false);
