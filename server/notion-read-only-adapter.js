@@ -52,6 +52,13 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
   if (typeof fetchImpl !== 'function') throw new Error('A fetch implementation is required.');
   if (allowed.size === 0) throw new Error('At least one NOTION_ALLOWED_PAGE_IDS entry is required.');
 
+  function notionError(code, status, message) {
+    const error = new Error(message);
+    error.code = code;
+    error.status = status;
+    return error;
+  }
+
   async function request(path, { method = 'GET', body } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -60,21 +67,43 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
         Authorization: `Bearer ${secret}`, 'Notion-Version': notionVersion, 'Content-Type': 'application/json' },
         ...(body ? { body: JSON.stringify(body) } : {}), signal: controller.signal });
       if (!response.ok) {
-        const error = new Error(response.status === 401 || response.status === 403 ? 'Notion authorization failed.'
-          : response.status === 404 ? 'Allowed Notion resource was not found.' : 'Notion read request failed.');
-        error.status = response.status; throw error;
+        const status = response.status;
+        if (status === 401) {
+          throw notionError('NOTION_AUTH_INVALID', 502, 'Token Notion tidak valid atau sudah dicabut.');
+        }
+        if (status === 403 || status === 404) {
+          throw notionError('NOTION_PAGE_NOT_ACCESSIBLE', status === 403 ? 502 : 404,
+            'Resource Notion tidak dapat diakses: periksa pembagian akses integration, ID, dan keberadaan halaman.');
+        }
+        if (status === 429) {
+          const retryAfter = response.headers?.get?.('Retry-After');
+          throw notionError('NOTION_RATE_LIMITED', 503,
+            `Notion membatasi laju permintaan${retryAfter ? `; coba lagi setelah ${retryAfter} detik` : ''}.`);
+        }
+        if (status >= 500) {
+          throw notionError('NOTION_PROVIDER_ERROR', 502, 'Notion sedang mengalami gangguan.');
+        }
+        throw notionError('NOTION_PROVIDER_ERROR', 502, 'Permintaan baca Notion gagal.');
       }
-      return response.json();
+      try {
+        return await response.json();
+      } catch {
+        throw notionError('NOTION_PROVIDER_ERROR', 502, 'Notion mengembalikan respons yang tidak valid.');
+      }
     } catch (error) {
-      if (error?.name === 'AbortError') throw new Error('Notion read request timed out.');
-      if (error?.status) throw error;
-      throw new Error('Notion service is unavailable.');
+      if (typeof error?.code === 'string') throw error;
+      if (error?.name === 'AbortError') {
+        throw notionError('NOTION_TIMEOUT', 504, 'Pembacaan Notion melewati batas waktu.');
+      }
+      throw notionError('NOTION_PROVIDER_ERROR', 502, 'Notion tidak dapat dihubungi.');
     } finally { clearTimeout(timer); }
   }
 
   function requireAllowedPage(pageId) {
     const id = normalizePageId(pageId);
-    if (!id || !allowed.has(id)) { const error = new Error('Notion page is not in the read allowlist.'); error.status = 403; throw error; }
+    if (!id || !allowed.has(id)) {
+      throw notionError('NOTION_PAGE_NOT_ALLOWLISTED', 403, 'Halaman Notion berada di luar allowlist.');
+    }
     return id;
   }
 

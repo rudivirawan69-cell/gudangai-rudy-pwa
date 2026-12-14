@@ -26,7 +26,7 @@ test('Notion reader denies users outside explicit Supabase user allowlist before
   });
   assert.equal(result.ok, false);
   assert.equal(result.status, 403);
-  assert.equal(result.code, 'NOTION_ACCESS_FORBIDDEN');
+  assert.equal(result.code, 'NOTION_USER_FORBIDDEN');
   assert.equal(calls, 0);
 });
 
@@ -62,6 +62,8 @@ test('Rubee reads an allowlisted hub even when the requested topic is not in its
   assert.equal(result.pages.length, 1);
   assert.equal(result.pages[0].id, PAGE.replace(/-/g, ''));
   assert.equal(result.pages[0].title, 'GudangAI PWA — Hub Dokumentasi Proyek');
+  assert.equal(result.pages[0].source, 'notion');
+  assert.ok(Number.isFinite(Date.parse(result.pages[0].retrievedAt)));
   assert.match(result.pages[0].content, /Arsitektur Rubee menggunakan Workers AI/);
   assert.equal(calls.length, 2);
 });
@@ -85,7 +87,51 @@ test('Notion reader never reads a page outside the explicit allowlist', async ()
   const result = await gatherNotionDocumentation(singlePageEnv, USER, 'Cari dokumentasi Notion', fetchImpl);
   assert.equal(result.ok, true);
   assert.equal(result.pages.length, 1);
+  assert.equal(result.pages[0].empty, true);
+  assert.equal(result.code, 'NOTION_EMPTY_CONTENT');
   assert.equal(calls.some((path) => path.includes(OTHER_PAGE.replace(/-/g, ''))), false);
+});
+
+test('all page read failures return an explicit failure instead of successful empty results', async () => {
+  const result = await gatherNotionDocumentation(env, USER, 'Cari dokumentasi Notion', async () =>
+    new Response('{}', { status: 404 }));
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 404);
+  assert.equal(result.code, 'NOTION_PAGE_NOT_ACCESSIBLE');
+  assert.equal(Object.hasOwn(result, 'pages'), false);
+  assert.equal(result.failures.length, 1);
+});
+
+test('partial Notion failures preserve readable pages and report failures by stable code', async () => {
+  const twoPages = { ...env, NOTION_ALLOWED_PAGE_IDS: `${PAGE},${OTHER_PAGE}` };
+  const fetchImpl = async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === `/v1/pages/${PAGE.replace(/-/g, '')}`) {
+      return new Response(JSON.stringify({ object: 'page', id: PAGE,
+        properties: { title: { type: 'title', title: [{ plain_text: 'Allowed hub' }] } } }), { status: 200 });
+    }
+    if (path === `/v1/blocks/${PAGE.replace(/-/g, '')}/children`) {
+      return new Response(JSON.stringify({ results: [
+        { id: 'block-1', type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'Readable content' }] } },
+      ], has_more: false }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  const result = await gatherNotionDocumentation(twoPages, USER, 'Cari dokumentasi Notion', fetchImpl);
+  assert.equal(result.ok, true);
+  assert.equal(result.partial, true);
+  assert.equal(result.pages.length, 1);
+  assert.equal(result.pages[0].source, 'notion');
+  assert.equal(result.failures.length, 1);
+  assert.equal(result.failures[0].code, 'NOTION_PAGE_NOT_ACCESSIBLE');
+});
+
+test('invalid Notion token is classified separately from a missing or unshared page', async () => {
+  const result = await gatherNotionDocumentation(env, USER, 'Cari dokumentasi Notion', async () =>
+    new Response('{}', { status: 401 }));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'NOTION_AUTH_INVALID');
+  assert.equal(result.status, 502);
 });
 
 test('non-Notion messages do not access Notion', async () => {
