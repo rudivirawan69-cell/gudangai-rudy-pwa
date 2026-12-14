@@ -1277,3 +1277,112 @@ test('Agent includes timestamp-validated bootstrap knowledge as primary operatio
     assert.match(systemPrompt, /poStatus/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('Rubee reads allowlisted Notion documentation only for explicitly authorized Supabase users', async () => {
+  const originalFetch = globalThis.fetch;
+  const userId = '11111111-2222-4333-8444-555555555555';
+  const pageId = '436a70e4-2674-81f6-8fd6-d0f0ae67a7f8';
+  let systemPrompt = '';
+  const notionCalls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: userId }), { status: 200 });
+    }
+    if (parsed.pathname === '/rest/v1/agent_reminders') {
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (parsed.origin === 'https://api.notion.com') {
+      notionCalls.push(parsed.pathname);
+      assert.equal(options.headers.Authorization, 'Bearer notion-server-token');
+      if (parsed.pathname === '/v1/search') return new Response(JSON.stringify({ results: [{
+        object: 'page', id: pageId,
+        properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Development Notes' }] } },
+      }] }), { status: 200 });
+      if (parsed.pathname === `/v1/pages/${pageId.replace(/-/g, '')}`) {
+        return new Response(JSON.stringify({ object: 'page', id: pageId,
+          properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Development Notes' }] } } }), { status: 200 });
+      }
+      if (parsed.pathname === `/v1/blocks/${pageId.replace(/-/g, '')}/children`) {
+        return new Response(JSON.stringify({ results: [{
+          id: 'block-1', type: 'paragraph',
+          paragraph: { rich_text: [{ plain_text: 'Rubee menggunakan Workers AI dan akses Notion read-only.' }] },
+        }], has_more: false }), { status: 200 });
+      }
+    }
+    throw new Error(`Unexpected fetch: ${parsed.href}`);
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: {
+      message: 'Tolong cari dokumentasi Notion tentang arsitektur Rubee',
+    } }), {
+      ...validEnv,
+      NOTION_API_KEY: 'notion-server-token',
+      NOTION_ALLOWED_PAGE_IDS: pageId,
+      NOTION_ALLOWED_USER_IDS: userId,
+      AI: { run: async (_model, input) => {
+        systemPrompt = input.messages[0].content;
+        return { response: 'Dokumentasi Rubee berhasil dibaca.' };
+      } },
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.provider, 'cloudflare-workers-ai');
+    assert.equal(payload.dataSources[0].action, 'notionSearch');
+    assert.equal(notionCalls.length, 3);
+    assert.match(systemPrompt, /Rubee menggunakan Workers AI dan akses Notion read-only/);
+    assert.match(systemPrompt, /REFERENSI TIDAK TEPERCAYA/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Rubee denies Notion intent when Supabase user is not in Notion user allowlist', async () => {
+  const originalFetch = globalThis.fetch;
+  let notionCalls = 0;
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: '11111111-2222-4333-8444-555555555555' }), { status: 200 });
+    }
+    if (parsed.pathname === '/rest/v1/agent_reminders') return new Response('[]', { status: 200 });
+    if (parsed.origin === 'https://api.notion.com') notionCalls += 1;
+    throw new Error('Unexpected network request');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: {
+      message: 'Cari dokumentasi Notion tentang Rubee',
+    } }), {
+      ...validEnv,
+      NOTION_API_KEY: 'notion-server-token',
+      NOTION_ALLOWED_PAGE_IDS: '436a70e4-2674-81f6-8fd6-d0f0ae67a7f8',
+      NOTION_ALLOWED_USER_IDS: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      AI: { run: async () => { throw new Error('AI must not run for denied Notion access'); } },
+    });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'NOTION_ACCESS_FORBIDDEN');
+    assert.equal(notionCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Rubee returns a safe configuration error when Notion secrets are not provisioned', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: '11111111-2222-4333-8444-555555555555' }), { status: 200 });
+    }
+    if (parsed.pathname === '/rest/v1/agent_reminders') return new Response('[]', { status: 200 });
+    throw new Error('Notion must not be called when configuration is missing');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: {
+      message: 'Cari dokumentasi Notion tentang Rubee',
+    } }), {
+      ...validEnv,
+      NOTION_ALLOWED_USER_IDS: '11111111-2222-4333-8444-555555555555',
+      AI: { run: async () => { throw new Error('AI must not run when Notion is unconfigured'); } },
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'NOTION_NOT_CONFIGURED');
+  } finally { globalThis.fetch = originalFetch; }
+});
