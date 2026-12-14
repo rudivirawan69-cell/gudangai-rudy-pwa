@@ -72,6 +72,11 @@ Revert the isolated PR commit to restore prior adapter, Rubee result mapping, te
 - **NOT IMPLEMENTED:** Gemini adapter; repository search found no runtime use of `GEMINI_API_KEY` or `GEMINI-API-KEY`.
 - **VERIFIED FROM EXISTING SOURCE/TESTS, NOT LIVE:** Anthropic fallback has sanitized handling and test fixtures; `claude-sonnet-5-5` is retained because the official model reference was already verified in the issue discussion. Live provider invocation remains blocked without an authorized key.
 
+### Additional Issue #343 controls
+- Notion responses now return a correlation ID to the caller and attach it to the `notionSearch` data source. Partial page failure is summarized by a boolean and failure count; only sanitized failure codes/status classes are passed to the model context.
+- `/api/front` also rejects non-manifest `getAgentKnowledge` requests, closing the second gateway path in addition to `/api/data`.
+- Regression tests assert the correlation ID is present for successful, denied, and unconfigured Notion paths. CI must still confirm these tests execute and pass.
+
 ### Safety
 No production secrets or variables were read, printed, changed, or migrated. No Supabase schema/Auth/RLS, Apps Script, spreadsheet, stock/PO transaction, SyncQueue, `BACKEND_VERSION`, or production Worker setting was changed. No production deploy or merge was performed.
 
