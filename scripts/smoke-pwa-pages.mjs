@@ -428,7 +428,7 @@ try {
   // Agent shares the same bottom navigation launcher as every operational page.
   await page.getByRole('button', { name: 'Buka navigasi' }).click();
   await page.getByRole('navigation', { name: 'Navigasi utama' }).waitFor({ state: 'visible', timeout: 5000 });
-  await page.getByRole('button', { name: 'Beranda' }).click();
+  await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('button', { name: 'Beranda' }).click();
   await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Notifikasi', 'Notifikasi');
   await openCurvedPage('Beranda', 'Status per Divisi');
