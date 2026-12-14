@@ -561,7 +561,7 @@ test('selected skills route their live reads through the authenticated read-only
     ['stock', 'Analisis persediaan', ['getAllStock']],
     ['stockout', 'Perkirakan cakupan', ['getStockoutRisk', 'getStatusPO']],
     ['purchasing', 'Evaluasi pembelian', ['getPOAnalysis', 'getStatusPO']],
-    ['codegs', 'Telusuri kontrak fungsi', ['getAgentKnowledge']],
+    ['codegs', 'Tampilkan daftar semua tab spreadsheet', ['getAgentKnowledge']],
     ['audit', 'Audit transaksi Barang Masuk', ['getTransactionHistory']],
     ['report', 'Susun rekap', ['getDashboardData', 'getStatusPO']],
     ['meeting', 'Buat bahan rapat', ['getDashboardData', 'getStatusPO']],
