@@ -479,7 +479,7 @@ export default function AIAssistantPage({ onNavigate }) {
       className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box' }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box', paddingBottom: '3rem' }}
       aria-label="Agent Rubee Intelligence"
     >
       <header className={`shrink-0 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-header--compact py-1' : 'py-2.5'}`}>
@@ -574,7 +574,7 @@ export default function AIAssistantPage({ onNavigate }) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="absolute inset-0 flex flex-col gap-4 overflow-y-auto overscroll-contain px-3.5 py-4 pb-12 sm:px-5 [-webkit-overflow-scrolling:touch]"
+          className="absolute inset-0 flex flex-col gap-4 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5 [-webkit-overflow-scrolling:touch]"
           role="log"
           aria-live="polite"
           aria-label="Percakapan dengan Rubee"
@@ -612,7 +612,7 @@ export default function AIAssistantPage({ onNavigate }) {
       </div>
       {!chatHistoryOpen && <div className="min-h-0 flex-1" data-testid="rubee-composer-spacer" aria-hidden="true" />}
 
-      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer relative z-10 -translate-y-12 shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
+      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>
         <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentValidation(null); setAttachmentReviewChoices({}); setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
         <input ref={(node) => { fileInputRef.current = node; }} type="file" accept="image/*,application/pdf" multiple className="sr-only" aria-label="Pilih foto atau PDF" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
