@@ -8,8 +8,6 @@ import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data
 import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
 import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
 import { getAgentRealityReply } from '../ai/agentRealityResponses';
-import { findLowStockCrossEntityCandidates, normalizeItemName } from '../ai/mutationAdvisor';
-import { callBackendAction, fetchStock } from '../data/api';
 import { AlarmClock, ArrowDown, ArrowRight, ArrowUp, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
@@ -45,7 +43,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentValidation, setAttachmentValidation] = useState(null);
   const [attachmentReviewChoices, setAttachmentReviewChoices] = useState({});
-  const [agentKnowledge, setAgentKnowledge] = useState(null);
+  const [agentKnowledge] = useState(null);
   const reminderKey = accessToken && user?.id ? ['agent-reminders', user.id] : null;
   const { data: reminders = [], error: reminderLoadError, isLoading: remindersLoading, mutate: mutateReminders } = useSWR(reminderKey, () => listAgentReminders(accessToken), { revalidateOnFocus: true, dedupingInterval: 30_000, suspense: false });
   const memoryKey = accessToken && user?.id ? ['agent-memories', user.id] : null;
@@ -74,7 +72,6 @@ export default function AIAssistantPage({ onNavigate }) {
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
-  const autoMutationScanRef = useRef(false);
   const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript, undefined, 'voice') });
 
   useEffect(() => {
@@ -89,14 +86,7 @@ export default function AIAssistantPage({ onNavigate }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (authStatus !== 'authenticated') return undefined;
-    let active = true;
-    callBackendAction('getAgentKnowledge', { mode: 'context' }, 'POST')
-      .then((result) => { if (active && result?.success === true) setAgentKnowledge(result); })
-      .catch(() => { if (active) setAgentKnowledge(null); });
-    return () => { active = false; };
-  }, [accessToken, authStatus]);
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,62 +100,7 @@ export default function AIAssistantPage({ onNavigate }) {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    if (authStatus !== 'authenticated' || !accessToken || autoMutationScanRef.current) return undefined;
-    autoMutationScanRef.current = true;
-    let active = true;
-    (async () => {
-      try {
-        const [stockRes, pendingRes] = await Promise.all([
-          fetchStock('ALL', { allowDemo: true }),
-          callBackendAction('getPendingAgentDrafts', {}, 'GET').catch(() => ({ drafts: [] })),
-        ]);
-        if (!active) return;
-        const stockItems = Array.isArray(stockRes)
-          ? stockRes
-          : (Array.isArray(stockRes?.items) ? stockRes.items : (Array.isArray(stockRes?.data) ? stockRes.data : []));
-        const candidates = findLowStockCrossEntityCandidates(stockItems, { threshold: 10 }) || [];
-        if (!candidates.length) return;
-        const pendingDrafts = Array.isArray(pendingRes?.drafts) ? pendingRes.drafts : [];
-        const existingNames = new Set(
-          pendingDrafts
-            .map((draft) => normalizeItemName(draft?.title || draft?.nama || ''))
-            .filter(Boolean)
-        );
-        const newCandidates = candidates.filter((item) => {
-          const titleKey = normalizeItemName(item?.title || '');
-          const nameKey = normalizeItemName(item?.nama || item?.name || '');
-          return (!titleKey || !existingNames.has(titleKey)) && (!nameKey || !existingNames.has(nameKey));
-        }).slice(0, 5);
-        if (!newCandidates.length) return;
-        let stagedCount = 0;
-        const now = Date.now();
-        for (let idx = 0; idx < newCandidates.length; idx += 1) {
-          if (!active) break;
-          const item = newCandidates[idx];
-          const res = await callBackendAction('stageAgentDraft', {
-            draftId: `MUTASI-AUTO-${now}-${idx + 1}`,
-            title: item.title,
-            reason: item.alasan,
-            transactions: item.transactions,
-          }, 'POST');
-          if (res?.success === true) stagedCount += 1;
-        }
-        if (active && stagedCount > 0) {
-          setMessages((current) => [
-            ...current,
-            {
-              role: 'assistant',
-              content: `Terdeteksi ${stagedCount} item stok < 10 pack lintas entitas (CV/PT). Draft rekomendasi mutasi sudah disiapkan ke lonceng Notifikasi Halaman Input untuk persetujuan operator (tanpa mengirim transaksi).`,
-            },
-          ]);
-        }
-      } catch {
-        // Aman diabaikan jika endpoint atau data stok belum tersedia.
-      }
-    })();
-    return () => { active = false; };
-  }, [accessToken, authStatus]);
+
 
   const scrollToBottom = useCallback((behavior = 'smooth') => {
     const el = scrollRef.current;
@@ -285,51 +220,7 @@ export default function AIAssistantPage({ onNavigate }) {
     }
     if (/mutasi/i.test(message) && /siapkan|buatkan|buat|susun|draft/i.test(message)) {
       setDraft('');
-      setError('');
-      setLoading(true);
-      try {
-        let candidates = [];
-        try {
-          const response = await callBackendAction('getMutationRecommendations', { entitas: 'ALL' }, 'GET');
-          if (response?.success === true && Array.isArray(response.recommendations)) {
-            candidates = response.recommendations.filter((item) => Array.isArray(item.inputDraftPairs) && item.inputDraftPairs.length === 2);
-          }
-        } catch {
-          // Lanjut ke fallback lokal jika backend getMutationRecommendations gagal.
-        }
-        if (!candidates.length) {
-          const stockRes = await fetchStock('ALL', { allowDemo: true });
-          const stockItems = Array.isArray(stockRes)
-            ? stockRes
-            : (Array.isArray(stockRes?.items) ? stockRes.items : (Array.isArray(stockRes?.data) ? stockRes.data : []));
-          const fallbackCandidates = findLowStockCrossEntityCandidates(stockItems, { threshold: 10 }) || [];
-          candidates = fallbackCandidates
-            .filter((item) => Array.isArray(item?.transactions) && item.transactions.length === 2)
-            .map((item) => ({ ...item, inputDraftPairs: item.transactions }));
-        }
-        if (!candidates.length) { appendImmediateReply('Tidak ada rekomendasi mutasi yang memenuhi syarat untuk disiapkan menjadi draft.'); return; }
-        const staged = [];
-        for (let index = 0; index < candidates.length; index += 1) {
-          const item = candidates[index];
-          const pairs = item.inputDraftPairs;
-          const fromEntity = item.dariEntitas || item.fromEntity || pairs[0]?.entity || pairs[0]?.entitas || 'CV';
-          const toEntity = item.keEntitas || item.toEntity || pairs[1]?.entity || pairs[1]?.entitas || 'PT';
-          const title = item.title || `Mutasi ${fromEntity} → ${toEntity}: ${item.nama || item.name || 'Barang'} (${item.qtyDisarankan} ${item.satuan || ''})`.trim();
-          const result = await callBackendAction('stageAgentDraft', {
-            draftId: `MUTASI-${Date.now()}-${index + 1}`, title, reason: item.alasan || 'Rekomendasi mutasi stok dari backend.',
-            transactions: pairs,
-          }, 'POST');
-          if (result?.success !== true) throw new Error(result?.error || `Draft mutasi ${title} gagal disimpan.`);
-          staged.push(title);
-        }
-        appendImmediateReply(`Berhasil menyiapkan ${staged.length} draft mutasi untuk persetujuan operator. Tidak ada transaksi yang dikirim. Buka Halaman Input lalu ketuk lonceng Notifikasi untuk memeriksa dan menyetujui draft.\n\n${staged.join('\n')}`);
-      } catch (err) {
-        setError(err?.message || 'Draft mutasi belum berhasil disiapkan.');
-        appendImmediateReply('Draft mutasi belum berhasil disiapkan. Tidak ada transaksi yang dikirim; periksa koneksi dan izin operator sebelum mencoba kembali.');
-      } finally {
-        setLoading(false);
-        voice.setIdle();
-      }
+      appendImmediateReply('Fitur rekomendasi dan draft mutasi sementara dikunci. Handler Apps Script dan penyimpanan draft belum terverifikasi; tidak ada draft atau transaksi yang dibuat.');
       return;
     }
     setError('');
