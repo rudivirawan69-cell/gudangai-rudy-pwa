@@ -38,3 +38,22 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 - **FAILED end-to-end:** Chromium installed, but the Playwright worker failed to load because `node_modules/playwright/lib/common/index.js` could not resolve `../globals`. No browser smoke ran in this execution.
 - Residual risk: the production Worker may differ from this source branch; trace settings in `wrangler.jsonc` are not effective until an approved deployment.
 - Rollback: revert the Notion service/adapter/Worker/test/doc changes and restore the prior `observability` blocks in `wrangler.jsonc`. No production rollback is required because no deployment was made.
+
+## Issue #343 reconciliation — 2026-12-15
+
+### Verified source path
+- `POST /api/agent` and `POST /api/claude` enter `handleAgent`; Supabase identity is resolved by `verifySupabaseAccessToken` before intent routing.
+- Notion retrieval is intent-gated in `gatherNotionDocumentation`. The user allowlist is checked before provider access; page IDs are normalized and checked against the explicit page allowlist before page/block reads.
+- Notion API calls remain server-side and read-only. The adapter bounds query length, page count, block count/depth, timeout, and output size.
+- Notion outcomes are mapped to stable sanitized codes. Worker structured events include route/provider/correlation/stage/outcome/status class/code/counts/latency, not prompts, page text, user IDs, or credentials.
+- `Code.gs:getAgentKnowledge` currently returns `mode: "manifest"` only. It does not implement context/mutasi modes or the draft recommendation/persistence handlers.
+
+### Fail-closed correction
+- Rubee's operational mutation intent now returns `AGENT_MUTATION_NOT_IMPLEMENTED` (HTTP 501) before Sheets or AI provider calls.
+- `/api/data` rejects `getMutationRecommendations` and non-manifest `getAgentKnowledge` requests before Apps Script access.
+- `/api/front` rejects `getPendingAgentDrafts`, `stageAgentDraft`, and `resolveAgentDraft` before Apps Script access.
+- PWA assistant no longer auto-scans and stages mutation drafts, no longer uses local/demo stock fallback to synthesize drafts, and no longer requests unsupported context mode during initialization.
+- These actions remain disabled until a real handler, persistence owner, authorization model, idempotency behavior, and end-to-end tests are proven.
+
+### Production boundary
+Source and branch changes are not proof of production activation. Cloudflare account configuration, active version/traffic, runtime secrets, production Notion access, and trace ingestion remain **BLOCKED / UNVERIFIED** without authorized Cloudflare account access. No production deploy or secret/configuration mutation was performed.
