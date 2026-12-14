@@ -3,7 +3,7 @@ import { createNotionReadOnlyAdapter, parseAllowedNotionPageIds } from './notion
 const MAX_NOTION_PAGES = 3;
 const MAX_PAGE_CONTENT_CHARS = 1800;
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const NOTION_INTENT_PATTERN = /\\bnotion\\b|dokumentasi\\s+(?:proyek|gudangai|rubee)|dokumen\\s+(?:proyek|gudangai|rubee)|catatan\\s+pengembangan|arsitektur\\s+rubee|riwayat\\s+pengembangan/i;
+const NOTION_INTENT_PATTERN = /\bnotion\b|dokumentasi\s+(?:proyek|gudangai|rubee)|dokumen\s+(?:proyek|gudangai|rubee)|catatan\s+pengembangan|arsitektur\s+rubee|riwayat\s+pengembangan/i;
 
 export function parseAllowedNotionUserIds(value) {
   return [...new Set(String(value || '').split(',').map((item) => item.trim().toLowerCase())
@@ -16,9 +16,9 @@ export function isNotionDocumentationIntent(message) {
 
 export function extractNotionSearchQuery(message) {
   const query = String(message || '')
-    .replace(/\\b(?:tolong|mohon|bisa|coba|cari|carikan|temukan|baca|lihat|tampilkan|ringkas|jelaskan|notion|dokumentasi|dokumen|catatan|pengembangan|tentang|mengenai|di|pada|apa|untuk)\\b/gi, ' ')
-    .replace(/[^\\p{L}\\p{N}\\s._-]/gu, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\b(?:tolong|mohon|bisa|coba|cari|carikan|temukan|baca|lihat|tampilkan|ringkas|jelaskan|notion|dokumentasi|dokumen|catatan|pengembangan|tentang|mengenai|di|pada|apa|untuk)\b/gi, ' ')
+    .replace(/[^\p{L}\p{N}\s._-]/gu, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
   return query || 'GudangAI Rubee';
