@@ -7,6 +7,8 @@ import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
+const inputSource = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const syncQueueSource = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const historyPatch = readFileSync(new URL('../patches/Code.gs-6.6.6-riwayat-history.patch', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev';
@@ -1307,6 +1309,11 @@ test('unsupported read actions and non-manifest knowledge modes fail before Shee
       assert.equal(response.status, 501);
       assert.equal(payload.code, expectedCode);
     }
+    const frontContext = await worker.fetch(makeRequest('/api/front?action=getAgentKnowledge&mode=context', { method: 'GET' }), {
+      ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+    });
+    assert.equal(frontContext.status, 501);
+    assert.equal((await frontContext.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
     assert.equal(sheetCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
@@ -1336,9 +1343,13 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('Rubee UI does not auto-stage or locally synthesize unverified mutation drafts', () => {
+test('PWA does not auto-stage, locally synthesize, or send unverified mutation drafts', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
+  assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
+  assert.match(inputSource, /AGENT_MUTATION_DRAFTS_ENABLED = false/);
+  assert.doesNotMatch(syncQueueSource, /stageAgentDraft|callBackendAction/);
+  assert.match(syncQueueSource, /Draft mutasi belum tersedia/);
 });
 
 test('validateImportedItems forwards exact completeness contract and ALL entity through Worker', async () => {
