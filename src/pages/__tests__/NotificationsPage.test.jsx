@@ -52,7 +52,8 @@ describe('Notification Center interactions', () => {
     const page = container.querySelector('.notifications-page');
     const action = screen.getByRole('button', { name: /Tandai semua sudah dibaca, 2 notifikasi/i });
     expect(action.parentElement).toBe(page);
-    expect(screen.getByText('Ringkasan').parentElement.parentElement.parentElement).toBe(page);
+    expect(page.querySelector(':scope > p.text-xs')).toHaveTextContent('2 notifikasi · 2 belum dibaca');
+    expect(page.querySelector(':scope > div.rounded-2xl')).toBeNull();
 
     fireEvent.click(action);
 

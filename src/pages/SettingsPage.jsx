@@ -278,9 +278,6 @@ export default function SettingsPage({ onNavigate }) {
             );
           })}
         </div>
-        <p className="text-[10px] text-slate-400 leading-relaxed">
-          Blue Pro Glass · Navy Blue & White · Black & Gold — tersimpan di perangkat.
-        </p>
       </div>
 
       <div className="settings-menu-list">

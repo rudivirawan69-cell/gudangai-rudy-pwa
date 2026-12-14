@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCheck, Circle, Clock3, Inbox, ArrowUpRight, Check, ChevronRight } from 'lucide-react';
+import { Bell, CheckCheck, Circle, Clock3, ArrowUpRight, Check, ChevronRight } from 'lucide-react';
 import { getNotifications, markNotificationRead, markNotificationsRead, unreadNotificationCount } from '../data/api';
 
 function formatTime(value) {
@@ -76,13 +76,7 @@ export default function NotificationsPage() {
         <h1 className="text-xl font-extrabold text-[var(--text-main)]">Notifikasi</h1>
       </header>
 
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 flex items-center gap-3">
-        <span className="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center"><Inbox className="w-5 h-5" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <p className="font-bold text-[var(--text-main)]">Ringkasan</p>
-          <p className="text-sm text-[var(--text-muted)]">{notifications.length} notifikasi · {unread} belum dibaca</p>
-        </div>
-      </div>
+      <p className="text-xs font-semibold text-[var(--text-muted)]">{notifications.length} notifikasi · {unread} belum dibaca</p>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter notifikasi">
         <button type="button" onClick={() => setFilter('all')} aria-pressed={filter === 'all'} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] bg-[var(--bg-elevated)]" style={filter === 'all' ? { borderColor: 'var(--accent, #06b6d4)', boxShadow: 'inset 0 0 0 1px var(--accent, #06b6d4)' } : undefined}>Semua ({notifications.length})</button>

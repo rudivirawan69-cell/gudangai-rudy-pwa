@@ -15,6 +15,7 @@ import {
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
+import { validateMutationPair } from '../data/mutationValidation.js';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -621,16 +622,17 @@ export default function InputPage({ onNavigate }) {
     const rows = (draft.transactions || []).map((tx, index) => ({
       id: `${draft.draftId || draft.id || 'MUTASI'}-${index}`,
       step: tx.step || index + 1,
-      entity: String(tx.entity || tx.entitas || '').toUpperCase() === 'PT' ? 'PT' : 'CV',
-      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'masuk' : 'keluar',
+      entity: String(tx.entity || tx.entitas || '').trim().toUpperCase(),
+      txType: /masuk|inbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'masuk' : /keluar|outbound/i.test(String(tx.type || tx.jenis || tx.sheet || tx.action || '')) ? 'keluar' : '',
       kode: String(tx.kode || tx.kodeBarang || tx.code || ''),
       nama: String(tx.nama || tx.name || ''),
       satuan: String(tx.satuan || tx.unit || ''),
       qty: Number(tx.qty ?? tx.jumlah ?? 0),
       keterangan: String(tx.keterangan || tx.note || ''),
     }));
-    if (rows.length !== 2 || rows.some((row) => !row.kode || !(row.qty > 0))) {
-      setStatusBanner('Draft mutasi tidak valid: harus berisi tepat dua transaksi berpasangan dengan kode dan Qty.');
+    const pairValidation = validateMutationPair(rows);
+    if (!pairValidation.valid) {
+      setStatusBanner('Draft mutasi tidak valid: ' + pairValidation.reason);
       return;
     }
     setTanggal(todayStr());
@@ -689,8 +691,9 @@ export default function InputPage({ onNavigate }) {
         clientItemId: `AGENT-MUTASI-${stableDraftKey}-${index + 1}`,
       };
     });
-    if (transactions.length !== 2 || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
-      setStatusBanner('Mutasi harus berisi dua baris valid dengan entitas CV/PT dan Qty positif.');
+    const pairValidation = validateMutationPair(transactions.map((row) => ({ entity: row.entity, txType: row.queueType === 'barangMasuk' ? 'masuk' : 'keluar', kode: row.kode, nama: row.nama, qty: row.qty })));
+    if (!pairValidation.valid || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
+      setStatusBanner('Mutasi tidak valid: ' + (pairValidation.reason || 'periksa kembali entitas, kode, dan Qty.'));
       return;
     }
     setMutationSubmitting(true);
@@ -810,8 +813,8 @@ export default function InputPage({ onNavigate }) {
         </button>
       </div>
 
-      {draftPanelOpen && <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 pt-12" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
-        <section className="w-full max-w-xl rounded-2xl bg-white p-4 shadow-2xl">
+      {draftPanelOpen && <div className="fixed inset-0 z-[70] flex min-h-[100dvh] w-full items-start justify-center overflow-y-auto bg-[var(--bg-app)] p-0" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
+        <section className="mutation-draft-page min-h-[100dvh] w-full max-w-none bg-[var(--bg-elevated)] p-4 shadow-none sm:p-6">
           <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Draft Agent · Menunggu persetujuan</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
           {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean…</p>}
           {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Tidak ada draft PENDING_APPROVAL.</p>}
@@ -821,7 +824,7 @@ export default function InputPage({ onNavigate }) {
           </article>)}</div>
         </section>
       </div>}
-      {activeMutationDraft && <section className="rounded-2xl border-2 border-cyan-300 bg-cyan-50 p-3" aria-label="Pemeriksaan draft mutasi">
+      {activeMutationDraft && <section className="mutation-review-page fixed inset-0 z-[75] min-h-[100dvh] w-full overflow-y-auto overscroll-contain bg-[var(--bg-app)] p-4 pb-28 sm:p-6" aria-label="Pemeriksaan draft mutasi">
         <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-cyan-950">Pemeriksaan Mutasi CV ↔ PT · Mode Batch</h2><p className="text-xs text-cyan-900">{activeMutationDraft.title || activeMutationDraft.draftId}</p></div><button type="button" onClick={() => { setActiveMutationDraft(null); setMutationRows([]); }} className="rounded-lg p-1" aria-label="Tutup draft"><X className="size-4" /></button></div>
         <label className="mt-3 block text-xs font-bold text-cyan-950">Tanggal transaksi<input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200 bg-white p-2 text-sm text-slate-900" /></label>
         {mutationRows.map((row, index) => <div key={row.id} className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">

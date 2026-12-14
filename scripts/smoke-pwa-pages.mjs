@@ -1378,6 +1378,28 @@ try {
     }
     assert.ok(safety > 0 && safety < 12, `${tabLabel} incremental loading did not terminate safely (clicks=${safety}, cards=${previousCount}).`);
     assert.equal(await itemCards.count(), expectedCount, `${tabLabel} must render all validation items.`);
+    const cardLayout = await list.evaluate((node) => {
+      const cards = [...node.querySelectorAll(".po-item-card")];
+      const rects = cards.map((card) => card.getBoundingClientRect());
+      return {
+        listOverflowY: getComputedStyle(node).overflowY,
+        cardCount: cards.length,
+        hiddenCards: cards.filter((card) => getComputedStyle(card).display === "none" || getComputedStyle(card).visibility === "hidden").length,
+        zeroHeightCards: rects.filter((rect) => rect.height < 48).length,
+        widthMismatch: rects.filter((rect) => Math.abs(rect.width - rects[0]?.width) > 1).length,
+        outOfOrder: rects.slice(1).filter((rect, index) => rect.top < rects[index].bottom - 1).length,
+        transformedCards: cards.filter((card) => getComputedStyle(card).transform !== "none").length,
+        contentVisibilityHidden: cards.filter((card) => getComputedStyle(card).contentVisibility === "hidden").length,
+      };
+    });
+    assert.equal(cardLayout.cardCount, expectedCount, `${tabLabel} must keep every PO card mounted.`);
+    assert.equal(cardLayout.listOverflowY, "visible", `${tabLabel} must use document scrolling: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.hiddenCards, 0, `${tabLabel} contains hidden recommendation cards: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.zeroHeightCards, 0, `${tabLabel} contains collapsed recommendation cards: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.widthMismatch, 0, `${tabLabel} recommendation cards must align: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.outOfOrder, 0, `${tabLabel} recommendation cards overlap: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.transformedCards, 0, `${tabLabel} recommendation cards must not use unstable transforms: ${JSON.stringify(cardLayout)}`);
+    assert.equal(cardLayout.contentVisibilityHidden, 0, `${tabLabel} recommendation cards must remain paint-visible: ${JSON.stringify(cardLayout)}`);
     await expectLastItem(page, lastItemText);
     const scrollContract = await page.evaluate(async () => {
       const listNode = document.querySelector('main[data-ui-page="po"] .po-item-list');
