@@ -43,7 +43,7 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 
 ### Verified source path
 - `POST /api/agent` and `POST /api/claude` enter `handleAgent`; Supabase identity is resolved by `verifySupabaseAccessToken` before intent routing.
-- Notion retrieval is intent-gated in `gatherNotionDocumentation`. The user allowlist is checked before provider access; page IDs are normalized and checked against the explicit page allowlist before page/block reads.
+- Notion retrieval is intent-gated in `gatherNotionDocumentation`. The user allowlist is checked before provider access; page IDs are normalized and checked against the explicit page allowlist before page/block reads. Provider diagnostics distinguish invalid token (401), missing read-content capability (403), and missing/unshared page (404).
 - Notion API calls remain server-side and read-only. The adapter bounds query length, page count, block count/depth, timeout, and output size.
 - Notion outcomes are mapped to stable sanitized codes. Worker structured events include route/provider/correlation/stage/outcome/status class/code/counts/latency, not prompts, page text, user IDs, or credentials. The same correlation ID is returned to the caller for successful, empty, denied, provider-error, and AI-fallback outcomes.
 - `Code.gs:getAgentKnowledge` currently returns `mode: "manifest"` only. It does not implement context/mutasi modes or the draft recommendation/persistence handlers.
