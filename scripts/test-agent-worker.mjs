@@ -1296,10 +1296,7 @@ test('Rubee reads allowlisted Notion documentation only for explicitly authorize
     if (parsed.origin === 'https://api.notion.com') {
       notionCalls.push(parsed.pathname);
       assert.equal(options.headers.Authorization, 'Bearer notion-server-token');
-      if (parsed.pathname === '/v1/search') return new Response(JSON.stringify({ results: [{
-        object: 'page', id: pageId,
-        properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Development Notes' }] } },
-      }] }), { status: 200 });
+      assert.notEqual(parsed.pathname, '/v1/search', 'Rubee must use the bounded page-ID allowlist, not title search');
       if (parsed.pathname === `/v1/pages/${pageId.replace(/-/g, '')}`) {
         return new Response(JSON.stringify({ object: 'page', id: pageId,
           properties: { title: { type: 'title', title: [{ plain_text: 'Rubee Development Notes' }] } } }), { status: 200 });
@@ -1330,7 +1327,7 @@ test('Rubee reads allowlisted Notion documentation only for explicitly authorize
     assert.equal(response.status, 200);
     assert.equal(payload.provider, 'cloudflare-workers-ai');
     assert.equal(payload.dataSources[0].action, 'notionSearch');
-    assert.equal(notionCalls.length, 3);
+    assert.equal(notionCalls.length, 2);
     assert.match(systemPrompt, /Rubee menggunakan Workers AI dan akses Notion read-only/);
     assert.match(systemPrompt, /REFERENSI TIDAK TEPERCAYA/);
   } finally { globalThis.fetch = originalFetch; }
