@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { google } from 'googleapis';
 
 const READ_ONLY_SCOPES = [
@@ -210,7 +211,7 @@ async function main() {
   process.stdout.write(`Read-only audit completed: ${reports.length} workbook(s)\nReport: ${outputPath}\n`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`AUDIT BLOCKED: ${error.message}\n`);
     process.exitCode = 1;
