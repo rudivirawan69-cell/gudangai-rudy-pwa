@@ -444,8 +444,6 @@ function validateLivePayload(action, raw, expected = {}) {
     const names = raw.sheets.map((item) => String(item?.name || '').trim());
     if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
   }
-  if (action === 'getMutationRecommendations' && !Array.isArray(raw.recommendations)) return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Daftar rekomendasi mutasi tidak valid.' };
-  if (action === 'getPendingAgentDrafts' && !Array.isArray(raw.drafts)) return { ok:false, code:'AGENT_DRAFT_SCHEMA_INVALID', error:'Daftar draft Agent tidak valid.' };
   if (action === 'getAllStock' || action === 'getLowStock') {
     if (!Array.isArray(raw.items) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.items.length) {
       return { ok:false, code:'STOCK_SCHEMA_INVALID', error:'Struktur daftar stok tidak valid.' };
@@ -776,17 +774,18 @@ async function handleAgent(request, env, origin) {
       latencyMs:Date.now() - notionStartedAt,
     }));
   }
-  if (notion && !notion.ok) return json({ success:false, code:notion.code, error:notion.error }, notion.status, origin);
+  if (notion && !notion.ok) return json({ success:false, code:notion.code, error:notion.error, correlationId:notionCorrelationId }, notion.status, origin);
   if (notion && (notion.pages.length === 0 || notion.code === 'NOTION_EMPTY_CONTENT')) return json({ success:true,
     code:notion.code || 'NOTION_EMPTY_CONTENT',
     reply:notion.pages.length === 0
       ? 'Tidak ditemukan halaman dokumentasi Notion yang diizinkan dan dapat dibaca untuk topik tersebut.'
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
-    model:'notion-read-only', provider:'notion', mode:'deterministic',
+    model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
     dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt }] }, 200, origin);
   if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
-    gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages } }] }
+    gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
+      failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
     : await gatherLiveData(env, message, skill);
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
@@ -803,7 +802,8 @@ async function handleAgent(request, env, origin) {
     }
   }
   const system = systemPrompt(context, liveDataBlock(live));
-  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,...(code?{code}:{})}));
+  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,...(code?{code}:{}),
+    ...(action === 'notionSearch' ? { correlationId:notionCorrelationId, partial:notion?.partial === true, failureCount:notion?.failures?.length || 0 } : {})}));
   const messages = [{ role:'system', content:system }, ...history, { role:'user', content:message }];
   const anthropicEnabled = String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() === 'true' && Boolean(String(env.ANTHROPIC_API_KEY || '').trim());
   let primaryError = null;
@@ -811,14 +811,14 @@ async function handleAgent(request, env, origin) {
   if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
     try {
       const result = await runNineRouter(env, messages);
-      return json({ success:true, ...result, mode:'hybrid', dataSources }, 200, origin);
+      return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, 200, origin);
     } catch (error) {
       routerError = error;
     }
   }
   try {
     const result = await runWorkersAI(env, messages);
-    return json({ success:true, ...result, mode:'hybrid', dataSources,
+    return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
       ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, 200, origin);
   } catch (error) {
     primaryError = error;
@@ -826,16 +826,16 @@ async function handleAgent(request, env, origin) {
   if (anthropicEnabled) {
     try {
       const result = await runAnthropic(env, messages);
-      return json({ success:true, ...result, mode:'hybrid', dataSources,
+      return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
         fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, 200, origin);
     } catch (fallbackError) {
-      return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE',
+      return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
         providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
         error:'Workers AI dan Anthropic fallback tidak tersedia.',
         detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.' }, 503, origin);
     }
   }
-  return json({ success:false, code:'WORKERS_AI_UNAVAILABLE',
+  return json({ success:false, code:'WORKERS_AI_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
     error:'Agent Workers AI sedang tidak tersedia dan Anthropic fallback belum siap.',
     detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
 }
@@ -893,6 +893,7 @@ async function handleFrontApi(request, env, origin, url) {
   delete params.authorization;
   delete params.token;
   if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
+  if (action === 'getAgentKnowledge' && String(params.mode || '').trim().toLowerCase() !== 'manifest') return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'getAgentKnowledge hanya mendukung mode manifest.' }, 501, origin);
   if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
     return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
   }
