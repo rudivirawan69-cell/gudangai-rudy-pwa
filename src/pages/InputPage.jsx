@@ -691,7 +691,7 @@ export default function InputPage({ onNavigate }) {
         clientItemId: `AGENT-MUTASI-${stableDraftKey}-${index + 1}`,
       };
     });
-    const pairValidation = validateMutationPair(transactions.map((row) => ({ entity: row.entity, txType: row.queueType === 'barangMasuk' ? 'masuk' : 'keluar', kode: row.kode, qty: row.qty })));
+    const pairValidation = validateMutationPair(transactions.map((row) => ({ entity: row.entity, txType: row.queueType === 'barangMasuk' ? 'masuk' : 'keluar', kode: row.kode, nama: row.nama, qty: row.qty })));
     if (!pairValidation.valid || transactions.some((row) => !['CV', 'PT'].includes(row.entity) || !row.kode || !Number.isFinite(row.qty) || row.qty <= 0)) {
       setStatusBanner('Mutasi tidak valid: ' + (pairValidation.reason || 'periksa kembali entitas, kode, dan Qty.'));
       return;
