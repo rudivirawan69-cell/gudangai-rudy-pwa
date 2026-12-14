@@ -28,10 +28,10 @@ A service account is not automatically allowed to read a spreadsheet merely beca
 Run from this directory:
 
 ```sh
-npm ci
+npm install
 ```
 
-The lockfile should be generated and committed in this isolated package after dependency installation is performed in the approved engineering environment. Do not run install commands in the production Worker deployment pipeline.
+This package is isolated from the production Worker dependency graph. Generate and commit its own package-lock.json after installation and review in the approved engineering environment. Do not run install commands in the production Worker deployment pipeline.
 
 ## 3. Configure the local environment
 
