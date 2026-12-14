@@ -2,6 +2,8 @@
 
 ## Status and evidence scope
 
+Audit implementation/test commit SHA: `4d59ac45095b3e17c050b1aeb3b2dbf0a09d1ad8`; draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/351.
+
 - **VERIFIED (source):** this matrix maps the current checked-in `worker.js` dispatcher and named handlers; references below are source paths and line ranges on the audit branch.
 - **VERIFIED (local test coverage):** `scripts/test-agent-worker.mjs` and the Notion suites exercise representative routing, authorization, allowlist, and provider-error paths. Exact current run results are reported in the audit execution summary and CI/PR checks.
 - **BLOCKED (production):** Cloudflare credentials were not available to this execution, so deployed route parity, active Worker version, and production bindings are not independently verified. `wrangler.jsonc` is repository config, not live evidence.

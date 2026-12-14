@@ -2,6 +2,8 @@
 
 ## Decision
 
+Audit implementation/test commit SHA: `4d59ac45095b3e17c050b1aeb3b2dbf0a09d1ad8`; draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/351.
+
 Overall live production acceptance: **BLOCKED**. `CLOUDFLARE_API_TOKEN` was not available to the sandbox process and `/vercel/share/.env.project` was absent; no authorized Supabase test identity was available. No mock/local test is represented as production evidence. A live unauthenticated production `POST /api/agent` probe in this execution returned HTTP 401. This verifies only the unauthenticated boundary; no authenticated production request, Notion API read, or deployment was performed.
 
 ## Configuration evidence

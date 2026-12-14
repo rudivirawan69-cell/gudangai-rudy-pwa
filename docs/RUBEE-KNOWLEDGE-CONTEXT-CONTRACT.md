@@ -2,6 +2,8 @@
 
 ## Status
 
+Audit implementation/test commit SHA: `4d59ac45095b3e17c050b1aeb3b2dbf0a09d1ad8`; draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/351.
+
 Source contract: **VERIFIED**. Live Notion content and production delivery: **BLOCKED** until a real authenticated Worker request succeeds.
 
 ## Identity and authorization
