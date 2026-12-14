@@ -6,6 +6,7 @@ import { buildSystemPrompt } from '../cloudflare/agentSkills.js';
 import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
+const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
 const historyPatch = readFileSync(new URL('../patches/Code.gs-6.6.6-riwayat-history.patch', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev';
@@ -1262,29 +1263,82 @@ test('health API routes are handled by Worker and never fall through to ASSETS',
   assert.equal((await response.json()).success, true);
 });
 
-test('mutation intent loads mutasi knowledge and explicit CV/PT recommendations without write actions', async () => {
+test('operational mutation intent fails closed before Sheets or AI calls', async () => {
   const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
+  let sheetCalls = 0;
+  let aiCalls = 0;
+  globalThis.fetch = async (url) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
-    const body = JSON.parse(options.body);
-    calls.push(body);
-    const sourceReadAt = '2026-12-13T05:00:00.000Z';
-    const payload = body.action === 'getAgentKnowledge'
-      ? { success: true, mode: 'mutasi', recommendations: [], sourceReadAt }
-      : { success: true, recommendations: [], sourceReadAt };
-    return new Response(JSON.stringify(payload), { status: 200 });
+    if (String(url).startsWith(`${SUPABASE_URL}/rest/v1/agent_reminders?`)) return new Response('[]', { status: 200 });
+    sheetCalls += 1;
+    return new Response('{}', { status: 500 });
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message: 'Tolong cek mutasi stok CV ke PT' } }), {
-      ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-      AI: { run: async () => ({ response: 'Tidak ada rekomendasi mutasi.' }) },
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+      AI: { run: async () => { aiCalls += 1; return { response: 'Tidak ada rekomendasi mutasi.' }; } },
     });
-    assert.equal(response.status, 200);
-    assert.ok(calls.some((call) => call.action === 'getAgentKnowledge' && call.mode === 'mutasi'));
-    assert.ok(calls.some((call) => call.action === 'getMutationRecommendations' && call.entitas === 'ALL'));
-    assert.equal(calls.some((call) => ['addTransaction','bulkTransaction'].includes(call.action)), false);
+    const payload = await response.json();
+    assert.equal(response.status, 501);
+    assert.equal(payload.code, 'AGENT_MUTATION_NOT_IMPLEMENTED');
+    assert.equal(sheetCalls, 0);
+    assert.equal(aiCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('unsupported read actions and non-manifest knowledge modes fail before Sheets access', async () => {
+  const originalFetch = globalThis.fetch;
+  let sheetCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'operator-read' }), { status: 200 });
+    sheetCalls += 1;
+    return new Response('{}', { status: 500 });
+  };
+  try {
+    for (const [body, expectedCode] of [
+      [{ action: 'getMutationRecommendations', entitas: 'ALL' }, 'AGENT_ACTION_NOT_IMPLEMENTED'],
+      [{ action: 'getAgentKnowledge', mode: 'context' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [{ action: 'getAgentKnowledge', mode: 'mutasi' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+    ]) {
+      const response = await worker.fetch(makeRequest('/api/data', { method: 'POST', body }), validEnv);
+      const payload = await response.json();
+      assert.equal(response.status, 501);
+      assert.equal(payload.code, expectedCode);
+    }
+    assert.equal(sheetCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('unimplemented draft read/write actions fail closed before Apps Script access', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'draft-operator' }), { status: 200 });
+    upstreamCalls += 1;
+    return new Response('{}', { status: 500 });
+  };
+  try {
+    const env = { ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
+    const requests = [
+      makeRequest('/api/front?action=getPendingAgentDrafts', { method: 'GET' }),
+      makeRequest('/api/front', { method: 'POST', body: { action: 'stageAgentDraft', draftId: 'draft-test' } }),
+      makeRequest('/api/front', { method: 'POST', body: { action: 'resolveAgentDraft', draftId: 'draft-test', decision: 'APPROVED' } }),
+    ];
+    for (const request of requests) {
+      const response = await worker.fetch(request, env);
+      const payload = await response.json();
+      assert.equal(response.status, 501);
+      assert.equal(payload.code, 'AGENT_ACTION_NOT_IMPLEMENTED');
+    }
+    assert.equal(upstreamCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Rubee UI does not auto-stage or locally synthesize unverified mutation drafts', () => {
+  assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
+  assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
 });
 
 test('validateImportedItems forwards exact completeness contract and ALL entity through Worker', async () => {
