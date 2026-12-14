@@ -616,7 +616,7 @@ export default function InputPage({ onNavigate }) {
       return;
     }
   };
-  const updateMutationRow =  const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => row.id === id ? { ...row, [field]: field === 'qty' ? value : value } : row));
+  const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => row.id === id ? { ...row, [field]: field === 'qty' ? value : value } : row));
   const rejectAgentDraft = async () => {
     setStatusBanner('Penolakan draft mutasi dinonaktifkan sampai backend draft terverifikasi.');
   };
@@ -627,7 +627,7 @@ export default function InputPage({ onNavigate }) {
     setStatusBanner('Pengiriman draft mutasi dinonaktifkan sampai handler, penyimpanan, dan persetujuan operator terverifikasi. Tidak ada transaksi yang dimasukkan ke antrean.');
   };
 
-  const handleSubmit =  const handleSubmit = async () => {
+  const handleSubmit = async () => {
     const unresolved = cart.filter((item) => (item.unmatched || !item.kode) && Number(item.qty) > 0);
     if (unresolved.length > 0) {
       setStatusBanner(`Masih ada ${unresolved.length} item PDF yang belum dipetakan. Pilih master atau abaikan sebelum dimasukkan ke antrean.`);
