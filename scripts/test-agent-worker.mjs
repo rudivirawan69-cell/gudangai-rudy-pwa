@@ -1440,6 +1440,10 @@ test('Rubee reads allowlisted Notion documentation only for explicitly authorize
     assert.equal(response.status, 200);
     assert.equal(payload.provider, 'cloudflare-workers-ai');
     assert.equal(payload.dataSources[0].action, 'notionSearch');
+    assert.match(payload.correlationId, /^[A-Za-z0-9._:-]{1,128}$/);
+    assert.equal(payload.dataSources[0].correlationId, payload.correlationId);
+    assert.equal(payload.dataSources[0].partial, false);
+    assert.equal(payload.dataSources[0].failureCount, 0);
     assert.equal(notionCalls.length, 2);
     assert.match(systemPrompt, /Rubee menggunakan Workers AI dan akses Notion read-only/);
     assert.match(systemPrompt, /REFERENSI TIDAK TEPERCAYA/);
@@ -1469,7 +1473,9 @@ test('Rubee denies Notion intent when Supabase user is not in Notion user allowl
       AI: { run: async () => { throw new Error('AI must not run for denied Notion access'); } },
     });
     assert.equal(response.status, 403);
-    assert.equal((await response.json()).code, 'NOTION_USER_FORBIDDEN');
+    const payload = await response.json();
+    assert.equal(payload.code, 'NOTION_USER_FORBIDDEN');
+    assert.match(payload.correlationId, /^[A-Za-z0-9._:-]{1,128}$/);
     assert.equal(notionCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
@@ -1493,6 +1499,8 @@ test('Rubee returns a safe configuration error when Notion secrets are not provi
       AI: { run: async () => { throw new Error('AI must not run when Notion is unconfigured'); } },
     });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).code, 'NOTION_NOT_CONFIGURED');
+    const payload = await response.json();
+    assert.equal(payload.code, 'NOTION_NOT_CONFIGURED');
+    assert.match(payload.correlationId, /^[A-Za-z0-9._:-]{1,128}$/);
   } finally { globalThis.fetch = originalFetch; }
 });
