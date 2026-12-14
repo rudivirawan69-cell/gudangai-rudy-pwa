@@ -69,3 +69,15 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 - A Notion 404 cannot distinguish unshared, deleted, and invalid page IDs. Do not report it as a confirmed share failure.
 - Residual risk: production routing/version parity, actual Notion credentials/content, and trace ingestion are not confirmed; Notion 404 remains ambiguous; Playwright smoke did not execute because the sandbox lacks `libnspr4.so`. No package manifest or lockfile changed; `npm install --no-package-lock` affected sandbox-only `node_modules`. That install reported 3 vulnerabilities across the full dependency tree (1 moderate, 2 critical); production-only audit found 0.
 - Rollback: revert the isolated PR changes to `server/notion-rubee.js`, `tests/notion-rubee.test.mjs`, and the audit documents. No production deployment, schema migration, secret change, or warehouse data mutation occurred.
+
+## Issue #343 — unimplemented actions fail closed (2026-12-15)
+
+| Action | Source handler evidence | Worker behavior on this branch | Status |
+|---|---|---|---|
+| `getAgentKnowledge` mode `manifest` | Root `Code.gs` implements dynamic sheet manifest and `sourceReadAt`. | Allowed only when `mode === "manifest"`. | **SOURCE VERIFIED** |
+| `getAgentKnowledge` modes `context` / `mutasi` | No matching implementation in root `Code.gs`. | Rejected with `AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED` before Sheets fetch. | **BLOCKED / FAIL-CLOSED** |
+| `getMutationRecommendations` | No matching root `Code.gs` handler. | Removed from executable read allowlist; direct calls rejected with `AGENT_ACTION_NOT_IMPLEMENTED`. Operational mutation intent returns `AGENT_MUTATION_NOT_IMPLEMENTED` before Sheets/AI calls. | **BLOCKED / FAIL-CLOSED** |
+| `getPendingAgentDrafts` | No matching root `Code.gs` handler or verified persistence owner. | Removed from Front read allowlist; direct call rejected with `AGENT_ACTION_NOT_IMPLEMENTED`. | **BLOCKED / FAIL-CLOSED** |
+| `stageAgentDraft` / `resolveAgentDraft` | No matching root `Code.gs` handler or verified persistence/idempotency owner. | Removed from Front write allowlist and rejected before Apps Script access. | **BLOCKED / FAIL-CLOSED** |
+
+The PWA assistant's automatic draft scan and local fallback staging path are removed. No agent path may turn a recommendation into a warehouse transaction. Re-enable only after the Apps Script/Worker persistence owner, operator authorization, duplicate protection, approval state machine, read-back, and regression suite are reviewed.
