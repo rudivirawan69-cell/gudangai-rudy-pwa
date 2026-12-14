@@ -15,7 +15,6 @@ import {
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
-import { validateMutationPair } from '../data/mutationValidation.js';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -123,8 +122,8 @@ export default function InputPage({ onNavigate }) {
   const [draftLoading, setDraftLoading] = useState(false);
   const [activeMutationDraft, setActiveMutationDraft] = useState(null);
   const [mutationRows, setMutationRows] = useState([]);
-  const [mutationSubmitting, setMutationSubmitting] = useState(false);
-  const [mutationAppliedDraftId, setMutationAppliedDraftId] = useState(null);
+  const [mutationSubmitting] = useState(false);
+  const [mutationAppliedDraftId] = useState(null);
 
   const draftSnapshotRef = useRef(null);
   useEffect(() => {
