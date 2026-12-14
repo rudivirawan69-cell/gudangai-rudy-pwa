@@ -51,3 +51,27 @@ Overall live production acceptance: **BLOCKED**. `CLOUDFLARE_API_TOKEN` was not 
 ## Residual risk and rollback
 
 Production version/config parity, real Notion token validity, allowlisted page read, unshared page behavior, authenticated authorized/unauthorized identities, and a trace lookup remain **BLOCKED**. No production deploy, secret rotation, allowlist migration, or Notion API call was made. After an approved review, rollback by reverting this PR; no schema/data migration or production state change requires reversal.
+
+## Execution update — 2026-12-15
+
+### Source-level checks
+- **VERIFIED:** Supabase identity resolution precedes Notion retrieval in `handleAgent`.
+- **VERIFIED:** `NOTION_ALLOWED_USER_IDS` denial occurs before any Notion request.
+- **VERIFIED:** page IDs are normalized and checked against `NOTION_ALLOWED_PAGE_IDS` before each page/block read.
+- **VERIFIED:** only read operations are exposed; token use is server-side.
+- **VERIFIED:** provider failures use sanitized stable codes; empty readable content is distinct from provider failure; partial results retain explicit failure metadata.
+- **VERIFIED:** structured Worker log source includes a correlation identifier and bounded operational metadata only.
+
+### Live acceptance status
+- **BLOCKED:** Worker-side `NOTION_API_KEY` validity cannot be proven from `notionConfigured: true`; health reports only non-empty configuration.
+- **BLOCKED:** exact production `NOTION_ALLOWED_PAGE_IDS` and `NOTION_ALLOWED_USER_IDS` values cannot be read back safely from this execution context.
+- **BLOCKED:** no authorized Supabase session was available to run approved-user success and unauthorized-user denial through the production app.
+- **BLOCKED:** no production Notion page read or real Cloudflare trace receipt was captured.
+- ChatGPT's connected Notion workspace access is separate from the Notion token used by the Cloudflare Worker and is not evidence of Worker authorization.
+
+### Operator acceptance required
+1. Confirm the Worker integration is connected to the intended non-sensitive project page in Notion.
+2. Confirm the approved Supabase user UUID and exact page UUIDs in the Cloudflare Worker configuration without sharing secret values in chat.
+3. Use the authenticated production app to request a Notion document through Rubee.
+4. Confirm the response contains the expected page identity, source, and retrieval timestamp; then test a non-allowlisted user and page and verify denial before provider fetch.
+5. Record request correlation ID and inspect redacted Cloudflare logs/traces. Do not enable high-volume tracing solely to force a test.
