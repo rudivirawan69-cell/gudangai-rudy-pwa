@@ -110,7 +110,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     const navigationPanel = page.getByRole('navigation', { name: 'Navigasi utama' });
     await expect(navigationPanel).toBeVisible();
     await expect(navigationPanel.getByRole('button', { name: 'Agent Rubee AI' })).toBeVisible();
-    await page.getByRole('button', { name: 'Tutup navigasi' }).click();
+    await navigationLauncher.click();
     await page.getByRole('button', { name: 'Perbesar kartu Rubee' }).click();
     await expect(hero).toHaveAttribute('data-mode', 'full');
     await expectVisibleRubeeMascot(page, 'full');
