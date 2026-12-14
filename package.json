@@ -19,7 +19,8 @@
     "uiux:update": "npx --yes ui-ux-pro-max-cli@latest update",
     "ensure-app": "node scripts/ensure-app-jsx.mjs",
     "pretest": "node scripts/ensure-app-jsx.mjs",
-    "prebuild": "node scripts/ensure-app-jsx.mjs"
+    "prebuild": "node scripts/ensure-app-jsx.mjs",
+    "test:notion": "node --test tests/notion-read-only-adapter.test.mjs"
   },
   "dependencies": {
     "@vercel/speed-insights": "^2.0.0",
