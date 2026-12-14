@@ -39,3 +39,13 @@ Source contract: **VERIFIED**. Live Notion content and production delivery: **BL
 - Changes in this audit: mixed empty-success + provider failure now remains a failure when no page has usable text; a regression test covers the case. The rest of this contract's access checks remain unchanged.
 - A Notion failure affects only that agent request; it does not mutate auth, warehouse, stock, PO, or sync state. No database or persistent memory is introduced.
 - Rollback: revert the Notion context/adapter changes and restore prior observability config; no data migration or production deployment is involved.
+
+## Issue #343 reconciliation — 2026-12-15
+
+The root Apps Script source implements only `getAgentKnowledge({mode:"manifest"})`. Modes `context` and `mutasi` are not implemented in the verified root source. This branch therefore changes the runtime contract to fail closed:
+- Only explicit `mode: "manifest"` is accepted by `POST /api/data`.
+- Non-manifest requests return `AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED` before the Sheets gateway.
+- The PWA no longer requests context mode on assistant initialization.
+- The assistant must not claim architecture/stock summary/movement/PO context was fetched until a real backend handler and response provenance are implemented.
+
+The separate mutation/draft actions are also blocked because no verified Code.gs handlers or persistence owner exist. No database table, KV, D1, R2, Durable Object, or persistent memory was added. This is an intentional capability reduction to align runtime behavior with the source contract, not a claim that the missing capabilities have been implemented.
