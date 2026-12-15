@@ -1,16 +1,16 @@
-import React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { isSupabaseConfigured, getSupabaseClient } from '../data/supabaseAuth';
 import './login-page.css';
-import LoginRobot3D from './login/LoginRobot3D';
+const LoginRobot3D = lazy(() => import('./login/LoginRobot3D'));
 import LoginLampControl from './login/LoginLampControl';
 import { INITIAL_LAMP_STATE } from './login/lampState';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const [lampOn, setLampOn] = useState(INITIAL_LAMP_STATE);
+  const [visualReady, setVisualReady] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,8 +23,12 @@ export default function LoginPage() {
   const resetTimerRef = useRef(null);
   const configured = isSupabaseConfigured();
 
-  useEffect(() => () => {
-    if (resetTimerRef.current) window.clearInterval(resetTimerRef.current);
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => setVisualReady(true));
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (resetTimerRef.current) window.clearInterval(resetTimerRef.current);
+    };
   }, []);
 
   const handleSupabaseSubmit = async (event) => {
@@ -80,8 +84,30 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-page__content">
-        <div className="login-visual" aria-label="Maskot dan lampu interaktif GudangAI">
-          <LoginRobot3D lampOn={lampOn} />
+        <div
+          className="login-visual"
+          aria-label="Maskot dan lampu interaktif GudangAI"
+          style={{ position: 'relative', isolation: 'isolate', contain: 'layout style', minHeight: '164px' }}
+        >
+          <div
+            style={{
+              opacity: visualReady ? 1 : 0,
+              transition: 'opacity 260ms ease-out',
+              width: '100%',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              minHeight: '140px',
+            }}
+          >
+            {visualReady ? (
+              <Suspense fallback={<div style={{ height: '140px', width: '140px' }} aria-hidden="true" />}>
+                <LoginRobot3D lampOn={lampOn} />
+              </Suspense>
+            ) : (
+              <div style={{ height: '140px', width: '140px' }} aria-hidden="true" />
+            )}
+          </div>
           <LoginLampControl isOn={lampOn} onToggle={() => setLampOn((current) => !current)} />
         </div>
         <header className="login-page__brand">
