@@ -1,5 +1,6 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
+import { updateAgentMutationExecutionSide } from './mutationDrafts';
 /** GudangAI RUDY — API layer V6.7.2 stable-chunk (BATCH=20) + queue serial fallback + tanggal YYYY-MM-DD */
 /** PRODUCTION-WRITE-RECOVERY-2026-10-05: canonical main build marker; preserve CV/PT write path and 20-item batching. */
 const RETRY_COUNT = 2;
@@ -979,11 +980,33 @@ export async function verifyPendingItem(item) {
     return { success: false, status: 'UNKNOWN', code: 'READBACK_FAILED', clientItemId: item.clientItemId, sheet, error: err?.message || 'Gagal membaca status transaksi.' };
   }
 }
+
+async function markPairedMutationSideApplied(item, readBack) {
+  if (!item?.pairedMutationId) return null;
+  if (readBack?.matched !== true) throw new Error('Read-back pasangan mutasi belum cocok dengan baris server.');
+  const session = readStoredSession();
+  if (!session?.access_token) throw new Error('Sesi Supabase tidak tersedia untuk memperbarui execution ledger.');
+  const side = item.mutationSide || (item.type === 'barangKeluar' ? 'source' : item.type === 'barangMasuk' ? 'target' : '');
+  if (!side) throw new Error('Jenis transaksi tidak cocok dengan sisi execution ledger.');
+  return updateAgentMutationExecutionSide({
+    accessToken: session.access_token,
+    executionId: item.pairedMutationId,
+    side,
+    sideStatus: 'APPLIED',
+    readback: { matched: true, transactionId: readBack.transactionId || null, sheet: readBack.sheet || null, verifiedAt: new Date().toISOString() },
+  });
+}
+
 export async function resolvePendingItem(item) {
   const verification = await verifyPendingItem(item);
   if (!verification.success) return verification;
 
   const clientItemId = String(item?.clientItemId || '');
+  try {
+    await markPairedMutationSideApplied(item, verification.readBack || {});
+  } catch (error) {
+    return { ...verification, success: false, code: 'MUTATION_LEDGER_UPDATE_FAILED', error: error?.message || 'Execution ledger belum diperbarui; item tetap di antrean.' };
+  }
   let historySaved = false;
   try {
     saveToHistory({
@@ -1040,7 +1063,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         const id = String(item.clientItemId || '');
         return id && (!requestedIds || requestedIds.has(id));
       })
-      .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal })));
+      .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal, pairedMutationId: entry.pairedMutationId || null })));
     let readBackVerified = 0;
     let verificationPending = 0;
     for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
@@ -1100,6 +1123,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const confirmedIds = new Set();
     const confirmedHistory = new Map();
     const failureDetails = new Map();
+    const ledgerPendingIds = new Set();
     let requests = 0;
     for (const group of groups.values()) {
       const items = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
@@ -1110,8 +1134,22 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       requests += Math.ceil(needsWrite.length / BATCH_CHUNK_SIZE);
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
-          confirmedIds.add(result.clientItemId);
           const item = items.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
+          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId)) && entry.pairedMutationId);
+          if (pairedEntry) {
+            try {
+              await markPairedMutationSideApplied({
+                ...(item || {}),
+                type: pairedEntry.type,
+                pairedMutationId: pairedEntry.pairedMutationId,
+              }, result.readBack || {});
+            } catch (error) {
+              ledgerPendingIds.add(String(result.clientItemId));
+              failureDetails.set(String(result.clientItemId), error?.message || 'Execution ledger belum diperbarui; item ditahan untuk rekonsiliasi.');
+              continue;
+            }
+          }
+          confirmedIds.add(result.clientItemId);
           if (item) confirmedHistory.set(String(result.clientItemId), { item, type: group.type, entity: group.entity, tanggal: group.tanggal, readBack: result.readBack || null });
         } else if (result.clientItemId) {
           failureDetails.set(String(result.clientItemId), result.error || result.code || 'Belum terkonfirmasi oleh server.');
@@ -1127,7 +1165,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     for (const entry of queue) {
       for (const item of entry.items || []) {
         const id = String(item.clientItemId || '');
-        if (!id || !eligibleIds.has(id) || (!confirmedIds.has(id) && !appliedAfterSync[id])) continue;
+        if (!id || !eligibleIds.has(id) || ledgerPendingIds.has(id) || (!confirmedIds.has(id) && !appliedAfterSync[id])) continue;
         const metadata = confirmedHistory.get(id) || { item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal };
         saveToHistory({
           type: metadata.type, entity: metadata.entity, tanggal: metadata.tanggal,
@@ -1151,6 +1189,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         for (const item of entry.items || []) {
           const id = String(item.clientItemId || '');
           const owned = eligibleIds.has(id);
+          if (owned && ledgerPendingIds.has(id)) {
+            failed += 1;
+            const error = failureDetails.get(id) || 'Execution ledger belum diperbarui; item tetap ditahan.';
+            remainingItems.push({ ...item, queueStatus: 'PENDING_VERIFY', lastError: String(error) });
+            continue;
+          }
           if (owned && (confirmedIds.has(id) || !!appliedAfterSync[id])) { synced += 1; continue; }
           if (owned) {
             failed += 1;
