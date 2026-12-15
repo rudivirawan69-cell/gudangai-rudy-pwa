@@ -181,7 +181,7 @@ export async function createAgentMutationExecution({
 } = {}) {
   if (!accessToken || !approvedBy) throw new Error('Login Supabase diperlukan untuk mencatat persetujuan mutasi.');
   if (!/^[0-9a-f-]{36}$/i.test(String(draftId || ''))) throw new Error('ID draft mutasi tidak valid.');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(transactionDate || ''))) throw new Error('Tanggal transaksi harus YYYY-MM-DD.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(transactionDate || ''))) throw new Error('Tanggal transaksi harus YYYY-MM-DD.');
   const sourceId = cleanText(sourceClientItemId, 160, 'ID transaksi asal');
   const targetId = cleanText(targetClientItemId, 160, 'ID transaksi tujuan');
   if (sourceId === targetId) throw new Error('ID transaksi asal dan tujuan harus berbeda.');
