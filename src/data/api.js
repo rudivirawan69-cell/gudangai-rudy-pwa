@@ -826,7 +826,11 @@ export async function stagePairedMutationQueue({
         const existing = found[index][0];
         return existing.entry.type === leg.type
           && String(existing.entry.entity || '').toUpperCase() === leg.entity
+          && String(existing.entry.tanggal || '') === date
+          && String(existing.entry.pairedMutationId || '') === pairId
           && normalizeItemCode(existing.item.kode) === leg.item.kode
+          && normalizeTransactionText(existing.item.nama) === leg.item.nama
+          && normalizeTransactionText(existing.item.satuan) === leg.item.satuan
           && Number(existing.item.qty) === qty;
       });
       if (!valid) throw new Error('ID transaksi mutasi sudah digunakan dengan data berbeda. Perlu rekonsiliasi.');
@@ -856,6 +860,11 @@ export async function stagePairedMutationQueue({
   if (confirmed.some((matches) => matches.length !== 1) || confirmed.some((matches, index) => (
     matches[0].entry.type !== expected[index].type
     || String(matches[0].entry.entity || '').toUpperCase() !== expected[index].entity
+    || String(matches[0].entry.tanggal || '') !== date
+    || String(matches[0].entry.pairedMutationId || '') !== pairId
+    || normalizeItemCode(matches[0].item.kode) !== expected[index].item.kode
+    || normalizeTransactionText(matches[0].item.nama) !== expected[index].item.nama
+    || normalizeTransactionText(matches[0].item.satuan) !== expected[index].item.satuan
     || Number(matches[0].item.qty) !== qty
   ))) {
     throw new Error('Verifikasi antrean berpasangan gagal. Jangan kirim transaksi.');
