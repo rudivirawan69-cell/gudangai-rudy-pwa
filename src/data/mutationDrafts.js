@@ -4,7 +4,7 @@ const DRAFT_STATUSES = new Set(['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'EXP
 const ENTITY_CODES = new Set(['CV', 'PT']);
 const SELECT_FIELDS = [
   'id', 'idempotency_key', 'created_by', 'source_entity', 'target_entity',
-  'sku', 'item_name', 'quantity', 'unit', 'source_balance', 'source_minimum',
+  'sku', 'target_sku', 'item_name', 'quantity', 'unit', 'source_balance', 'source_minimum',
   'target_balance', 'target_minimum', 'recommendation_reason', 'stock_read_at',
   'stock_snapshot', 'status', 'resolved_by', 'resolved_at', 'resolution_note',
   'expires_at', 'created_at', 'updated_at',
@@ -49,6 +49,7 @@ function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyK
     source_entity: sourceEntity,
     target_entity: targetEntity,
     sku: cleanText(recommendation.fromKode || recommendation.sku, 80, 'Kode barang'),
+    target_sku: cleanText(recommendation.toKode || recommendation.targetSku, 80, 'Kode barang tujuan'),
     item_name: cleanText(recommendation.nama || recommendation.itemName, 180, 'Nama barang'),
     quantity,
     unit: cleanText(recommendation.satuan || recommendation.unit, 32, 'Satuan'),
