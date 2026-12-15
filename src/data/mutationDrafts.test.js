@@ -184,4 +184,32 @@ describe('Supabase mutation draft repository', () => {
     });
   });
 
+  it('records a failed side as NEEDS_RECONCILIATION using the granted last_error column', async () => {
+    const current = {
+      id: '00000000-0000-4000-8000-000000000003', draft_id: draftId, status: 'QUEUED',
+      source_status: 'PENDING', target_status: 'PENDING',
+      updated_at: '2026-12-15T03:00:00.000Z',
+    };
+    const failed = {
+      ...current, status: 'NEEDS_RECONCILIATION', target_status: 'FAILED',
+      last_error: 'Read-back target belum cocok.',
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([current]))
+      .mockResolvedValueOnce(response([failed]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    const result = await updateAgentMutationExecutionSide({
+      accessToken, executionId: current.id, side: 'target', sideStatus: 'FAILED',
+      error: 'Read-back target belum cocok.',
+    });
+    expect(result.status).toBe('NEEDS_RECONCILIATION');
+    expect(result.target_status).toBe('FAILED');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      status: 'NEEDS_RECONCILIATION',
+      target_status: 'FAILED',
+      last_error: 'Read-back target belum cocok.',
+    });
+  });
+
 });
