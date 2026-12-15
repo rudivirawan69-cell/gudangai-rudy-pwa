@@ -1247,7 +1247,8 @@ try {
         stageBottom: stage?.bottom || 0, brandTop: brand?.top || 0,
         brandBottom: brand?.bottom || 0, cardTop: card?.top || 0 };
     });
-    assert.ok(layout.stageHeight <= layout.frameHeight + 1
+    assert.ok(layout.stageHeight > 0
+      && layout.stageHeight <= layout.frameHeight + 1
       && layout.brandTop >= layout.stageBottom - 1
       && layout.cardTop >= layout.brandBottom - 1,
       `Login mascot/brand/form must not overlap at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
