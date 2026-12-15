@@ -1,0 +1,141 @@
+import { supabaseRestRequest } from './supabaseAuth';
+
+const DRAFT_STATUSES = new Set(['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'EXPIRED']);
+const ENTITY_CODES = new Set(['CV', 'PT']);
+const SELECT_FIELDS = [
+  'id', 'idempotency_key', 'created_by', 'source_entity', 'target_entity',
+  'sku', 'item_name', 'quantity', 'unit', 'source_balance', 'source_minimum',
+  'target_balance', 'target_minimum', 'recommendation_reason', 'stock_read_at',
+  'stock_snapshot', 'status', 'resolved_by', 'resolved_at', 'resolution_note',
+  'expires_at', 'created_at', 'updated_at',
+].join(',');
+
+function cleanText(value, max, label) {
+  const text = String(value ?? '').trim();
+  if (!text || text.length > max) throw new Error(label + ' tidak valid.');
+  return text;
+}
+
+function finiteNonNegative(value, label) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) throw new Error(label + ' tidak valid.');
+  return number;
+}
+
+function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyKey }) {
+  if (!accessToken || !userId) throw new Error('Login Supabase diperlukan untuk menyimpan draft mutasi.');
+  if (!recommendation || typeof recommendation !== 'object') throw new Error('Rekomendasi mutasi tidak valid.');
+  const sourceEntity = String(recommendation.fromEntity || recommendation.sourceEntity || '').toUpperCase();
+  const targetEntity = String(recommendation.toEntity || recommendation.targetEntity || '').toUpperCase();
+  if (!ENTITY_CODES.has(sourceEntity) || !ENTITY_CODES.has(targetEntity) || sourceEntity === targetEntity) {
+    throw new Error('Pasangan entitas mutasi harus CV ↔ PT.');
+  }
+  const quantity = Number(recommendation.suggestedQty ?? recommendation.qtyDisarankan);
+  if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Kuantitas rekomendasi harus lebih dari nol.');
+  const stockReadAt = String(recommendation.stockReadAt || recommendation.sourceReadAt || '');
+  if (!Number.isFinite(Date.parse(stockReadAt))) throw new Error('Waktu pembacaan stok live tidak valid.');
+  const key = cleanText(idempotencyKey, 160, 'Kunci idempotensi');
+  if (key.length < 8) throw new Error('Kunci idempotensi terlalu pendek.');
+  const stockSnapshot = recommendation.stockSnapshot || {
+    from: { kode: recommendation.fromKode, balance: recommendation.fromStock ?? recommendation.partnerStock },
+    to: { kode: recommendation.toKode, balance: recommendation.toStock ?? recommendation.currentStock },
+  };
+  if (!stockSnapshot || typeof stockSnapshot !== 'object' || Array.isArray(stockSnapshot)) {
+    throw new Error('Snapshot stok tidak valid.');
+  }
+  return {
+    idempotency_key: key,
+    created_by: userId,
+    source_entity: sourceEntity,
+    target_entity: targetEntity,
+    sku: cleanText(recommendation.fromKode || recommendation.sku, 80, 'Kode barang'),
+    item_name: cleanText(recommendation.nama || recommendation.itemName, 180, 'Nama barang'),
+    quantity,
+    unit: cleanText(recommendation.satuan || recommendation.unit, 32, 'Satuan'),
+    source_balance: finiteNonNegative(recommendation.fromStock ?? recommendation.partnerStock, 'Stok gudang asal'),
+    source_minimum: finiteNonNegative(recommendation.sourceMinimum ?? recommendation.fromMinimum ?? 0, 'Batas minimum gudang asal'),
+    target_balance: finiteNonNegative(recommendation.toStock ?? recommendation.currentStock, 'Stok gudang tujuan'),
+    target_minimum: finiteNonNegative(recommendation.targetMinimum ?? recommendation.toMinimum ?? 0, 'Batas minimum gudang tujuan'),
+    recommendation_reason: cleanText(recommendation.alasan || recommendation.reason, 1000, 'Alasan rekomendasi'),
+    stock_read_at: stockReadAt,
+    stock_snapshot: stockSnapshot,
+    expires_at: recommendation.expiresAt || null,
+  };
+}
+
+async function findByIdempotencyKey(accessToken, key) {
+  const query = new URLSearchParams({
+    select: SELECT_FIELDS,
+    idempotency_key: 'eq.' + key,
+    limit: '1',
+  });
+  const rows = await supabaseRestRequest('agent_mutation_drafts?' + query, { accessToken });
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+export async function listAgentMutationDrafts({ accessToken, status = 'PENDING_APPROVAL', limit = 50 } = {}) {
+  if (!accessToken) throw new Error('Login Supabase diperlukan untuk memuat draft mutasi.');
+  const safeStatus = String(status || 'PENDING_APPROVAL').toUpperCase();
+  if (safeStatus !== 'ALL' && !DRAFT_STATUSES.has(safeStatus)) throw new Error('Filter status draft tidak valid.');
+  const query = new URLSearchParams({
+    select: SELECT_FIELDS,
+    order: 'created_at.desc',
+    limit: String(Math.max(1, Math.min(100, Number(limit) || 50))),
+  });
+  if (safeStatus !== 'ALL') query.set('status', 'eq.' + safeStatus);
+  const rows = await supabaseRestRequest('agent_mutation_drafts?' + query, { accessToken });
+  return Array.isArray(rows) ? rows : [];
+}
+
+export async function stageAgentMutationDraft({ accessToken, userId, recommendation, idempotencyKey }) {
+  const row = normalizeDraftInput({ accessToken, userId, recommendation, idempotencyKey });
+  const existing = await findByIdempotencyKey(accessToken, row.idempotency_key);
+  if (existing) return { draft: existing, created: false };
+  try {
+    const query = new URLSearchParams({ select: SELECT_FIELDS });
+    const result = await supabaseRestRequest('agent_mutation_drafts?' + query, {
+      accessToken,
+      method: 'POST',
+      body: row,
+      prefer: 'return=representation',
+    });
+    const draft = Array.isArray(result) ? result[0] : result;
+    if (!draft?.id || draft.status !== 'PENDING_APPROVAL') throw new Error('Draft tersimpan tetapi read-back belum terverifikasi.');
+    return { draft, created: true };
+  } catch (error) {
+    // A retry after an ambiguous network response must resolve to the same row.
+    const recovered = await findByIdempotencyKey(accessToken, row.idempotency_key).catch(() => null);
+    if (recovered) return { draft: recovered, created: false };
+    throw error;
+  }
+}
+
+export async function resolveAgentMutationDraft({ accessToken, userId, draftId, decision, note = '' }) {
+  if (!accessToken || !userId) throw new Error('Login Supabase diperlukan untuk memutuskan draft.');
+  if (!/^[0-9a-f-]{36}$/i.test(String(draftId || ''))) throw new Error('ID draft tidak valid.');
+  const status = String(decision || '').toUpperCase();
+  if (!['APPROVED', 'REJECTED'].includes(status)) throw new Error('Keputusan hanya boleh APPROVED atau REJECTED.');
+  const cleanNote = String(note || '').trim();
+  if (cleanNote.length > 1000) throw new Error('Catatan keputusan terlalu panjang.');
+  const query = new URLSearchParams({
+    id: 'eq.' + draftId,
+    status: 'eq.PENDING_APPROVAL',
+    select: SELECT_FIELDS,
+  });
+  const result = await supabaseRestRequest('agent_mutation_drafts?' + query, {
+    accessToken,
+    method: 'PATCH',
+    body: {
+      status,
+      resolved_by: userId,
+      resolved_at: new Date().toISOString(),
+      resolution_note: cleanNote || null,
+    },
+    prefer: 'return=representation',
+  });
+  const draft = Array.isArray(result) ? result[0] : result;
+  if (!draft?.id || draft.status !== status || draft.resolved_by !== userId) {
+    throw new Error('Draft tidak berubah. Mungkin sudah diputuskan operator lain atau akun tidak berwenang.');
+  }
+  return draft;
+}
