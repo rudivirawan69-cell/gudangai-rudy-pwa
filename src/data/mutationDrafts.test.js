@@ -86,7 +86,7 @@ describe('Supabase mutation draft repository', () => {
     })).rejects.toThrow(/CV ↔ PT/);
     await expect(stageAgentMutationDraft({
       accessToken, userId, recommendation: recommendation({ stockReadAt: '' }), idempotencyKey: 'mutasi-test-key-004',
-    })).rejects.toThrow(/waktu pembacaan stok live/);
+    })).rejects.toThrow(/waktu pembacaan stok live/i);
     await expect(stageAgentMutationDraft({
       accessToken, userId, recommendation: recommendation({ toKode: '' }), idempotencyKey: 'mutasi-test-key-005',
     })).rejects.toThrow(/Kode barang tujuan/);
