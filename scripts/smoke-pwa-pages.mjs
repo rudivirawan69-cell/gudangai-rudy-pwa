@@ -1219,6 +1219,7 @@ try {
   assert.equal(await lampControl.getAttribute('aria-pressed'), 'false', 'Lamp tap must switch the light OFF.');
   await loginPage.reload({ waitUntil: 'domcontentloaded' });
   await loginPage.locator('.login-lamp__cord-control').waitFor({ state: 'visible', timeout: 10000 });
+  await loginPage.locator('.login-robot-stage').waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await loginPage.locator('.login-lamp__cord-control').getAttribute('aria-pressed'), 'true',
     'Reloading the login page must reset the lamp to ON rather than persisting OFF.');
   assert.ok(await loginPage.locator('input[type="email"]').count(), 'Login email field must remain available.');
@@ -1247,7 +1248,8 @@ try {
         stageBottom: stage?.bottom || 0, brandTop: brand?.top || 0,
         brandBottom: brand?.bottom || 0, cardTop: card?.top || 0 };
     });
-    assert.ok(layout.stageHeight <= layout.frameHeight + 1
+    assert.ok(layout.stageHeight > 0
+      && layout.stageHeight <= layout.frameHeight + 1
       && layout.brandTop >= layout.stageBottom - 1
       && layout.cardTop >= layout.brandBottom - 1,
       `Login mascot/brand/form must not overlap at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
