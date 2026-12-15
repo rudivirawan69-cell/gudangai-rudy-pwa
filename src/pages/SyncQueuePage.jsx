@@ -304,13 +304,13 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       const stockReadAt = new Date().toISOString();
       const recommendation = {
         ...option,
-        fromMinimum: Number(source.stockAman ?? source.min ?? 0),
-        toMinimum: Number(target.stockAman ?? target.min ?? 0),
+        fromMinimum: Number(source.stockAman || source.min || 0),
+        toMinimum: Number(target.stockAman || target.min || 0),
         stockReadAt,
         stockSnapshot: {
           readAt: stockReadAt,
-          source: { entity: option.fromEntity, kode: option.fromKode, balance: Number(source.stockAkhir ?? source.stok), minimum: Number(source.stockAman ?? source.min ?? 0) },
-          target: { entity: option.toEntity, kode: option.toKode, balance: Number(target.stockAkhir ?? target.stok), minimum: Number(target.stockAman ?? target.min ?? 0) },
+          source: { entity: option.fromEntity, kode: option.fromKode, balance: Number(source.stockAkhir ?? source.stok), minimum: Number(source.stockAman || source.min || 0) },
+          target: { entity: option.toEntity, kode: option.toKode, balance: Number(target.stockAkhir ?? target.stok), minimum: Number(target.stockAman || target.min || 0) },
           heldTransaction: { clientItemId: row.clientItemId, entity: row.entity, kode: row.kode, quantity: Number(row.qty) },
         },
       };
