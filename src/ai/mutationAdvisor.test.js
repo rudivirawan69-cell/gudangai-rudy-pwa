@@ -62,4 +62,21 @@ describe('mutationAdvisor', () => {
     expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
     expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
   });
+
+  it('never recommends consuming partner stock below its live minimum', () => {
+    const stock = [
+      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, stockAman: 5, satuan: 'Pack' },
+      { kode: 'PT-010', nama: 'Chicken Wing Crispy', entitas: 'PT', stockAkhir: 7, stockAman: 7, satuan: 'Pack' },
+    ];
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
+  });
+
+  it('limits the suggested quantity to partner surplus above its minimum', () => {
+    const stock = [
+      { kode: 'CV-011', nama: 'Ayam Fillet', entitas: 'CV', stockAkhir: 1, stockAman: 5, satuan: 'Pack' },
+      { kode: 'PT-011', nama: 'Ayam Fillet', entitas: 'PT', stockAkhir: 9, stockAman: 6, satuan: 'Pack' },
+    ];
+    const option = buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-011', nama: 'Ayam Fillet', qty: 6 }, stock);
+    expect(option).toMatchObject({ suggestedQty: 3, partnerMinimum: 6, availableSurplus: 3, canCoverFull: false });
+  });
 });
