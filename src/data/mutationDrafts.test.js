@@ -58,7 +58,7 @@ describe('Supabase mutation draft repository', () => {
     expect(options.method).toBe('POST');
     expect(options.headers.Authorization).toBe('Bearer ' + accessToken);
     expect(JSON.parse(options.body)).toMatchObject({
-      source_entity: 'PT', target_entity: 'CV', quantity: 8,
+      source_entity: 'PT', target_entity: 'CV', sku: 'PT-001', target_sku: 'CV-001', quantity: 8,
       created_by: userId,
     });
   });
