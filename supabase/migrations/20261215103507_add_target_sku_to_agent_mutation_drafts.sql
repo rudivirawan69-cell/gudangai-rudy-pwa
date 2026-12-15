@@ -5,3 +5,5 @@ ALTER TABLE public.agent_mutation_drafts
 
 COMMENT ON COLUMN public.agent_mutation_drafts.target_sku IS
   'SKU identity in target_entity; may differ from source sku for paired warehouse transactions.';
+
+GRANT INSERT (target_sku) ON public.agent_mutation_drafts TO authenticated;
