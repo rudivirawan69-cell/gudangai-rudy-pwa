@@ -66,7 +66,7 @@ describe('InputPage PR 1', () => {
     const bell = screen.getByRole('button', { name: 'Notifikasi Draft Mutasi' });
     fireEvent.click(bell);
     expect(screen.getByRole('heading', { name: 'Draft Mutasi · Menunggu persetujuan' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText(/Belum ada draft mutasi yang dapat dimuat dari sumber terverifikasi/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Login Supabase diperlukan untuk melihat draft mutasi/)).toBeInTheDocument());
     expect(api.callBackendAction).not.toHaveBeenCalled();
     expect(api.stagePendingTransaction).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'KIRIM / APPROVE MUTASI' })).not.toBeInTheDocument();

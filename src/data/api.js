@@ -1,5 +1,6 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
+import { updateAgentMutationExecutionSide } from './mutationDrafts';
 /** GudangAI RUDY — API layer V6.7.2 stable-chunk (BATCH=20) + queue serial fallback + tanggal YYYY-MM-DD */
 /** PRODUCTION-WRITE-RECOVERY-2026-10-05: canonical main build marker; preserve CV/PT write path and 20-item batching. */
 const RETRY_COUNT = 2;
@@ -766,6 +767,112 @@ export async function stagePendingTransaction({ type, entity, tanggal, items, st
   return validItems.map((item) => item.clientItemId);
 }
 
+/**
+ * Persist both legs of a CV ↔ PT mutation in one durable local outbox snapshot.
+ * This stages for operator review only; it never sends either stock transaction.
+ */
+export async function stagePairedMutationQueue({
+  executionId, transactionDate, sourceEntity, targetEntity, quantity,
+  sourceClientItemId, targetClientItemId, sourceItem, targetItem,
+} = {}) {
+  const source = String(sourceEntity || '').toUpperCase();
+  const target = String(targetEntity || '').toUpperCase();
+  const qty = Number(quantity);
+  if (!['CV', 'PT'].includes(source) || !['CV', 'PT'].includes(target) || source === target) {
+    throw new Error('Mutasi berpasangan hanya menerima entitas CV ↔ PT.');
+  }
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error('Qty mutasi harus lebih dari nol.');
+  const date = String(transactionDate || '');
+  const parsedDate = new Date(date + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+    throw new Error('Tanggal mutasi harus valid dengan format YYYY-MM-DD.');
+  }
+  const sourceId = String(sourceClientItemId || '').trim();
+  const targetId = String(targetClientItemId || '').trim();
+  if (!sourceId || !targetId || sourceId === targetId || sourceId.length > 160 || targetId.length > 160) {
+    throw new Error('ID pasangan transaksi mutasi tidak valid.');
+  }
+  const normalizeLeg = (item, label) => {
+    const kode = normalizeItemCode(item?.kode || item?.sku);
+    const nama = normalizeTransactionText(item?.nama || item?.name);
+    const satuan = normalizeTransactionText(item?.satuan || item?.unit || 'Pack');
+    if (!kode || !nama || !satuan) throw new Error('Identitas barang ' + label + ' belum lengkap.');
+    return { kode, nama, satuan, qty, keterangan: 'Mutasi berpasangan CV ↔ PT', clientItemId: label === 'asal' ? sourceId : targetId };
+  };
+  const sourceLeg = normalizeLeg(sourceItem, 'asal');
+  const targetLeg = normalizeLeg(targetItem, 'tujuan');
+  const pairId = String(executionId || '').trim();
+  if (!pairId || pairId.length > 160) throw new Error('ID execution ledger diperlukan untuk antrean mutasi.');
+  const expected = [
+    { id: sourceId, type: 'barangKeluar', entity: source, item: sourceLeg },
+    { id: targetId, type: 'barangMasuk', entity: target, item: targetLeg },
+  ];
+  const now = new Date().toISOString();
+  await mutateQueueLocal((queue) => {
+    const found = expected.map((leg) => {
+      const matches = [];
+      for (const entry of queue) {
+        for (const item of entry.items || []) {
+          if (String(item.clientItemId || '') === leg.id) matches.push({ entry, item });
+        }
+      }
+      return matches;
+    });
+    const count = found.filter((matches) => matches.length > 0).length;
+    if (count === 1 || found.some((matches) => matches.length > 1)) {
+      throw new Error('Antrean mutasi hanya tersimpan sebagian atau memiliki ID ganda. Perlu rekonsiliasi; tidak menambahkan sisi lain.');
+    }
+    if (count === 2) {
+      const valid = expected.every((leg, index) => {
+        const existing = found[index][0];
+        return existing.entry.type === leg.type
+          && String(existing.entry.entity || '').toUpperCase() === leg.entity
+          && String(existing.entry.tanggal || '') === date
+          && String(existing.entry.pairedMutationId || '') === pairId
+          && normalizeItemCode(existing.item.kode) === leg.item.kode
+          && normalizeTransactionText(existing.item.nama) === leg.item.nama
+          && normalizeTransactionText(existing.item.satuan) === leg.item.satuan
+          && Number(existing.item.qty) === qty;
+      });
+      if (!valid) throw new Error('ID transaksi mutasi sudah digunakan dengan data berbeda. Perlu rekonsiliasi.');
+      return queue;
+    }
+    for (const leg of expected) {
+      const transactionId = 'TX-' + leg.id;
+      queue.push({
+        id: 'Q-MUT-' + leg.id,
+        transactionId,
+        status: 'PENDING_REVIEW',
+        type: leg.type,
+        entity: leg.entity,
+        items: [leg.item],
+        tanggal: date,
+        pairedMutationId: pairId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return queue;
+  });
+  const persisted = getPendingQueue();
+  const confirmed = expected.map((leg) => persisted.flatMap((entry) => (entry.items || []).map((item) => ({
+    entry, item,
+  }))).filter(({ item }) => String(item.clientItemId || '') === leg.id));
+  if (confirmed.some((matches) => matches.length !== 1) || confirmed.some((matches, index) => (
+    matches[0].entry.type !== expected[index].type
+    || String(matches[0].entry.entity || '').toUpperCase() !== expected[index].entity
+    || String(matches[0].entry.tanggal || '') !== date
+    || String(matches[0].entry.pairedMutationId || '') !== pairId
+    || normalizeItemCode(matches[0].item.kode) !== expected[index].item.kode
+    || normalizeTransactionText(matches[0].item.nama) !== expected[index].item.nama
+    || normalizeTransactionText(matches[0].item.satuan) !== expected[index].item.satuan
+    || Number(matches[0].item.qty) !== qty
+  ))) {
+    throw new Error('Verifikasi antrean berpasangan gagal. Jangan kirim transaksi.');
+  }
+  return { success: true, staged: 2, status: 'PENDING_REVIEW', clientItemIds: [sourceId, targetId] };
+}
+
 /** Atomically consumes the one-shot auto-send request before processing it. */
 export async function claimPendingAutoSend(clientItemIds = []) {
   const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
@@ -883,11 +990,33 @@ export async function verifyPendingItem(item) {
     return { success: false, status: 'UNKNOWN', code: 'READBACK_FAILED', clientItemId: item.clientItemId, sheet, error: err?.message || 'Gagal membaca status transaksi.' };
   }
 }
+
+async function markPairedMutationSideApplied(item, readBack) {
+  if (!item?.pairedMutationId) return null;
+  if (readBack?.matched !== true) throw new Error('Read-back pasangan mutasi belum cocok dengan baris server.');
+  const session = readStoredSession();
+  if (!session?.access_token) throw new Error('Sesi Supabase tidak tersedia untuk memperbarui execution ledger.');
+  const side = item.mutationSide || (item.type === 'barangKeluar' ? 'source' : item.type === 'barangMasuk' ? 'target' : '');
+  if (!side) throw new Error('Jenis transaksi tidak cocok dengan sisi execution ledger.');
+  return updateAgentMutationExecutionSide({
+    accessToken: session.access_token,
+    executionId: item.pairedMutationId,
+    side,
+    sideStatus: 'APPLIED',
+    readback: { matched: true, transactionId: readBack.transactionId || null, sheet: readBack.sheet || null, verifiedAt: new Date().toISOString() },
+  });
+}
+
 export async function resolvePendingItem(item) {
   const verification = await verifyPendingItem(item);
   if (!verification.success) return verification;
 
   const clientItemId = String(item?.clientItemId || '');
+  try {
+    await markPairedMutationSideApplied(item, verification.readBack || {});
+  } catch (error) {
+    return { ...verification, success: false, code: 'MUTATION_LEDGER_UPDATE_FAILED', error: error?.message || 'Execution ledger belum diperbarui; item tetap di antrean.' };
+  }
   let historySaved = false;
   try {
     saveToHistory({
@@ -944,7 +1073,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         const id = String(item.clientItemId || '');
         return id && (!requestedIds || requestedIds.has(id));
       })
-      .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal })));
+      .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal, pairedMutationId: entry.pairedMutationId || null })));
     let readBackVerified = 0;
     let verificationPending = 0;
     for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
@@ -1004,6 +1133,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const confirmedIds = new Set();
     const confirmedHistory = new Map();
     const failureDetails = new Map();
+    const ledgerPendingIds = new Set();
     let requests = 0;
     for (const group of groups.values()) {
       const items = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
@@ -1014,8 +1144,22 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       requests += Math.ceil(needsWrite.length / BATCH_CHUNK_SIZE);
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
-          confirmedIds.add(result.clientItemId);
           const item = items.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
+          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId)) && entry.pairedMutationId);
+          if (pairedEntry) {
+            try {
+              await markPairedMutationSideApplied({
+                ...(item || {}),
+                type: pairedEntry.type,
+                pairedMutationId: pairedEntry.pairedMutationId,
+              }, result.readBack || {});
+            } catch (error) {
+              ledgerPendingIds.add(String(result.clientItemId));
+              failureDetails.set(String(result.clientItemId), error?.message || 'Execution ledger belum diperbarui; item ditahan untuk rekonsiliasi.');
+              continue;
+            }
+          }
+          confirmedIds.add(result.clientItemId);
           if (item) confirmedHistory.set(String(result.clientItemId), { item, type: group.type, entity: group.entity, tanggal: group.tanggal, readBack: result.readBack || null });
         } else if (result.clientItemId) {
           failureDetails.set(String(result.clientItemId), result.error || result.code || 'Belum terkonfirmasi oleh server.');
@@ -1031,7 +1175,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     for (const entry of queue) {
       for (const item of entry.items || []) {
         const id = String(item.clientItemId || '');
-        if (!id || !eligibleIds.has(id) || (!confirmedIds.has(id) && !appliedAfterSync[id])) continue;
+        if (!id || !eligibleIds.has(id) || ledgerPendingIds.has(id) || (!confirmedIds.has(id) && !appliedAfterSync[id])) continue;
         const metadata = confirmedHistory.get(id) || { item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal };
         saveToHistory({
           type: metadata.type, entity: metadata.entity, tanggal: metadata.tanggal,
@@ -1055,6 +1199,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         for (const item of entry.items || []) {
           const id = String(item.clientItemId || '');
           const owned = eligibleIds.has(id);
+          if (owned && ledgerPendingIds.has(id)) {
+            failed += 1;
+            const error = failureDetails.get(id) || 'Execution ledger belum diperbarui; item tetap ditahan.';
+            remainingItems.push({ ...item, queueStatus: 'PENDING_VERIFY', lastError: String(error) });
+            continue;
+          }
           if (owned && (confirmedIds.has(id) || !!appliedAfterSync[id])) { synced += 1; continue; }
           if (owned) {
             failed += 1;

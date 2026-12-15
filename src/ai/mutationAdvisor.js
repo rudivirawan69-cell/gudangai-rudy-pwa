@@ -131,12 +131,15 @@ export function buildHoldMutationOption(row, stockItems = []) {
   if (!partnerItem) return null;
 
   const partnerStock = getAvailableQty(partnerItem);
-  if (partnerStock <= 0) return null;
+  const partnerMinimum = Number(partnerItem.stockAman || partnerItem.min || 0);
+  const availableSurplus = Math.max(0, partnerStock - (Number.isFinite(partnerMinimum) ? partnerMinimum : 0));
+  if (availableSurplus < 1) return null;
 
   const currentStock = matchedTarget ? getAvailableQty(matchedTarget) : 0;
+  const targetMinimum = Number(matchedTarget?.stockAman || matchedTarget?.min || 0);
   const requestedQty = Number(row.qty || 0);
   const shortageQty = requestedQty > currentStock ? Math.ceil(requestedQty - currentStock) : Math.max(1, Math.ceil(requestedQty || 1));
-  const suggestedQty = Math.min(shortageQty, Math.floor(partnerStock));
+  const suggestedQty = Math.min(shortageQty, Math.floor(availableSurplus));
   if (suggestedQty < 1) return null;
 
   const satuan = String(row.satuan || matchedTarget?.satuan || partnerItem.satuan || 'Pack').trim() || 'Pack';
@@ -154,8 +157,11 @@ export function buildHoldMutationOption(row, stockItems = []) {
     satuan,
     currentStock,
     partnerStock,
+    partnerMinimum,
+    targetMinimum,
+    availableSurplus,
     suggestedQty,
-    canCoverFull: partnerStock >= shortageQty,
+    canCoverFull: availableSurplus >= shortageQty,
     title: `Mutasi ${partnerEntity} → ${targetEntity}: ${itemName} (${suggestedQty} ${satuan})`,
     reason: `Transaksi ${targetEntity} tertahan karena stok kurang (sisa ${currentStock} ${satuan}, butuh ${requestedQty || suggestedQty} ${satuan}). Entitas ${partnerEntity} memiliki ${partnerStock} ${satuan} untuk barang yang sama.`,
     transactions: [
