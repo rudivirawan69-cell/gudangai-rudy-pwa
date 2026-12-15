@@ -1344,14 +1344,17 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('PWA does not auto-stage, locally synthesize, or send unverified mutation drafts', () => {
+test('PWA stages only authenticated live-stock drafts and keeps transaction approval gated', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
   assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
-  assert.match(inputSource, /AGENT_MUTATION_DRAFTS_ENABLED = false/);
+  assert.match(inputSource, /listAgentMutationDrafts/);
+  assert.match(inputSource, /resolveAgentMutationDraft/);
+  assert.match(inputSource, /PENGIRIMAN BELUM DIAKTIFKAN/);
+  assert.match(syncQueueSource, /stageAgentMutationDraft/);
+  assert.match(syncQueueSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
+  assert.match(syncQueueSource, /Login Supabase diperlukan/);
   assert.doesNotMatch(syncQueueSource, /stageAgentDraft|callBackendAction/);
-  assert.match(syncQueueSource, /Siapkan Mutasi \{mutationOption\.fromEntity\}/);
-  assert.match(syncQueueSource, /Penyimpanan draft belum terverifikasi/);
 });
 
 test('validateImportedItems forwards exact completeness contract and ALL entity through Worker', async () => {
