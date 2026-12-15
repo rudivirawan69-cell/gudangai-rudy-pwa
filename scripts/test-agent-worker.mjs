@@ -9,6 +9,8 @@ const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
 const syncQueueSource = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
+const apiSource = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
+const mutationDraftsSource = readFileSync(new URL('../src/data/mutationDrafts.js', import.meta.url), 'utf8');
 const historyPatch = readFileSync(new URL('../patches/Code.gs-6.6.6-riwayat-history.patch', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev';
@@ -1344,13 +1346,21 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('PWA stages only authenticated live-stock drafts and keeps transaction approval gated', () => {
+test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
   assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
   assert.match(inputSource, /listAgentMutationDrafts/);
   assert.match(inputSource, /resolveAgentMutationDraft/);
-  assert.match(inputSource, /PENGIRIMAN BELUM DIAKTIFKAN/);
+  assert.match(inputSource, /createAgentMutationExecution/);
+  assert.match(inputSource, /stagePairedMutationQueue/);
+  assert.match(inputSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
+  assert.match(inputSource, /SETUJUI & SIAPKAN 2 TRANSAKSI/);
+  assert.match(mutationDraftsSource, /createAgentMutationExecution/);
+  assert.match(mutationDraftsSource, /updateAgentMutationExecutionSide/);
+  assert.match(apiSource, /stagePairedMutationQueue/);
+  assert.match(apiSource, /markPairedMutationSideApplied/);
+  assert.match(apiSource, /MUTATION_LEDGER_UPDATE_FAILED/);
   assert.match(syncQueueSource, /stageAgentMutationDraft/);
   assert.match(syncQueueSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
   assert.match(syncQueueSource, /Login Supabase diperlukan/);
