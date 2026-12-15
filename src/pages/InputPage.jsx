@@ -10,13 +10,13 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, stagePendingTransaction, getPendingQueue, pushNotification,
+  fetchStock, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
 import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
-import { listAgentMutationDrafts, resolveAgentMutationDraft } from '../data/mutationDrafts';
+import { createAgentMutationExecution, listAgentMutationDrafts, resolveAgentMutationDraft } from '../data/mutationDrafts';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -123,7 +123,7 @@ export default function InputPage({ onNavigate }) {
   const [draftLoading, setDraftLoading] = useState(false);
   const [activeMutationDraft, setActiveMutationDraft] = useState(null);
   const [mutationRows, setMutationRows] = useState([]);
-  const [mutationSubmitting] = useState(false);
+  const [mutationSubmitting, setMutationSubmitting] = useState(false);
   const [mutationAppliedDraftId] = useState(null);
 
   const draftSnapshotRef = useRef(null);
@@ -667,7 +667,89 @@ export default function InputPage({ onNavigate }) {
     setStatusBanner('Penyelesaian draft belum tersedia dari sumber yang terverifikasi. Tidak ada perubahan transaksi.');
   };
   const submitMutationDraft = async () => {
-    setStatusBanner('Panel draft mutasi tetap tersedia. Pengiriman menunggu handler dan penyimpanan terverifikasi; tidak ada transaksi yang dimasukkan ke antrean.');
+    const draft = activeMutationDraft;
+    if (!draft?.id || draft.status !== 'PENDING_APPROVAL' || mutationSubmitting) return;
+    const quantity = Number(draft.quantity);
+    const date = normalizeTransactionDate(tanggal);
+    const expectedRows = [
+      { id: 'source', entity: draft.source_entity, txType: 'keluar', kode: draft.sku },
+      { id: 'target', entity: draft.target_entity, txType: 'masuk', kode: draft.target_sku },
+    ];
+    const rowsValid = mutationRows.length === 2 && expectedRows.every((expected) => {
+      const row = mutationRows.find((candidate) => candidate.id === expected.id);
+      return row && row.entity === expected.entity && row.txType === expected.txType
+        && String(row.kode || '').trim() === String(expected.kode || '').trim()
+        && Number(row.qty) === quantity;
+    });
+    if (!Number.isFinite(quantity) || quantity <= 0 || !rowsValid) {
+      setStatusBanner('Detail pasangan mutasi berubah atau tidak valid. Kembalikan entitas, SKU, jenis transaksi, dan Qty sesuai draft.');
+      return;
+    }
+    setMutationSubmitting(true);
+    try {
+      let session = readStoredSession();
+      if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
+      if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyetujui mutasi.');
+
+      const liveStock = await fetchStock('ALL', { allowDemo: false });
+      if (!Array.isArray(liveStock) || liveStock.demo) throw new Error('Stok live tidak tersedia. Persetujuan ditahan.');
+      const findLive = (entityCode, sku) => liveStock.find((item) => {
+        const itemEntity = String(item.entitas || item.entity || '').toUpperCase();
+        const itemSku = String(item.kode || item.kodeBarang || '').replace(/\s+/g, '').trim();
+        return itemEntity === entityCode && itemSku === String(sku || '').replace(/\s+/g, '').trim();
+      });
+      const sourceLive = findLive(draft.source_entity, draft.sku);
+      const targetLive = findLive(draft.target_entity, draft.target_sku);
+      if (!sourceLive || !targetLive) throw new Error('SKU asal atau tujuan tidak ditemukan pada stok live. Tidak ada transaksi yang dibuat.');
+      const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.stok);
+      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
+      if (!Number.isFinite(liveSourceBalance) || liveSourceBalance - quantity < liveSourceMinimum) {
+        throw new Error('Stok live gudang asal tidak cukup di atas batas minimum. Persetujuan ditahan.');
+      }
+      const unit = String(draft.unit || '').trim().toLowerCase();
+      if (String(sourceLive.satuan || '').trim().toLowerCase() !== unit
+        || String(targetLive.satuan || '').trim().toLowerCase() !== unit) {
+        throw new Error('Satuan SKU live tidak cocok dengan satuan draft. Perlu pemeriksaan master barang.');
+      }
+
+      const sourceClientItemId = 'MUT-SRC-' + draft.id;
+      const targetClientItemId = 'MUT-DST-' + draft.id;
+      const { execution } = await createAgentMutationExecution({
+        accessToken: session.access_token,
+        approvedBy: session.user.id,
+        draftId: draft.id,
+        transactionDate: date,
+        sourceClientItemId,
+        targetClientItemId,
+      });
+      await stagePairedMutationQueue({
+        executionId: execution.id,
+        transactionDate: date,
+        sourceEntity: draft.source_entity,
+        targetEntity: draft.target_entity,
+        quantity,
+        sourceClientItemId,
+        targetClientItemId,
+        sourceItem: { kode: draft.sku, nama: draft.item_name, satuan: draft.unit },
+        targetItem: { kode: draft.target_sku, nama: draft.item_name, satuan: draft.unit },
+      });
+      await resolveAgentMutationDraft({
+        accessToken: session.access_token,
+        userId: session.user.id,
+        draftId: draft.id,
+        decision: 'APPROVED',
+        note: 'Disetujui operator setelah validasi ulang stok live; dua sisi disiapkan ke antrean sinkronisasi.',
+      });
+      setStatusBanner('Mutasi disetujui. Dua transaksi CV/PT tersimpan di Sinkronisasi dengan status menunggu pemeriksaan; stok belum berubah sebelum dikirim dan diverifikasi server.');
+      setActiveMutationDraft(null);
+      setMutationRows([]);
+      await loadAgentDrafts(false);
+      onNavigate?.('sync');
+    } catch (error) {
+      setStatusBanner(error?.message || 'Mutasi belum dapat disetujui. Draft dan stok tetap dipertahankan; periksa antrean sebelum mencoba lagi.');
+    } finally {
+      setMutationSubmitting(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -769,8 +851,8 @@ export default function InputPage({ onNavigate }) {
           <label className="text-[11px] font-semibold text-slate-600">Qty<input type="number" min="0.01" step="any" value={row.qty} onChange={(e) => updateMutationRow(row.id,'qty',e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label></div>
           <p className="mt-2 text-xs text-slate-700">{row.kode} · {row.nama}</p><p className="mt-1 text-[11px] text-slate-500">{row.keterangan}</p>
         </div>)}
-        <p className="mt-3 text-[11px] text-cyan-950">Persetujuan transaksi masih dikunci sampai pencatatan dua sisi dan read-back lintas perangkat terverifikasi.</p>
-        {mutationAppliedDraftId === String(activeMutationDraft.draftId || activeMutationDraft.id || '') ? <button type="button" onClick={() => void finalizeAppliedMutationDraft()} disabled={mutationSubmitting} className="mt-3 w-full rounded-xl bg-amber-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{mutationSubmitting ? 'Menyelesaikan draft…' : 'SELESAIKAN STATUS DRAFT (TRANSAKSI SUDAH APPLIED)'}</button> : <button type="button" onClick={() => void submitMutationDraft()} disabled className="mt-3 w-full rounded-xl bg-cyan-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{mutationSubmitting ? 'Memproses…' : 'PENGIRIMAN BELUM DIAKTIFKAN'}</button>}
+        <p className="mt-3 text-[11px] text-cyan-950">Persetujuan membuat dua antrean terpisah. Stok berubah hanya setelah sinkronisasi dan read-back server; kegagalan satu sisi akan ditahan untuk rekonsiliasi.</p>
+        {mutationAppliedDraftId === String(activeMutationDraft.draftId || activeMutationDraft.id || '') ? <button type="button" onClick={() => void finalizeAppliedMutationDraft()} disabled={mutationSubmitting} className="mt-3 w-full rounded-xl bg-amber-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{mutationSubmitting ? 'Menyelesaikan draft…' : 'SELESAIKAN STATUS DRAFT (TRANSAKSI SUDAH APPLIED)'}</button> : <button type="button" onClick={() => void submitMutationDraft()} disabled={mutationSubmitting || !activeMutationDraft} className="mt-3 w-full rounded-xl bg-cyan-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{mutationSubmitting ? 'Memeriksa stok & menyiapkan…' : 'SETUJUI & SIAPKAN 2 TRANSAKSI'}</button>}
       </section>}
       <section className="input-control-card" aria-label="Kontrol transaksi">
         <label className="input-date-control">
