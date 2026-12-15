@@ -4,6 +4,7 @@ This repository connects two development-time tools:
 
 1. **UI UX Pro Max** — project-local design and UX skill.
 2. **Superpowers** — official coding-agent plugin for structured discovery, planning, TDD, debugging, review, and verification.
+3. **GitHub MCP** — repository and pull-request tools for Gemini CLI.
 
 Neither tool is a PWA runtime dependency. They do not change production app behavior or grant access to warehouse data.
 
@@ -49,6 +50,19 @@ If the repository marketplace is not listed, use **Add plugin marketplace** and 
 - Codex still requires a user-initiated plugin installation in the local Codex environment. A Git commit cannot silently install software into a user's device or account.
 - Once installed and loaded in a new session, Superpowers provides its own skills and session workflow.
 - Superpowers is a development methodology/plugin, not an Anthropic Claude model, Claude API credential, or Claude subscription.
+
+## Gemini CLI + GitHub MCP
+
+The project-level Gemini CLI configuration is `.gemini/settings.json`. It starts the official GitHub MCP server with repository and pull-request toolsets only.
+
+To connect:
+
+1. Install and authenticate Gemini CLI, then open this repository as the working directory.
+2. Create a GitHub fine-grained personal access token limited to this repository. Grant only the contents and pull-request permissions needed for your work.
+3. Set `GITHUB_PERSONAL_ACCESS_TOKEN` in your local shell or secret manager before starting Gemini CLI. Never put the token in this repository or commit it.
+4. Start Gemini CLI and run `/mcp` to confirm that the `github` server and its tools are available.
+
+The token's GitHub permissions determine what Gemini can read or change. The repository config does not contain credentials; it passes the local token to the official MCP server and excludes other GitHub toolsets. The first run may use `npx` to download the server package.
 
 ## GudangAI project safeguards
 
