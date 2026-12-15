@@ -423,7 +423,11 @@ function isValidSourceReadAt(value) {
 
 export function validateLivePayload(action, raw, expected = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.success !== true) {
-    return { ok:false, code:raw?.code || 'LIVE_DATA_UNVERIFIED', error:raw?.error || 'Respons sumber tidak memiliki success=true.' };
+    return {
+      ok:false,
+      code:raw?.code || (action === 'getAgentKnowledge' ? 'BACKEND_ERROR' : 'LIVE_DATA_UNVERIFIED'),
+      error:raw?.error || (action === 'getAgentKnowledge' ? 'Respons getAgentKnowledge gagal.' : 'Respons sumber tidak memiliki success=true.'),
+    };
   }
   if (action === 'getStockByCode') {
     const code = String(raw.kode || raw.kodeBarang || '').replace(/\s+/g,'').toUpperCase();
@@ -437,13 +441,53 @@ export function validateLivePayload(action, raw, expected = {}) {
     if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
   }
   if (action === 'getAgentKnowledge') {
-    if (raw.mode !== 'manifest') return { ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Hanya mode manifest yang didukung oleh handler Apps Script terverifikasi.' };
-    if (!String(raw.spreadsheetTitle || '').trim() || !Array.isArray(raw.sheets) ||
-        !Number.isInteger(Number(raw.sheetCount)) || Number(raw.sheetCount) !== raw.sheets.length) {
-      return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Manifest spreadsheet tidak lengkap atau tidak valid.' };
+    if (!raw.sourceReadAt) {
+      return { ok:false, code:'SOURCE_TIMESTAMP_MISSING', error:'Timestamp sourceReadAt tidak ditemukan.' };
     }
-    const names = raw.sheets.map((item) => String(item?.name || '').trim());
-    if (names.some((name) => !name) || new Set(names).size !== names.length) return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama tab kosong atau duplikat pada manifest.' };
+    if (!isValidSourceReadAt(raw.sourceReadAt)) {
+      return { ok:false, code:'SOURCE_TIMESTAMP_INVALID', error:'Timestamp sourceReadAt wajib ISO UTC berakhiran Z.' };
+    }
+
+    const mode = String(raw.mode || '').trim().toLowerCase();
+    if (mode === 'manifest') {
+      if (typeof raw.spreadsheetTitle !== 'string' || !raw.spreadsheetTitle.trim() ||
+          !Array.isArray(raw.sheets) || !Number.isInteger(raw.sheetCount) ||
+          raw.sheetCount !== raw.sheets.length) {
+        return { ok:false, code:'MANIFEST_SCHEMA_INVALID', error:'Skema manifest tidak valid.' };
+      }
+      const seen = new Set();
+      for (const sheet of raw.sheets) {
+        const name = typeof sheet?.name === 'string' ? sheet.name.trim() : '';
+        if (!name || seen.has(name)) {
+          return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama sheet pada manifest kosong atau duplikat.' };
+        }
+        seen.add(name);
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'page') {
+      if (typeof raw.sheetName !== 'string' || !raw.sheetName.trim() || !Array.isArray(raw.rows)) {
+        return { ok:false, code:'PAGE_SCHEMA_INVALID', error:'Skema mode page tidak valid (sheetName/rows).' };
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'search') {
+      if (!Array.isArray(raw.results) || typeof raw.spreadsheetTitle !== 'string' || !raw.spreadsheetTitle.trim()) {
+        return { ok:false, code:'SEARCH_SCHEMA_INVALID', error:'Skema mode search tidak valid (spreadsheetTitle/results).' };
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'registry') {
+      if (!Array.isArray(raw.knowledgeModes) || !Array.isArray(raw.readActions) || !Array.isArray(raw.writeActions)) {
+        return { ok:false, code:'REGISTRY_SCHEMA_INVALID', error:'Skema mode registry tidak valid.' };
+      }
+      return { ok:true, code:'OK' };
+    }
+    return {
+      ok:false,
+      code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
+      error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.',
+    };
   }
   if (action === 'getAllStock' || action === 'getLowStock') {
     if (!Array.isArray(raw.items) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.items.length) {
@@ -849,9 +893,14 @@ async function handleReadOnlyData(request, env, origin) {
   const body = await request.json().catch(()=>null);
   const action = String(body?.action||'').trim();
   if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
-  if (action === 'getAgentKnowledge' && String(body?.mode || '').trim().toLowerCase() !== 'manifest') return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'getAgentKnowledge hanya mendukung mode manifest. Mode context dan mutasi belum memiliki handler Apps Script terverifikasi.' }, 501, origin);
   if (!READ_ONLY_ACTIONS.has(action)) return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
+  if (action === 'getAgentKnowledge') {
+    params.mode = String(params.mode || 'manifest').trim().toLowerCase();
+    if (!['manifest','page','search','registry'].includes(params.mode)) {
+      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.' }, 501, origin);
+    }
+  }
   const result = await callSheetsRead(env, action, params);
   return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
 }
@@ -897,7 +946,12 @@ async function handleFrontApi(request, env, origin, url) {
   delete params.authorization;
   delete params.token;
   if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
-  if (action === 'getAgentKnowledge' && String(params.mode || '').trim().toLowerCase() !== 'manifest') return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'getAgentKnowledge hanya mendukung mode manifest.' }, 501, origin);
+  if (action === 'getAgentKnowledge') {
+    params.mode = String(params.mode || 'manifest').trim().toLowerCase();
+    if (!['manifest','page','search','registry'].includes(params.mode)) {
+      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.' }, 501, origin);
+    }
+  }
   if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
     return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
   }

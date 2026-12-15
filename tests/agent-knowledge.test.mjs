@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import { validateLivePayload } from '../worker.js';
+import worker, { validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
@@ -16,7 +16,7 @@ function validManifest(overrides = {}) {
 }
 
 test('manifest schema and canonical UTC sourceReadAt are accepted', () => {
-  assert.deepEqual(validateLivePayload('getAgentKnowledge', validManifest()), { ok: true });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', validManifest()), { ok: true, code: 'OK' });
 });
 
 test('missing/unsupported manifest mode is rejected', () => {
@@ -54,6 +54,68 @@ test('backend success=false is rejected using its error code', () => {
   assert.equal(validateLivePayload('getAgentKnowledge', {
     success: false, code: 'APPS_SCRIPT_ERR',
   }).code, 'APPS_SCRIPT_ERR');
+  assert.equal(validateLivePayload('getAgentKnowledge', {
+    success: false,
+  }).code, 'BACKEND_ERROR');
+});
+
+test('page, search, and registry payloads are accepted with canonical sourceReadAt', () => {
+  const sourceReadAt = '2026-12-15T14:00:00.000Z';
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'page', sheetName: 'Stock CV', rows: [], sourceReadAt,
+  }), { ok: true, code: 'OK' });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'search', spreadsheetTitle: 'Cold Storage', results: [], sourceReadAt,
+  }), { ok: true, code: 'OK' });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'registry', knowledgeModes: ['manifest'], readActions: [], writeActions: [], sourceReadAt,
+  }), { ok: true, code: 'OK' });
+});
+
+test('malformed mode schemas and non-canonical sourceReadAt are rejected', () => {
+  const sourceReadAt = '2026-12-15T14:00:00.000Z';
+  assert.equal(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'page', sheetName: ' ', rows: [], sourceReadAt,
+  }).code, 'PAGE_SCHEMA_INVALID');
+  assert.equal(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'search', spreadsheetTitle: 'Cold Storage', results: {}, sourceReadAt,
+  }).code, 'SEARCH_SCHEMA_INVALID');
+  assert.equal(validateLivePayload('getAgentKnowledge', {
+    success: true, mode: 'registry', knowledgeModes: [], readActions: [], sourceReadAt,
+  }).code, 'REGISTRY_SCHEMA_INVALID');
+  assert.equal(validateLivePayload('getAgentKnowledge', validManifest({
+    sourceReadAt: '2026-12-15T20:30:00+07:00',
+  })).code, 'SOURCE_TIMESTAMP_INVALID');
+});
+
+test('read-only gateway defaults knowledge mode to manifest and forwards supported modes', async () => {
+  const originalFetch = globalThis.fetch;
+  const forwardedModes = [];
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === 'https://project.supabase.co/auth/v1/user') {
+      return new Response(JSON.stringify({ id: 'test-user' }), { status: 200 });
+    }
+    forwardedModes.push(JSON.parse(options.body).mode);
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    for (const mode of [undefined, 'page', 'search', 'registry']) {
+      const response = await worker.fetch(new Request('https://worker.example/api/data', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'getAgentKnowledge', ...(mode ? { mode } : {}) }),
+      }), {
+        SUPABASE_URL: 'https://project.supabase.co',
+        SUPABASE_ANON_KEY: 'test-key',
+        GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
+        GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+      });
+      assert.equal(response.status, 200);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(forwardedModes, ['manifest', 'page', 'search', 'registry']);
 });
 
 test('action logs use an allowlist and never serialize payload fields', () => {
