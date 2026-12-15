@@ -606,25 +606,25 @@ export default function InputPage({ onNavigate }) {
     if (open) setDraftPanelOpen(true);
     setAgentDrafts([]);
     setAgentDraftCount(0);
-    if (open && !AGENT_MUTATION_DRAFTS_ENABLED) setStatusBanner('Fitur draft mutasi dinonaktifkan sampai handler Apps Script dan penyimpanan draft terverifikasi.');
+    if (open && !AGENT_MUTATION_DRAFTS_ENABLED) setStatusBanner('Panel Draft Mutasi tetap tersedia. Daftar draft menunggu sumber penyimpanan yang terverifikasi.');
     setDraftLoading(false);
   }, []);
 
   const openAgentDraft = () => {
     if (!AGENT_MUTATION_DRAFTS_ENABLED) {
-      setStatusBanner('Draft mutasi belum tersedia; tidak ada transaksi yang dibuat.');
+      setStatusBanner('Detail draft mutasi belum dapat dimuat dari sumber terverifikasi. Tidak ada transaksi yang dibuat.');
       return;
     }
   };
   const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => row.id === id ? { ...row, [field]: field === 'qty' ? value : value } : row));
   const rejectAgentDraft = async () => {
-    setStatusBanner('Penolakan draft mutasi dinonaktifkan sampai backend draft terverifikasi.');
+    setStatusBanner('Aksi penolakan draft belum tersedia dari sumber yang terverifikasi. Tidak ada perubahan transaksi.');
   };
   const finalizeAppliedMutationDraft = async () => {
-    setStatusBanner('Penyelesaian draft mutasi dinonaktifkan sampai backend draft terverifikasi.');
+    setStatusBanner('Penyelesaian draft belum tersedia dari sumber yang terverifikasi. Tidak ada perubahan transaksi.');
   };
   const submitMutationDraft = async () => {
-    setStatusBanner('Pengiriman draft mutasi dinonaktifkan sampai handler, penyimpanan, dan persetujuan operator terverifikasi. Tidak ada transaksi yang dimasukkan ke antrean.');
+    setStatusBanner('Panel draft mutasi tetap tersedia. Pengiriman menunggu handler dan penyimpanan terverifikasi; tidak ada transaksi yang dimasukkan ke antrean.');
   };
 
   const handleSubmit = async () => {
@@ -693,7 +693,7 @@ export default function InputPage({ onNavigate }) {
         <h1 className="text-xl font-extrabold flex items-center gap-2 text-slate-900">
           <span className="page-title-icon"><PackagePlus className="w-5 h-5" aria-hidden="true" /></span> Input
         </h1>
-        <button type="button" onClick={() => void loadAgentDrafts(true)} aria-label="Notifikasi draft Agent" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
+        <button type="button" onClick={() => void loadAgentDrafts(true)} aria-label="Notifikasi Draft Mutasi" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
           <Bell className="size-4" />
           {agentDraftCount > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDraftCount}</span>}
         </button>
@@ -708,9 +708,9 @@ export default function InputPage({ onNavigate }) {
 
       {draftPanelOpen && <div className="fixed inset-0 z-[70] flex min-h-[100dvh] w-full items-start justify-center overflow-y-auto bg-[var(--bg-app)] p-0" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
         <section className="mutation-draft-page min-h-[100dvh] w-full max-w-none bg-[var(--bg-elevated)] p-4 shadow-none sm:p-6">
-          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Draft Agent · Menunggu persetujuan</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Draft Mutasi · Menunggu persetujuan</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
           {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean…</p>}
-          {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Tidak ada draft PENDING_APPROVAL.</p>}
+          {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Belum ada draft mutasi yang dapat dimuat dari sumber terverifikasi.</p>}
           <div className="mt-3 space-y-3">{agentDrafts.map((draft) => <article key={draft.draftId || draft.id} className="rounded-xl border border-slate-200 p-3">
             <p className="text-sm font-bold text-slate-900">{draft.title || draft.draftId}</p><p className="mt-1 text-xs text-slate-600">{draft.reason || draft.reasonText || ''}</p>
             <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => openAgentDraft(draft)} disabled={draftLoading} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Muat ke Halaman Input</button><button type="button" onClick={() => void rejectAgentDraft(draft)} disabled={draftLoading || mutationAppliedDraftId === String(draft.draftId || draft.id || '')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Tolak</button></div>

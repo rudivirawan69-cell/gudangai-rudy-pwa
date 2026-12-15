@@ -60,12 +60,13 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('InputPage PR 1', () => {
 
-  it('keeps Agent mutation drafts disabled until a verified backend and persistence owner exist', async () => {
+  it('keeps the Draft Mutasi panel visible without enabling unverified backend writes', async () => {
     seedCart([]);
     render(<InputPage />);
-    const bell = screen.getByRole('button', { name: 'Notifikasi draft Agent' });
+    const bell = screen.getByRole('button', { name: 'Notifikasi Draft Mutasi' });
     fireEvent.click(bell);
-    await waitFor(() => expect(screen.getByText(/Fitur draft mutasi dinonaktifkan/)).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Draft Mutasi · Menunggu persetujuan' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Belum ada draft mutasi yang dapat dimuat dari sumber terverifikasi/)).toBeInTheDocument());
     expect(api.callBackendAction).not.toHaveBeenCalled();
     expect(api.stagePendingTransaction).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'KIRIM / APPROVE MUTASI' })).not.toBeInTheDocument();

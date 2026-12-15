@@ -128,7 +128,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
               <p>
                 Stok {row.entity} kurang (sisa {mutationOption.currentStock} {mutationOption.satuan}). {mutationOption.fromEntity} memiliki {mutationOption.partnerStock} {mutationOption.satuan} untuk barang yang sama.
               </p>
-              <button type="button" disabled title="Fitur draft mutasi dinonaktifkan sampai backend dan penyimpanan terverifikasi" className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Draft mutasi belum tersedia</button>
+              <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Siapkan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Siapkan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
             </div>
           )}
     <div className="mt-3 grid grid-cols-3 gap-2">
@@ -284,7 +284,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   const handleStageHoldMutation = useCallback(async (_row, _option) => {
     if (syncing || bulkRunningRef.current) return;
-    setError('Fitur draft mutasi dinonaktifkan sampai handler Apps Script dan penyimpanan draft terverifikasi.');
+    setError('Opsi Draft Mutasi ditampilkan kembali. Penyimpanan draft belum terverifikasi, sehingga belum ada draft atau transaksi yang dibuat.');
     setResult(null);
   }, [syncing]);
 
