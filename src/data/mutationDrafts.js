@@ -198,9 +198,6 @@ export async function createAgentMutationExecution({
     transaction_date: transactionDate,
     source_client_item_id: sourceId,
     target_client_item_id: targetId,
-    status: 'APPROVED',
-    source_status: 'PENDING',
-    target_status: 'PENDING',
   };
   try {
     const query = new URLSearchParams({ select: EXECUTION_FIELDS, on_conflict: 'draft_id' });
