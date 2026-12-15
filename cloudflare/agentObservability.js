@@ -1,0 +1,36 @@
+const ALLOWED_KEYS = new Set([
+  'event', 'timestamp', 'correlationId', 'skill', 'action',
+  'ok', 'outcome', 'code', 'latencyMs',
+]);
+
+export function agentCorrelationId(request) {
+  const candidate = request?.headers?.get?.('cf-ray')
+    || request?.headers?.get?.('x-request-id')
+    || request?.headers?.get?.('x-correlation-id');
+  if (typeof candidate === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(candidate.trim())) {
+    return candidate.trim();
+  }
+  return globalThis.crypto?.randomUUID?.()
+    || `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function logAgentAction(entry = {}) {
+  const ok = entry.ok === true;
+  const record = {
+    event: 'rubee.action',
+    timestamp: new Date().toISOString(),
+    correlationId: typeof entry.correlationId === 'string' ? entry.correlationId.slice(0, 128) : null,
+    skill: typeof entry.skill === 'string' ? entry.skill.slice(0, 64) : null,
+    action: typeof entry.action === 'string' ? entry.action.slice(0, 96) : 'unknown',
+    ok,
+    outcome: ok ? 'accepted' : 'rejected',
+    code: typeof entry.code === 'string' ? entry.code.slice(0, 96) : (ok ? 'OK' : 'UNKNOWN_ERROR'),
+    latencyMs: Number.isFinite(entry.latencyMs) ? Math.max(0, Math.round(entry.latencyMs)) : null,
+  };
+  const clean = Object.fromEntries(
+    [...ALLOWED_KEYS].filter((key) => record[key] !== null && record[key] !== undefined)
+      .map((key) => [key, record[key]])
+  );
+  console.log(JSON.stringify(clean));
+  return clean;
+}
