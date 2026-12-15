@@ -1350,7 +1350,8 @@ test('PWA does not auto-stage, locally synthesize, or send unverified mutation d
   assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
   assert.match(inputSource, /AGENT_MUTATION_DRAFTS_ENABLED = false/);
   assert.doesNotMatch(syncQueueSource, /stageAgentDraft|callBackendAction/);
-  assert.match(syncQueueSource, /Draft mutasi belum tersedia/);
+  assert.match(syncQueueSource, /Siapkan Mutasi \{mutationOption\.fromEntity\}/);
+  assert.match(syncQueueSource, /Penyimpanan draft belum terverifikasi/);
 });
 
 test('validateImportedItems forwards exact completeness contract and ALL entity through Worker', async () => {
