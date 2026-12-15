@@ -766,6 +766,102 @@ export async function stagePendingTransaction({ type, entity, tanggal, items, st
   return validItems.map((item) => item.clientItemId);
 }
 
+/**
+ * Persist both legs of a CV ↔ PT mutation in one durable local outbox snapshot.
+ * This stages for operator review only; it never sends either stock transaction.
+ */
+export async function stagePairedMutationQueue({
+  executionId, transactionDate, sourceEntity, targetEntity, quantity,
+  sourceClientItemId, targetClientItemId, sourceItem, targetItem,
+} = {}) {
+  const source = String(sourceEntity || '').toUpperCase();
+  const target = String(targetEntity || '').toUpperCase();
+  const qty = Number(quantity);
+  if (!['CV', 'PT'].includes(source) || !['CV', 'PT'].includes(target) || source === target) {
+    throw new Error('Mutasi berpasangan hanya menerima entitas CV ↔ PT.');
+  }
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error('Qty mutasi harus lebih dari nol.');
+  const date = String(transactionDate || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) {
+    throw new Error('Tanggal mutasi harus valid dengan format YYYY-MM-DD.');
+  }
+  const sourceId = String(sourceClientItemId || '').trim();
+  const targetId = String(targetClientItemId || '').trim();
+  if (!sourceId || !targetId || sourceId === targetId || sourceId.length > 160 || targetId.length > 160) {
+    throw new Error('ID pasangan transaksi mutasi tidak valid.');
+  }
+  const normalizeLeg = (item, label) => {
+    const kode = normalizeItemCode(item?.kode || item?.sku);
+    const nama = normalizeTransactionText(item?.nama || item?.name);
+    const satuan = normalizeTransactionText(item?.satuan || item?.unit || 'Pack');
+    if (!kode || !nama || !satuan) throw new Error('Identitas barang ' + label + ' belum lengkap.');
+    return { kode, nama, satuan, qty, keterangan: 'Mutasi berpasangan CV ↔ PT', clientItemId: label === 'asal' ? sourceId : targetId };
+  };
+  const sourceLeg = normalizeLeg(sourceItem, 'asal');
+  const targetLeg = normalizeLeg(targetItem, 'tujuan');
+  const pairId = String(executionId || '').trim();
+  if (!pairId || pairId.length > 160) throw new Error('ID execution ledger diperlukan untuk antrean mutasi.');
+  const expected = [
+    { id: sourceId, type: 'barangKeluar', entity: source, item: sourceLeg },
+    { id: targetId, type: 'barangMasuk', entity: target, item: targetLeg },
+  ];
+  const now = new Date().toISOString();
+  await mutateQueueLocal((queue) => {
+    const found = expected.map((leg) => {
+      const matches = [];
+      for (const entry of queue) {
+        for (const item of entry.items || []) {
+          if (String(item.clientItemId || '') === leg.id) matches.push({ entry, item });
+        }
+      }
+      return matches;
+    });
+    const count = found.filter((matches) => matches.length > 0).length;
+    if (count === 1 || found.some((matches) => matches.length > 1)) {
+      throw new Error('Antrean mutasi hanya tersimpan sebagian atau memiliki ID ganda. Perlu rekonsiliasi; tidak menambahkan sisi lain.');
+    }
+    if (count === 2) {
+      const valid = expected.every((leg, index) => {
+        const existing = found[index][0];
+        return existing.entry.type === leg.type
+          && String(existing.entry.entity || '').toUpperCase() === leg.entity
+          && normalizeItemCode(existing.item.kode) === leg.item.kode
+          && Number(existing.item.qty) === qty;
+      });
+      if (!valid) throw new Error('ID transaksi mutasi sudah digunakan dengan data berbeda. Perlu rekonsiliasi.');
+      return queue;
+    }
+    for (const leg of expected) {
+      const transactionId = 'TX-' + leg.id;
+      queue.push({
+        id: 'Q-MUT-' + leg.id,
+        transactionId,
+        status: 'PENDING_REVIEW',
+        type: leg.type,
+        entity: leg.entity,
+        items: [leg.item],
+        tanggal: date,
+        pairedMutationId: pairId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return queue;
+  });
+  const persisted = getPendingQueue();
+  const confirmed = expected.map((leg) => persisted.flatMap((entry) => (entry.items || []).map((item) => ({
+    entry, item,
+  }))).filter(({ item }) => String(item.clientItemId || '') === leg.id));
+  if (confirmed.some((matches) => matches.length !== 1) || confirmed.some((matches, index) => (
+    matches[0].entry.type !== expected[index].type
+    || String(matches[0].entry.entity || '').toUpperCase() !== expected[index].entity
+    || Number(matches[0].item.qty) !== qty
+  ))) {
+    throw new Error('Verifikasi antrean berpasangan gagal. Jangan kirim transaksi.');
+  }
+  return { success: true, staged: 2, status: 'PENDING_REVIEW', clientItemIds: [sourceId, targetId] };
+}
+
 /** Atomically consumes the one-shot auto-send request before processing it. */
 export async function claimPendingAutoSend(clientItemIds = []) {
   const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
