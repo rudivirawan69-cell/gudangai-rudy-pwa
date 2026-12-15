@@ -237,6 +237,7 @@ export async function updateAgentMutationExecutionSide({
   if (!['source', 'target'].includes(normalizedSide)) throw new Error('Sisi eksekusi harus source atau target.');
   const normalizedStatus = String(sideStatus || '').toUpperCase();
   if (!EXECUTION_SIDE_STATUSES.has(normalizedStatus)) throw new Error('Status sisi eksekusi tidak valid.');
+  if (normalizedStatus === 'APPLIED' && readback?.matched !== true) throw new Error('Status APPLIED memerlukan read-back server yang cocok.');
   const safeError = String(error || '').trim().slice(0, 1000);
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const query = new URLSearchParams({ select: EXECUTION_FIELDS, id: 'eq.' + executionId, limit: '1' });
