@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "worker.js"
+      - "cloudflare/agentSkills.js"
+      - "cloudflare/agentObservability.js"
+      - "tests/agent-knowledge.test.mjs"
       - "scripts/test-agent-worker.mjs"
       - "package.json"
       - ".github/workflows/agent-worker-tests.yml"
@@ -26,5 +29,7 @@ jobs:
           node-version: 22
       - name: Check Worker syntax
         run: node --check worker.js
+      - name: Run Agent observability and manifest tests
+        run: node --test tests/agent-knowledge.test.mjs
       - name: Run Agent Worker tests
         run: npm run test:agent

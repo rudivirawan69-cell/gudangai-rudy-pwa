@@ -1,6 +1,7 @@
 import { parseTanggal, resolvePeriode } from './tanggal.js';
 import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemPrompt } from './cloudflare/agentSkills.js';
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
+import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
@@ -420,7 +421,7 @@ function isValidSourceReadAt(value) {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
 }
 
-function validateLivePayload(action, raw, expected = {}) {
+export function validateLivePayload(action, raw, expected = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.success !== true) {
     return { ok:false, code:raw?.code || 'LIVE_DATA_UNVERIFIED', error:raw?.error || 'Respons sumber tidak memiliki success=true.' };
   }
@@ -504,7 +505,7 @@ function extractStockQuery(message) {
   const stop = /\b(berapa|tolong|cek|lihat|tampilkan|stock|stok|akhir|sisa|saat ini|sekarang|untuk|yang|ada|mohon|info|informasi|entitas|cv|pt|wk|divisi)\b/gi;
   return String(message||'').replace(stop,' ').replace(/[^\w\s\-./]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
-async function gatherLiveData(env, message, skill = 'general') {
+async function gatherLiveData(env, message, skill = 'general', correlationId = null) {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
@@ -541,9 +542,11 @@ async function gatherLiveData(env, message, skill = 'general') {
       params.sheet = transactionSheet;
       params.limit = 100;
     }
+    const actionStartedAt = Date.now();
     const raw = await callSheetsRead(env, action, params);
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet });
     const ok = validation.ok;
+    logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, ok, code: ok?undefined:validation.code,
@@ -752,6 +755,7 @@ async function handleAgent(request, env, origin) {
   }
   const skill = typeof context.skill === 'string' && Object.hasOwn(SKILL_LIVE_ACTIONS, context.skill) ? context.skill : 'general';
   context.skill = skill;
+  const agentRequestCorrelationId = agentCorrelationId(request);
   context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
   const notionIntent = isNotionDocumentationIntent(message);
@@ -786,7 +790,7 @@ async function handleAgent(request, env, origin) {
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
-    : await gatherLiveData(env, message, skill);
+    : await gatherLiveData(env, message, skill, agentRequestCorrelationId);
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
   if (ENUM_RE.test(message)) {

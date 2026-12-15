@@ -9,7 +9,7 @@
     "lint": "oxlint src",
     "test": "node --test scripts/test-pwa-install-seo-404.mjs && vitest run --exclude '**/*.test.mjs' --exclude '**/*.spec.js' && node --test src/data/riwayatAdapter.test.mjs src/data/stokAdapter.test.mjs scripts/test-back-exit-guard.mjs",
     "test:e2e": "playwright test",
-    "test:agent": "node --test scripts/test-agent-worker.mjs scripts/test-tanggal.mjs scripts/test-po-period.mjs scripts/test-back-worker.mjs scripts/test-agent-ecosystem-lock.mjs dev/agent-ecosystem/rubee-actions.test.mjs tests/notion-read-only-adapter.test.mjs tests/notion-rubee.test.mjs",
+    "test:agent": "node --test tests/agent-knowledge.test.mjs scripts/test-agent-worker.mjs scripts/test-tanggal.mjs scripts/test-po-period.mjs scripts/test-back-worker.mjs scripts/test-agent-ecosystem-lock.mjs dev/agent-ecosystem/rubee-actions.test.mjs tests/notion-read-only-adapter.test.mjs tests/notion-rubee.test.mjs",
     "test:dates": "node --test scripts/test-tanggal.mjs",
     "preview": "vite preview",
     "write-icons": "node scripts/write-icons.mjs",
