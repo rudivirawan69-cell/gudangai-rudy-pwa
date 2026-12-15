@@ -22,6 +22,8 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 import { buildHoldMutationOption } from '../ai/mutationAdvisor';
+import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
+import { stageAgentMutationDraft } from '../data/mutationDrafts';
 
 const BATCH = 30;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
@@ -282,10 +284,44 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     }
   }, [syncing]);
 
-  const handleStageHoldMutation = useCallback(async (_row, _option) => {
-    if (syncing || bulkRunningRef.current) return;
-    setError('Opsi Draft Mutasi ditampilkan kembali. Penyimpanan draft belum terverifikasi, sehingga belum ada draft atau transaksi yang dibuat.');
+  const handleStageHoldMutation = useCallback(async (row, _option) => {
+    if (!row?.clientItemId || syncing || bulkRunningRef.current) return;
+    setSyncing(true);
+    setError(null);
     setResult(null);
+    try {
+      let session = readStoredSession();
+      if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
+      if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyimpan draft mutasi.');
+      // Never use the page's cached/demo catalog for a financial stock decision.
+      const freshStock = await fetchStock('ALL', { allowDemo: false });
+      if (!Array.isArray(freshStock) || freshStock.demo || freshStock.length === 0) throw new Error('Stok live CV/PT tidak tersedia. Draft tidak dibuat.');
+      const option = buildHoldMutationOption(row, freshStock);
+      if (!option) throw new Error('Pasangan stok live CV/PT tidak memenuhi syarat mutasi.');
+      const source = freshStock.find((item) => String(item.entity || item.entitas).toUpperCase() === option.fromEntity && String(item.kode || item.kodeBarang).trim() === option.fromKode);
+      const target = freshStock.find((item) => String(item.entity || item.entitas).toUpperCase() === option.toEntity && String(item.kode || item.kodeBarang).trim() === option.toKode);
+      if (!source || !target) throw new Error('SKU sumber atau tujuan tidak cocok dengan stok live.');
+      const stockReadAt = new Date().toISOString();
+      const recommendation = {
+        ...option,
+        fromMinimum: Number(source.stockAman ?? source.min ?? 0),
+        toMinimum: Number(target.stockAman ?? target.min ?? 0),
+        stockReadAt,
+        stockSnapshot: {
+          readAt: stockReadAt,
+          source: { entity: option.fromEntity, kode: option.fromKode, balance: Number(source.stockAkhir ?? source.stok), minimum: Number(source.stockAman ?? source.min ?? 0) },
+          target: { entity: option.toEntity, kode: option.toKode, balance: Number(target.stockAkhir ?? target.stok), minimum: Number(target.stockAman ?? target.min ?? 0) },
+          heldTransaction: { clientItemId: row.clientItemId, entity: row.entity, kode: row.kode, quantity: Number(row.qty) },
+        },
+      };
+      const key = `MUTASI-HOLD-${String(row.clientItemId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)}`;
+      const result = await stageAgentMutationDraft({ accessToken: session.access_token, userId: session.user.id, recommendation, idempotencyKey: key });
+      setResult({ synced: 0, failed: 0, message: result.created ? 'Draft mutasi berhasil disimpan ke Supabase dan menunggu persetujuan operator.' : 'Draft mutasi dengan identitas yang sama sudah tersimpan. Tidak dibuat duplikat.' });
+    } catch (err) {
+      setError(err?.message || 'Draft mutasi gagal disimpan. Antrean transaksi asal tetap dipertahankan.');
+    } finally {
+      setSyncing(false);
+    }
   }, [syncing]);
 
   const handleManualResolve = useCallback(async (row) => {
