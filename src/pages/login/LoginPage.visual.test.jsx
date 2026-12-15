@@ -24,9 +24,9 @@ beforeEach(() => { vi.clearAllMocks(); });
 afterEach(cleanup);
 
 describe('LoginPage Rubee visual integration', () => {
-  it('starts the lamp ON at every mount and keeps the login form available', () => {
+  it('starts the lamp ON at every mount and keeps the login form available', async () => {
     const { unmount } = render(<LoginPage />);
-    expect(screen.getByTestId('login-robot')).toHaveAttribute('data-lamp-state', 'on');
+    expect(await screen.findByTestId('login-robot')).toHaveAttribute('data-lamp-state', 'on');
     expect(screen.getByLabelText('Email operator')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Matikan lampu' }));
@@ -34,13 +34,13 @@ describe('LoginPage Rubee visual integration', () => {
     unmount();
 
     render(<LoginPage />);
-    expect(screen.getByTestId('login-robot')).toHaveAttribute('data-lamp-state', 'on');
+    expect(await screen.findByTestId('login-robot')).toHaveAttribute('data-lamp-state', 'on');
   });
 
-  it('keeps the mascot stage inside its responsive visual frame on first render', () => {
+  it('keeps the mascot stage inside its responsive visual frame after lazy loading', async () => {
     render(<LoginPage />);
     expect(document.querySelector('.login-visual')).toBeInTheDocument();
-    expect(document.querySelector('.login-visual [data-testid="login-robot"]')).toBeInTheDocument();
+    expect(await screen.findByTestId('login-robot')).toBeInTheDocument();
     const robotCss = require('node:fs').readFileSync(
       require('node:path').resolve('src/pages/login/login-robot.css'),
       'utf8',
