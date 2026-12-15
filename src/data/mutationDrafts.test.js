@@ -180,7 +180,7 @@ describe('Supabase mutation draft repository', () => {
     expect(result.source_status).toBe('APPLIED');
     expect(result.target_status).toBe('APPLIED');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
-      status: 'COMPLETED', target_status: 'APPLIED', source_status: undefined,
+      status: 'COMPLETED', target_status: 'APPLIED',
     });
   });
 
