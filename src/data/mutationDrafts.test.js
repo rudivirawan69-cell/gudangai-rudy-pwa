@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  listAgentMutationDrafts,
+  resolveAgentMutationDraft,
+  stageAgentMutationDraft,
+} from './mutationDrafts';
+
+const accessToken = 'test-supabase-access-token';
+const userId = '00000000-0000-4000-8000-000000000001';
+const draftId = '00000000-0000-4000-8000-000000000002';
+
+function response(body, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  };
+}
+
+function recommendation(overrides = {}) {
+  return {
+    fromEntity: 'PT',
+    toEntity: 'CV',
+    fromKode: 'PT-001',
+    toKode: 'CV-001',
+    nama: 'Ayam Fillet',
+    satuan: 'Pack',
+    fromStock: 18,
+    fromMinimum: 10,
+    toStock: 2,
+    toMinimum: 10,
+    suggestedQty: 8,
+    alasan: 'CV berada di bawah stok aman, PT memiliki surplus di atas stok aman.',
+    stockReadAt: '2026-12-15T03:00:00.000Z',
+    stockSnapshot: { source: { balance: 18 }, target: { balance: 2 } },
+    ...overrides,
+  };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Supabase mutation draft repository', () => {
+  it('stages a validated pending draft and reads back the saved row', async () => {
+    const saved = { id: draftId, status: 'PENDING_APPROVAL', created_by: userId };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([saved], 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await stageAgentMutationDraft({
+      accessToken, userId, recommendation: recommendation(), idempotencyKey: 'mutasi-test-key-001',
+    });
+
+    expect(result).toEqual({ draft: saved, created: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, options] = fetchMock.mock.calls[1];
+    expect(String(url)).toContain('/rest/v1/agent_mutation_drafts?');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer ' + accessToken);
+    expect(JSON.parse(options.body)).toMatchObject({
+      source_entity: 'PT', target_entity: 'CV', quantity: 8,
+      status: undefined, created_by: userId,
+    });
+  });
+
+  it('does not stage a duplicate after an ambiguous insert response', async () => {
+    const existing = { id: draftId, status: 'PENDING_APPROVAL', created_by: userId };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response({ code: '23505' }, 409))
+      .mockResolvedValueOnce(response([existing]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await stageAgentMutationDraft({
+      accessToken, userId, recommendation: recommendation(), idempotencyKey: 'mutasi-test-key-002',
+    });
+    expect(result).toEqual({ draft: existing, created: false });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects mismatched entities and stale/missing source timestamps before network access', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(stageAgentMutationDraft({
+      accessToken, userId, recommendation: recommendation({ toEntity: 'PT' }), idempotencyKey: 'mutasi-test-key-003',
+    })).rejects.toThrow(/CV ↔ PT/);
+    await expect(stageAgentMutationDraft({
+      accessToken, userId, recommendation: recommendation({ stockReadAt: '' }), idempotencyKey: 'mutasi-test-key-004',
+    })).rejects.toThrow(/waktu pembacaan stok live/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('lists only the requested status through the authenticated REST API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response([{ id: draftId, status: 'PENDING_APPROVAL' }]));
+    vi.stubGlobal('fetch', fetchMock);
+    const rows = await listAgentMutationDrafts({ accessToken, status: 'PENDING_APPROVAL' });
+    expect(rows).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('status=eq.PENDING_APPROVAL');
+  });
+
+  it('resolves a pending draft by status only and verifies the read-back result', async () => {
+    const resolved = { id: draftId, status: 'APPROVED', resolved_by: userId };
+    const fetchMock = vi.fn().mockResolvedValue(response([resolved]));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await resolveAgentMutationDraft({
+      accessToken, userId, draftId, decision: 'APPROVED', note: 'Diperiksa operator',
+    });
+    expect(result).toEqual(resolved);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('status=eq.PENDING_APPROVAL');
+    expect(options.method).toBe('PATCH');
+    expect(JSON.parse(options.body)).toMatchObject({ status: 'APPROVED', resolved_by: userId });
+  });
+});
