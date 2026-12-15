@@ -783,7 +783,8 @@ export async function stagePairedMutationQueue({
   }
   if (!Number.isFinite(qty) || qty <= 0) throw new Error('Qty mutasi harus lebih dari nol.');
   const date = String(transactionDate || '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) {
+  const parsedDate = new Date(date + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
     throw new Error('Tanggal mutasi harus valid dengan format YYYY-MM-DD.');
   }
   const sourceId = String(sourceClientItemId || '').trim();
