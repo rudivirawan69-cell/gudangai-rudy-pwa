@@ -114,4 +114,74 @@ describe('Supabase mutation draft repository', () => {
     expect(options.method).toBe('PATCH');
     expect(JSON.parse(options.body)).toMatchObject({ status: 'APPROVED', resolved_by: userId });
   });
+
+  it('creates an idempotent execution ledger row without overriding database defaults', async () => {
+    const execution = {
+      id: '00000000-0000-4000-8000-000000000003', draft_id: draftId, approved_by: userId,
+      source_client_item_id: 'MUT-SRC-' + draftId, target_client_item_id: 'MUT-DST-' + draftId,
+      status: 'APPROVED', source_status: 'PENDING', target_status: 'PENDING',
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([execution], 201));
+    vi.stubGlobal('fetch', fetchMock);
+    const { createAgentMutationExecution } = await import('./mutationDrafts');
+    const result = await createAgentMutationExecution({
+      accessToken, approvedBy: userId, draftId, transactionDate: '2026-12-15',
+      sourceClientItemId: execution.source_client_item_id,
+      targetClientItemId: execution.target_client_item_id,
+    });
+    expect(result).toEqual({ execution, created: true });
+    const [url, options] = fetchMock.mock.calls[1];
+    expect(String(url)).toContain('/rest/v1/agent_mutation_executions?');
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body)).not.toHaveProperty('status');
+    expect(JSON.parse(options.body)).toMatchObject({ draft_id: draftId, approved_by: userId, transaction_date: '2026-12-15' });
+  });
+
+  it('returns an existing execution ledger on retry without creating another row', async () => {
+    const existing = {
+      id: '00000000-0000-4000-8000-000000000003', draft_id: draftId, approved_by: userId,
+      source_client_item_id: 'MUT-SRC-' + draftId, target_client_item_id: 'MUT-DST-' + draftId,
+      status: 'APPROVED',
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([existing]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { createAgentMutationExecution } = await import('./mutationDrafts');
+    const result = await createAgentMutationExecution({
+      accessToken, approvedBy: userId, draftId, transactionDate: '2026-12-15',
+      sourceClientItemId: existing.source_client_item_id,
+      targetClientItemId: existing.target_client_item_id,
+    });
+    expect(result).toEqual({ execution: existing, created: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks an execution COMPLETED only when both sides are APPLIED', async () => {
+    const current = {
+      id: '00000000-0000-4000-8000-000000000003', draft_id: draftId, status: 'PARTIAL',
+      source_status: 'APPLIED', target_status: 'PENDING_VERIFY',
+      updated_at: '2026-12-15T03:00:00.000Z',
+    };
+    const completed = {
+      ...current, status: 'COMPLETED', source_status: 'APPLIED', target_status: 'APPLIED',
+      completed_at: '2026-12-15T03:01:00.000Z',
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([current]))
+      .mockResolvedValueOnce(response([completed]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    const result = await updateAgentMutationExecutionSide({
+      accessToken, executionId: current.id, side: 'target', sideStatus: 'APPLIED',
+      readback: { matched: true, serverStatus: 'APPLIED' },
+    });
+    expect(result.status).toBe('COMPLETED');
+    expect(result.source_status).toBe('APPLIED');
+    expect(result.target_status).toBe('APPLIED');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      status: 'COMPLETED', target_status: 'APPLIED', source_status: undefined,
+    });
+  });
+
 });
