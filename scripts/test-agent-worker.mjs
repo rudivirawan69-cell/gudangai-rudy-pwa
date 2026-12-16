@@ -222,6 +222,57 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
   });
 });
 
+test('Agent stores successful exchanges against the verified Supabase user without blocking the response', async () => {
+  const originalFetch = globalThis.fetch;
+  let insertedValues;
+  const pending = [];
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'verified-user-42' }), { status: 200 });
+    }
+    assert.equal(new URL(String(url)).pathname, '/rest/v1/agent_reminders');
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', {
+      method: 'POST', body: { message: 'Halo', history: [{ role: 'user', content: 'client-provided history' }] },
+    }), {
+      ...validEnv,
+      AI: { run: async () => ({ response: 'Halo, ada yang bisa saya bantu?' }) },
+      DB: {
+        prepare(query) {
+          assert.match(query, /INSERT INTO agent_messages/);
+          return { bind(...values) { insertedValues = values; return { run: async () => ({ success: true }) }; } };
+        },
+      },
+    }, { waitUntil: (promise) => pending.push(promise) });
+
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.reply, 'Halo, ada yang bisa saya bantu?');
+    await Promise.all(pending);
+    assert.equal(insertedValues[1], 'verified-user-42');
+    assert.equal(insertedValues[2], 'Halo');
+    assert.equal(insertedValues[3], 'Halo, ada yang bisa saya bantu?');
+    assert.equal(insertedValues.includes('client-provided history'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Agent does not persist anything without verified Supabase identity', async () => {
+  let writes = 0;
+  await withSupabaseAuth(async () => {
+    const response = await worker.fetch(makeRequest('/api/agent', {
+      method: 'POST', body: { message: 'Tidak terverifikasi' },
+    }), {
+      ...validEnv,
+      AI: { run: async () => ({ response: 'Tidak boleh dipanggil' }) },
+      DB: { prepare() { writes += 1; throw new Error('unauthorized write'); } },
+    });
+    assert.equal(response.status, 401);
+    assert.equal(writes, 0);
+  }, { valid: false });
+});
+
 test('Agent loads reminders through the verified user token and ignores client-forged reminders', async () => {
   const originalFetch = globalThis.fetch;
   let capturedSystemPrompt = '';

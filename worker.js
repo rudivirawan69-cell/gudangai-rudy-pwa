@@ -2,6 +2,7 @@ import { parseTanggal, resolvePeriode } from './tanggal.js';
 import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemPrompt } from './cloudflare/agentSkills.js';
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
 import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
+import { safeAppendExchange } from './cloudflare/agentHistory.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
@@ -775,7 +776,21 @@ async function loadActiveAgentReminders(env, accessToken) {
     clearTimeout(timer);
   }
 }
-async function handleAgent(request, env, origin) {
+function respondWithAgentHistory(ctx, env, auth, message, payload, origin) {
+  if (typeof payload?.reply === 'string' && payload.reply.trim()) {
+    const persistence = safeAppendExchange(env, {
+      userId: auth.userId,
+      userMessage: message,
+      assistantMessage: payload.reply,
+      provider: payload.provider || 'unknown',
+      model: payload.model || 'unknown',
+    });
+    if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(persistence);
+    else void persistence;
+  }
+  return json(payload, 200, origin);
+}
+async function handleAgent(request, env, origin, ctx) {
   const auth = await verifySupabaseAccessToken(request, env);
   if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
   const body = await request.json().catch(()=>null);
@@ -824,13 +839,13 @@ async function handleAgent(request, env, origin) {
     }));
   }
   if (notion && !notion.ok) return json({ success:false, code:notion.code, error:notion.error, correlationId:notionCorrelationId }, notion.status, origin);
-  if (notion && (notion.pages.length === 0 || notion.code === 'NOTION_EMPTY_CONTENT')) return json({ success:true,
+  if (notion && (notion.pages.length === 0 || notion.code === 'NOTION_EMPTY_CONTENT')) return respondWithAgentHistory(ctx, env, auth, message, { success:true,
     code:notion.code || 'NOTION_EMPTY_CONTENT',
     reply:notion.pages.length === 0
       ? 'Tidak ditemukan halaman dokumentasi Notion yang diizinkan dan dapat dibaca untuk topik tersebut.'
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
-    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, 200, origin);
+    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin);
   if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
@@ -846,8 +861,8 @@ async function handleAgent(request, env, origin) {
       const reply = `Dari manifest tervalidasi (getAgentKnowledge, mode manifest) — total ${manifest.data.sheetCount} tab:\n`
         + names.map((name, index) => `${index + 1}. ${name}`).join('\n')
         + (manifest.sourceReadAt ? `\n\nsourceReadAt: ${manifest.sourceReadAt}` : '');
-      return json({ success:true, reply, model:'deterministic-manifest', provider:'manifest', mode:'deterministic',
-        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, 200, origin);
+      return respondWithAgentHistory(ctx, env, auth, message, { success:true, reply, model:'deterministic-manifest', provider:'manifest', mode:'deterministic',
+        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin);
     }
   }
   const system = systemPrompt(context, liveDataBlock(live));
@@ -860,23 +875,23 @@ async function handleAgent(request, env, origin) {
   if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
     try {
       const result = await runNineRouter(env, messages);
-      return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, 200, origin);
+      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, origin);
     } catch (error) {
       routerError = error;
     }
   }
   try {
     const result = await runWorkersAI(env, messages);
-    return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, 200, origin);
+    return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
+      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin);
   } catch (error) {
     primaryError = error;
   }
   if (anthropicEnabled) {
     try {
       const result = await runAnthropic(env, messages);
-      return json({ success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, 200, origin);
+      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
+        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin);
     } catch (fallbackError) {
       return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
         providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
@@ -995,7 +1010,7 @@ async function handleFrontApi(request, env, origin, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const originHeader = request.headers.get('Origin')||'';
     const origins = allowedOrigins(request, env);
@@ -1029,6 +1044,7 @@ export default {
         primaryConfigured:Boolean(env.AI), nineRouterConfigured:Boolean(env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL),
         model:String(env.AI_MODEL||DEFAULT_MODEL), anthropicFallbackEnabled:String(env.ANTHROPIC_FALLBACK_ENABLED||'').toLowerCase()==='true', anthropicConfigured:Boolean(String(env.ANTHROPIC_API_KEY||'').trim()), anthropicModel:String(env.ANTHROPIC_MODEL||'claude-sonnet-5-5'),
         authRequired:true, authConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        agentHistoryConfigured:Boolean(env.DB && typeof env.DB.prepare === 'function'),
         dataToolsConfigured:configuredSheets(env), dataToolsMode:'read_only_allowlist',
         notionConfigured:Boolean(String(env.NOTION_API_KEY||'').trim() && String(env.NOTION_ALLOWED_PAGE_IDS||'').trim() && String(env.NOTION_ALLOWED_USER_IDS||'').trim()),
         agentStage: configuredSheets(env) ? 'read_only_live_data' : 'analysis_only',
@@ -1049,7 +1065,7 @@ export default {
     }
     if (url.pathname === '/api/agent' || url.pathname === '/api/claude') {
       if (request.method !== 'POST') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
-      return handleAgent(request, env, corsOrigin);
+      return handleAgent(request, env, corsOrigin, ctx);
     }
     if (url.pathname === '/api/sync-all') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);

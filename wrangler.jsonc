@@ -20,6 +20,14 @@
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gudangai-rudy-pwa-69-db",
+      "database_id": "76d2e260-1435-4b26-8324-a331cb8ea3f0",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true,
     "redact_query_string": true,

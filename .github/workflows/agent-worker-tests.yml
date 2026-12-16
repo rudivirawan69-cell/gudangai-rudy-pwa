@@ -4,8 +4,12 @@ on:
   pull_request:
     paths:
       - "worker.js"
+      - "cloudflare/agentHistory.js"
       - "cloudflare/agentSkills.js"
       - "cloudflare/agentObservability.js"
+      - "cloudflare/agentHistory.js"
+      - "migrations/**"
+      - "tests/agent-history.test.mjs"
       - "tests/agent-knowledge.test.mjs"
       - "scripts/test-agent-worker.mjs"
       - "package.json"

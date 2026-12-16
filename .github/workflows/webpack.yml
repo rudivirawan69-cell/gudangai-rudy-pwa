@@ -45,7 +45,7 @@ jobs:
       - name: Check Worker syntax and canonical Wrangler target
         run: |
           node --check worker.js
-          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true'); if(c.ai?.binding !== 'AI') throw new Error('AI binding must be AI'); console.log('Wrangler OK', c.name);"
+          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true'); if(c.ai?.binding !== 'AI') throw new Error('AI binding must be AI'); const db=c.d1_databases?.find((item)=>item.binding==='DB'); if(db?.database_name !== 'gudangai-rudy-pwa-69-db' || db.database_id !== '76d2e260-1435-4b26-8324-a331cb8ea3f0' || db.migrations_dir !== 'migrations') throw new Error('Agent history D1 binding is incomplete'); console.log('Wrangler OK', c.name);"
       - name: Test Agent Worker security and routing
         run: npm run test:agent
       - name: Test application behavior and adapters
@@ -89,6 +89,11 @@ jobs:
         env:
           CLOUDFLARE_WORKERS: 'true'
         run: npm run build
+      - name: Apply additive Agent history migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply gudangai-rudy-pwa-69-db --remote --force
       - name: Deploy Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -97,7 +102,7 @@ jobs:
       - name: Verify live Worker health and CORS
         run: |
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
-          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("success") is True;print("health OK",d.get("deploymentTarget"))'
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("success") is True;assert d.get("agentHistoryConfigured") is True;print("health OK",d.get("deploymentTarget"),"agent history D1 OK")'
           headers=$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS --header "Origin: $URL" --header "Access-Control-Request-Method: POST" "$URL/api/agent")
           echo "$headers" | grep -qi "access-control-allow-origin"
           echo "CORS OK"
