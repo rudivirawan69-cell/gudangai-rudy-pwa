@@ -683,9 +683,8 @@ export default function InputPage({ onNavigate }) {
   };
 
   useEffect(() => {
-    void loadAgentDrafts(false);
     void loadMutationRecommendations();
-  }, [loadAgentDrafts, loadMutationRecommendations, bootstrapRevision]);
+  }, [loadMutationRecommendations, bootstrapRevision]);
 
   const openAgentDraft = (draft) => {
     if (!draft?.id || !draft?.sku || !draft?.target_sku) {
