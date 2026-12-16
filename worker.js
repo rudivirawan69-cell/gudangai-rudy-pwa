@@ -574,7 +574,7 @@ export function getSkillLiveActions(skill, message = '') {
   const text = String(message || '');
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
-  if (/(?:\\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\\b.{0,60}\\b(?:tab|sheet)\\b|\\b(?:berapa\\s+(?:jumlah|banyak)|ada\\s+berapa)\\s+(?:jumlah\\s+)?(?:tab|sheet)\\b|\\bapa\\s+saja\\s+(?:nama\\s+)?(?:tab|sheet)\\b)/i.test(text)) return ['getAgentKnowledge'];
+  if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\\s+(?:jumlah|banyak)|ada\\s+berapa)\\s+(?:jumlah\\s+)?(?:tab|sheet)\b|\bapa\\s+saja\\s+(?:nama\\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
   const detectedActions = detectLiveActions(text);
   if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
