@@ -67,4 +67,24 @@ describe('Status PO quantity reconciliation', () => {
     });
   });
 
+  it('preserves actual receipt dates separately from planned dates and per-entity remaining quantities', () => {
+    const result = normalizeStatusPO({
+      success: true,
+      items: [{ itemNo: 7, nama: 'Ayam Fillet', qtyPO: 14, qtyDatang: 9, poCV: 8, poPT: 6,
+        qtyDatangCV: 5, qtyDatangPT: 4, qtyBelumDatangCV: 3, qtyBelumDatangPT: 2,
+        tglKedatangan: '2026-12-18', tglDatangAktual: '2026-12-16',
+        tglDatangAktualCV: '2026-12-16', tglDatangAktualPT: '2026-12-17', status: 'SEBAGIAN' }],
+    });
+    expect(result.items[0]).toMatchObject({ tglRencana: '2026-12-18', tglDatangAktual: '2026-12-16',
+      tglDatangAktualCV: '2026-12-16', tglDatangAktualPT: '2026-12-17', qtyBelumDatangCV: 3, qtyBelumDatangPT: 2 });
+  });
+
+  it('does not invent CV/PT remaining quantities when backend has not returned an entity breakdown', () => {
+    const result = normalizeStatusPO({ success: true, items: [{ itemNo: 9, nama: 'Daging', qtyPO: 14, qtyDatang: 6, poCV: 8, poPT: 6, status: 'SEBAGIAN' }] });
+    expect(result.items[0].qtyBelumDatangCV).toBeNull();
+    expect(result.items[0].qtyBelumDatangPT).toBeNull();
+    expect(result.items[0].qtyDatangCV).toBeNull();
+    expect(result.items[0].qtyDatangPT).toBeNull();
+  });
+
 });
