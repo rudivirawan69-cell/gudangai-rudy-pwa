@@ -79,4 +79,12 @@ describe('Status PO quantity reconciliation', () => {
       tglDatangAktualCV: '2026-12-16', tglDatangAktualPT: '2026-12-17', qtyBelumDatangCV: 3, qtyBelumDatangPT: 2 });
   });
 
+  it('does not invent CV/PT remaining quantities when backend has not returned an entity breakdown', () => {
+    const result = normalizeStatusPO({ success: true, items: [{ itemNo: 9, nama: 'Daging', qtyPO: 14, qtyDatang: 6, poCV: 8, poPT: 6, status: 'SEBAGIAN' }] });
+    expect(result.items[0].qtyBelumDatangCV).toBeNull();
+    expect(result.items[0].qtyBelumDatangPT).toBeNull();
+    expect(result.items[0].qtyDatangCV).toBeNull();
+    expect(result.items[0].qtyDatangPT).toBeNull();
+  });
+
 });
