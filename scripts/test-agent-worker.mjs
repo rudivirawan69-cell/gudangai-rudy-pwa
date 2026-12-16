@@ -1600,3 +1600,17 @@ test('Rubee returns a safe configuration error when Notion secrets are not provi
     assert.match(payload.correlationId, /^[A-Za-z0-9._:-]{1,128}$/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('selected skill does not override a more specific live-data intent', () => {
+  assert.deepEqual(getSkillLiveActions('stock', 'Tampilkan dashboard gudang'), ['getDashboardData']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Cek status PO aktif'), ['getStatusPO']);
+  assert.deepEqual(getSkillLiveActions('cold', 'Analisis stok gudang'), ['getAllStock']);
+  assert.deepEqual(getSkillLiveActions('voice', 'Cek stok kritis'), ['getLowStock']);
+});
+
+test('skills without dedicated actions still use the general read-only intent router', () => {
+  assert.deepEqual(getSkillLiveActions('cold', 'Tolong tampilkan dashboard live'), ['getDashboardData']);
+  assert.deepEqual(getSkillLiveActions('sop', 'Berapa stok CV-0001'), ['getStockByCode']);
+  assert.deepEqual(getSkillLiveActions('voice', 'Tampilkan status PO'), ['getStatusPO']);
+});
