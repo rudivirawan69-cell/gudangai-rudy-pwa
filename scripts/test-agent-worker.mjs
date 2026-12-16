@@ -63,6 +63,50 @@ test('health reports Workers AI primary, auth status and paid fallback disabled'
   assert.equal(payload.deploymentTarget, ORIGIN);
 });
 
+test('authenticated diagnostics probe FRONT Sheets and BACK gateway independently without exposing credentials', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id:'diagnostic-operator' }), { status:200 });
+    if (parsed.href === SHEETS_URL) {
+      const body = JSON.parse(options.body);
+      calls.push({ warehouse:'FRONT', action:body.action });
+      assert.equal(body.action, 'ping');
+      assert.equal(body.secret, 'front-secret');
+      return new Response(JSON.stringify({ success:true }), { status:200 });
+    }
+    if (parsed.origin === 'https://back.example') {
+      calls.push({ warehouse:'BACK', action:parsed.searchParams.get('action') });
+      assert.equal(parsed.searchParams.get('action'), 'health');
+      assert.equal(parsed.searchParams.get('token'), 'back-secret');
+      return new Response(JSON.stringify({ success:true }), { status:200 });
+    }
+    throw new Error(`Unexpected fetch: ${parsed.href}`);
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent/diagnostics'), {
+      ...liveEnv,
+      GUDANGAI_SHEETS_API_SECRET:'front-secret',
+      GUDANGAI_BACK_API_URL:'https://back.example/exec',
+      GUDANGAI_BACK_TOKEN:'back-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(payload.warehouses.FRONT.configured, true);
+    assert.equal(payload.warehouses.FRONT.reachable, true);
+    assert.equal(payload.warehouses.FRONT.code, 'OK');
+    assert.equal(payload.warehouses.BACK.configured, true);
+    assert.equal(payload.warehouses.BACK.reachable, true);
+    assert.equal(payload.warehouses.BACK.code, 'OK');
+    assert.equal(payload.allReachable, true);
+    assert.deepEqual(calls, [{ warehouse:'FRONT', action:'ping' }, { warehouse:'BACK', action:'health' }]);
+    assert.equal(JSON.stringify(payload).includes('front-secret'), false);
+    assert.equal(JSON.stringify(payload).includes('back-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('read-only data gateway proxies allowlisted action without exposing secret', async () => {
   await withSupabaseAuth(async () => {
     const originalFetch = globalThis.fetch;
