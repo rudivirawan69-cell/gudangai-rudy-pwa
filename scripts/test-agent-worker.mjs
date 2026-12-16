@@ -774,19 +774,20 @@ test('data questions trigger live read-only read and include provenance', async 
 
 test('agent rejects malformed or impossible source timestamps and withholds unverified data', async () => {
   for (const sourceReadAt of ['2026-02-30T10:00:00.000Z', '11/25/2026']) {
-    const { payload, systemText } = await runLive('Tolong ringkasan dashboard hari ini', {
+    const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
       sheetsResponse: () => new Response(JSON.stringify({
         success:true,
         dashboardTotal:987654,
         sourceReadAt,
       }), { status:200 }),
     });
-    assert.equal(payload.dataSources[0].ok, false);
+    assert.equal(response.status, 502);
+    assert.equal(payload.success, false);
+    assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
     assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-    assert.equal(payload.dataSources[0].sourceReadAt, null);
-    assert.ok(payload.dataSources[0].gatewayReceivedAt);
-    assert.doesNotMatch(systemText, /987654/);
-    assert.match(systemText, /SOURCE_TIMESTAMP_INVALID/);
+    assert.equal(payload.reply, undefined);
+    assert.equal(aiCalls, 0);
+    assert.equal(JSON.stringify(payload).includes('987654'), false);
   }
 });
 
