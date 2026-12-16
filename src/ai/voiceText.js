@@ -74,8 +74,7 @@ export function buildSpeechSegments(value) {
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
     if (',;:!?'.includes(char)) {
-      current += char;
-      push();
+      push(char);
       continue;
     }
     if (char === '.') {
@@ -84,8 +83,7 @@ export function buildSpeechSegments(value) {
       if (/\d/.test(previous) && /\d/.test(next)) {
         current += char;
       } else {
-        current += char;
-        push();
+        push('.');
       }
       continue;
     }
