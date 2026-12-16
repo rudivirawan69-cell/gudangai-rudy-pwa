@@ -554,7 +554,7 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
       return new Response(JSON.stringify({ sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), { status: 200 });
     }
     if (String(url) === 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Code.gs') {
-      return new Response('function doPost(e) {\\n  return jsonResponse({ success: true });\\n}\\nfunction getDashboardData() {\\n  return { success: true };\\n}', { status: 200 });
+      return new Response('function doPost(e) {\n  return jsonResponse({ success: true });\n}\nfunction getDashboardData() {\n  return { success: true };\n}', { status: 200 });
     }
     if (String(url) === SHEETS_URL) {
       const body = JSON.parse(options.body); sheetCalls.push(body);
