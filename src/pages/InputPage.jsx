@@ -776,7 +776,7 @@ export default function InputPage({ onNavigate }) {
           liveTargetBalance >= liveTargetMinimum || quantity > liveTargetMinimum - liveTargetBalance) {
         throw new Error('Kebutuhan entitas tujuan sudah berubah atau Qty melebihi defisit live. Persetujuan ditahan.');
       }
-      const normalizeItemText = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+      const normalizeItemText = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
       const sourceName = normalizeItemText(sourceLive.nama || sourceLive.namaBarang || sourceLive.name);
       const targetName = normalizeItemText(targetLive.nama || targetLive.namaBarang || targetLive.name);
       const draftName = normalizeItemText(draft.item_name);
