@@ -809,15 +809,15 @@ function respondWithAgentHistory(ctx, env, auth, message, payload, origin, histo
 async function handleAgent(request, env, origin, ctx) {
   const requestStartedAt = Date.now();
   const auth = await verifySupabaseAccessToken(request, env);
-  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin, historyContext);
+  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
   const body = await request.json().catch(()=>null);
   const conversationId = typeof body?.conversationId === 'string' && body.conversationId.trim()
     ? body.conversationId.trim().slice(0, 200)
     : crypto.randomUUID();
   const historyContext = { conversationId, requestStartedAt };
   const message = String(body?.message||'').trim();
-  if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin, historyContext);
-  if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin, historyContext);
+  if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
+  if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
   const context = body?.context && typeof body.context==='object' ? body.context : {};
   const agentKnowledge = context.agentKnowledge;
   if (agentKnowledge) {
@@ -859,7 +859,7 @@ async function handleAgent(request, env, origin, ctx) {
       latencyMs:Date.now() - notionStartedAt,
     }));
   }
-  if (notion && !notion.ok) return json({ success:false, code:notion.code, error:notion.error, correlationId:notionCorrelationId }, notion.status, origin, historyContext);
+  if (notion && !notion.ok) return json({ success:false, code:notion.code, error:notion.error, correlationId:notionCorrelationId }, notion.status, origin);
   if (notion && (notion.pages.length === 0 || notion.code === 'NOTION_EMPTY_CONTENT')) return respondWithAgentHistory(ctx, env, auth, message, { success:true,
     code:notion.code || 'NOTION_EMPTY_CONTENT',
     reply:notion.pages.length === 0
@@ -867,7 +867,7 @@ async function handleAgent(request, env, origin, ctx) {
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
     dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
-  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin, historyContext);
+  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
@@ -917,12 +917,12 @@ async function handleAgent(request, env, origin, ctx) {
       return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
         providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
         error:'Workers AI dan Anthropic fallback tidak tersedia.',
-        detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.' }, 503, origin, historyContext);
+        detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.' }, 503, origin);
     }
   }
   return json({ success:false, code:'WORKERS_AI_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
     error:'Agent Workers AI sedang tidak tersedia dan Anthropic fallback belum siap.',
-    detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin, historyContext);
+    detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
 }
 async function handleReadOnlyData(request, env, origin) {
   const auth = await verifySupabaseAccessToken(request, env);
