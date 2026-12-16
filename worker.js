@@ -3,6 +3,7 @@ import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemP
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
 import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
+import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
@@ -284,6 +285,58 @@ function redactBackSecrets(value, token) {
   if (typeof value === 'string' && token) return value.split(token).join('[redacted]');
   return value;
 }
+async function callBackAgentRead(env, action, params = {}) {
+  if (!BACK_READ_ACTIONS.has(action)) return { success:false, code:'BACK_ACTION_UNSUPPORTED', error:`Action ${action} belum tersedia pada gateway Gudang Belakang.` };
+  if (!configuredBack(env)) return { success:false, code:'BACK_NOT_CONFIGURED', error:'Gateway Gudang Belakang belum dikonfigurasi.' };
+  const target = new URL(String(env.GUDANGAI_BACK_API_URL).trim());
+  target.searchParams.set('action', action);
+  const token = String(env.GUDANGAI_BACK_TOKEN).trim();
+  target.searchParams.set('token', token);
+  for (const key of BACK_QUERY_KEYS) {
+    const value = params?.[key];
+    if (value !== undefined && value !== null && value !== '') target.searchParams.set(key, String(value).slice(0, 200));
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(target.toString(), { method:'GET', redirect:'follow', signal:controller.signal });
+    const text = await response.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch {
+      return { success:false, code:'BACK_NON_JSON', error:'Apps Script BACK mengembalikan respons bukan JSON.' };
+    }
+    if (!response.ok || payload?.success === false || payload?.ok === false) {
+      return { success:false, code:payload?.code || 'BACK_UPSTREAM_FAILED', error:payload?.error || `Apps Script BACK HTTP ${response.status}.` };
+    }
+    return { ...redactBackSecrets(payload, token), source:'Apps Script BACK read-only gateway', action, gatewayReceivedAt:new Date().toISOString() };
+  } catch (error) {
+    return { success:false, code:error?.name === 'AbortError' ? 'BACK_TIMEOUT' : 'BACK_UPSTREAM_FAILED',
+      error:error?.name === 'AbortError' ? 'Pembacaan Apps Script BACK melewati batas waktu.' : 'Apps Script BACK tidak dapat dijangkau.' };
+  } finally { clearTimeout(timer); }
+}
+async function callAgentDataRead(env, action, params = {}, warehouseId = 'FRONT') {
+  const warehouse = String(warehouseId || 'FRONT').trim().toUpperCase();
+  if (warehouse === 'FRONT') return callSheetsRead(env, action, params);
+  if (warehouse !== 'BACK') return { success:false, code:'WAREHOUSE_INVALID', error:'Sumber gudang Agent tidak valid.' };
+  if (action === 'getLowStock' || action === 'searchByName') {
+    const raw = await callBackAgentRead(env, 'getAllStock', { entitas:'ALL' });
+    if (raw?.success !== true || !Array.isArray(raw.items)) return raw;
+    let items = raw.items;
+    if (action === 'getLowStock') {
+      items = items.filter((item) => {
+        const stock = Number(item?.stockAkhir ?? item?.akhir ?? item?.stok ?? item?.stock);
+        const minimum = Number(item?.stockAman ?? item?.aman ?? item?.min ?? item?.minimum);
+        return Number.isFinite(stock) && Number.isFinite(minimum) && minimum > 0 && stock < minimum;
+      });
+    } else {
+      const query = String(params.q || params.query || params.nama || '').trim().toLocaleLowerCase('id-ID');
+      if (query) items = items.filter((item) => String(item?.nama || item?.namaBarang || '').toLocaleLowerCase('id-ID').includes(query));
+    }
+    return { ...raw, items, count:items.length, action };
+  }
+  if (action === 'getLastUpdate') return callBackAgentRead(env, 'getSourceMetadata', params);
+  return callBackAgentRead(env, action, params);
+}
 function validateBackTransaction(body) {
   const type = String(body?.type || '').trim().toUpperCase();
   const entity = String(body?.entity || '').trim().toUpperCase();
@@ -507,6 +560,7 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
   stock: ['getAllStock'],
   stockout: ['getStockoutRisk', 'getStatusPO'],
   purchasing: ['getPOAnalysis', 'getStatusPO'],
+  mutation: ['getAllStock'],
   codegs: ['getAgentKnowledge'],
   audit: ['getTransactionHistory'],
   cold: [],
@@ -520,9 +574,11 @@ export function getSkillLiveActions(skill, message = '') {
   const text = String(message || '');
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
-  if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
+  if (/(?:\\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\\b.{0,60}\\b(?:tab|sheet)\\b|\\b(?:berapa\\s+(?:jumlah|banyak)|ada\\s+berapa)\\s+(?:jumlah\\s+)?(?:tab|sheet)\\b|\\bapa\\s+saja\\s+(?:nama\\s+)?(?:tab|sheet)\\b)/i.test(text)) return ['getAgentKnowledge'];
+  const detectedActions = detectLiveActions(text);
+  if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
-  return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : detectLiveActions(text);
+  return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : [];
 }
 
 export function detectLiveActions(message) {
@@ -550,7 +606,7 @@ function extractStockQuery(message) {
   const stop = /\b(berapa|tolong|cek|lihat|tampilkan|stock|stok|akhir|sisa|saat ini|sekarang|untuk|yang|ada|mohon|info|informasi|entitas|cv|pt|wk|divisi)\b/gi;
   return String(message||'').replace(stop,' ').replace(/[^\w\s\-./]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
-async function gatherLiveData(env, message, skill = 'general', correlationId = null) {
+async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT') {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
@@ -588,8 +644,8 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
       params.limit = 100;
     }
     const actionStartedAt = Date.now();
-    const raw = await callSheetsRead(env, action, params);
-    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet });
+    const raw = await callAgentDataRead(env, action, params, warehouseId);
+    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId });
     const ok = validation.ok;
     logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
@@ -819,6 +875,9 @@ async function handleAgent(request, env, origin, ctx) {
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
   const context = body?.context && typeof body.context==='object' ? body.context : {};
+  const warehouseId = String(context.warehouseId || 'FRONT').trim().toUpperCase();
+  if (!['FRONT', 'BACK'].includes(warehouseId)) return json({ success:false, code:'INVALID_WAREHOUSE_CONTEXT', error:'Agent hanya mendukung sumber Gudang Depan atau Gudang Belakang.' }, 400, origin);
+  context.warehouseId = warehouseId;
   const agentKnowledge = context.agentKnowledge;
   if (agentKnowledge) {
     const summary = agentKnowledge.stockSummary || {};
@@ -867,11 +926,50 @@ async function handleAgent(request, env, origin, ctx) {
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
     dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
-  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
+  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) {
+    const startedAt = Date.now();
+    const stock = await callAgentDataRead(env, 'getAllStock', { entitas:'ALL' }, warehouseId);
+    const validation = validateLivePayload('getAllStock', stock, { warehouseId });
+    if (!validation.ok) return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      code:'MUTATION_STOCK_UNVERIFIED',
+      reply:`Saya belum dapat menyusun rekomendasi mutasi karena stok live ${warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan'} belum lolos verifikasi (${validation.code}). Tidak ada draft atau transaksi yang dibuat.`,
+      model:'deterministic-mutation-failure',
+      provider:'read-only-gateway',
+      dataSources:[{ action:'getAllStock', ok:false, code:validation.code, warehouseId }],
+    }, origin, historyContext);
+    const result = buildMutationRecommendations(stock.items, { warehouseId, sourceReadAt:stock.sourceReadAt });
+    if (!result.ok) return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true, code:result.code,
+      reply:'Data stok diterima, tetapi tidak memiliki timestamp atau struktur yang cukup untuk menyusun rekomendasi mutasi. Tidak ada draft atau transaksi yang dibuat.',
+      model:'deterministic-mutation-failure', provider:'read-only-gateway',
+      dataSources:[{ action:'getAllStock', ok:true, sourceReadAt:stock.sourceReadAt, warehouseId }],
+    }, origin, historyContext);
+    const label = warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan';
+    const recommendations = result.recommendations;
+    const lines = recommendations.map((item, index) =>
+      `${index + 1}. ${item.fromEntity} → ${item.toEntity} · ${item.nama}: ${item.suggestedQty} ${item.satuan}. ${item.fromEntity} ${item.fromStock} (minimum ${item.fromMinimum}); ${item.toEntity} ${item.toStock} (minimum ${item.toMinimum}).`);
+    const readAt = new Date(stock.sourceReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', dateStyle:'medium', timeStyle:'short' });
+    const reply = recommendations.length
+      ? `Rekomendasi mutasi untuk ${label} berdasarkan stok yang dibaca ${readAt} WIB:\\n${lines.join('\\n')}\\n\\nKecocokan memakai nama, satuan, dan ukuran yang sama; jumlah dibatasi oleh kekurangan entitas tujuan dan surplus entitas asal di atas minimum. Ini rekomendasi saja—tidak ada draft atau transaksi yang dibuat.`
+      : `Belum ada pasangan item CV ↔ PT di ${label} yang memenuhi syarat mutasi pada pembacaan ${readAt} WIB. Sistem hanya mencocokkan nama, satuan, dan ukuran yang sama serta memerlukan satu item unik per entitas, stok tujuan di bawah minimum, dan surplus asal di atas minimum. Tidak ada draft atau transaksi yang dibuat.`;
+    logAgentAction({ action:'getMutationRecommendations', ok:true, code:'OK', correlationId:agentRequestCorrelationId, skill, latencyMs:Date.now() - startedAt });
+    return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      code:'MUTATION_RECOMMENDATIONS_READY',
+      reply,
+      model:'deterministic-mutation-recommendations',
+      provider:'stock-balancing-engine',
+      mode:'deterministic',
+      mutationRecommendations:recommendations,
+      dataSources:[{ action:'getAllStock', ok:true, source:stock.source || (warehouseId === 'BACK' ? 'Apps Script BACK read-only gateway' : 'Apps Script read-only gateway'),
+        sourceReadAt:stock.sourceReadAt, gatewayReceivedAt:stock.gatewayReceivedAt, warehouseId }],
+    }, origin, historyContext);
+  }
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
-    : await gatherLiveData(env, message, skill, agentRequestCorrelationId);
+    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
   if (ENUM_RE.test(message)) {
