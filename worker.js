@@ -743,6 +743,7 @@ async function verifySupabaseAccessToken(request, env) {
     if (!response.ok) return { ok:false, status:401, code:'INVALID_SESSION', error:'Sesi login tidak valid atau sudah berakhir. Silakan login kembali.' };
     const user = await response.json().catch(()=>null);
     if (!user?.id) return { ok:false, status:401, code:'INVALID_SESSION', error:'Supabase tidak mengembalikan identitas pengguna yang valid.' };
+    if (user.is_anonymous === true) return { ok:false, status:403, code:'ANONYMOUS_SESSION_NOT_ALLOWED', error:'Akun anonim tidak diizinkan menggunakan layanan GudangAI.' };
     return { ok:true, userId:user.id, accessToken:match[1] };
   } catch {
     return { ok:false, status:503, code:'AUTH_PROVIDER_UNAVAILABLE', error:'Layanan verifikasi Supabase sedang tidak dapat dihubungi.' };
