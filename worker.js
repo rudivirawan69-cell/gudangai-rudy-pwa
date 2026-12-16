@@ -1195,6 +1195,29 @@ export default {
       }
       return assetResponse;
     }
+    if (url.pathname === '/api/agent/diagnostics') {
+      if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
+      const auth = await verifySupabaseAccessToken(request, env);
+      if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, corsOrigin);
+      const [front, back] = await Promise.all([
+        callSheetsRead(env, 'ping', {}),
+        callBackAgentRead(env, 'health', {}),
+      ]);
+      const connection = (configured, result, missingCode) => ({
+        configured,
+        reachable:configured && result?.success === true,
+        code:!configured ? missingCode : (result?.success === true ? 'OK' : (result?.code || 'UPSTREAM_UNAVAILABLE')),
+      });
+      const frontStatus = connection(configuredSheets(env), front, 'DATA_TOOLS_NOT_CONFIGURED');
+      const backStatus = connection(configuredBack(env), back, 'BACK_NOT_CONFIGURED');
+      return json({
+        success:true,
+        checkedAt:new Date().toISOString(),
+        warehouses:{ FRONT:frontStatus, BACK:backStatus },
+        allConfigured:frontStatus.configured && backStatus.configured,
+        allReachable:frontStatus.reachable && backStatus.reachable,
+      }, 200, corsOrigin);
+    }
     if (url.pathname === '/api/agent/health' || url.pathname === '/api/health') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return json({
