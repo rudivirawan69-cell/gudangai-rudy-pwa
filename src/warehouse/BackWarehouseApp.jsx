@@ -172,6 +172,8 @@ export default function BackWarehouseApp({ onBack }) {
     } catch (err) {
       setStatus('error');
       setError(safeMessage(err));
+      setMutationRecommendations([]);
+      setRecommendationError(safeMessage(err));
     } finally {
       setBusy(false);
     }
@@ -350,7 +352,7 @@ export default function BackWarehouseApp({ onBack }) {
           <p className="mt-1 text-[10px] text-slate-500">Baca: {dateLabel(item.stockReadAt)} · SKU {item.fromKode} → {item.toKode}</p>
         </article>)}</div>
         <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Rekomendasi ini hanya informasi. Draft dan eksekusi mutasi dua sisi untuk Gudang Belakang belum diaktifkan; stok tidak berubah dari panel ini.</p>
-        <div className="mt-4 flex justify-end"><button type="button" className="back-primary-btn" onClick={() => setRecommendationOpen(false)}>Tutup</button></div>
+        <div className="mt-4 flex justify-end"><button type="button" className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white" onClick={() => setRecommendationOpen(false)}>Tutup</button></div>
       </section>
     </div>}
     <main className="back-main">
