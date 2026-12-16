@@ -549,6 +549,12 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   let systemText = '';
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
+    if (String(url) === 'https://api.github.com/repos/rudivirawan69-cell/gudangai-rudy-pwa/commits/main') {
+      return new Response(JSON.stringify({ sha: 'snapshot-commit-123' }), { status: 200 });
+    }
+    if (String(url) === 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/snapshot-commit-123/Code.gs') {
+      return new Response('function doPost(e) {\\n  return jsonResponse({ success: true });\\n}\\nfunction getDashboardData() {\\n  return { success: true };\\n}', { status: 200 });
+    }
     if (String(url) === SHEETS_URL) {
       const body = JSON.parse(options.body); sheetCalls.push(body);
       const defaultPayload = {
@@ -612,7 +618,7 @@ test('each selected skill has an explicit live-action route', () => {
     stock: ['getAllStock'],
     stockout: ['getStockoutRisk', 'getStatusPO'],
     purchasing: ['getPOAnalysis', 'getStatusPO'],
-    codegs: ['getAgentKnowledge'],
+    codegs: ['getCodeSnapshotContext'],
     audit: ['getTransactionHistory'],
     cold: [],
     sop: [],
@@ -1613,4 +1619,23 @@ test('skills without dedicated actions still use the general read-only intent ro
   assert.deepEqual(getSkillLiveActions('cold', 'Tolong tampilkan dashboard live'), ['getDashboardData']);
   assert.deepEqual(getSkillLiveActions('sop', 'Berapa stok CV-0001'), ['getStockByCode']);
   assert.deepEqual(getSkillLiveActions('voice', 'Tampilkan status PO'), ['getStatusPO']);
+});
+
+
+test('Code.gs skill reads a pinned GitHub repository snapshot and labels it as non-production evidence', async () => {
+  const { payload, sheetCalls, systemText } = await runLive('Audit fungsi doPost pada Code.gs', { skill: 'codegs' });
+  assert.equal(sheetCalls.length, 0);
+  assert.equal(payload.success, true);
+  assert.equal(payload.dataSources[0].action, 'getCodeSnapshotContext');
+  assert.equal(payload.dataSources[0].ok, true);
+  assert.equal(payload.dataSources[0].sourceRef, 'snapshot-commit-123');
+  assert.match(systemText, /function doPost/);
+  assert.match(systemText, /SNAPSHOT REPOSITORY/);
+  assert.doesNotMatch(systemText, /LIVE PRODUCTION CODE/);
+});
+
+test('Code.gs skill still routes live dashboard questions to Apps Script', async () => {
+  const { sheetCalls, payload } = await runLive('Tampilkan dashboard live', { skill: 'codegs' });
+  assert.equal(sheetCalls[0].action, 'getDashboardData');
+  assert.equal(payload.dataSources[0].action, 'getDashboardData');
 });
