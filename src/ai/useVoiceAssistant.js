@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sanitizeSpeechText } from './voiceText';
+import { buildSpeechSegments, sanitizeSpeechText } from './voiceText';
 
 const INITIAL_MESSAGE = '';
 
@@ -11,6 +11,10 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   const recognitionRef = useRef(null);
   const utteranceRef = useRef(null);
   const visualIntervalRef = useRef(null);
+  const speechTimerRef = useRef(null);
+  const speechQueueRef = useRef([]);
+  const speechIndexRef = useRef(0);
+  const speechTokenRef = useRef(0);
   const mountedRef = useRef(true);
   const onTranscriptRef = useRef(onTranscript);
   const stateRef = useRef(state);
@@ -22,6 +26,13 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       window.clearInterval(visualIntervalRef.current);
       visualIntervalRef.current = null;
     }
+    if (speechTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
+    }
+    speechTokenRef.current += 1;
+    speechQueueRef.current = [];
+    speechIndexRef.current = 0;
     utteranceRef.current = null;
     if (mountedRef.current) setSpeechAmplitude(0);
     try {
@@ -128,8 +139,8 @@ export function useVoiceAssistant({ onTranscript } = {}) {
   }, [cancelSpeech]);
 
   const speakReply = useCallback((text) => {
-    const content = sanitizeSpeechText(text);
-    if (!content) return false;
+    const segments = buildSpeechSegments(text);
+    if (!segments.length) return false;
     if (!autoRead) { if (mountedRef.current) setState('idle'); return false; }
     if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       if (mountedRef.current) setState('idle');
@@ -137,49 +148,96 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       if (mountedRef.current) setMessage('Browser ini tidak dapat membacakan suara. Jawaban Rubee tetap tersedia dalam bentuk teks.');
       return false;
     }
+
     try {
       if (visualIntervalRef.current !== null) {
         window.clearInterval(visualIntervalRef.current);
         visualIntervalRef.current = null;
       }
+      if (speechTimerRef.current !== null) {
+        window.clearTimeout(speechTimerRef.current);
+        speechTimerRef.current = null;
+      }
+      speechTokenRef.current += 1;
+      const token = speechTokenRef.current;
+      speechQueueRef.current = segments;
+      speechIndexRef.current = 0;
+      utteranceRef.current = null;
       window.speechSynthesis.cancel();
-      const utterance = new window.SpeechSynthesisUtterance(content);
-      utteranceRef.current = utterance;
-      utterance.lang = 'id-ID';
-      utterance.onstart = () => {
-        if (mountedRef.current && utteranceRef.current === utterance) {
-          setSpeechAmplitude(.22);
-          setState('speaking');
-        }
-      };
-      // Web Speech exposes word-boundary events rather than an audio stream.
-      // Use the current spoken word's vowel density as a live mouth-opening cue.
-      utterance.onboundary = (event) => {
-        if (!mountedRef.current || utteranceRef.current !== utterance) return;
-        const index = Math.max(0, Number(event?.charIndex) || 0);
-        const segment = content.slice(index, index + 8).toLocaleLowerCase('id-ID');
-        const vowels = (segment.match(/[aiueoáéíóú]/g) || []).length;
-        setSpeechAmplitude(Math.min(.9, .12 + vowels * .13));
-      };
-      utterance.onend = () => {
-        if (mountedRef.current && utteranceRef.current === utterance) {
+
+      const speakNextSegment = () => {
+        if (!mountedRef.current || token !== speechTokenRef.current) return;
+        const segment = speechQueueRef.current[speechIndexRef.current];
+        if (!segment) {
           utteranceRef.current = null;
+          speechQueueRef.current = [];
+          speechIndexRef.current = 0;
+          speechTimerRef.current = null;
           setSpeechAmplitude(0);
           setState('idle');
+          return;
         }
-      };
-      utterance.onerror = () => {
-        if (mountedRef.current && utteranceRef.current === utterance) {
+
+        const utterance = new window.SpeechSynthesisUtterance(segment.text);
+        utteranceRef.current = utterance;
+        utterance.lang = 'id-ID';
+        utterance.rate = 0.94;
+        utterance.pitch = segment.pitch;
+        utterance.volume = 1;
+        const voices = typeof window.speechSynthesis.getVoices === 'function'
+          ? window.speechSynthesis.getVoices()
+          : [];
+        utterance.voice = voices.find((voice) => /^id(?:-|_)/i.test(String(voice.lang || '')))
+          || voices.find((voice) => /indones/i.test(String(voice.name || '')))
+          || null;
+
+        utterance.onstart = () => {
+          if (mountedRef.current && token === speechTokenRef.current && utteranceRef.current === utterance) {
+            setSpeechAmplitude(.22);
+            setState('speaking');
+          }
+        };
+        utterance.onboundary = (event) => {
+          if (!mountedRef.current || token !== speechTokenRef.current || utteranceRef.current !== utterance) return;
+          const index = Math.max(0, Number(event?.charIndex) || 0);
+          const spokenText = segment.text.slice(index, index + 8).toLocaleLowerCase('id-ID');
+          const vowels = (spokenText.match(/[aiueoáéíóú]/g) || []).length;
+          setSpeechAmplitude(Math.min(.9, .12 + vowels * .13));
+        };
+        utterance.onend = () => {
+          if (!mountedRef.current || token !== speechTokenRef.current || utteranceRef.current !== utterance) return;
           utteranceRef.current = null;
+          speechIndexRef.current += 1;
+          if (speechIndexRef.current < speechQueueRef.current.length) {
+            speechTimerRef.current = window.setTimeout(speakNextSegment, segment.pauseMs);
+          } else {
+            speechQueueRef.current = [];
+            speechIndexRef.current = 0;
+            setSpeechAmplitude(0);
+            setState('idle');
+          }
+        };
+        utterance.onerror = () => {
+          if (!mountedRef.current || token !== speechTokenRef.current || utteranceRef.current !== utterance) return;
+          utteranceRef.current = null;
+          speechQueueRef.current = [];
+          speechIndexRef.current = 0;
+          if (speechTimerRef.current !== null) window.clearTimeout(speechTimerRef.current);
+          speechTimerRef.current = null;
           setSpeechAmplitude(0);
           setState('idle');
-        }
+        };
+
+        setSpeechAmplitude(.22);
+        setState('speaking');
+        window.speechSynthesis.speak(utterance);
       };
-      setSpeechAmplitude(.22);
-      setState('speaking');
-      window.speechSynthesis.speak(utterance);
+
+      speakNextSegment();
       return true;
     } catch (_) {
+      speechQueueRef.current = [];
+      speechIndexRef.current = 0;
       setState('idle');
       setMessage('Suara jawaban tidak dapat diputar pada perangkat ini. Jawaban tetap tersedia dalam bentuk teks.');
       return false;
@@ -194,6 +252,11 @@ export function useVoiceAssistant({ onTranscript } = {}) {
       recognitionRef.current = null;
       if (visualIntervalRef.current !== null && typeof window !== 'undefined') window.clearInterval(visualIntervalRef.current);
       visualIntervalRef.current = null;
+      if (speechTimerRef.current !== null && typeof window !== 'undefined') window.clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
+      speechTokenRef.current += 1;
+      speechQueueRef.current = [];
+      speechIndexRef.current = 0;
       try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
     };
   }, []);
