@@ -1526,12 +1526,15 @@ test('warehouse-aware UI exposes read-only recommendations and keeps BACK execut
 test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
-  assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
+  assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft/);
   assert.match(inputSource, /listAgentMutationDrafts/);
+  assert.match(inputSource, /stageAgentMutationDraft/);
+  assert.match(inputSource, /callBackendAction\('getAllStock'/);
+  assert.match(inputSource, /stockReadAt/);
+  assert.match(inputSource, /liveTargetMinimum/);
   assert.match(inputSource, /resolveAgentMutationDraft/);
   assert.match(inputSource, /createAgentMutationExecution/);
   assert.match(inputSource, /stagePairedMutationQueue/);
-  assert.match(inputSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
   assert.match(inputSource, /SETUJUI & SIAPKAN 2 TRANSAKSI/);
   assert.match(mutationDraftsSource, /createAgentMutationExecution/);
   assert.match(mutationDraftsSource, /updateAgentMutationExecutionSide/);
