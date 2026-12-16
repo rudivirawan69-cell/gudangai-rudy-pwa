@@ -562,10 +562,11 @@ test('rejects empty messages after session validation', async () => {
 const SHEETS_URL = 'https://sheets.example/exec';
 const liveEnv = { ...validEnv, GUDANGAI_SHEETS_API_URL: SHEETS_URL, GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
 
-async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general' } = {}) {
+async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general', warehouseId = 'FRONT' } = {}) {
   const originalFetch = globalThis.fetch;
   const sheetCalls = [];
   let systemText = '';
+  let aiCalls = 0;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
     if (String(url) === SHEETS_URL) {
@@ -587,10 +588,10 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
     throw new Error(`unexpected fetch ${url}`);
   };
   try {
-    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill } } }), {
-      ...env, AI: { run: async (_model, { messages }) => { systemText = messages[0].content; return { response: 'ok' }; } },
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill, warehouseId } } }), {
+      ...env, AI: { run: async (_model, { messages }) => { aiCalls += 1; systemText = messages[0].content; return { response: 'ok' }; } },
     });
-    return { response, payload: await response.json(), sheetCalls, systemText };
+    return { response, payload: await response.json(), sheetCalls, systemText, aiCalls };
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -631,6 +632,7 @@ test('each selected skill has an explicit live-action route', () => {
     stock: ['getAllStock'],
     stockout: ['getStockoutRisk', 'getStatusPO'],
     purchasing: ['getPOAnalysis', 'getStatusPO'],
+    mutation: ['getAllStock'],
     codegs: ['getAgentKnowledge'],
     audit: ['getTransactionHistory'],
     cold: [],
@@ -640,7 +642,7 @@ test('each selected skill has an explicit live-action route', () => {
     voice: [],
   };
   for (const [skill, actions] of Object.entries(routes)) {
-    assert.deepEqual(getSkillLiveActions(skill, 'Tolong bantu rangkum kebutuhan saya'), actions, skill);
+    assert.deepEqual(getSkillLiveActions(skill, 'Tolong bantu kebutuhan saya'), actions, skill);
   }
   assert.deepEqual(getSkillLiveActions('stock', 'Berapa stok PT-0001'), ['getStockByCode']);
   assert.deepEqual(getSkillLiveActions('stock', 'Tolong tampilkan daftar tab'), ['getAgentKnowledge']);
@@ -702,6 +704,46 @@ test('general stock analysis fetches the complete live stock dataset with proven
   assert.equal(payload.dataSources[0].ok, true);
   assert.equal(payload.dataSources[0].sourceReadAt, '2026-11-25T10:00:00.000Z');
   assert.match(systemText, /CV-0001/);
+});
+
+test('required live read failures bypass the language model and return a deterministic error', async () => {
+  const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:false, code:'DASHBOARD_LIVE_SUMMARY_INVALID', error:'Dashboard Live tidak konsisten.',
+    }), { status:200 }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(payload.success, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].action, 'getDashboardData');
+  assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
+  assert.equal(payload.reply, undefined);
+  assert.equal(aiCalls, 0);
+});
+
+test('invalid live source timestamp bypasses the language model and withholds source data', async () => {
+  const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:true, total:987654, aman:987654, waspada:0, kritis:0,
+      sourceReadAt:'not-a-canonical-timestamp',
+    }), { status:200 }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(payload.success, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
+  assert.equal(payload.reply, undefined);
+  assert.equal(aiCalls, 0);
+  assert.equal(JSON.stringify(payload).includes('987654'), false);
+});
+
+test('Front stock intent still triggers a live read when the selected skill is voice', async () => {
+  const { response, payload, sheetCalls, aiCalls } = await runLive('Analisis stok gudang', { skill:'voice' });
+  assert.equal(response.status, 200);
+  assert.equal(sheetCalls.length, 1);
+  assert.equal(sheetCalls[0].action, 'getAllStock');
+  assert.equal(payload.dataSources[0].warehouseId, 'FRONT');
+  assert.equal(aiCalls, 1);
 });
 
 test('stock-change timestamp questions use getLastUpdate and preserve unknown semantics', async () => {
@@ -1356,27 +1398,57 @@ test('health API routes are handled by Worker and never fall through to ASSETS',
   assert.equal((await response.json()).success, true);
 });
 
-test('operational mutation intent fails closed before Sheets or AI calls', async () => {
+test('mutation recommendations use the selected BACK stock source and never write a draft', async () => {
   const originalFetch = globalThis.fetch;
-  let sheetCalls = 0;
+  let backUrl;
   let aiCalls = 0;
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
   globalThis.fetch = async (url) => {
-    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
-    if (String(url).startsWith(`${SUPABASE_URL}/rest/v1/agent_reminders?`)) return new Response('[]', { status: 200 });
-    sheetCalls += 1;
-    return new Response('{}', { status: 500 });
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
+    }
+    if (parsed.pathname === '/rest/v1/agent_reminders') return new Response('[]', { status: 200 });
+    if (parsed.origin === 'https://back.example') {
+      backUrl = parsed;
+      return new Response(JSON.stringify({
+        success:true,
+        count:2,
+        sourceReadAt,
+        items:[
+          { kode:'CV-0001', entitas:'CV', nama:'Ayam Fillet Dada', satuan:'Pack', stockAkhir:8, stockAman:20 },
+          { kode:'PT-0001', entitas:'PT', nama:'ayam fillet dada', satuan:'Pack', stockAkhir:200, stockAman:20 },
+        ],
+      }), { status:200 });
+    }
+    throw new Error(`Unexpected fetch: ${parsed.href}`);
   };
   try {
-    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message: 'Tolong cek mutasi stok CV ke PT' } }), {
+    const response = await worker.fetch(makeRequest('/api/agent', { method:'POST', body:{
+      message:'Tolong rekomendasikan mutasi ayam fillet dada antar CV dan PT',
+      context:{ warehouseId:'BACK', skill:'voice' },
+    } }), {
       ...validEnv,
-      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
-      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-      AI: { run: async () => { aiCalls += 1; return { response: 'Tidak ada rekomendasi mutasi.' }; } },
+      GUDANGAI_BACK_API_URL:'https://back.example/exec',
+      GUDANGAI_BACK_TOKEN:'back-secret',
+      AI:{ run:async()=>{ aiCalls += 1; throw new Error('deterministic recommendation must not invoke AI'); } },
     });
     const payload = await response.json();
-    assert.equal(response.status, 501);
-    assert.equal(payload.code, 'AGENT_MUTATION_NOT_IMPLEMENTED');
-    assert.equal(sheetCalls, 0);
+    assert.equal(response.status, 200);
+    assert.equal(payload.code, 'MUTATION_RECOMMENDATIONS_READY');
+    assert.equal(payload.mutationRecommendations.length, 1);
+    assert.equal(payload.mutationRecommendations[0].warehouseId, 'BACK');
+    assert.equal(payload.mutationRecommendations[0].fromEntity, 'PT');
+    assert.equal(payload.mutationRecommendations[0].toEntity, 'CV');
+    assert.equal(payload.mutationRecommendations[0].suggestedQty, 12);
+    assert.match(payload.reply, /PT → CV/);
+    assert.match(payload.reply, /12 Pack/);
+    assert.equal(payload.dataSources[0].warehouseId, 'BACK');
+    assert.equal(payload.dataSources[0].sourceReadAt, sourceReadAt);
+    assert.equal(backUrl.searchParams.get('action'), 'getAllStock');
+    assert.equal(backUrl.searchParams.get('entitas'), 'ALL');
+    assert.equal(backUrl.searchParams.get('token'), 'back-secret');
+    assert.equal(JSON.stringify(payload).includes('back-secret'), false);
     assert.equal(aiCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
