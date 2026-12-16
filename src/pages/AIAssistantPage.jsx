@@ -94,7 +94,13 @@ export default function AIAssistantPage({ onNavigate }) {
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || payload.success !== true) throw new Error(payload.error || `HTTP ${response.status}`);
-        setHealth(payload.primaryConfigured ? `Worker aktif · ${payload.model || 'Workers AI'}` : 'Worker merespons, binding AI belum terdeteksi');
+        if (!payload.primaryConfigured) {
+          setHealth('Worker merespons, binding AI belum terdeteksi');
+        } else if (payload.dataToolsConfigured !== true) {
+          setHealth('Worker AI aktif · sumber data live belum terhubung');
+        } else {
+          setHealth(`Worker AI + data live aktif · ${payload.model || 'Workers AI'}`);
+        }
       })
       .catch((err) => { if (err.name !== 'AbortError') setHealth('Worker belum dapat dijangkau'); });
     return () => controller.abort();
