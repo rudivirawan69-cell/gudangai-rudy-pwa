@@ -582,7 +582,8 @@ export function getSkillLiveActions(skill, message = '') {
 }
 
 export function detectLiveActions(message) {
-  const text = String(message||'');\n  if (/(?:evaluasi|analisis|analisa|rekomendasi|tinjau).{0,30}(?:\\bpo\\b|pembelian)|(?:\\bpo\\b|pembelian).{0,30}(?:evaluasi|analisis|rekomendasi|tinjau)/i.test(text)) return ['getPOAnalysis', 'getStatusPO'];
+  const text = String(message||'');
+  if (/(?:evaluasi|analisis|analisa|rekomendasi|tinjau).{0,30}(?:\bpo\b|pembelian)|(?:\bpo\b|pembelian).{0,30}(?:evaluasi|analisis|rekomendasi|tinjau)/i.test(text)) return ['getPOAnalysis', 'getStatusPO'];
   if (extractExactStockCode(text)) return ['getStockByCode'];
   // A time-bounded stockout forecast is more specific than the generic low-stock
   // detector. Keep it to one read action so the forecast is not diluted by a
