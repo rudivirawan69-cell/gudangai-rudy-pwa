@@ -125,7 +125,7 @@ export async function safeAppendExchange(dbOrEnv, exchange) {
     const message = error instanceof Error ? error.message : String(error);
     logHistory('agent.history.persist', {
       outcome:'error', code:'D1_WRITE_FAILED', conversationId,
-      error:message.slice(0, 300), durationMs:Date.now() - startedMs,
+      errorName:error instanceof Error ? error.name : 'UnknownError', durationMs:Date.now() - startedMs,
     });
     return { ok:false, code:'D1_WRITE_FAILED', conversationId };
   }
