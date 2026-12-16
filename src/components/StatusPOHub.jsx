@@ -55,11 +55,11 @@ function normalizeStatusPO(raw) {
       id: it.id || it.itemId || it.clientItemId || ('po-' + idx),
       poCV: toQty(it.poCV),
       poPT: toQty(it.poPT),
-      qtyDatangCV: toQty(it.qtyDatangCV),
-      qtyDatangPT: toQty(it.qtyDatangPT),
+      qtyDatangCV: it.qtyDatangCV != null ? toQty(it.qtyDatangCV) : null,
+      qtyDatangPT: it.qtyDatangPT != null ? toQty(it.qtyDatangPT) : null,
       qtyDatangTidakTerpetakan: toQty(it.qtyDatangTidakTerpetakan),
-      qtyBelumDatangCV: it.qtyBelumDatangCV != null ? toQty(it.qtyBelumDatangCV) : Math.max(0, toQty(it.poCV) - toQty(it.qtyDatangCV)),
-      qtyBelumDatangPT: it.qtyBelumDatangPT != null ? toQty(it.qtyBelumDatangPT) : Math.max(0, toQty(it.poPT) - toQty(it.qtyDatangPT)),
+      qtyBelumDatangCV: it.qtyBelumDatangCV != null ? toQty(it.qtyBelumDatangCV) : (it.qtyDatangCV != null ? Math.max(0, toQty(it.poCV) - toQty(it.qtyDatangCV)) : null),
+      qtyBelumDatangPT: it.qtyBelumDatangPT != null ? toQty(it.qtyBelumDatangPT) : (it.qtyDatangPT != null ? Math.max(0, toQty(it.poPT) - toQty(it.qtyDatangPT)) : null),
       kode: it.kode || it.kodeBarang || '',
       kodeCV: it.kodeCV || '',
       kodePT: it.kodePT || '',
@@ -271,14 +271,17 @@ function StatusPOHubPanel({ mode }) {
     const sisa = Math.max(0, (Number(it.qtyPO) || 0) - (Number(it.qtyDatang) || 0));
     const cv = Number(it.poCV) || 0;
     const pt = Number(it.poPT) || 0;
-    const sisaCV = Math.max(0, Number(it.qtyBelumDatangCV ?? (cv - (Number(it.qtyDatangCV) || 0))) || 0);
-    const sisaPT = Math.max(0, Number(it.qtyBelumDatangPT ?? (pt - (Number(it.qtyDatangPT) || 0))) || 0);
+    const hasPerEntityBreakdown = it.qtyBelumDatangCV != null && it.qtyBelumDatangPT != null;
+    const singleEntityPO = (cv > 0 && pt <= 0) || (pt > 0 && cv <= 0);
+    const entityBreakdownVerified = hasPerEntityBreakdown || singleEntityPO;
+    const sisaCV = hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangCV) || 0) : (singleEntityPO && cv > 0 ? sisa : 0);
+    const sisaPT = hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangPT) || 0) : (singleEntityPO && pt > 0 ? sisa : 0);
     let inferred = '';
     if (sisaCV > 0) inferred = 'CV';
     else if (sisaPT > 0) inferred = 'PT';
     else if (cv > 0) inferred = 'CV';
     else inferred = 'PT';
-    setSelectedItem({ ...it, sisa, sisaCV, sisaPT, cv, pt, needEntityPick: cv > 0 && pt > 0 });
+    setSelectedItem({ ...it, sisa, sisaCV, sisaPT, cv, pt, entityBreakdownVerified, needEntityPick: cv > 0 && pt > 0 });
     setFormQty(String(inferred === 'CV' ? sisaCV : sisaPT));
     setFormTanggal(todayISO());
     setFormEntitas(inferred);
@@ -287,6 +290,10 @@ function StatusPOHubPanel({ mode }) {
 
   const handleKirim = async () => {
     if (!selectedItem) return;
+    if (!selectedItem.entityBreakdownVerified) {
+      setMsg('Rincian kedatangan CV/PT belum diverifikasi oleh backend. Konfirmasi ditahan agar Qty tidak salah entitas.');
+      return;
+    }
     const qty = Number(formQty);
     if (!Number.isFinite(qty) || qty <= 0) {
       setMsg('Qty kedatangan harus lebih dari 0.');
@@ -390,7 +397,7 @@ function StatusPOHubPanel({ mode }) {
                     <>
                       <p className="po-operational-context">Qty PO: {it.qtyPO} · Sudah datang: {it.qtyDatang} · Sisa: {sisa}</p>
                       {(it.poCV > 0 || it.poPT > 0) && (
-                        <p className="po-operational-context">CV: {it.qtyDatangCV}/{it.poCV} · PT: {it.qtyDatangPT}/{it.poPT}{it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}</p>
+                        <p className="po-operational-context">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${it.qtyDatangCV}/${it.poCV} · PT: ${it.qtyDatangPT}/${it.poPT}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
                       )}
                       {it.tglRencana && <p className="po-operational-context">Rencana datang: {formatPeriodDate(it.tglRencana)}</p>}
                       {it.tglDatangAktual && <p className="po-operational-context">Aktual datang: {formatPeriodDate(it.tglDatangAktual)}{it.tglDatangAktualTerakhir && it.tglDatangAktualTerakhir !== it.tglDatangAktual ? ` – ${formatPeriodDate(it.tglDatangAktualTerakhir)}` : ''}</p>}
@@ -478,7 +485,8 @@ function StatusPOHubPanel({ mode }) {
             )}
           </div>
           {msg && <p className="text-[11px] font-semibold text-center text-cyan-700">{msg}</p>}
-          <button type="button" disabled={submitting || !formEntitas} onClick={handleKirim} className="w-full rounded-xl bg-emerald-700 px-3 py-3.5 text-sm font-extrabold text-white disabled:opacity-50 shadow-md">
+          {!selectedItem.entityBreakdownVerified && <p className="text-[11px] font-bold text-amber-700">Rincian kedatangan CV/PT belum tersedia dari backend. Konfirmasi ditahan sementara.</p>}
+          <button type="button" disabled={submitting || !formEntitas || !selectedItem.entityBreakdownVerified} onClick={handleKirim} className="w-full rounded-xl bg-emerald-700 px-3 py-3.5 text-sm font-extrabold text-white disabled:opacity-50 shadow-md">
             {submitting ? 'Mengirim…' : 'Kirim ke Spreadsheet utama'}
           </button>
         </div>
