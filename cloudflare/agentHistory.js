@@ -122,7 +122,6 @@ export async function safeAppendExchange(dbOrEnv, exchange) {
     });
     return { ok:true, id:assistantMsgId, conversationId, userMsgId, assistantMsgId };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
     logHistory('agent.history.persist', {
       outcome:'error', code:'D1_WRITE_FAILED', conversationId,
       errorName:error instanceof Error ? error.name : 'UnknownError', durationMs:Date.now() - startedMs,
@@ -162,7 +161,6 @@ export async function getConversationHistory(dbOrEnv, {
     logHistory('agent.history.read', { outcome:'ok', conversationId, count:messages.length });
     return { ok:true, conversationId, messages };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
     logHistory('agent.history.read', { outcome:'error', code:'D1_READ_FAILED', conversationId, error:message.slice(0, 300) });
     return { ok:false, code:'D1_READ_FAILED', messages:[] };
   }
