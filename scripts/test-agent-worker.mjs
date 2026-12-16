@@ -547,6 +547,7 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   const originalFetch = globalThis.fetch;
   const sheetCalls = [];
   let systemText = '';
+  let aiCalls = 0;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
     if (String(url) === 'https://api.github.com/repos/rudivirawan69-cell/gudangai-rudy-pwa/commits/main') {
@@ -575,9 +576,9 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill } } }), {
-      ...env, AI: { run: async (_model, { messages }) => { systemText = messages[0].content; return { response: 'ok' }; } },
+      ...env, AI: { run: async (_model, { messages }) => { aiCalls += 1; systemText = messages[0].content; return { response: 'ok' }; } },
     });
-    return { response, payload: await response.json(), sheetCalls, systemText };
+    return { response, payload: await response.json(), sheetCalls, systemText, aiCalls };
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -1638,4 +1639,18 @@ test('Code.gs skill still routes live dashboard questions to Apps Script', async
   const { sheetCalls, payload } = await runLive('Tampilkan dashboard live', { skill: 'codegs' });
   assert.equal(sheetCalls[0].action, 'getDashboardData');
   assert.equal(payload.dataSources[0].action, 'getDashboardData');
+});
+
+
+test('failed live dashboard source returns a deterministic failure and never asks the model to invent data', async () => {
+  const { payload, sheetCalls, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:false, code:'DATA_TOOLS_NOT_CONFIGURED', error:'Gateway spreadsheet belum dikonfigurasi.',
+    }), { status:200 }),
+  });
+  assert.equal(sheetCalls[0].action, 'getDashboardData');
+  assert.equal(aiCalls, 0);
+  assert.equal(payload.model, 'deterministic-live-failure');
+  assert.match(payload.reply, /DATA_TOOLS_NOT_CONFIGURED/);
+  assert.match(payload.reply, /belum dapat diverifikasi/i);
 });
