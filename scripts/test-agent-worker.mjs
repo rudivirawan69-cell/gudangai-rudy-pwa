@@ -327,6 +327,25 @@ test('rejects invalid Supabase sessions before calling Workers AI', async () => 
     assert.equal(aiCalls, 0);
   }, { valid: false });
 });
+test('rejects anonymous Supabase sessions before calling Workers AI', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), `${SUPABASE_URL}/auth/v1/user`);
+    return new Response(JSON.stringify({ id: 'anonymous-user', is_anonymous: true }), { status: 200 });
+  };
+  try {
+    let aiCalls = 0;
+    const response = await worker.fetch(makeRequest('/api/agent', {
+      method: 'POST', body: { message: 'Halo' },
+    }), { ...validEnv, AI: { run: async () => { aiCalls += 1; return { response: 'no' }; } } });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'ANONYMOUS_SESSION_NOT_ALLOWED');
+    assert.equal(aiCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 
 test('Anthropic fallback is not called unless explicitly enabled', async () => {
   const originalFetch = globalThis.fetch;
