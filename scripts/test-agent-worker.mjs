@@ -222,9 +222,9 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
   });
 });
 
-test('Agent stores successful exchanges against the verified Supabase user without blocking the response', async () => {
+test('Agent stores successful exchanges with auth.userId and conversation metadata without blocking the response', async () => {
   const originalFetch = globalThis.fetch;
-  let insertedValues;
+  const statements = [];
   const pending = [];
   globalThis.fetch = async (url) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
@@ -235,14 +235,26 @@ test('Agent stores successful exchanges against the verified Supabase user witho
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', {
-      method: 'POST', body: { message: 'Halo', history: [{ role: 'user', content: 'client-provided history' }] },
+      method: 'POST', body: {
+        message: 'Halo', conversationId: 'conversation-42', userId: 'forged-user',
+        history: [{ role: 'user', content: 'client-provided history' }],
+      },
     }), {
       ...validEnv,
       AI: { run: async () => ({ response: 'Halo, ada yang bisa saya bantu?' }) },
       DB: {
         prepare(query) {
-          assert.match(query, /INSERT INTO agent_messages/);
-          return { bind(...values) { insertedValues = values; return { run: async () => ({ success: true }) }; } };
+          return {
+            bind(...values) {
+              const statement = { query, values };
+              statements.push(statement);
+              return { ...statement, first: async () => null };
+            },
+          };
+        },
+        batch: async (batchStatements) => {
+          statements.push(...batchStatements);
+          return batchStatements.map(() => ({ success: true, meta: { changes: 1 } }));
         },
       },
     }, { waitUntil: (promise) => pending.push(promise) });
@@ -250,11 +262,18 @@ test('Agent stores successful exchanges against the verified Supabase user witho
     const payload = await response.json();
     assert.equal(response.status, 200);
     assert.equal(payload.reply, 'Halo, ada yang bisa saya bantu?');
+    assert.equal(payload.conversationId, 'conversation-42');
     await Promise.all(pending);
-    assert.equal(insertedValues[1], 'verified-user-42');
-    assert.equal(insertedValues[2], 'Halo');
-    assert.equal(insertedValues[3], 'Halo, ada yang bisa saya bantu?');
-    assert.equal(insertedValues.includes('client-provided history'), false);
+    const conversation = statements.find((statement) => /INSERT INTO agent_conversations/.test(statement.query));
+    const userInsert = statements.find((statement) => /INSERT INTO agent_messages/.test(statement.query) && statement.query.includes("'user'"));
+    const assistantInsert = statements.find((statement) => /INSERT INTO agent_messages/.test(statement.query) && statement.query.includes("'assistant'"));
+    assert.equal(conversation.values[1], 'verified-user-42');
+    assert.equal(userInsert.values[2], 'Halo');
+    assert.equal(assistantInsert.values[2], 'Halo, ada yang bisa saya bantu?');
+    assert.match(userInsert.query, /WHERE EXISTS/);
+    assert.match(assistantInsert.query, /WHERE EXISTS/);
+    assert.equal(statements.some((statement) => statement.values?.includes('forged-user')), false);
+    assert.equal(statements.some((statement) => statement.values?.includes('client-provided history')), false);
   } finally { globalThis.fetch = originalFetch; }
 });
 
