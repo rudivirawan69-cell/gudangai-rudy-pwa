@@ -308,7 +308,21 @@ async function callBackAgentRead(env, action, params = {}) {
     if (!response.ok || payload?.success === false || payload?.ok === false) {
       return { success:false, code:payload?.code || 'BACK_UPSTREAM_FAILED', error:payload?.error || `Apps Script BACK HTTP ${response.status}.` };
     }
-    return { ...redactBackSecrets(payload, token), source:'Apps Script BACK read-only gateway', action, gatewayReceivedAt:new Date().toISOString() };
+    const safePayload = redactBackSecrets(payload, token);
+    const nestedItems = Array.isArray(safePayload?.data?.items) ? safePayload.data.items
+      : Array.isArray(safePayload?.data?.stock) ? safePayload.data.stock
+      : Array.isArray(safePayload?.data?.rows) ? safePayload.data.rows
+      : Array.isArray(safePayload?.data) ? safePayload.data : null;
+    const items = Array.isArray(safePayload?.items) ? safePayload.items : nestedItems;
+    return {
+      ...safePayload,
+      success:safePayload.success === true || safePayload.ok === true,
+      ...(items ? { items, count:Number(safePayload.count ?? items.length) } : {}),
+      ...(safePayload.sourceReadAt || safePayload.data?.sourceReadAt ? { sourceReadAt:safePayload.sourceReadAt || safePayload.data.sourceReadAt } : {}),
+      source:'Apps Script BACK read-only gateway',
+      action,
+      gatewayReceivedAt:new Date().toISOString(),
+    };
   } catch (error) {
     return { success:false, code:error?.name === 'AbortError' ? 'BACK_TIMEOUT' : 'BACK_UPSTREAM_FAILED',
       error:error?.name === 'AbortError' ? 'Pembacaan Apps Script BACK melewati batas waktu.' : 'Apps Script BACK tidak dapat dijangkau.' };
@@ -927,7 +941,7 @@ async function handleAgent(request, env, origin, ctx) {
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
     dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
-  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) {
+  if (!notionIntent && (MUTATION_INTENT_PATTERN.test(message) || skill === 'mutation')) {
     const startedAt = Date.now();
     const stock = await callAgentDataRead(env, 'getAllStock', { entitas:'ALL' }, warehouseId);
     const validation = validateLivePayload('getAllStock', stock, { warehouseId });
