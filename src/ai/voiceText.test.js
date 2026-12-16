@@ -4,7 +4,7 @@ import { buildSpeechSegments, sanitizeSpeechText } from './voiceText';
 describe('sanitizeSpeechText', () => {
   it('removes markdown control characters while preserving spoken content', () => {
     expect(sanitizeSpeechText('# Ringkasan\n\n- **Stok**: 12\n| Item | Qty |\n| --- | --- |\n| Mie | 2 |\nLihat [detail](https://example.com) dan `kode SKU`.'))
-      .toBe('Ringkasan Stok: 12 Item, Qty Mie, 2 Lihat detail dan kode SKU.');
+      .toBe('Ringkasan Stok: 12 Item, Qty Mie, 2 Lihat detail dan kode es ka u.');
   });
 
   it('handles empty content and fenced code blocks safely', () => {
