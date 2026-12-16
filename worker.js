@@ -1004,7 +1004,7 @@ async function handleAgent(request, env, origin, ctx) {
     }
   }
   const system = systemPrompt(context, liveDataBlock(live));
-  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,...(code?{code}:{}),
+  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,warehouseId,...(code?{code}:{}),
     ...(action === 'notionSearch' ? { correlationId:notionCorrelationId, partial:notion?.partial === true, failureCount:notion?.failures?.length || 0 } : {})}));
   const messages = [{ role:'system', content:system }, ...history, { role:'user', content:message }];
   const anthropicEnabled = String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() === 'true' && Boolean(String(env.ANTHROPIC_API_KEY || '').trim());
