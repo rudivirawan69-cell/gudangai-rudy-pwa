@@ -632,7 +632,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
   const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
-  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context/mutasi belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
+  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context Code.gs belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : actions;
   const query = exactCode ? '' : extractStockQuery(text);
