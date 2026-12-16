@@ -933,6 +933,25 @@ async function handleAgent(request, env, origin, ctx) {
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
     : await gatherLiveData(env, message, skill, agentRequestCorrelationId);
+  const liveFailures = (live.results || []).filter((item) => item.ok !== true);
+  if (live.results?.length && liveFailures.length === live.results.length) {
+    const dataSources = live.results.map(({ action, ok, sourceReadAt, gatewayReceivedAt, code, sourceRef, sourceKind }) => ({
+      action, ok, sourceReadAt, gatewayReceivedAt,
+      ...(code ? { code } : {}),
+      ...(sourceRef ? { sourceRef } : {}),
+      ...(sourceKind ? { sourceKind } : {}),
+    }));
+    const failureDetails = liveFailures.map((item) => (item.action || 'sumber data') + ': ' + (item.code || 'LIVE_DATA_UNVERIFIED')).join('; ');
+    return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      code:'LIVE_DATA_UNAVAILABLE',
+      reply:'Saya belum dapat memberikan jawaban operasional karena seluruh sumber data yang diperlukan gagal diverifikasi. ' + failureDetails + '. Data tidak akan saya tebak. Periksa koneksi sumber data atau konfigurasi gateway, lalu coba kembali.',
+      model:'deterministic-live-failure',
+      provider:'read-only-gateway',
+      mode:'deterministic',
+      dataSources,
+    }, origin);
+  }
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
   if (ENUM_RE.test(message)) {
