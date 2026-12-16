@@ -521,8 +521,12 @@ export function getSkillLiveActions(skill, message = '') {
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
+  // The user's current request is more authoritative than the selected UI skill.
+  // A skill supplies defaults only when no explicit read-only intent was detected.
+  const detectedActions = detectLiveActions(text);
+  if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
-  return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : detectLiveActions(text);
+  return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : [];
 }
 
 export function detectLiveActions(message) {
