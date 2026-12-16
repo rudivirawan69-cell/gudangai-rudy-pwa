@@ -550,9 +550,9 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
     if (String(url) === 'https://api.github.com/repos/rudivirawan69-cell/gudangai-rudy-pwa/commits/main') {
-      return new Response(JSON.stringify({ sha: 'snapshot-commit-123' }), { status: 200 });
+      return new Response(JSON.stringify({ sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), { status: 200 });
     }
-    if (String(url) === 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/snapshot-commit-123/Code.gs') {
+    if (String(url) === 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Code.gs') {
       return new Response('function doPost(e) {\\n  return jsonResponse({ success: true });\\n}\\nfunction getDashboardData() {\\n  return { success: true };\\n}', { status: 200 });
     }
     if (String(url) === SHEETS_URL) {
@@ -1628,7 +1628,7 @@ test('Code.gs skill reads a pinned GitHub repository snapshot and labels it as n
   assert.equal(payload.success, true);
   assert.equal(payload.dataSources[0].action, 'getCodeSnapshotContext');
   assert.equal(payload.dataSources[0].ok, true);
-  assert.equal(payload.dataSources[0].sourceRef, 'snapshot-commit-123');
+  assert.equal(payload.dataSources[0].sourceRef, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   assert.match(systemText, /function doPost/);
   assert.match(systemText, /SNAPSHOT REPOSITORY/);
   assert.doesNotMatch(systemText, /LIVE PRODUCTION CODE/);
