@@ -671,7 +671,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
-      action, ok, code: ok?undefined:validation.code,
+      action, warehouseId, ok, code: ok?undefined:validation.code,
       error: ok?undefined:validation.error,
       source: source||'Apps Script read-only gateway',
       sourceReadAt: validation.ok ? sourceReadAt : null,
@@ -693,7 +693,7 @@ export function liveDataBlock(live) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
       return `[getAgentKnowledge | mode: manifest | title: ${item.data.spreadsheetTitle || '-'} | total: ${item.data.sheetCount ?? names.length} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'}]\nDAFTAR SHEET (LENGKAP):\n${names.join('\n')}`;
     }
-    return `[${item.action} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'} | diterima gateway: ${item.gatewayReceivedAt || 'tidak tercatat'} | ${item.source}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
+    return `[${item.action} | gudang: ${item.warehouseId || 'FRONT'} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'} | diterima gateway: ${item.gatewayReceivedAt || 'tidak tercatat'} | ${item.source}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
   });
   return `DATA LIVE (read-only):\n${parts.join('\n\n')}`;
 }
