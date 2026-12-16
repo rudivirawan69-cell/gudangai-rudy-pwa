@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeSpeechText } from './voiceText';
+import { buildSpeechSegments, sanitizeSpeechText } from './voiceText';
 
 describe('sanitizeSpeechText', () => {
   it('removes markdown control characters while preserving spoken content', () => {
