@@ -56,6 +56,10 @@ test('health reports Workers AI primary, auth status and paid fallback disabled'
   assert.equal(payload.anthropicFallbackEnabled, false);
   assert.equal(payload.authRequired, true);
   assert.equal(payload.authConfigured, true);
+  assert.equal(payload.frontDataToolsConfigured, false);
+  assert.equal(payload.backDataToolsConfigured, false);
+  assert.ok(Array.isArray(payload.frontReadOnlyActions));
+  assert.ok(Array.isArray(payload.backReadOnlyActions));
   assert.equal(payload.deploymentTarget, ORIGIN);
 });
 
@@ -1041,6 +1045,8 @@ test('health reports the live-data agent stage', async () => {
   const response = await worker.fetch(makeRequest('/api/agent/health'), { ...liveEnv, AI: { run: async () => ({}) } });
   const payload = await response.json();
   assert.equal(payload.agentStage, 'read_only_live_data'); assert.ok(payload.liveIntentActions.includes('getLowStock'));
+  assert.equal(payload.frontDataToolsConfigured, true);
+  assert.equal(payload.backDataToolsConfigured, false);
   const off = await (await worker.fetch(makeRequest('/api/agent/health'), { ...liveEnv, GUDANGAI_SHEETS_API_URL: '', AI: { run: async () => ({}) } })).json();
   assert.equal(off.agentStage, 'analysis_only');
 });
