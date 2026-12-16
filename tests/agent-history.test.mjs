@@ -13,6 +13,7 @@ function createD1Mock() {
       return {
         bind(...values) {
           return {
+            query, values,
             async first() {
               reads.push({ query, values });
               if (/SELECT id, user_id FROM agent_conversations/.test(query)) {
