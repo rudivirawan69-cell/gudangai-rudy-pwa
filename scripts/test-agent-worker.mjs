@@ -8,6 +8,7 @@ import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const backWarehouseSource = readFileSync(new URL('../src/warehouse/BackWarehouseApp.jsx', import.meta.url), 'utf8');
 const syncQueueSource = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
 const mutationDraftsSource = readFileSync(new URL('../src/data/mutationDrafts.js', import.meta.url), 'utf8');
@@ -1426,8 +1427,8 @@ test('mutation recommendations use the selected BACK stock source and never writ
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', { method:'POST', body:{
-      message:'Tolong rekomendasikan mutasi ayam fillet dada antar CV dan PT',
-      context:{ warehouseId:'BACK', skill:'voice' },
+      message:'Periksa kebutuhan barang CV dan PT',
+      context:{ warehouseId:'BACK', skill:'mutation' },
     } }), {
       ...validEnv,
       GUDANGAI_BACK_API_URL:'https://back.example/exec',
@@ -1506,6 +1507,20 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
     }
     assert.equal(upstreamCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('warehouse-aware UI exposes read-only recommendations and keeps BACK execution disabled', () => {
+  assert.match(assistantSource, /warehouseId: String\(warehouseId \|\| 'FRONT'\)/);
+  assert.match(assistantSource, /id: 'mutation'/);
+  assert.match(backWarehouseSource, /warehouseId="BACK"/);
+  assert.match(backWarehouseSource, /buildMutationRecommendations/);
+  assert.match(backWarehouseSource, /Notifikasi Mutasi CV/);
+  assert.match(backWarehouseSource, /Draft dan eksekusi mutasi dua sisi untuk Gudang Belakang belum diaktifkan/);
+  assert.match(inputSource, /callBackendAction\('getAllStock'/);
+  assert.match(inputSource, /buildMutationRecommendations/);
+  assert.match(inputSource, /stageAgentMutationDraft/);
+  assert.match(inputSource, /Simpan Draft/);
+  assert.match(inputSource, /liveTargetMinimum/);
 });
 
 test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
