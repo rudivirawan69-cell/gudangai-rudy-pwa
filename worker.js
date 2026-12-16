@@ -505,8 +505,14 @@ export function validateLivePayload(action, raw, expected = {}) {
     if (raw.stockAkhir == null || raw.stockAkhir === '' || !Number.isFinite(Number(raw.stockAkhir))) return { ok:false, code:'SKU_STOCK_VALUE_INVALID', error:'Saldo stok sumber tidak tersedia atau bukan angka yang valid.' };
   }
   if (action === 'getTransactionHistory') {
-    if (raw.sheet !== expected.transactionSheet) return { ok:false, code:'TRANSACTION_SOURCE_MISMATCH', error:'Nama sheet pada hasil tidak sama dengan sheet yang diminta.' };
-    if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
+    if (expected.warehouseId === 'BACK') {
+      const rows = Array.isArray(raw.items) ? raw.items : Array.isArray(raw.data) ? raw.data : null;
+      const count = Number(raw.count ?? rows?.length);
+      if (!rows || !Number.isInteger(count) || count !== rows.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat Gudang Belakang tidak valid.' };
+    } else {
+      if (raw.sheet !== expected.transactionSheet) return { ok:false, code:'TRANSACTION_SOURCE_MISMATCH', error:'Nama sheet pada hasil tidak sama dengan sheet yang diminta.' };
+      if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
+    }
   }
   if (action === 'getAgentKnowledge') {
     if (!raw.sourceReadAt) {
