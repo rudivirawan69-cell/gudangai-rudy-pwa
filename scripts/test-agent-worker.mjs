@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock } from '../worker.js';
+import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock, validateLivePayload } from '../worker.js';
 import { buildSystemPrompt } from '../cloudflare/agentSkills.js';
 import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
@@ -1523,6 +1523,19 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
     }
     assert.equal(upstreamCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('BACK transaction history validates its own items envelope without Front sheet assumptions', () => {
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
+  const back = validateLivePayload('getTransactionHistory', {
+    success:true, count:1, items:[{ id:'H-1', kode:'CV-0001' }], sourceReadAt,
+  }, { warehouseId:'BACK' });
+  const front = validateLivePayload('getTransactionHistory', {
+    success:true, count:1, items:[{ id:'H-1', kode:'CV-0001' }], sourceReadAt,
+  }, { warehouseId:'FRONT', transactionSheet:'Barang masuk' });
+  assert.equal(back.ok, true);
+  assert.equal(front.ok, false);
+  assert.equal(front.code, 'TRANSACTION_SOURCE_MISMATCH');
 });
 
 test('warehouse-aware UI exposes read-only recommendations and keeps BACK execution disabled', () => {
