@@ -37,7 +37,7 @@ const LIVE_INTENTS = [
   { action: 'getTransactionHistory', pattern: /riwayat|histori|history|transaksi (terakhir|hari ini|kemarin)|barang (masuk|keluar|rusak)/i },
   { action: 'getStockDelta', pattern: /perubahan (stok|terakhir)|yang (baru|berubah) (saja|hari ini)|delta|sinkronisasi|apa yang berubah/i },
   { action: 'getSyncMetrics', pattern: /metrik (sync|sinkronisasi)|performa (sync|koneksi)|seberapa sering (error|gagal)|kesehatan (sync|sistem)/i },
-  { action: 'getPOAnalysis', pattern: /analisis po|rekomendasi (po|pembelian)|apa yang (harus|perlu) (di)?(pesan|beli)/i },
+  { action: 'getPOAnalysis', pattern: /evaluasi pembelian|analisis pembelian|analisis po|rekomendasi (po|pembelian)|apa yang (harus|perlu) (di)?(pesan|beli)/i },
   { action: 'getConfig', pattern: /periode aktif|bulan (aktif|berjalan)|konfigurasi|timezone|versi backend/i },
   ...EXTRA_LIVE_INTENTS.filter((intent) => intent.action !== 'getStockoutRisk'),
 ];
@@ -945,7 +945,7 @@ async function handleAgent(request, env, origin, ctx) {
     return respondWithAgentHistory(ctx, env, auth, message, {
       success:true,
       code:'LIVE_DATA_UNAVAILABLE',
-      reply:'Saya belum dapat memberikan jawaban operasional karena seluruh sumber data yang diperlukan gagal diverifikasi. ' + failureDetails + '. Data tidak akan saya tebak. Periksa koneksi sumber data atau konfigurasi gateway, lalu coba kembali.',
+      reply:'Saya belum dapat memberikan jawaban operasional karena seluruh sumber data yang diperlukan gagal diverifikasi. ' + failureDetails + '. Data belum dapat diverifikasi dan tidak akan saya tebak. Periksa koneksi sumber data atau konfigurasi gateway, lalu coba kembali.',
       model:'deterministic-live-failure',
       provider:'read-only-gateway',
       mode:'deterministic',
