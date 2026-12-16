@@ -33,7 +33,7 @@ const LIVE_INTENTS = [
   { action: 'getLowStock', pattern: /stok (menipis|kritis|rendah|habis)|low ?stock|di bawah minimum|hampir habis|kritis/i },
   { action: 'searchByName', pattern: /\b(cari|temukan|lookup)\s+(barang|item|kode)\b|nama barang|fillet|kode (cv|pt|wk)-?|\b(stok|stock|sisa)\s+(?!(?:menipis|kritis|rendah|habis|kosong|di\s+bawah|terakhir|paling\s+baru|berubah|diperbarui|update)\b)[a-z][\w\s-]{2,}/i },
   { action: 'getAllStock', pattern: /semua stok|stok (cv|pt|semua|master|lengkap)|daftar (stok|barang)|inventory/i },
-  { action: 'getStatusPO', pattern: /\bpo\b|purchase order|status po|pembelian/i },
+  { action: 'getStatusPO', pattern: /\bpo\b|purchase order|status po/i },
   { action: 'getTransactionHistory', pattern: /riwayat|histori|history|transaksi (terakhir|hari ini|kemarin)|barang (masuk|keluar|rusak)/i },
   { action: 'getStockDelta', pattern: /perubahan (stok|terakhir)|yang (baru|berubah) (saja|hari ini)|delta|sinkronisasi|apa yang berubah/i },
   { action: 'getSyncMetrics', pattern: /metrik (sync|sinkronisasi)|performa (sync|koneksi)|seberapa sering (error|gagal)|kesehatan (sync|sistem)/i },
