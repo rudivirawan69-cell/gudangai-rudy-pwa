@@ -45,6 +45,10 @@ function normalizeStatusPO(raw) {
       size: it.size || '',
       satuan: it.satuan || 'Pack',
       tglRencana: it.tglRencana || it.tglKedatangan || it.tanggalPO || '',
+      tglDatangAktual: it.tglDatangAktual || '',
+      tglDatangAktualTerakhir: it.tglDatangAktualTerakhir || '',
+      tglDatangAktualCV: it.tglDatangAktualCV || '',
+      tglDatangAktualPT: it.tglDatangAktualPT || '',
       qtyPO,
       qtyDatang,
       status,
@@ -54,9 +58,11 @@ function normalizeStatusPO(raw) {
       qtyDatangCV: toQty(it.qtyDatangCV),
       qtyDatangPT: toQty(it.qtyDatangPT),
       qtyDatangTidakTerpetakan: toQty(it.qtyDatangTidakTerpetakan),
-      qtyBelumDatangCV: toQty(it.qtyBelumDatangCV),
-      qtyBelumDatangPT: toQty(it.qtyBelumDatangPT),
+      qtyBelumDatangCV: it.qtyBelumDatangCV != null ? toQty(it.qtyBelumDatangCV) : Math.max(0, toQty(it.poCV) - toQty(it.qtyDatangCV)),
+      qtyBelumDatangPT: it.qtyBelumDatangPT != null ? toQty(it.qtyBelumDatangPT) : Math.max(0, toQty(it.poPT) - toQty(it.qtyDatangPT)),
       kode: it.kode || it.kodeBarang || '',
+      kodeCV: it.kodeCV || '',
+      kodePT: it.kodePT || '',
     };
   };
   let items = (Array.isArray(itemsRaw) ? itemsRaw : []).map(mapItem);
@@ -265,13 +271,15 @@ function StatusPOHubPanel({ mode }) {
     const sisa = Math.max(0, (Number(it.qtyPO) || 0) - (Number(it.qtyDatang) || 0));
     const cv = Number(it.poCV) || 0;
     const pt = Number(it.poPT) || 0;
+    const sisaCV = Math.max(0, Number(it.qtyBelumDatangCV ?? (cv - (Number(it.qtyDatangCV) || 0))) || 0);
+    const sisaPT = Math.max(0, Number(it.qtyBelumDatangPT ?? (pt - (Number(it.qtyDatangPT) || 0))) || 0);
     let inferred = '';
-    if (cv > 0 && pt <= 0) inferred = 'CV';
-    else if (pt > 0 && cv <= 0) inferred = 'PT';
-    else if (cv > 0 && pt > 0) inferred = 'CV';
-    else inferred = 'CV';
-    setSelectedItem({ ...it, sisa, cv, pt, needEntityPick: cv > 0 && pt > 0 });
-    setFormQty(String(sisa));
+    if (sisaCV > 0) inferred = 'CV';
+    else if (sisaPT > 0) inferred = 'PT';
+    else if (cv > 0) inferred = 'CV';
+    else inferred = 'PT';
+    setSelectedItem({ ...it, sisa, sisaCV, sisaPT, cv, pt, needEntityPick: cv > 0 && pt > 0 });
+    setFormQty(String(inferred === 'CV' ? sisaCV : sisaPT));
     setFormTanggal(todayISO());
     setFormEntitas(inferred);
     setMsg('');
@@ -284,8 +292,9 @@ function StatusPOHubPanel({ mode }) {
       setMsg('Qty kedatangan harus lebih dari 0.');
       return;
     }
-    if (qty > selectedItem.sisa) {
-      setMsg(`Qty tidak boleh melebihi sisa ${selectedItem.sisa}.`);
+    const sisaEntitas = formEntitas === 'CV' ? selectedItem.sisaCV : selectedItem.sisaPT;
+    if (qty > sisaEntitas) {
+      setMsg(`Qty tidak boleh melebihi sisa ${formEntitas} ${sisaEntitas}.`);
       return;
     }
     if (!formEntitas || (formEntitas !== 'CV' && formEntitas !== 'PT')) {
@@ -303,13 +312,15 @@ function StatusPOHubPanel({ mode }) {
         qtyDatang: qty,
         qtyDatangBaru: qty,
         qtyPO: Number(selectedItem.qtyPO) || 0,
+        tanggal: formTanggal,
         tglMasuk: formTanggal,
         isPreviousWeek: confirmPeriod === 'previous',
         poCV: selectedItem.cv,
         poPT: selectedItem.pt,
         entitas: formEntitas,
       };
-      if (selectedItem.kode) payload.kode = selectedItem.kode;
+      const entityCode = formEntitas === 'CV' ? selectedItem.kodeCV : selectedItem.kodePT;
+      if (entityCode || selectedItem.kode) payload.kode = entityCode || selectedItem.kode;
 
       const res = await confirmPOStatus(payload);
       if (res?.success || res?.status === 'OK' || res?.status === 'APPLIED') {
@@ -381,6 +392,9 @@ function StatusPOHubPanel({ mode }) {
                       {(it.poCV > 0 || it.poPT > 0) && (
                         <p className="po-operational-context">CV: {it.qtyDatangCV}/{it.poCV} · PT: {it.qtyDatangPT}/{it.poPT}{it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}</p>
                       )}
+                      {it.tglRencana && <p className="po-operational-context">Rencana datang: {formatPeriodDate(it.tglRencana)}</p>}
+                      {it.tglDatangAktual && <p className="po-operational-context">Aktual datang: {formatPeriodDate(it.tglDatangAktual)}{it.tglDatangAktualTerakhir && it.tglDatangAktualTerakhir !== it.tglDatangAktual ? ` – ${formatPeriodDate(it.tglDatangAktualTerakhir)}` : ''}</p>}
+                      {(it.tglDatangAktualCV || it.tglDatangAktualPT) && <p className="po-operational-context">Aktual CV: {it.tglDatangAktualCV ? formatPeriodDate(it.tglDatangAktualCV) : '—'} · PT: {it.tglDatangAktualPT ? formatPeriodDate(it.tglDatangAktualPT) : '—'}</p>}
                     </>
                   );
                 })()}
@@ -441,7 +455,7 @@ function StatusPOHubPanel({ mode }) {
             <input type="date" value={formTanggal} onChange={(e) => setFormTanggal(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900" />
           </label>
           <label className="block text-xs font-bold text-slate-700">Qty kedatangan (boleh diedit)
-            <input type="number" min="1" max={selectedItem.sisa} step="any" value={formQty} onChange={(e) => setFormQty(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900" />
+            <input type="number" min="1" max={formEntitas === 'CV' ? selectedItem.sisaCV : selectedItem.sisaPT} step="any" value={formQty} onChange={(e) => setFormQty(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900" />
           </label>
           <div className="po-entity-choice space-y-2">
             <p className="text-xs font-extrabold text-slate-900">Entitas</p>
@@ -450,12 +464,12 @@ function StatusPOHubPanel({ mode }) {
                 <button
                   key={e}
                   type="button"
-                  onClick={() => { setFormEntitas(e); setMsg(''); }}
+                  onClick={() => { setFormEntitas(e); setFormQty(String(e === 'CV' ? selectedItem.sisaCV : selectedItem.sisaPT)); setMsg(''); }}
                   className={`rounded-xl border-2 px-3 py-3 text-sm font-extrabold ${formEntitas === e ? 'border-cyan-500 bg-cyan-100 text-cyan-900' : 'border-slate-200 bg-white text-slate-700'}`}
                 >
                   {e}
-                  {e === 'CV' && selectedItem.cv > 0 ? ` · ${selectedItem.cv}` : ''}
-                  {e === 'PT' && selectedItem.pt > 0 ? ` · ${selectedItem.pt}` : ''}
+                  {e === 'CV' && selectedItem.cv > 0 ? ` · sisa ${selectedItem.sisaCV}/${selectedItem.cv}` : ''}
+                  {e === 'PT' && selectedItem.pt > 0 ? ` · sisa ${selectedItem.sisaPT}/${selectedItem.pt}` : ''}
                 </button>
               ))}
             </div>
