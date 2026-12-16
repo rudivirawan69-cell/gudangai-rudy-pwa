@@ -109,8 +109,6 @@ describe('useVoiceAssistant', () => {
     expect(result.current.state).toBe('idle');
     expect(result.current.message).toMatch(/izin mikrofon/i);
   });
-});
-
 
   it('uses an Indonesian voice and distinct punctuation pauses and pitch for spoken clauses', () => {
     vi.useFakeTimers();
@@ -145,3 +143,5 @@ describe('useVoiceAssistant', () => {
     expect(utterances).toHaveLength(1);
     expect(result.current.state).toBe('idle');
   });
+
+});
