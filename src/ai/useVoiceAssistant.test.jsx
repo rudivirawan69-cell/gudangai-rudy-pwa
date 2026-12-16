@@ -25,6 +25,7 @@ describe('useVoiceAssistant', () => {
     synthesis = {
       speak: vi.fn((utterance) => { utterances.push(utterance); }),
       cancel: vi.fn(),
+      getVoices: vi.fn(() => [{ name: 'Google Bahasa Indonesia', lang: 'id-ID' }]),
     };
     window.SpeechRecognition = class extends MockRecognition { constructor(){ super(); recognition=this; } };
     window.speechSynthesis = synthesis;
@@ -33,6 +34,7 @@ describe('useVoiceAssistant', () => {
     };
   });
   afterEach(() => {
+    vi.useRealTimers();
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
     delete window.speechSynthesis;
@@ -108,3 +110,38 @@ describe('useVoiceAssistant', () => {
     expect(result.current.message).toMatch(/izin mikrofon/i);
   });
 });
+
+
+  it('uses an Indonesian voice and distinct punctuation pauses and pitch for spoken clauses', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useVoiceAssistant());
+    act(() => result.current.speakReply('Stok aman, tetapi PO belum datang. Apakah perlu tindakan?'));
+
+    expect(utterances).toHaveLength(1);
+    expect(utterances[0].text).toBe('Stok aman,');
+    expect(utterances[0].lang).toBe('id-ID');
+    expect(utterances[0].voice.name).toBe('Google Bahasa Indonesia');
+    expect(utterances[0].rate).toBe(0.94);
+    expect(utterances[0].pitch).toBe(1);
+
+    act(() => utterances[0].onend());
+    act(() => vi.advanceTimersByTime(180));
+    expect(utterances[1].text).toBe('tetapi pe o belum datang.');
+    expect(utterances[1].pitch).toBe(0.98);
+
+    act(() => utterances[1].onend());
+    act(() => vi.advanceTimersByTime(340));
+    expect(utterances[2].text).toBe('Apakah perlu tindakan?');
+    expect(utterances[2].pitch).toBe(1.08);
+  });
+
+  it('does not continue queued speech after the operator cancels during a punctuation pause', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useVoiceAssistant());
+    act(() => result.current.speakReply('Stok aman, tetapi PO belum datang.'));
+    act(() => utterances[0].onend());
+    act(() => result.current.cancelSpeech());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(utterances).toHaveLength(1);
+    expect(result.current.state).toBe('idle');
+  });
