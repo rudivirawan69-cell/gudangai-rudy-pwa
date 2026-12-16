@@ -525,7 +525,7 @@ export function getSkillLiveActions(skill, message = '') {
   // A skill supplies defaults only when no explicit read-only intent was detected.
   const detectedActions = detectLiveActions(text);
   if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
-  if (/\\b(?:Code\\.gs|doPost|doGet|fungsi\\s+[A-Za-z_$][\\w$]*)\\b/i.test(text)) return ['getCodeSnapshotContext'];
+  if (/(?:Code\.gs|doPost|doGet|fungsi\s+[A-Za-z_$][\w$]*)/i.test(text)) return ['getCodeSnapshotContext'];
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
   return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : [];
 }
