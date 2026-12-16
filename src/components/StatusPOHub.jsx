@@ -274,8 +274,8 @@ function StatusPOHubPanel({ mode }) {
     const hasPerEntityBreakdown = it.qtyBelumDatangCV != null && it.qtyBelumDatangPT != null;
     const singleEntityPO = (cv > 0 && pt <= 0) || (pt > 0 && cv <= 0);
     const entityBreakdownVerified = hasPerEntityBreakdown || singleEntityPO;
-    const sisaCV = hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangCV) || 0) : (singleEntityPO && cv > 0 ? sisa : 0);
-    const sisaPT = hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangPT) || 0) : (singleEntityPO && pt > 0 ? sisa : 0);
+    const sisaCV = Math.min(sisa, hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangCV) || 0) : (singleEntityPO && cv > 0 ? sisa : 0));
+    const sisaPT = Math.min(sisa, hasPerEntityBreakdown ? Math.max(0, Number(it.qtyBelumDatangPT) || 0) : (singleEntityPO && pt > 0 ? sisa : 0));
     let inferred = '';
     if (sisaCV > 0) inferred = 'CV';
     else if (sisaPT > 0) inferred = 'PT';
