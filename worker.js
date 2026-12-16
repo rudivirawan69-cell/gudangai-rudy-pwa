@@ -582,7 +582,7 @@ export function getSkillLiveActions(skill, message = '') {
 }
 
 export function detectLiveActions(message) {
-  const text = String(message||'');
+  const text = String(message||'');\n  if (/(?:evaluasi|analisis|analisa|rekomendasi|tinjau).{0,30}(?:\\bpo\\b|pembelian)|(?:\\bpo\\b|pembelian).{0,30}(?:evaluasi|analisis|rekomendasi|tinjau)/i.test(text)) return ['getPOAnalysis', 'getStatusPO'];
   if (extractExactStockCode(text)) return ['getStockByCode'];
   // A time-bounded stockout forecast is more specific than the generic low-stock
   // detector. Keep it to one read action so the forecast is not diluted by a
@@ -970,6 +970,24 @@ async function handleAgent(request, env, origin, ctx) {
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
     : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
+  const failedLiveReads = (live.results || []).filter((item) => item?.ok !== true);
+  if (failedLiveReads.length) {
+    const dataSources = failedLiveReads.map((item) => ({
+      action:item.action,
+      ok:false,
+      code:item.code || 'LIVE_DATA_UNVERIFIED',
+      warehouseId,
+    }));
+    const failureCodes = failedLiveReads.map((item) => `${item.action}: ${item.code || 'LIVE_DATA_UNVERIFIED'}`).join('; ');
+    logAgentAction({ action:'live-read-failed', ok:false, code:'LIVE_DATA_UNVERIFIED', correlationId:agentRequestCorrelationId, warehouseId, failedActions:failedLiveReads.length });
+    return json({
+      success:false,
+      code:'LIVE_DATA_UNVERIFIED',
+      error:`Data live belum dapat diverifikasi (${failureCodes}). Rubee tidak akan membuat kesimpulan dari data yang gagal dibaca.`,
+      correlationId:agentRequestCorrelationId,
+      dataSources,
+    }, 502, origin);
+  }
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
   if (ENUM_RE.test(message)) {
