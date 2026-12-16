@@ -749,8 +749,14 @@ export default function InputPage({ onNavigate }) {
       if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
       if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyetujui mutasi.');
 
-      const liveStock = await fetchStock('ALL', { allowDemo: false });
-      if (!Array.isArray(liveStock) || liveStock.demo) throw new Error('Stok live tidak tersedia. Persetujuan ditahan.');
+      const livePayload = await callBackendAction('getAllStock', { entitas:'ALL' });
+      if (livePayload?.success !== true || !Array.isArray(livePayload.items) ||
+          Number(livePayload.count) !== livePayload.items.length) throw new Error('Stok live tidak tersedia atau strukturnya tidak valid. Persetujuan ditahan.');
+      const stockReadAt = String(livePayload.sourceReadAt || '');
+      if (!Number.isFinite(Date.parse(stockReadAt)) || new Date(Date.parse(stockReadAt)).toISOString() !== stockReadAt) {
+        throw new Error('Timestamp pembacaan stok live tidak valid. Persetujuan ditahan.');
+      }
+      const liveStock = livePayload.items;
       const findLive = (entityCode, sku) => liveStock.find((item) => {
         const itemEntity = String(item.entitas || item.entity || '').toUpperCase();
         const itemSku = String(item.kode || item.kodeBarang || '').replace(/\s+/g, '').trim();
@@ -759,15 +765,28 @@ export default function InputPage({ onNavigate }) {
       const sourceLive = findLive(draft.source_entity, draft.sku);
       const targetLive = findLive(draft.target_entity, draft.target_sku);
       if (!sourceLive || !targetLive) throw new Error('SKU asal atau tujuan tidak ditemukan pada stok live. Tidak ada transaksi yang dibuat.');
-      const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.stok);
-      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
-      if (!Number.isFinite(liveSourceBalance) || liveSourceBalance - quantity < liveSourceMinimum) {
+      const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.akhir ?? sourceLive.stok);
+      const liveTargetBalance = Number(targetLive.stockAkhir ?? targetLive.akhir ?? targetLive.stok);
+      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.aman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
+      const liveTargetMinimum = Math.max(Number(targetLive.stockAman || 0), Number(targetLive.aman || 0), Number(targetLive.min || 0), Number(draft.target_minimum || 0));
+      if (!Number.isFinite(liveSourceBalance) || liveSourceMinimum <= 0 || liveSourceBalance - quantity < liveSourceMinimum) {
         throw new Error('Stok live gudang asal tidak cukup di atas batas minimum. Persetujuan ditahan.');
       }
-      const unit = String(draft.unit || '').trim().toLowerCase();
-      if (String(sourceLive.satuan || '').trim().toLowerCase() !== unit
-        || String(targetLive.satuan || '').trim().toLowerCase() !== unit) {
-        throw new Error('Satuan SKU live tidak cocok dengan satuan draft. Perlu pemeriksaan master barang.');
+      if (!Number.isFinite(liveTargetBalance) || liveTargetMinimum <= 0 ||
+          liveTargetBalance >= liveTargetMinimum || quantity > liveTargetMinimum - liveTargetBalance) {
+        throw new Error('Kebutuhan entitas tujuan sudah berubah atau Qty melebihi defisit live. Persetujuan ditahan.');
+      }
+      const normalizeItemText = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+      const sourceName = normalizeItemText(sourceLive.nama || sourceLive.namaBarang || sourceLive.name);
+      const targetName = normalizeItemText(targetLive.nama || targetLive.namaBarang || targetLive.name);
+      const draftName = normalizeItemText(draft.item_name);
+      const sourceSize = normalizeItemText(sourceLive.size || sourceLive.ukuran || '');
+      const targetSize = normalizeItemText(targetLive.size || targetLive.ukuran || '');
+      const unit = normalizeItemText(draft.unit);
+      if (!sourceName || sourceName !== targetName || sourceName !== draftName || sourceSize !== targetSize ||
+          normalizeItemText(sourceLive.satuan || sourceLive.unit) !== unit ||
+          normalizeItemText(targetLive.satuan || targetLive.unit) !== unit) {
+        throw new Error('Nama, ukuran, atau satuan SKU live tidak cocok dengan pasangan draft. Perlu pemeriksaan master barang.');
       }
 
       const sourceClientItemId = 'MUT-SRC-' + draft.id;
