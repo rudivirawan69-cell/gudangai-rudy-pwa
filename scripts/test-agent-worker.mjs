@@ -209,7 +209,7 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
     let captured;
     const response = await worker.fetch(makeRequest('/api/agent', {
       method: 'POST',
-      body: { message: 'Cek stok', history: [{ role: 'user', content: 'Cek stok' }] },
+      body: { message: 'Halo, jelaskan kemampuanmu.', history: [{ role: 'user', content: 'Halo, jelaskan kemampuanmu.' }] },
     }), {
       ...validEnv,
       AI: { run: async (model, input) => { captured = { model, input }; return { response: 'Periksa data stok terbaru.' }; } },
@@ -219,7 +219,7 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
     assert.equal(payload.provider, 'cloudflare-workers-ai');
     assert.equal(payload.reply, 'Periksa data stok terbaru.');
     assert.equal(captured.model, '@cf/meta/llama-3.1-8b-instruct');
-    assert.equal(captured.input.messages.filter((item) => item.role === 'user' && item.content === 'Cek stok').length, 1);
+    assert.equal(captured.input.messages.filter((item) => item.role === 'user' && item.content === 'Halo, jelaskan kemampuanmu.').length, 1);
   });
 });
 
@@ -848,12 +848,15 @@ test('exact SKU routing maps every supported prefix to its canonical entity', as
   }
 });
 
-test('unsupported bare BB prefix is rejected without fuzzy or server lookup', async () => {
-  const { sheetCalls, payload, systemText } = await runLive('Berapa stok kode BB-0001');
+test('unsupported bare BB prefix fails closed without fuzzy or server lookup', async () => {
+  const { response, sheetCalls, payload, systemText, aiCalls } = await runLive('Berapa stok kode BB-0001');
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'UNSUPPORTED_STOCK_PREFIX');
-  assert.match(systemText, /Prefix kode barang tidak termasuk keluarga kode CV\/PT/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
 test('Barang Masuk history request selects and validates the exact source sheet', async () => {
@@ -890,22 +893,28 @@ test('exact SKU lookup rejects a mismatched returned entity', async () => {
   assert.doesNotMatch(systemText, /stockAkhir.*88/);
 });
 
-test('ambiguous transaction history does not guess a sheet', async () => {
-  const { sheetCalls, payload, systemText } = await runLive('Bandingkan riwayat Barang Masuk dan Barang Keluar');
+test('ambiguous transaction history fails closed and does not guess a sheet', async () => {
+  const { response, sheetCalls, payload, systemText, aiCalls } = await runLive('Bandingkan riwayat Barang Masuk dan Barang Keluar');
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'TRANSACTION_TYPE_REQUIRED');
-  assert.match(systemText, /Jenis transaksi belum jelas/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
-test('malformed success envelope is fail-closed and never presented as live data', async () => {
-  const { payload, systemText } = await runLive('Tampilkan daftar stok', {
+test('malformed success envelope fails closed before any model response', async () => {
+  const { response, payload, systemText, aiCalls } = await runLive('Tampilkan daftar stok', {
     sheetsResponse: () => new Response(JSON.stringify({ rows:[{ kode:'CV-0030', stockAkhir:999 }] }), { status:200 }),
   });
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(response.status, 502);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'LIVE_DATA_UNVERIFIED');
-  assert.match(systemText, /Respons sumber tidak memiliki success=true/);
-  assert.doesNotMatch(systemText, /999/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
+  assert.equal(JSON.stringify(payload).includes('999'), false);
 });
 
 test('Apps Script manifest action exists and returns dynamic sheet metadata', () => {
@@ -1001,17 +1010,25 @@ test('non-data questions do not call spreadsheet', async () => {
   assert.match(systemText, /DATA LIVE: tidak ada/);
 });
 
-test('unconfigured gateway marks data unconfirmed while agent still answers', async () => {
-  const { response, payload, sheetCalls, systemText } = await runLive('status PO', { env: { ...liveEnv, GUDANGAI_SHEETS_API_URL: '' } });
-  assert.equal(response.status, 200); assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false); assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
-  assert.match(systemText, /GAGAL DATA_TOOLS_NOT_CONFIGURED/);
+test('unconfigured gateway fails closed and bypasses the language model', async () => {
+  const { response, payload, sheetCalls, systemText, aiCalls } = await runLive('status PO', { env: { ...liveEnv, GUDANGAI_SHEETS_API_URL: '' } });
+  assert.equal(response.status, 502);
+  assert.equal(sheetCalls.length, 0);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
-test('non-JSON upstream response is treated as unconfirmed', async () => {
-  const { payload, systemText } = await runLive('stok menipis', { sheetsResponse: () => new Response('<html>login</html>', { status: 200 }) });
-  assert.equal(payload.dataSources[0].ok, false); assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
-  assert.match(systemText, /belum terkonfirmasi/);
+test('non-JSON upstream response fails closed before any model response', async () => {
+  const { response, payload, systemText, aiCalls } = await runLive('stok menipis', { sheetsResponse: () => new Response('<html>login</html>', { status:200 }) });
+  assert.equal(response.status, 502);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
 test('large live data is truncated within the per-action budget', () => {
@@ -1222,14 +1239,13 @@ test('duplicate sheet names are rejected and never returned in deterministic man
       sourceReadAt:'2026-11-26T00:00:00.000Z',
     }), { status:200 }),
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 1);
   assert.equal(sheetCalls[0].action, 'getAgentKnowledge');
-  assert.equal(payload.mode, 'hybrid');
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'MANIFEST_NAMES_INVALID');
-  assert.doesNotMatch(payload.reply, /^\s*\d+\. Stock CV$/m);
-  assert.match(systemText, /MANIFEST_NAMES_INVALID/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
 });
 
 test('sheet enumeration returns deterministic complete manifest without calling AI', async () => {
