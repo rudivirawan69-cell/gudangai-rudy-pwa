@@ -72,6 +72,7 @@ export default function AIAssistantPage({ onNavigate }) {
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
   const sendMessageRef = useRef(null);
+  const conversationIdRef = useRef(null);
   const voice = useVoiceAssistant({ onTranscript: (transcript) => sendMessageRef.current?.(transcript, undefined, 'voice') });
 
   useEffect(() => {
@@ -262,6 +263,7 @@ export default function AIAssistantPage({ onNavigate }) {
         signal: controller.signal,
         body: JSON.stringify({
           message: `${message}${attachmentContext}`.slice(0, 20_000),
+          conversationId: conversationIdRef.current || undefined,
           history,
           context: {
             application: 'GudangAI RUDY PWA',
@@ -282,6 +284,9 @@ export default function AIAssistantPage({ onNavigate }) {
           ? ' Sesi Supabase aktif diperlukan; login ulang dengan akun yang terhubung.'
           : '';
         throw new Error((payload.error || payload.detail || `Worker AI gagal merespons (HTTP ${response.status})`) + authHint);
+      }
+      if (typeof payload.conversationId === 'string' && payload.conversationId.trim()) {
+        conversationIdRef.current = payload.conversationId;
       }
       const reply = getReply(payload);
       if (!reply) throw new Error('Worker AI mengirim respons kosong.');
@@ -316,6 +321,7 @@ export default function AIAssistantPage({ onNavigate }) {
     if (loading) controllerRef.current?.abort();
     controllerRef.current = null;
     setMessages([]);
+    conversationIdRef.current = null;
     setError('');
     setLoading(false);
     setHeroExpanded(true);

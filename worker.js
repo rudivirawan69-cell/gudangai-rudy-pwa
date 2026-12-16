@@ -776,24 +776,45 @@ async function loadActiveAgentReminders(env, accessToken) {
     clearTimeout(timer);
   }
 }
-function respondWithAgentHistory(ctx, env, auth, message, payload, origin) {
-  if (typeof payload?.reply === 'string' && payload.reply.trim()) {
+function respondWithAgentHistory(ctx, env, auth, message, payload, origin, historyContext = {}) {
+  const conversationId = historyContext.conversationId || payload?.conversationId || null;
+  const actionName = payload?.actionName ||
+    payload?.dataSources?.find((source) => source?.ok && source?.action)?.action || null;
+  const usage = payload?.usage || payload?.tokenUsage || {};
+  const tokensIn = usage.input_tokens ?? usage.prompt_tokens ?? payload?.tokensIn ?? null;
+  const tokensOut = usage.output_tokens ?? usage.completion_tokens ?? payload?.tokensOut ?? null;
+  const latencyMs = Number.isFinite(historyContext.requestStartedAt)
+    ? Date.now() - historyContext.requestStartedAt
+    : (Number.isFinite(payload?.latencyMs) ? payload.latencyMs : null);
+
+  if (typeof payload?.reply === 'string' && payload.reply.trim() && conversationId) {
     const persistence = safeAppendExchange(env, {
+      conversationId,
       userId: auth.userId,
+      channel: 'pwa',
       userMessage: message,
       assistantMessage: payload.reply,
       provider: payload.provider || 'unknown',
       model: payload.model || 'unknown',
+      actionName,
+      tokensIn,
+      tokensOut,
+      latencyMs,
     });
     if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(persistence);
     else void persistence;
   }
-  return json(payload, 200, origin);
+  return json({ ...payload, ...(conversationId ? { conversationId } : {}) }, 200, origin);
 }
 async function handleAgent(request, env, origin, ctx) {
+  const requestStartedAt = Date.now();
   const auth = await verifySupabaseAccessToken(request, env);
   if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
   const body = await request.json().catch(()=>null);
+  const conversationId = typeof body?.conversationId === 'string' && body.conversationId.trim()
+    ? body.conversationId.trim().slice(0, 200)
+    : crypto.randomUUID();
+  const historyContext = { conversationId, requestStartedAt };
   const message = String(body?.message||'').trim();
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
@@ -845,7 +866,7 @@ async function handleAgent(request, env, origin, ctx) {
       ? 'Tidak ditemukan halaman dokumentasi Notion yang diizinkan dan dapat dibaca untuk topik tersebut.'
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
-    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin);
+    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
   if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
@@ -862,7 +883,7 @@ async function handleAgent(request, env, origin, ctx) {
         + names.map((name, index) => `${index + 1}. ${name}`).join('\n')
         + (manifest.sourceReadAt ? `\n\nsourceReadAt: ${manifest.sourceReadAt}` : '');
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, reply, model:'deterministic-manifest', provider:'manifest', mode:'deterministic',
-        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin);
+        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin, historyContext);
     }
   }
   const system = systemPrompt(context, liveDataBlock(live));
@@ -875,7 +896,7 @@ async function handleAgent(request, env, origin, ctx) {
   if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
     try {
       const result = await runNineRouter(env, messages);
-      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, origin);
+      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, origin, historyContext);
     } catch (error) {
       routerError = error;
     }
@@ -883,7 +904,7 @@ async function handleAgent(request, env, origin, ctx) {
   try {
     const result = await runWorkersAI(env, messages);
     return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin);
+      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin, historyContext);
   } catch (error) {
     primaryError = error;
   }
@@ -891,7 +912,7 @@ async function handleAgent(request, env, origin, ctx) {
     try {
       const result = await runAnthropic(env, messages);
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin);
+        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin, historyContext);
     } catch (fallbackError) {
       return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
         providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
