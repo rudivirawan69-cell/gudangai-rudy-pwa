@@ -1477,6 +1477,53 @@ test('mutation recommendations use the selected BACK stock source and never writ
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('mutation recommendations use the FRONT Sheets gateway when Front Agent is selected', async () => {
+  const originalFetch = globalThis.fetch;
+  let sheetsRequest;
+  let aiCalls = 0;
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
+  globalThis.fetch = async (url, options) => {
+    const target = String(url);
+    if (target === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id:'front-mutation-operator' }), { status:200 });
+    if (target === SHEETS_URL) {
+      sheetsRequest = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        success:true, sourceReadAt, count:2,
+        items:[
+          { kode:'CV-0001', entitas:'CV', nama:'Ayam Fillet Dada', satuan:'Pack', stockAkhir:8, stockAman:20 },
+          { kode:'PT-0001', entitas:'PT', nama:'ayam fillet dada', satuan:'Pack', stockAkhir:200, stockAman:20 },
+        ],
+      }), { status:200 });
+    }
+    if (target.includes('/rest/v1/agent_reminders')) return new Response('[]', { status:200 });
+    throw new Error(`Unexpected fetch: ${target}`);
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method:'POST', body:{
+      message:'Periksa kebutuhan barang CV dan PT',
+      context:{ warehouseId:'FRONT', skill:'mutation' },
+    } }), {
+      ...liveEnv,
+      AI:{ run:async()=>{ aiCalls += 1; throw new Error('deterministic recommendation must not invoke AI'); } },
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.code, 'MUTATION_RECOMMENDATIONS_READY');
+    assert.equal(payload.mutationRecommendations.length, 1);
+    assert.equal(payload.mutationRecommendations[0].warehouseId, 'FRONT');
+    assert.equal(payload.mutationRecommendations[0].fromEntity, 'PT');
+    assert.equal(payload.mutationRecommendations[0].toEntity, 'CV');
+    assert.equal(payload.mutationRecommendations[0].suggestedQty, 12);
+    assert.equal(payload.dataSources[0].warehouseId, 'FRONT');
+    assert.equal(payload.dataSources[0].sourceReadAt, sourceReadAt);
+    assert.equal(sheetsRequest.action, 'getAllStock');
+    assert.equal(sheetsRequest.entitas, 'ALL');
+    assert.equal(sheetsRequest.secret, 'server-secret');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
+    assert.equal(aiCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('unsupported read actions and non-manifest knowledge modes fail before Sheets access', async () => {
   const originalFetch = globalThis.fetch;
   let sheetCalls = 0;
