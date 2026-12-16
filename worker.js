@@ -572,7 +572,6 @@ async function gatherCodeSnapshotContext(message) {
     if (!/^[a-f0-9]{40}$/i.test(sha)) {
       return { action, ok:false, code:'CODE_SNAPSHOT_COMMIT_INVALID', error:'GitHub tidak mengembalikan commit SHA yang valid.' };
     }
-
     const rawUrl = 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/' + sha + '/Code.gs';
     const sourceResponse = await fetch(rawUrl, { cf: { cacheTtl: 300, cacheEverything: true } });
     if (!sourceResponse.ok) {
@@ -582,14 +581,12 @@ async function gatherCodeSnapshotContext(message) {
     if (!source || source.length > 600000) {
       return { action, ok:false, code:'CODE_SNAPSHOT_SOURCE_INVALID', error:'Ukuran atau isi Code.gs snapshot tidak valid.' };
     }
-
     const declarations = [];
     const pattern = /^\s*function\s+([A-Za-z_$][\w$]*)\s*\([^\n]*$/gm;
     let match;
     while ((match = pattern.exec(source)) !== null) {
       declarations.push({ name: match[1], start: match.index, line: source.slice(0, match.index).split('\n').length });
     }
-
     const query = String(message || '');
     const lower = query.toLocaleLowerCase('id-ID');
     const requestedNames = declarations.filter(({ name }) => lower.includes(name.toLocaleLowerCase('id-ID')));
@@ -601,88 +598,29 @@ async function gatherCodeSnapshotContext(message) {
       ...(/konfigurasi|periode|config/.test(lower) ? ['getConfigReadOnly_', 'getActiveMonthFromName_'] : []),
       ...(/dopost|doget|endpoint|api/.test(lower) ? ['doPost', 'doGet'] : []),
     ];
-    const selectedNames = [...new Set([
-      ...requestedNames.map((item) => item.name),
-      ...keywordNames,
-    ])].filter((name) => declarations.some((item) => item.name === name)).slice(0, 3);
+    const selectedNames = [...new Set([...requestedNames.map((item) => item.name), ...keywordNames])]
+      .filter((name) => declarations.some((item) => item.name === name)).slice(0, 3);
     const selected = selectedNames.length
       ? selectedNames
       : declarations.filter(({ name }) => /^(doPost|getDashboardData|getAllStock|getStatusPO|getAgentKnowledge)$/.test(name)).map(({ name }) => name).slice(0, 3);
-
     const functions = selected.map((name) => {
       const index = declarations.findIndex((item) => item.name === name);
       const declaration = declarations[index];
-      const end = declarations[index + 1]?.start ?? source.length;
-      return {
-        name,
-        startLine: declaration.line,
-        excerpt: source.slice(declaration.start, end).trim().slice(0, 6500),
-      };
+      const nextStart = declarations[index + 1]?.start ?? source.length;
+      return { name, startLine: declaration.line, excerpt: source.slice(declaration.start, nextStart).trim().slice(0, 6500) };
     });
     if (!functions.length) {
       return { action, ok:false, code:'CODE_SNAPSHOT_FUNCTION_NOT_FOUND', error:'Tidak ditemukan fungsi Code.gs yang cocok dengan pertanyaan.' };
     }
-
     return {
-      action,
-      ok:true,
+      action, ok:true,
       source:'GitHub repository snapshot; bukan bukti source deployment Apps Script aktif',
-      sourceKind:'repository_snapshot',
-      sourceRef:sha,
-      gatewayReceivedAt:new Date().toISOString(),
+      sourceKind:'repository_snapshot', sourceRef:sha, gatewayReceivedAt:new Date().toISOString(),
       data:{
-        repository:'rudivirawan69-cell/gudangai-rudy-pwa',
-        branch:'main',
-        commitSha:sha,
+        repository:'rudivirawan69-cell/gudangai-rudy-pwa', branch:'main', commitSha:sha,
         filePath:'Code.gs',
         fileUrl:'https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/blob/' + sha + '/Code.gs',
         retrievedAt:requestedAt,
-        warning:'SNAPSHOT REPOSITORY. Tidak membuktikan kode yang sedang berjalan pada deployment Google Apps Script.',
-        functions,
-      },
-    };
-  } catch (error) {
-    return { action, ok:false, code:'CODE_SNAPSHOT_READ_FAILED', error:String(error?.message || 'GitHub snapshot read failed').slice(0, 240) };
-  }
-}
-
-async function gatherLiveData(env, message, skill = 'general', correlationId = null) {')}\\\\b`, 'i').test(query));
-    const lower = query.toLocaleLowerCase('id-ID');
-    const keywordNames = [
-      ...( /dashboard|ringkasan/.test(lower) ? ['getDashboardData'] : []),
-      ...( /stok|stock|inventory/.test(lower) ? ['getAllStock', 'getLowStock', 'getStockByCode'] : []),
-      ...( /\\bpo\\b|pembelian/.test(lower) ? ['getStatusPO', 'getPOAnalysis'] : []),
-      ...( /transaksi|barang masuk|barang keluar|barang rusak/.test(lower) ? ['getTransactionHistory', 'addTransaction'] : []),
-      ...( /konfigurasi|periode|config/.test(lower) ? ['getConfigReadOnly_', 'getActiveMonthFromName_'] : []),
-      ...( /doPost|doGet|endpoint|api/.test(lower) ? ['doPost', 'doGet'] : []),
-    ];
-    const selectedNames = [...new Set([
-      ...requestedNames.map((item) => item.name),
-      ...keywordNames,
-    ])].filter((name) => declarations.some((item) => item.name === name)).slice(0, 3);
-    const selected = selectedNames.length
-      ? selectedNames
-      : declarations.filter(({ name }) => /^(doPost|getDashboardData|getAllStock|getStatusPO|getAgentKnowledge)$/.test(name)).map(({ name }) => name).slice(0, 3);
-
-    const functions = selected.map((name) => {
-      const index = declarations.findIndex((item) => item.name === name);
-      const declaration = declarations[index];
-      const end = declarations[index + 1]?.start ?? source.length;
-      const excerpt = source.slice(declaration.start, end).trim().slice(0, 6500);
-      return { name, startLine: declaration.line, excerpt };
-    });
-    if (!functions.length) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_FUNCTION_NOT_FOUND', error:'Tidak ditemukan fungsi Code.gs yang cocok dengan pertanyaan.' };
-    }
-
-    return {
-      action, ok:true, source:'GitHub repository snapshot; bukan bukti source deployment Apps Script aktif',
-      sourceKind:'repository_snapshot', sourceRef:sha, gatewayReceivedAt:new Date().toISOString(),
-      data:{
-        repository:'rudivirawan69-cell/gudangai-rudy-pwa',
-        branch:'main', commitSha:sha, filePath:'Code.gs',
-        fileUrl:`https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/blob/${sha}/Code.gs`,
-        retrievedAt:startedAt,
         warning:'SNAPSHOT REPOSITORY. Tidak membuktikan kode yang sedang berjalan pada deployment Google Apps Script.',
         functions,
       },
