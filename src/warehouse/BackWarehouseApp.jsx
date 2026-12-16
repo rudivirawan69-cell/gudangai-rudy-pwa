@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import {
-  Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Boxes,
+  Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Bell, Boxes,
   CheckCircle2, ChevronDown, Clock3, Database, LayoutDashboard, Package,
   PackagePlus, Plus, RefreshCw, Search, ShieldCheck, Snowflake, Trash2, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { createBackApi } from '../data/backApi.js';
+import { buildMutationRecommendations } from '../../shared/mutationRecommendations.js';
 import { entityOf, normalizeBackStockItem, normalizeHistoryEntry, normalizeItemCode } from '../data/warehouseNormalizer.js';
 import './back-warehouse.css';
 import RubeeMiniFab from '../components/RubeeMiniFab';
@@ -110,6 +111,9 @@ function getApi() {
 export default function BackWarehouseApp({ onBack }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const [tab, setTab] = useState('home');
+  const [recommendationOpen, setRecommendationOpen] = useState(false);
+  const [mutationRecommendations, setMutationRecommendations] = useState([]);
+  const [recommendationError, setRecommendationError] = useState('');
   const [stockEntity, setStockEntity] = useState('ALL');
   const [stockQuery, setStockQuery] = useState('');
   const [transactionQuery, setTransactionQuery] = useState('');
@@ -149,7 +153,12 @@ export default function BackWarehouseApp({ onBack }) {
       if (health.status === 'rejected') throw health.reason;
       if (!(health.value?.ok || health.value?.success)) throw new Error('Health Gudang Belakang belum terverifikasi.');
       if (stocks.status === 'rejected') throw stocks.reason;
-      setStock(unwrap(stocks.value).map(normalizeBackStockItem).filter(Boolean));
+      const rawStockItems = unwrap(stocks.value);
+      setStock(rawStockItems.map(normalizeBackStockItem).filter(Boolean));
+      const stockReadAt = stocks.value?.sourceReadAt || stocks.value?.data?.sourceReadAt;
+      const mutationResult = buildMutationRecommendations(rawStockItems, { warehouseId:'BACK', sourceReadAt:stockReadAt });
+      setMutationRecommendations(mutationResult.ok ? mutationResult.recommendations : []);
+      setRecommendationError(mutationResult.ok ? '' : mutationResult.code || 'STOCK_SNAPSHOT_INVALID');
       setMetadata(meta.status === 'fulfilled' ? meta.value : null);
       setDashboard(dash.status === 'fulfilled' ? dash.value : null);
       setHistory(logs.status === 'fulfilled' ? unwrap(logs.value).map((item) => normalizeHistoryEntry(item, 'BACK')).filter((item) => item && !isReplacedHistory(item)) : []);
@@ -327,8 +336,23 @@ export default function BackWarehouseApp({ onBack }) {
   return <div className="back-app">
     <header className="back-topbar">
       <div className="back-brand"><span className="back-brand-icon"><Snowflake size={22}/></span><div><strong>GUDANG BELAKANG</strong><small>{title} · Cold Storage</small></div></div>
-      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Menunggu' : 'Gagal · Coba lagi'}</span><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
+      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Menunggu' : 'Gagal · Coba lagi'}</span><button className="back-icon-btn relative" onClick={() => setRecommendationOpen(true)} aria-label="Notifikasi rekomendasi mutasi"><Bell size={17}/>{mutationRecommendations.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{mutationRecommendations.length}</span>}</button><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
     </header>
+    {recommendationOpen && <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Rekomendasi mutasi CV dan PT">
+      <section className="my-3 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:my-8 sm:p-6">
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-extrabold text-slate-900">Notifikasi Mutasi CV ↔ PT</h2><p className="mt-1 text-xs text-slate-500">Gudang Belakang · berdasarkan stok live</p></div><button type="button" className="back-icon-btn" onClick={() => setRecommendationOpen(false)} aria-label="Tutup notifikasi"><X size={17}/></button></div>
+        {recommendationError && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Rekomendasi belum dapat diverifikasi: {recommendationError}</p>}
+        {!recommendationError && !mutationRecommendations.length && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Belum ada pasangan CV ↔ PT yang memenuhi batas minimum dan surplus berdasarkan pembacaan stok terbaru.</p>}
+        <div className="mt-4 space-y-3">{mutationRecommendations.map((item) => <article key={item.fromKode + ':' + item.toKode + ':' + item.stockReadAt} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+          <p className="text-sm font-bold text-slate-900">{item.nama} · {fmt(item.suggestedQty)} {item.satuan}</p>
+          <p className="mt-1 text-xs text-slate-700">{item.fromEntity} {fmt(item.fromStock)} (min. {fmt(item.fromMinimum)}) → {item.toEntity} {fmt(item.toStock)} (min. {fmt(item.toMinimum)})</p>
+          <p className="mt-1 text-xs text-slate-600">{item.reason}</p>
+          <p className="mt-1 text-[10px] text-slate-500">Baca: {dateLabel(item.stockReadAt)} · SKU {item.fromKode} → {item.toKode}</p>
+        </article>)}</div>
+        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Rekomendasi ini hanya informasi. Draft dan eksekusi mutasi dua sisi untuk Gudang Belakang belum diaktifkan; stok tidak berubah dari panel ini.</p>
+        <div className="mt-4 flex justify-end"><button type="button" className="back-primary-btn" onClick={() => setRecommendationOpen(false)}>Tutup</button></div>
+      </section>
+    </div>}
     <main className="back-main">
       <div className="back-welcome"><div><p className="back-kicker">AREA OPERASIONAL · BACK-2.1.0</p><h1>Gudang Belakang</h1><p>Pemantauan stok dan aktivitas cold storage.</p></div><button className="back-switch" onClick={onBack}><ArrowLeftRight size={15}/> Ganti gudang</button></div>
       {error && <div className={'back-alert ' + (status === 'error' ? 'is-error' : 'is-warning')} role="status"><AlertCircle size={17}/><span>{error}</span><button type="button" className="back-text-action" onClick={() => void load()} disabled={busy || submitting}>{busy ? 'Memeriksa…' : 'Coba lagi'}</button></div>}
