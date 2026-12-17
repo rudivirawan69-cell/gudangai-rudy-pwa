@@ -81,3 +81,19 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 | `stageAgentDraft` / `resolveAgentDraft` | No matching root `Code.gs` handler or verified persistence/idempotency owner. | Removed from Front write allowlist and rejected before Apps Script access. | **BLOCKED / FAIL-CLOSED** |
 
 The PWA assistant's automatic draft scan and local fallback staging path are removed. No agent path may turn a recommendation into a warehouse transaction. Re-enable only after the Apps Script/Worker persistence owner, operator authorization, duplicate protection, approval state machine, read-back, and regression suite are reviewed.
+
+
+## Transaction Engine Shadow Mode — PR #384 (2026-12-18)
+
+| Route | Method / guard | Source behavior | Side effects | Evidence |
+|---|---|---|---|---|
+| `POST /api/transaction-shadow/evaluate` | POST only; Supabase session; bounded JSON; D1 binding required | Validates only `BARANG_KELUAR`; calls `callSheetsRead(env, 'getStockByCode', ...)`; classifies `SUFFICIENT`, `SHORTAGE`, or `UNVERIFIABLE` | Inserts one append-only row into `transaction_shadow_events`; no stock, PO, mutation-history, or browser outbox write | Source added on PR #384; runtime/CI verification pending |
+
+**Safety contract**
+- The route is separate from `/api/front`, `/api/back`, `/api/data`, and `/api/mutation-history`.
+- No calls to `addTransaction`, `bulkTransaction`, `syncTransaction`, `writePurchaseOrder_`, or `recordPOArrival`.
+- Idempotency is scoped to `user_id + request_id`; same payload returns the original event; different payload returns HTTP 409.
+- D1 migration `0002_transaction_shadow_events.sql` creates a unique key and UPDATE/DELETE rejection triggers.
+- `getStockByCode` is read-only with respect to stock sheets but may invalidate/rebuild Apps Script CacheService master-map cache if its cached row pointer is stale. This is a non-stock side effect and is documented; Shadow does not call transaction status/read-back actions that can update the idempotency ledger.
+- The route is not wired into existing transaction submission; it cannot block or change legacy transaction execution.
+- D1 migration has not been applied to production. The route is not deployed or merged.
