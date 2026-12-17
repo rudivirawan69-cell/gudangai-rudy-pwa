@@ -37,12 +37,12 @@ class MemoryD1 {
           return row ? { ...row } : null;
         },
         run: async () => {
-          const [id, userId, requestId, payloadHash, transactionId, operation, entity, sku, qty,
+          const [id, userId, requestId, payloadHash, transactionId, transactionDate, operation, entity, sku, qty,
             availableQty, shortageQty, decision, reasonCode, sourceReadAt, createdAt] = values;
           const key = `${userId}|${requestId}`;
           if (this.rows.has(key)) return { meta: { changes: 0 } };
           this.rows.set(key, { id, user_id:userId, request_id:requestId, payload_hash:payloadHash,
-            transaction_id:transactionId, operation, entity, sku, qty, available_qty:availableQty,
+            transaction_id:transactionId, transaction_date:transactionDate, operation, entity, sku, qty, available_qty:availableQty,
             shortage_qty:shortageQty, decision, reason_code:reasonCode, source_read_at:sourceReadAt,
             created_at:createdAt });
           return { meta: { changes: 1 } };
