@@ -1602,6 +1602,9 @@ export default {
       return handleMutationHistory(request, env, corsOrigin, url);
     }
     if (url.pathname === '/api/transaction-shadow/evaluate') {
+      if (String(env.GUDANGAI_TRANSACTION_SHADOW_ENABLED || '').toLowerCase() !== 'true') {
+        return json({ success:false, code:'SHADOW_DISABLED', error:'Shadow Mode belum diaktifkan.' }, 404, corsOrigin);
+      }
       if (request.method !== 'POST') return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method not allowed' }, 405, corsOrigin);
       return handleTransactionShadow(request, env, corsOrigin);
     }
