@@ -1,15 +1,27 @@
 // wrangler.jsonc — Worker produksi Cloudflare (gudangai-rudy-pwa-69)
-// Secret TIDAK ditulis di sini. Simpan GUDANGAI_BACK_TOKEN sebagai secret Worker,
-// bukan sebagai nilai vars. GUDANGAI_BACK_API_URL boleh tetap menjadi var HTTPS non-secret.
-// Secret lain dikelola melalui Cloudflare Dashboard atau `wrangler secret put`:
-//   GUDANGAI_SHEETS_API_SECRET, SUPABASE_URL, SUPABASE_ANON_KEY / SUPABASE_PUBLISHABLE_KEY,
-//   ADMIN_TOKEN, CACHE_VERSI (opsional, default "1")
-// Binding KV (opsional): CACHE → namespace untuk cache berversi
+//
+// SUMBER KEBENARAN: File ini. Jangan ubah binding / observability / vars penting
+// langsung di Cloudflare Dashboard. Perubahan Dashboard akan diganti pada deploy berikutnya
+// (kecuali variabel yang dilindungi oleh keep_vars: true).
+//
+// ACCOUNT ID:
+//   Jangan taruh ACCOUNT_ID / ACCOUNT_ID_CLOUDFLARE sebagai vars Worker.
+//   Gunakan environment variable CLOUDFLARE_ACCOUNT_ID (CI) atau `wrangler login`.
+//
+// SECRET (jangan tulis di sini):
+//   GUDANGAI_BACK_TOKEN, GUDANGAI_SHEETS_API_SECRET, SUPABASE_URL,
+//   SUPABASE_ANON_KEY / nilai sensitif lainnya, ADMIN_TOKEN
+//   → gunakan `npx wrangler secret put <NAMA>` atau Dashboard → Settings → Variables.
+//
+// Setelah membuat KV namespace di Dashboard, tambahkan:
+//   "kv_namespaces": [{ "binding": "CACHE", "id": "GANTI_DENGAN_ID_NAMESPACE" }]
+//
 {
   "name": "gudangai-rudy-pwa-69",
   "keep_vars": true,
   "compatibility_date": "2026-10-04",
   "main": "worker.js",
+
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -17,9 +29,11 @@
     "run_worker_first": ["/api/*", "/assets/*"],
     "html_handling": "auto-trailing-slash"
   },
+
   "ai": {
     "binding": "AI"
   },
+
   "d1_databases": [
     {
       "binding": "DB",
@@ -28,6 +42,9 @@
       "migrations_dir": "migrations"
     }
   ],
+
+  // Observability production — aktifkan agar log & trace tersedia di Dashboard.
+  // Sampling traces rendah (0.05) untuk mengontrol biaya.
   "observability": {
     "enabled": true,
     "redact_query_string": true,
@@ -43,6 +60,7 @@
       "head_sampling_rate": 0.05
     }
   },
+
   "vars": {
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
     "ALLOWED_ORIGINS": "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app",
@@ -57,8 +75,9 @@
     "GUDANGAI_SHEETS_API_URL": "https://script.google.com/macros/s/AKfycbw2L5ra8Jj5wDYYRf93Rnl2ndBVG06t27nTJ2JgDQE4fcxz0cWZ9WO-MmlTLKZFnqoCgg/exec",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nrVxMRbrQihkzwFmWEs7QA_PlVFDWOz"
   },
+
+  // Preview environment — isolasi total dari data production.
   "previews": {
-    // Preview observability is scoped here; production observability above is untouched.
     "observability": {
       "enabled": true,
       "head_sampling_rate": 1,
@@ -75,7 +94,6 @@
         "head_sampling_rate": 1
       }
     },
-    // Keep all preview data paths isolated from live warehouse spreadsheets.
     "vars": {
       "GUDANGAI_SHEETS_API_URL": "https://preview-disabled.invalid/",
       "GUDANGAI_FRONT_SPREADSHEET_ID": "preview-disabled",
@@ -92,8 +110,4 @@
       "binding": "AI"
     }
   }
-  // Setelah membuat KV namespace di dashboard Cloudflare, tambahkan:
-  // "kv_namespaces": [
-  //   { "binding": "CACHE", "id": "GANTI_DENGAN_ID_NAMESPACE" }
-  // ]
 }

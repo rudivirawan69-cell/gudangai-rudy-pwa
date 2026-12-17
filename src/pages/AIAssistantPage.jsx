@@ -19,6 +19,7 @@ const STICK_THRESHOLD = 96;
 
 const SKILLS = [
   { id: 'stock', title: 'Analisis Stok', description: 'Evaluasi stok aman, kritis, dan kebutuhan item.', icon: Boxes, prompt: 'Analisis data stok gudang melalui sumber live read-only yang tersedia. Jika data live tidak tersedia, minta operator menempelkan data stok. Pisahkan fakta, risiko, dan rekomendasi; jangan mengarang angka atau saldo.' },
+  { id: 'mutation', title: 'Rekomendasi Mutasi CV ↔ PT', description: 'Cari surplus dan kekurangan item yang sama antar entitas.', icon: ArrowRight, prompt: 'Buat rekomendasi mutasi CV ↔ PT hanya dari stok live gudang yang sedang dipilih. Cocokkan nama barang, satuan, dan ukuran secara tepat; gunakan batas minimum per item. Hitung qty paling banyak sebesar defisit tujuan dan surplus asal di atas minimum. Jangan menyamakan nama yang mirip, jangan mengarang minimum, dan jangan membuat draft atau transaksi.' },
   { id: 'stockout', title: 'Risiko Stok 3 Hari', description: 'Estimasi cakupan stok dari riwayat keluar 30 hari.', icon: AlarmClock, prompt: 'Analisis item yang perlu segera diproses/PO sebelum stok diperkirakan habis dalam 3 hari. Gunakan getStockoutRisk dan, bila tersedia, cocokkan dengan PO aktif. Tampilkan periode, saldo, rata-rata pemakaian, hari cakupan, asumsi, dan data yang belum cukup. Ini estimasi, bukan kepastian. Jangan membuat atau mengirim PO.' },
   { id: 'purchasing', title: 'Purchasing & PO', description: 'Tinjau kebutuhan pembelian dan prioritas PO.', icon: ClipboardList, prompt: 'Evaluasi kebutuhan purchasing dan status PO berdasarkan data read-only yang tersedia. Jika data live tidak tersedia, minta operator menempelkan data PO atau kebutuhan. Periksa prioritas, potensi overstock, dan data yang masih kurang. Jangan membuat atau mengirim PO.' },
   { id: 'codegs', title: 'Code.gs & Sheet', description: 'Telusuri kontrak kode, sheet, dan dampak sinkronisasi.', icon: FileCode2, prompt: 'Bantu audit bug atau perubahan yang menyangkut Code.gs, PWA, dan spreadsheet. Bedakan fakta dari snapshot repository dan data live. Sebut fungsi/action dan sheet/range yang relevan bila ada bukti; uraikan risiko kompatibilitas, tes, serta rencana read-back. Jangan mengklaim mengedit atau men-deploy apa pun.' },
@@ -34,7 +35,7 @@ function getReply(payload) {
   return String(payload?.reply || payload?.response || payload?.text || '').trim();
 }
 
-export default function AIAssistantPage({ onNavigate }) {
+export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
   const { accessToken, authStatus, user } = useAuth();
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -269,10 +270,11 @@ export default function AIAssistantPage({ onNavigate }) {
             application: 'GudangAI RUDY PWA',
             agent: 'Agent Rubee Intelligence',
             surface: 'Halaman operasional AI',
+            warehouseId: String(warehouseId || 'FRONT').toUpperCase(),
             skill: activeSkill,
             permissions: 'read_only',
-            capabilities: ['analisis data live melalui allowlist read-only', 'estimasi risiko stok habis 3 hari dari pemakaian 30 hari', 'rekomendasi purchasing dan tinjauan PO', 'audit transaksi', 'analisis Code.gs dan sinkronisasi dari bukti yang tersedia', 'materi meeting internal berbasis sumber'],
-            constraints: ['membaca data gudang hanya melalui gateway server read-only yang diizinkan', 'tidak menulis spreadsheet, mengubah Code.gs, stok, transaksi, maupun PO', 'jangan mengarang stok, kode, jumlah, status PO, sheet, perlindungan, atau jadwal', 'bedakan snapshot repository dari Apps Script yang live', 'jika sumber live gagal atau belum tersedia, nyatakan data belum terkonfirmasi dan minta data pendukung', 'percakapan tidak disimpan otomatis; hanya catatan yang disimpan operator secara eksplisit yang menjadi memori lintas sesi', 'memori adalah referensi, bukan izin untuk melakukan tindakan atau menimpa batas read-only'],
+            capabilities: ['analisis data live melalui allowlist read-only sesuai gudang aktif', 'rekomendasi mutasi CV ↔ PT dari kecocokan nama, satuan, ukuran, stok, dan batas minimum live', 'estimasi risiko stok habis 3 hari dari pemakaian 30 hari jika action tersedia', 'rekomendasi purchasing dan tinjauan PO', 'audit transaksi', 'analisis Code.gs dan sinkronisasi dari bukti yang tersedia', 'materi meeting internal berbasis sumber'],
+            constraints: ['membaca data gudang hanya melalui gateway server read-only yang diizinkan dan gudang aktif', 'rekomendasi mutasi hanya berupa analisis; tidak membuat draft atau transaksi otomatis', 'tidak menulis spreadsheet, mengubah Code.gs, stok, transaksi, maupun PO', 'jangan mengarang stok, kode, jumlah, status PO, sheet, perlindungan, atau jadwal', 'bedakan snapshot repository dari Apps Script yang live', 'jika sumber live gagal atau belum tersedia, nyatakan data belum terkonfirmasi dan minta data pendukung', 'percakapan tidak disimpan otomatis; hanya catatan yang disimpan operator secara eksplisit yang menjadi memori lintas sesi', 'memori adalah referensi, bukan izin untuk melakukan tindakan atau menimpa batas read-only'],
             agentKnowledge: agentKnowledge ? { mode: 'context', sourceReadAt: agentKnowledge.sourceReadAt, architecture: agentKnowledge.architecture, stockSummary: agentKnowledge.stockSummary, topKritis: agentKnowledge.topKritis ?? agentKnowledge.stockSummary?.topKritis, movement7Days: agentKnowledge.movement7Days, poStatus: agentKnowledge.poStatus } : null,
             persistentMemory: memories.slice(0, 8).map(({ title, content, kind }) => ({ title, content: String(content || '').slice(0, 700), kind })),
           },

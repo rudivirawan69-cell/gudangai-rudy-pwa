@@ -48,6 +48,23 @@ html[data-theme="soft_light"] {
   --table-head-bg: #EAF1F9;
   --table-row-hover: #F1F6FC;
   --focus-visible: #1D4ED8;
+  --login-page-bg: radial-gradient(ellipse at 12% 8%,rgba(21,94,239,.20),transparent 40%),radial-gradient(ellipse at 92% 88%,rgba(8,127,174,.13),transparent 42%),linear-gradient(145deg,#F1F6FF,#E5EEFA 58%,#DCE8F8);
+  --login-card-bg: linear-gradient(145deg,#FFFFFF,#F0F6FF);
+  --login-text: #142A45;
+  --login-muted: #425A75;
+  --login-border: #B8CAE1;
+  --login-accent: #174BC8;
+  --login-field-bg: #F7FAFF;
+  --login-field-text: #142A45;
+  --login-placeholder: #425A75;
+  --login-cta-bg: linear-gradient(135deg,#155EEF,#174BC8);
+  --login-cta-text: #FFFFFF;
+  --login-modal-bg: #FFFFFF;
+  --login-modal-backdrop: rgba(20,39,64,.48);
+  --login-lamp-glow: rgba(21,94,239,.34);
+  --login-lamp-accent: #155EEF;
+  --login-lamp-muted: #89A9D2;
+  --login-lamp-shade: linear-gradient(145deg,#F5F9FF,#4F8FEA 66%,#174BC8);
 }
 
 html[data-theme="deep_ocean"] {
@@ -767,3 +784,24 @@ html[data-theme] .sq-page .sq-item-date {
 html[data-theme] .sq-page .sq-empty-icon {
   color: var(--status-safe-text) !important;
 }
+
+/* Blue Pro Glass login must use its own canonical palette, not legacy shared tokens. */
+html[data-theme="soft_light"] .login-page { color:var(--login-text)!important; background:var(--login-page-bg)!important; }
+html[data-theme="soft_light"] .login-card { color:var(--login-text)!important; background:var(--login-card-bg)!important; border-color:var(--login-border)!important; }
+html[data-theme="soft_light"] .login-reset-modal { color:var(--login-text)!important; background:var(--login-modal-bg)!important; border-color:var(--login-border)!important; }
+html[data-theme="soft_light"] .login-page__brand h1,
+html[data-theme="soft_light"] .login-card__title,
+html[data-theme="soft_light"] .login-reset-modal h2 { color:var(--login-text)!important; }
+html[data-theme="soft_light"] .login-page__brand p,
+html[data-theme="soft_light"] .login-card__description,
+html[data-theme="soft_light"] .login-card__footer,
+html[data-theme="soft_light"] .login-page__legal,
+html[data-theme="soft_light"] .login-reset-modal > p { color:var(--login-muted)!important; }
+html[data-theme="soft_light"] .login-card__eyebrow,
+html[data-theme="soft_light"] .login-field__label,
+html[data-theme="soft_light"] .login-reset { color:var(--login-accent)!important; }
+html[data-theme="soft_light"] .login-input { color:var(--login-field-text)!important; background:var(--login-field-bg)!important; border-color:var(--login-border)!important; }
+html[data-theme="soft_light"] .login-input::placeholder { color:var(--login-placeholder)!important; opacity:1!important; }
+html[data-theme="soft_light"] .login-submit,
+html[data-theme="soft_light"] .login-reset-modal__actions button:last-child { color:var(--login-cta-text)!important; background:var(--login-cta-bg)!important; border-color:var(--login-accent)!important; }
+html[data-theme="soft_light"] .login-reset-modal__actions button:first-child { color:var(--login-text)!important; background:var(--bg-muted)!important; border-color:var(--login-border)!important; }

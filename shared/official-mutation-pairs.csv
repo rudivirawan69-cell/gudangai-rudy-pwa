@@ -1,0 +1,63 @@
+kode_cv,kode_pt,nama_barang,identity_review,name_variation_approved,specification_verified
+CV-0011,PT-0012,"Chiken Wing Crispy",false, true, false
+CV-0014,PT-0015,"Daging Pangsit",false, false, false
+CV-0038,PT-0010,"Tulang Kepala Ceker",false, false, false
+CV-0085,PT-0045,"Chiken Katsu (promo 50)",false, false, false
+CV-0086,PT-0046,"Chiken Katsu Jumbo",false, false, false
+CV-0097,PT-0034,"Ayam Parting 10 Fresh",false, false, false
+CV-0101,PT-0061,"Daging Sapi Utuh",false, false, false
+CV-0010,PT-0011,"Nugget",false, false, false
+CV-0034,PT-0004,"Ayam Paha Panggang",false, true, false
+CV-0039,PT-0030,"Nugget Katsu",false, false, false
+CV-0083,PT-0043,"Tahu Walik Promo",false, false, false
+CV-0087,PT-0048,"Chicken Roll",false, false, false
+CV-0088,PT-0049,"Chicken Shrimp Roll",false, false, false
+CV-0089,PT-0050,"Chicken Ball",false, false, false
+CV-0012,PT-0013,"Mie Goreng",false, false, false
+CV-0013,PT-0014,"Mie Rebus",false, false, false
+CV-0015,PT-0016,"Kulit Pangsit Goreng",false, false, false
+CV-0016,PT-0017,"Kulit Pangsit Rebus",false, false, false
+CV-0017,PT-0018,"Bumbu Mie",false, false, false
+CV-0018,PT-0019,"Minyak Mie",false, false, false
+CV-0019,PT-0020,"Saos Masakan",false, false, false
+CV-0020,PT-0021,"Saos Asam Manis",false, false, false
+CV-0021,PT-0022,"Saos Lada Hitam",false, false, false
+CV-0022,PT-0023,"Saos Cah Cabai",false, false, false
+CV-0023,PT-0024,"Bumbu Nasi Goreng Jawa",false, false, false
+CV-0024,PT-0025,"Bumbu Pedas",false, false, false
+CV-0025,PT-0026,"Saos AM Pedas",false, false, false
+CV-0026,PT-0027,"Saos Tom Yum",false, false, false
+CV-0027,PT-0028,"Sambal Produksi",false, false, false
+CV-0079,PT-0039,"Saos Nasgor Merah",true, false, false
+CV-0092,PT-0052,"Saos Lada Hitam (PROMO)",false, false, false
+CV-0093,PT-0054,"Saos Keju",false, false, false
+CV-0094,PT-0055,"Kacang Merah Presto",false, true, false
+CV-0001,PT-0001,"Ayam Fillet Dada",false, false, false
+CV-0002,PT-0002,"Ayam Fillet Paha",false, false, false
+CV-0003,PT-0005,"Udang PND",false, false, false
+CV-0004,PT-0007,"Bakso Ikan CIDEA",false, false, false
+CV-0005,PT-0006,"Cumi - Cumi",false, true, false
+CV-0007,PT-0008,"Bakso Ikan",false, false, false
+CV-0008,PT-0009,"Daging Sapi Slice (YAKINIKU)",false, false, false
+CV-0009,PT-0037,"Tulang Krongkongan",false, true, false
+CV-0030,PT-0029,"Ice Cream Vanilla",false, false, false
+CV-0084,PT-0044,"Daging Slice (LOWFAT)",false, false, false
+CV-0090,PT-0053,"Sosis Vitalia",true, false, false
+CV-0091,PT-0051,"Sosis PRONAS",false, false, false
+CV-0095,PT-0056,"Cireng",false, false, false
+CV-0096,PT-0057,"Kulit Lumpia",false, false, false
+CV-0098,PT-0058,"Singkong Keju",false, false, false
+CV-0099,PT-0059,"Degan Frozen",false, false, false
+CV-0100,PT-0060,"Dada Custom",false, false, false
+BBCV-0001,BBPT-0001,"Bonelles Dada",false, false, false
+BBCV-0002,BBPT-0002,"Bonelles Paha",false, false, false
+BBCV-0003,BBPT-0003,"Kulit Ayam",false, false, false
+BBCV-0004,BBPT-0004,"Paha Stick",false, false, false
+BBCV-0005,BBPT-0005,"Sayap Cutting 2",false, false, false
+BBCV-0006,BBPT-0006,"Minyak Ayam",false, false, false
+BBCV-0007,BBPT-0007,"Ayam Negeri",false, false, false
+BBCV-0008,BBPT-0009,"Lemak Ayam",false, false, false
+BBCV-0009,BBPT-0011,"Ayam Pejantan",false, false, false
+BBCV-0014,BBPT-0017,"Ayam Paha Custom (40)",false, false, false
+BBCV-0015,BBPT-0018,"Ayam Paha Custom (50)",false, false, false
+BBCV-0016,BBPT-0019,"Ayam Paha Custom (90)",false, false, false
