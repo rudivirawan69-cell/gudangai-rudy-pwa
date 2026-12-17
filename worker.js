@@ -1197,6 +1197,7 @@ async function handleTransactionShadow(request, env, origin) {
     requestId:shadowRequest.requestId,
     payloadHash,
     transactionId:shadowRequest.transactionId,
+    transactionDate:shadowRequest.transactionDate,
     operation:shadowRequest.operation,
     entity:shadowRequest.entity,
     sku:shadowRequest.sku,
