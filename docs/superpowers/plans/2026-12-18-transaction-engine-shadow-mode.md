@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-- Request tanpa session atau D1 binding tidak boleh membaca Sheets atau menulis D1.
+- Request tanpa session, operator di luar FRONT_WRITE_USER_IDS, atau D1 binding tidak boleh membaca Sheets atau menulis D1.
 - Payload invalid ditolak sebelum fetch sumber.
 - Sumber stok timeout, error, atau nilai tidak valid menjadi UNVERIFIABLE.
 - Retry dengan request ID sama tidak boleh membuat event duplikat.
