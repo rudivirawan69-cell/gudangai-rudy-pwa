@@ -81,7 +81,21 @@ const env = (DB) => ({
   GUDANGAI_SHEETS_API_URL:SHEETS_URL,
   GUDANGAI_SHEETS_API_SECRET:'server-sheets-secret',
   FRONT_WRITE_USER_IDS:'shadow-user-1',
+  GUDANGAI_TRANSACTION_SHADOW_ENABLED:'true',
   DB,
+});
+
+
+test('Shadow endpoint is disabled by default and performs no auth, stock, or D1 access', async () => {
+  const network = mockNetwork();
+  try {
+    const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), {
+      ...env(new MemoryD1()), GUDANGAI_TRANSACTION_SHADOW_ENABLED:'false',
+    });
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).code, 'SHADOW_DISABLED');
+    assert.equal(network.calls.length, 0);
+  } finally { network.restore(); }
 });
 
 test('Shadow endpoint rejects unauthenticated requests before reading stock or D1', async () => {
