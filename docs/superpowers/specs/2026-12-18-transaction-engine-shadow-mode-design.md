@@ -19,7 +19,7 @@ Menjalankan evaluator transaksi kedua secara paralel dan read-only untuk menguku
 
 - PWA atau operator mengirim permintaan evaluasi dengan request ID stabil, transaction ID, operasi, entitas, SKU, kuantitas, dan tanggal.
 - Worker memvalidasi Supabase session dan ukuran/struktur payload.
-- Worker membaca stok dari sumber live menggunakan aksi read-only yang sudah ada.
+- Worker membaca stok dari sumber live menggunakan aksi `getStockByCode` yang di-allowlist. Aksi ini tidak menulis stock sheet, tetapi Apps Script dapat memperbarui CacheService master-map bila pointer baris cache tidak cocok; efek cache non-stok ini harus dianggap sebagai side effect yang diketahui.
 - Evaluator menghitung keputusan bayangan dan menyimpan hasil ke tabel D1 khusus.
 - Permintaan berulang dengan request ID dan payload yang sama mengembalikan hasil lama; ID sama dengan payload berbeda ditolak sebagai konflik.
 - Jika sumber stok tidak tersedia/tidak valid, hasilnya `UNVERIFIABLE`; tidak boleh menyimpulkan aman.
@@ -62,7 +62,7 @@ D1 hanya menyimpan bukti simulasi. D1 bukan sumber kebenaran stok dan tidak bole
 ## Kriteria penerimaan
 
 - Auth wajib; tanpa auth tidak ada pembacaan stok atau D1 insert.
-- Hanya satu aksi sumber stok read-only yang dapat dipanggil.
+- Hanya satu aksi sumber stok yang di-allowlist (`getStockByCode`) yang dapat dipanggil; tidak ada stock-sheet write, tetapi cache side effect internal Apps Script mungkin terjadi.
 - Tidak ada panggilan ke jalur write dalam semua skenario tes.
 - Payload invalid ditolak sebelum pembacaan stok.
 - Timeout/error sumber menghasilkan UNVERIFIABLE.
