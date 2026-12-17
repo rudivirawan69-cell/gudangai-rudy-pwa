@@ -2,6 +2,8 @@ import { parseTanggal, resolvePeriode } from './tanggal.js';
 import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemPrompt } from './cloudflare/agentSkills.js';
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
 import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
+import { evaluateShadowOutgoing, validateShadowRequest } from './cloudflare/transactionShadow.js';
+import { getShadowEvent, writeShadowEvent } from './cloudflare/transactionShadowLedger.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
 import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
@@ -1143,6 +1145,123 @@ async function handleReadOnlyData(request, env, origin) {
   const result = await callSheetsRead(env, action, params);
   return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
 }
+
+async function readBoundedRequestText(request, maxBytes) {
+  if (!request.body) return { ok:true, text:'' };
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        return { ok:false, tooLarge:true };
+      }
+      text += decoder.decode(value, { stream:true });
+    }
+    text += decoder.decode();
+    return { ok:true, text };
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return { ok:false, tooLarge:false };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function hashShadowRequest(request) {
+  const canonical = JSON.stringify([
+    request.requestId, request.transactionId, request.operation, request.entity,
+    request.sku, request.qty, request.transactionDate,
+  ]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function handleTransactionShadow(request, env, origin) {
+  const auth = await verifySupabaseAccessToken(request, env);
+  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  const allowedWriterIds = new Set(String(env.FRONT_WRITE_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean));
+  if (!auth.userId || !allowedWriterIds.has(auth.userId)) {
+    return json({ success:false, code:'SHADOW_USER_FORBIDDEN', error:'Akun ini belum memiliki izin evaluasi Shadow Gudang Depan.' }, 403, origin);
+  }
+  if (!env.DB || typeof env.DB.prepare !== 'function') {
+    return json({ success:false, code:'SHADOW_LEDGER_NOT_CONFIGURED', error:'Ledger Shadow D1 belum dikonfigurasi.' }, 503, origin);
+  }
+
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > 16000) {
+    try { await request.body?.cancel(); } catch {}
+    return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Shadow terlalu besar.' }, 413, origin);
+  }
+  const boundedBody = await readBoundedRequestText(request, 16000);
+  if (!boundedBody.ok) {
+    const tooLarge = boundedBody.tooLarge === true;
+    return json({
+      success:false,
+      code:tooLarge ? 'REQUEST_TOO_LARGE' : 'REQUEST_BODY_INVALID',
+      error:tooLarge ? 'Payload Shadow terlalu besar.' : 'Body permintaan tidak dapat dibaca.',
+    }, tooLarge ? 413 : 400, origin);
+  }
+  let body;
+  try { body = JSON.parse(boundedBody.text); } catch { body = null; }
+  const checked = validateShadowRequest(body);
+  if (!checked.ok) return json({ success:false, code:checked.code, error:checked.error }, 400, origin);
+
+  const shadowRequest = checked.request;
+  const payloadHash = await hashShadowRequest(shadowRequest);
+  const existing = await getShadowEvent(env.DB, auth.userId, shadowRequest.requestId);
+  if (!existing.ok) {
+    return json({ success:false, code:existing.code || 'SHADOW_LEDGER_READ_FAILED', error:'Ledger Shadow tidak dapat dibaca.' }, 503, origin);
+  }
+  if (existing.event) {
+    if (existing.event.payload_hash !== payloadHash) {
+      return json({ success:false, code:'SHADOW_IDENTITY_CONFLICT', error:'requestId Shadow sudah dipakai untuk payload berbeda.' }, 409, origin);
+    }
+    return json({
+      success:true, replayed:true, decision:existing.event.decision,
+      reasonCode:existing.event.reason_code, availableQty:existing.event.available_qty,
+      shortageQty:existing.event.shortage_qty, eventId:existing.event.id, actor:auth.userId,
+    }, 200, origin);
+  }
+
+  const stock = await callSheetsRead(env, 'getStockByCode', {
+    kode:shadowRequest.sku, entitas:shadowRequest.entity,
+  });
+  const evaluation = evaluateShadowOutgoing({ request:shadowRequest, stock });
+  const saved = await writeShadowEvent(env.DB, {
+    userId:auth.userId,
+    requestId:shadowRequest.requestId,
+    payloadHash,
+    transactionId:shadowRequest.transactionId,
+    transactionDate:shadowRequest.transactionDate,
+    operation:shadowRequest.operation,
+    entity:shadowRequest.entity,
+    sku:shadowRequest.sku,
+    qty:shadowRequest.qty,
+    availableQty:evaluation.availableQty ?? null,
+    shortageQty:evaluation.shortageQty ?? null,
+    decision:evaluation.decision,
+    reasonCode:evaluation.reasonCode,
+    sourceReadAt:evaluation.sourceReadAt || stock?.sourceReadAt || stock?.gatewayReceivedAt || null,
+  });
+  if (!saved.ok) {
+    const conflict = saved.code === 'SHADOW_IDENTITY_CONFLICT';
+    return json({
+      success:false, code:saved.code || 'SHADOW_LEDGER_WRITE_FAILED',
+      error:conflict ? 'requestId Shadow sudah dipakai untuk payload berbeda.' : 'Hasil evaluasi Shadow belum dapat dicatat.',
+    }, conflict ? 409 : 503, origin);
+  }
+  return json({
+    success:true, replayed:!saved.created, decision:saved.event.decision,
+    reasonCode:saved.event.reason_code, availableQty:saved.event.available_qty,
+    shortageQty:saved.event.shortage_qty, eventId:saved.event.id, actor:auth.userId,
+  }, 200, origin);
+}
 const FRONT_READ_ACTIONS = new Set([
   ...READ_ONLY_ACTIONS,
   'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
@@ -1514,6 +1633,13 @@ export default {
     }
     if (url.pathname === '/api/mutation-history') {
       return handleMutationHistory(request, env, corsOrigin, url);
+    }
+    if (url.pathname === '/api/transaction-shadow/evaluate') {
+      if (String(env.GUDANGAI_TRANSACTION_SHADOW_ENABLED || '').toLowerCase() !== 'true') {
+        return json({ success:false, code:'SHADOW_DISABLED', error:'Shadow Mode belum diaktifkan.' }, 404, corsOrigin);
+      }
+      if (request.method !== 'POST') return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method not allowed' }, 405, corsOrigin);
+      return handleTransactionShadow(request, env, corsOrigin);
     }
     if (url.pathname === '/api/sync-all') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
