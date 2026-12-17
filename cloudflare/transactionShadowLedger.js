@@ -8,8 +8,8 @@ function cleanText(value, maxLength) {
 }
 
 function isIsoDate(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
@@ -26,7 +26,6 @@ function mapRow(row) {
     request_id: row.request_id,
     payload_hash: row.payload_hash,
     transaction_id: row.transaction_id,
-    transaction_date: row.transaction_date,
     transaction_date: row.transaction_date,
     operation: row.operation,
     entity: row.entity,
@@ -57,16 +56,21 @@ function validateEvent(event) {
   const shortageQty = event?.shortageQty == null ? null : Number(event.shortageQty);
 
   if (!userId || !requestId || requestId.length < 8 || !transactionId || transactionId.length < 8 ||
-      !/^[a-f0-9]{64}$/.test(payloadHash) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(transactionDate) || operation !== 'BARANG_KELUAR' ||
+      !isIsoDate(transactionDate) || !/^[a-f0-9]{64}$/.test(payloadHash) || operation !== 'BARANG_KELUAR' ||
       !['CV', 'PT'].includes(entity) || !sku || !Number.isFinite(qty) || qty <= 0 || qty > 1_000_000 ||
       !DECISIONS.has(decision) || !reasonCode ||
       (availableQty !== null && (!Number.isFinite(availableQty) || availableQty < 0)) ||
       (shortageQty !== null && (!Number.isFinite(shortageQty) || shortageQty < 0))) {
     return { ok: false, code: 'INVALID_SHADOW_EVENT' };
   }
-  return { ok: true, value: { userId, requestId, transactionId, transactionDate, payloadHash, operation, entity, sku,
-    availableQty, shortageQty, decision, reasonCode,
-    sourceReadAt: cleanText(event?.sourceReadAt, 80) || null } };
+  return {
+    ok: true,
+    value: {
+      userId, requestId, transactionId, transactionDate, payloadHash, operation, entity, sku, qty,
+      availableQty, shortageQty, decision, reasonCode,
+      sourceReadAt: cleanText(event?.sourceReadAt, 80) || null,
+    },
+  };
 }
 
 export async function getShadowEvent(dbOrEnv, userIdValue, requestIdValue) {
@@ -109,16 +113,15 @@ export async function writeShadowEvent(dbOrEnv, rawEvent) {
     const id = globalThis.crypto?.randomUUID?.();
     if (!id) return { ok: false, code: 'CRYPTO_UNAVAILABLE' };
     const createdAt = new Date().toISOString();
-    await db.prepare(`
-      INSERT INTO transaction_shadow_events (
-        id, user_id, request_id, payload_hash, transaction_id, transaction_date, operation, entity,
-        sku, qty, available_qty, shortage_qty, decision, reason_code, source_read_at, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, request_id) DO NOTHING
-    `).bind(
-      id, event.userId, event.requestId, event.payloadHash, event.transactionId, event.transactionDate, event.operation,
-      event.entity, event.sku, event.qty, event.availableQty, event.shortageQty, event.decision,
-      event.reasonCode, event.sourceReadAt, createdAt,
+    const insertSql = 'INSERT INTO transaction_shadow_events (' +
+      'id, user_id, request_id, payload_hash, transaction_id, transaction_date, operation, entity, ' +
+      'sku, qty, available_qty, shortage_qty, decision, reason_code, source_read_at, created_at' +
+      ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(user_id, request_id) DO NOTHING';
+    await db.prepare(insertSql).bind(
+      id, event.userId, event.requestId, event.payloadHash, event.transactionId, event.transactionDate,
+      event.operation, event.entity, event.sku, event.qty, event.availableQty, event.shortageQty,
+      event.decision, event.reasonCode, event.sourceReadAt, createdAt,
     ).run();
 
     const recovered = await getShadowEvent(db, event.userId, event.requestId);
