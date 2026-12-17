@@ -69,7 +69,10 @@ export function evaluateShadowOutgoing({ request, stock } = {}) {
 
   const stockSku = String(stock.kode || stock.kodeBarang || '').trim().toUpperCase();
   const stockEntity = String(stock.entitas || '').trim().toUpperCase();
-  const availableQty = Number(stock.stockAkhir);
+  const rawAvailableQty = stock.stockAkhir;
+  const hasAvailableQty = rawAvailableQty !== null && rawAvailableQty !== undefined &&
+    !(typeof rawAvailableQty === 'string' && rawAvailableQty.trim() === '');
+  const availableQty = hasAvailableQty ? Number(rawAvailableQty) : NaN;
 
   if (stockSku !== request.sku || stockEntity !== request.entity ||
       !Number.isFinite(availableQty) || availableQty < 0) {
