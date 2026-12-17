@@ -24,6 +24,7 @@ import {
 import { buildHoldMutationOption } from '../ai/mutationAdvisor';
 import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
 import { stageAgentMutationDraft } from '../data/mutationDrafts';
+import { recordMutationHistory } from '../data/mutationHistoryApi';
 
 const BATCH = 30;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
@@ -316,6 +317,22 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       };
       const key = `MUTASI-HOLD-${String(row.clientItemId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)}`;
       const result = await stageAgentMutationDraft({ accessToken: session.access_token, userId: session.user.id, recommendation, idempotencyKey: key });
+      await recordMutationHistory({
+        accessToken: session.access_token,
+        idempotencyKey: key,
+        source: 'HOLD',
+        fromEntity: option.fromEntity,
+        toEntity: option.toEntity,
+        fromCode: option.fromKode,
+        toCode: option.toKode,
+        itemName: row.nama || row.kode,
+        qty: option.suggestedQty,
+        unit: option.satuan || 'Pack',
+        status: 'DRAFT',
+        reason: `Stok ${row.entity} kurang saat transaksi HOLD`,
+        clientItemId: row.clientItemId,
+        stockSnapshot: recommendation.stockSnapshot,
+      }).catch(() => {});
       setResult({ synced: 0, failed: 0, message: result.created ? 'Draft mutasi berhasil disimpan ke Supabase dan menunggu persetujuan operator.' : 'Draft mutasi dengan identitas yang sama sudah tersimpan. Tidak dibuat duplikat.' });
     } catch (err) {
       setError(err?.message || 'Draft mutasi gagal disimpan. Antrean transaksi asal tetap dipertahankan.');
