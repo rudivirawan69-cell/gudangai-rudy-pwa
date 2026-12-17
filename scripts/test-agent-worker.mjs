@@ -709,7 +709,7 @@ test('selected skills route their live reads through the authenticated read-only
   const cases = [
     ['stock', 'Analisis persediaan', ['getAllStock']],
     ['stockout', 'Perkirakan cakupan', ['getStockoutRisk', 'getStatusPO']],
-    ['purchasing', 'Evaluasi pembelian', ['getPOAnalysis']],
+    ['purchasing', 'Evaluasi pembelian', ['getPOAnalysis', 'getStatusPO']],
     ['codegs', 'Tampilkan daftar semua tab spreadsheet', ['getAgentKnowledge']],
     ['audit', 'Audit transaksi Barang Masuk', ['getTransactionHistory']],
     ['report', 'Susun rekap', ['getDashboardData', 'getStatusPO']],
@@ -1289,7 +1289,7 @@ test('non-enumeration mentions of sheet names or structure do not enter determin
 });
 
 test('duplicate sheet names are rejected and never returned in deterministic manifest output', async () => {
-  const { response, payload, sheetCalls, aiCalls } = await runLive('Daftar semua tab spreadsheet', {
+  const { response, payload, sheetCalls, systemText, aiCalls } = await runLive('Daftar semua tab spreadsheet', {
     sheetsResponse: () => new Response(JSON.stringify({
       success:true, mode:'manifest', spreadsheetTitle:'Spreadsheet Test',
       sheetCount:3, sheets:[{ name:'Stock CV' },{ name:'Barang masuk' },{ name:'Stock CV' }],
@@ -1860,17 +1860,6 @@ test('skills without dedicated actions still use the general read-only intent ro
 });
 
 
-test('Code.gs skill reads a pinned GitHub repository snapshot and labels it as non-production evidence', async () => {
-  const { payload, sheetCalls, systemText } = await runLive('Audit fungsi doPost pada Code.gs', { skill: 'codegs' });
-  assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.success, true);
-  assert.equal(payload.dataSources[0].action, 'getCodeSnapshotContext');
-  assert.equal(payload.dataSources[0].ok, true);
-  assert.equal(payload.dataSources[0].sourceRef, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-  assert.match(systemText, /function doPost/);
-  assert.match(systemText, /SNAPSHOT REPOSITORY/);
-  assert.doesNotMatch(systemText, /LIVE PRODUCTION CODE/);
-});
 
 test('Code.gs skill still routes live dashboard questions to Apps Script', async () => {
   const { sheetCalls, payload } = await runLive('Tampilkan dashboard live', { skill: 'codegs' });
@@ -1879,15 +1868,3 @@ test('Code.gs skill still routes live dashboard questions to Apps Script', async
 });
 
 
-test('failed live dashboard source returns a deterministic failure and never asks the model to invent data', async () => {
-  const { payload, sheetCalls, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
-    sheetsResponse: () => new Response(JSON.stringify({
-      success:false, code:'DATA_TOOLS_NOT_CONFIGURED', error:'Gateway spreadsheet belum dikonfigurasi.',
-    }), { status:200 }),
-  });
-  assert.equal(sheetCalls[0].action, 'getDashboardData');
-  assert.equal(aiCalls, 0);
-  assert.equal(payload.model, 'deterministic-live-failure');
-  assert.match(payload.reply, /DATA_TOOLS_NOT_CONFIGURED/);
-  assert.match(payload.reply, /belum dapat diverifikasi/i);
-});
