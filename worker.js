@@ -1158,6 +1158,10 @@ async function hashShadowRequest(request) {
 async function handleTransactionShadow(request, env, origin) {
   const auth = await verifySupabaseAccessToken(request, env);
   if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  const allowedWriterIds = new Set(String(env.FRONT_WRITE_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean));
+  if (!auth.userId || !allowedWriterIds.has(auth.userId)) {
+    return json({ success:false, code:'SHADOW_USER_FORBIDDEN', error:'Akun ini belum memiliki izin evaluasi Shadow Gudang Depan.' }, 403, origin);
+  }
   if (!env.DB || typeof env.DB.prepare !== 'function') {
     return json({ success:false, code:'SHADOW_LEDGER_NOT_CONFIGURED', error:'Ledger Shadow D1 belum dikonfigurasi.' }, 503, origin);
   }
