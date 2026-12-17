@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS transaction_shadow_events (
   request_id TEXT NOT NULL CHECK (length(request_id) BETWEEN 8 AND 160),
   payload_hash TEXT NOT NULL CHECK (length(payload_hash) = 64),
   transaction_id TEXT NOT NULL CHECK (length(transaction_id) BETWEEN 8 AND 160),
+  transaction_date TEXT NOT NULL CHECK (length(transaction_date) = 10),
   operation TEXT NOT NULL CHECK (operation = 'BARANG_KELUAR'),
   entity TEXT NOT NULL CHECK (entity IN ('CV', 'PT')),
   sku TEXT NOT NULL CHECK (length(sku) BETWEEN 1 AND 80),
