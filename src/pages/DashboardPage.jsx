@@ -218,17 +218,20 @@ function normalizeStatusPO(raw) {
       size: it.size || '',
       satuan: it.satuan || 'Pack',
       tglRencana: it.tglRencana || it.tglKedatangan || it.tanggalPO || '',
+      tglDatangAktual: it.tglDatangAktual || '',
+      tglDatangAktualCV: it.tglDatangAktualCV || '',
+      tglDatangAktualPT: it.tglDatangAktualPT || '',
       qtyPO,
       qtyDatang,
       status,
       id: it.id || it.itemId || it.clientItemId || ('po-' + idx),
       poCV: toQty(it.poCV),
       poPT: toQty(it.poPT),
-      qtyDatangCV: toQty(it.qtyDatangCV),
-      qtyDatangPT: toQty(it.qtyDatangPT),
+      qtyDatangCV: it.qtyDatangCV != null ? toQty(it.qtyDatangCV) : null,
+      qtyDatangPT: it.qtyDatangPT != null ? toQty(it.qtyDatangPT) : null,
       qtyDatangTidakTerpetakan: toQty(it.qtyDatangTidakTerpetakan),
-      qtyBelumDatangCV: toQty(it.qtyBelumDatangCV),
-      qtyBelumDatangPT: toQty(it.qtyBelumDatangPT),
+      qtyBelumDatangCV: it.qtyBelumDatangCV != null ? toQty(it.qtyBelumDatangCV) : (it.qtyDatangCV != null ? Math.max(0, toQty(it.poCV) - toQty(it.qtyDatangCV)) : null),
+      qtyBelumDatangPT: it.qtyBelumDatangPT != null ? toQty(it.qtyBelumDatangPT) : (it.qtyDatangPT != null ? Math.max(0, toQty(it.poPT) - toQty(it.qtyDatangPT)) : null),
     };
   };
 
@@ -925,7 +928,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                       </p>
                       <p className="text-[11px] text-slate-500">{it.satuan}{it.size ? ` · ${it.size}` : ''} · {it.qtyDatang}/{it.qtyPO}</p>
                       {(it.poCV > 0 || it.poPT > 0) && (
-                        <p className="text-[10px] text-slate-500">CV: {it.qtyDatangCV}/{it.poCV} · PT: {it.qtyDatangPT}/{it.poPT}{it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}</p>
+                        <p className="text-[10px] text-slate-500">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${it.qtyDatangCV}/${it.poCV} · PT: ${it.qtyDatangPT}/${it.poPT}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
                       )}
                     </div>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badge}`}>{it.status}</span>
