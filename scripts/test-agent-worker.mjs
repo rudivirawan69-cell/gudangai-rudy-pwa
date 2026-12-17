@@ -261,12 +261,12 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
       body: { message: 'Halo, jelaskan kemampuanmu.', history: [{ role: 'user', content: 'Halo, jelaskan kemampuanmu.' }] },
     }), {
       ...validEnv,
-      AI: { run: async (model, input) => { captured = { model, input }; return { response: 'Periksa data stok terbaru.' }; } },
+      AI: { run: async (model, input) => { captured = { model, input }; return { response: 'Halo, ada yang bisa saya bantu?' }; } },
     });
     const payload = await response.json();
     assert.equal(response.status, 200);
     assert.equal(payload.provider, 'cloudflare-workers-ai');
-    assert.equal(payload.reply, 'Periksa data stok terbaru.');
+    assert.equal(payload.reply, 'Halo, ada yang bisa saya bantu?');
     assert.equal(captured.model, '@cf/meta/llama-3.1-8b-instruct');
     assert.equal(captured.input.messages.filter((item) => item.role === 'user' && item.content === 'Halo, jelaskan kemampuanmu.').length, 1);
   });
@@ -619,6 +619,12 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   let aiCalls = 0;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
+    if (String(url) === 'https://api.github.com/repos/rudivirawan69-cell/gudangai-rudy-pwa/commits/main') {
+      return new Response(JSON.stringify({ sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), { status: 200 });
+    }
+    if (String(url) === 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Code.gs') {
+      return new Response('function doPost(e) {\n  return jsonResponse({ success: true });\n}\nfunction getDashboardData() {\n  return { success: true };\n}', { status: 200 });
+    }
     if (String(url) === SHEETS_URL) {
       const body = JSON.parse(options.body); sheetCalls.push(body);
       const defaultPayload = {
@@ -1093,7 +1099,7 @@ test('health reports the live-data agent stage', async () => {
   assert.equal(payload.frontDataToolsConfigured, true);
   assert.equal(payload.backDataToolsConfigured, false);
   const off = await (await worker.fetch(makeRequest('/api/agent/health'), { ...liveEnv, GUDANGAI_SHEETS_API_URL: '', AI: { run: async () => ({}) } })).json();
-  assert.equal(off.agentStage, 'analysis_only');
+  assert.equal(off.agentStage, 'analysis_only'); assert.equal(off.dataToolsConfigured, false);
 });
 
 
@@ -1283,7 +1289,7 @@ test('non-enumeration mentions of sheet names or structure do not enter determin
 });
 
 test('duplicate sheet names are rejected and never returned in deterministic manifest output', async () => {
-  const { response, payload, sheetCalls, systemText } = await runLive('Daftar semua tab spreadsheet', {
+  const { response, payload, sheetCalls, systemText, aiCalls } = await runLive('Daftar semua tab spreadsheet', {
     sheetsResponse: () => new Response(JSON.stringify({
       success:true, mode:'manifest', spreadsheetTitle:'Spreadsheet Test',
       sheetCount:3, sheets:[{ name:'Stock CV' },{ name:'Barang masuk' },{ name:'Stock CV' }],
@@ -1838,3 +1844,27 @@ test('Rubee returns a safe configuration error when Notion secrets are not provi
     assert.match(payload.correlationId, /^[A-Za-z0-9._:-]{1,128}$/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('selected skill does not override a more specific live-data intent', () => {
+  assert.deepEqual(getSkillLiveActions('stock', 'Tampilkan dashboard gudang'), ['getDashboardData']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Cek status PO aktif'), ['getStatusPO']);
+  assert.deepEqual(getSkillLiveActions('cold', 'Analisis stok gudang'), ['getAllStock']);
+  assert.deepEqual(getSkillLiveActions('voice', 'Cek stok kritis'), ['getLowStock']);
+});
+
+test('skills without dedicated actions still use the general read-only intent router', () => {
+  assert.deepEqual(getSkillLiveActions('cold', 'Tolong tampilkan dashboard live'), ['getDashboardData']);
+  assert.deepEqual(getSkillLiveActions('sop', 'Berapa stok CV-0001'), ['getStockByCode']);
+  assert.deepEqual(getSkillLiveActions('voice', 'Tampilkan status PO'), ['getStatusPO']);
+});
+
+
+
+test('Code.gs skill still routes live dashboard questions to Apps Script', async () => {
+  const { sheetCalls, payload } = await runLive('Tampilkan dashboard live', { skill: 'codegs' });
+  assert.equal(sheetCalls[0].action, 'getDashboardData');
+  assert.equal(payload.dataSources[0].action, 'getDashboardData');
+});
+
+
