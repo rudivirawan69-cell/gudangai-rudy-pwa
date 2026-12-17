@@ -74,6 +74,9 @@ test('marks missing, failed, mismatched, or invalid stock snapshots unverifiable
     { success: true, kode: 'PT-0001', entitas: 'CV', stockAkhir: 10 },
     { success: true, kode: 'CV-0001', entitas: 'PT', stockAkhir: 10 },
     { success: true, kode: 'CV-0001', entitas: 'CV', stockAkhir: 'unknown' },
+    { success: true, kode: 'CV-0001', entitas: 'CV', stockAkhir: '' },
+    { success: true, kode: 'CV-0001', entitas: 'CV', stockAkhir: null },
+    { success: true, kode: 'CV-0001', entitas: 'CV' },
     { success: true, kode: 'CV-0001', entitas: 'CV', stockAkhir: -2 },
   ]) {
     const result = evaluateShadowOutgoing({ request, stock });
