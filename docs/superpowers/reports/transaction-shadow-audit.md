@@ -115,3 +115,23 @@ Tidak semua action bernama read-only benar-benar bebas mutasi internal:
 - Apakah root `Code.gs` saat ini sama dengan script yang dipakai endpoint produksi.
 - Uji integrasi production dan real read-back.
 - Tidak ada migration yang dijalankan, tidak ada deployment, dan tidak ada write stok selama audit.
+
+
+## 8. Implementasi Shadow di PR #384
+
+- Draft PR: https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/pull/384
+- Branch: `feat/transaction-engine-shadow-mode-20261218`
+- Berkas baru: pure evaluator, D1 insert-only ledger adapter, migration `0002_transaction_shadow_events.sql`, tiga suite kontrak/ledger/route, design, plan, dan laporan audit.
+- Worker menambahkan route terpisah `POST /api/transaction-shadow/evaluate`.
+- Route mewajibkan Supabase auth dan D1 binding, memvalidasi payload sebelum membaca sumber, membaca hanya `getStockByCode`, dan menyimpan keputusan ke D1.
+- Retry dengan `user_id + request_id` dan payload sama mengembalikan event lama tanpa membaca ulang stok. Payload berbeda dengan identitas sama ditolak HTTP 409.
+- Keputusan `UNVERIFIABLE` tetap dicatat saat source read gagal; tidak dikonversi menjadi `SUFFICIENT`.
+- Route tidak dipanggil oleh form input atau antrean lama. Tidak ada intersepsi terhadap jalur transaksi legacy.
+
+### Status verifikasi implementasi
+
+- Test contract ditambahkan sebelum modul evaluator dan route dibuat. **RED test run belum dapat dibuktikan** karena sandbox ini tidak dapat mengakses GitHub untuk clone repo.
+- GitHub Actions run untuk head commit belum muncul melalui pembacaan workflow run; combined status yang tersedia hanya menunjukkan Vercel checks gagal karena build-rate-limit. Jadi tidak ada bukti CI hijau.
+- Build, lint, `npm run test:agent`, full test, D1 migration test terhadap SQLite/D1 sungguhan, dan Worker integration test belum dapat diklaim lulus.
+- Review source-level dilakukan melalui PR diff, tetapi belum ada reviewer independen.
+- Tidak ada migration yang dijalankan, merge, deployment, atau write stok.
