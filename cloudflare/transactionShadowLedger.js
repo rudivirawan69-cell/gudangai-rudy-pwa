@@ -7,6 +7,12 @@ function cleanText(value, maxLength) {
   return text && text.length <= maxLength && !/[\u0000-\u001F\u007F]/.test(text) ? text : '';
 }
 
+function isIsoDate(value) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function resolveDb(dbOrEnv) {
   if (dbOrEnv && typeof dbOrEnv.prepare === 'function') return dbOrEnv;
   return dbOrEnv?.DB && typeof dbOrEnv.DB.prepare === 'function' ? dbOrEnv.DB : null;
@@ -20,6 +26,7 @@ function mapRow(row) {
     request_id: row.request_id,
     payload_hash: row.payload_hash,
     transaction_id: row.transaction_id,
+    transaction_date: row.transaction_date,
     transaction_date: row.transaction_date,
     operation: row.operation,
     entity: row.entity,
