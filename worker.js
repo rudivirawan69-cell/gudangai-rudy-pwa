@@ -1479,6 +1479,8 @@ export default {
         primaryConfigured:Boolean(env.AI), nineRouterConfigured:Boolean(env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL),
         model:String(env.AI_MODEL||DEFAULT_MODEL), anthropicFallbackEnabled:String(env.ANTHROPIC_FALLBACK_ENABLED||'').toLowerCase()==='true', anthropicConfigured:Boolean(String(env.ANTHROPIC_API_KEY||'').trim()), anthropicModel:String(env.ANTHROPIC_MODEL||'claude-sonnet-5-5'),
         authRequired:true, authConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         agentHistoryConfigured:Boolean(env.DB && typeof env.DB.prepare === 'function'),
         mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
