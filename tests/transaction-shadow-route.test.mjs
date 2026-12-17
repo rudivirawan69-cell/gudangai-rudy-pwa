@@ -80,6 +80,7 @@ const env = (DB) => ({
   ALLOWED_ORIGINS:ORIGIN,
   GUDANGAI_SHEETS_API_URL:SHEETS_URL,
   GUDANGAI_SHEETS_API_SECRET:'server-sheets-secret',
+  FRONT_WRITE_USER_IDS:'shadow-user-1',
   DB,
 });
 
@@ -88,6 +89,19 @@ test('Shadow endpoint rejects unauthenticated requests before reading stock or D
   try {
     const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), { ...env(new MemoryD1()) });
     assert.equal(response.status, 401);
+    assert.equal(network.calls.length, 1);
+  } finally { network.restore(); }
+});
+
+
+test('Shadow endpoint denies authenticated users outside the existing warehouse writer allowlist', async () => {
+  const network = mockNetwork();
+  try {
+    const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), {
+      ...env(new MemoryD1()), FRONT_WRITE_USER_IDS:'another-operator',
+    });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'SHADOW_USER_FORBIDDEN');
     assert.equal(network.calls.length, 1);
   } finally { network.restore(); }
 });
