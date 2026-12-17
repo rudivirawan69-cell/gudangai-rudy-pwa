@@ -1162,6 +1162,10 @@ async function handleTransactionShadow(request, env, origin) {
     return json({ success:false, code:'SHADOW_LEDGER_NOT_CONFIGURED', error:'Ledger Shadow D1 belum dikonfigurasi.' }, 503, origin);
   }
 
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > 16000) {
+    return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Shadow terlalu besar.' }, 413, origin);
+  }
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16000) {
     return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Shadow terlalu besar.' }, 413, origin);
