@@ -1146,6 +1146,33 @@ async function handleReadOnlyData(request, env, origin) {
   return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
 }
 
+async function readBoundedRequestText(request, maxBytes) {
+  if (!request.body) return { ok:true, text:'' };
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { ok:false, tooLarge:true };
+      }
+      text += decoder.decode(value, { stream:true });
+    }
+    text += decoder.decode();
+    return { ok:true, text };
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return { ok:false, tooLarge:false };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function hashShadowRequest(request) {
   const canonical = JSON.stringify([
     request.requestId, request.transactionId, request.operation, request.entity,
@@ -1168,14 +1195,20 @@ async function handleTransactionShadow(request, env, origin) {
 
   const declaredLength = Number(request.headers.get('content-length') || 0);
   if (declaredLength > 16000) {
+    try { await request.body?.cancel(); } catch {}
     return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Shadow terlalu besar.' }, 413, origin);
   }
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16000) {
-    return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload Shadow terlalu besar.' }, 413, origin);
+  const boundedBody = await readBoundedRequestText(request, 16000);
+  if (!boundedBody.ok) {
+    const tooLarge = boundedBody.tooLarge === true;
+    return json({
+      success:false,
+      code:tooLarge ? 'REQUEST_TOO_LARGE' : 'REQUEST_BODY_INVALID',
+      error:tooLarge ? 'Payload Shadow terlalu besar.' : 'Body permintaan tidak dapat dibaca.',
+    }, tooLarge ? 413 : 400, origin);
   }
   let body;
-  try { body = JSON.parse(raw); } catch { body = null; }
+  try { body = JSON.parse(boundedBody.text); } catch { body = null; }
   const checked = validateShadowRequest(body);
   if (!checked.ok) return json({ success:false, code:checked.code, error:checked.error }, 400, origin);
 
