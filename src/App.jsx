@@ -291,7 +291,7 @@ function AppShell({ onSwitchWarehouse }) {
     case 'stok': page = <StokPage />; break;
     case 'input': page = <InputPage onNavigate={goTab} />; break;
     case 'po': page = <POPage onNavigate={goTab} initialHub={poInitialHub} />; break;
-    case 'ai': page = <AIAssistantPage onNavigate={goTab} />; break;
+    case 'ai': page = <AIAssistantPage onNavigate={goTab} warehouseId="FRONT" />; break;
     case 'riwayat': page = <RiwayatPage onNavigate={goTab} />; break;
     case 'settings': page = <SettingsPage onNavigate={goTab} />; break;
     case 'notifications': page = <NotificationsPage />; break;

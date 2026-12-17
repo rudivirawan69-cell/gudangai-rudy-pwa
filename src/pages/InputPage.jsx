@@ -10,13 +10,14 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification,
+  fetchStock, callBackendAction, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
 import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
-import { createAgentMutationExecution, listAgentMutationDrafts, resolveAgentMutationDraft } from '../data/mutationDrafts';
+import { createAgentMutationExecution, listAgentMutationDrafts, stageAgentMutationDraft, resolveAgentMutationDraft } from '../data/mutationDrafts';
+import { buildMutationRecommendations } from '../../shared/mutationRecommendations.js';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -119,6 +120,10 @@ export default function InputPage({ onNavigate }) {
   const bootstrapRevision = useBootstrapRevision();
   const [agentDrafts, setAgentDrafts] = useState([]);
   const [agentDraftCount, setAgentDraftCount] = useState(0);
+  const [mutationRecommendations, setMutationRecommendations] = useState([]);
+  const [recommendationLoading, setRecommendationLoading] = useState(false);
+  const [recommendationError, setRecommendationError] = useState('');
+  const [draftSavingId, setDraftSavingId] = useState('');
   const [draftPanelOpen, setDraftPanelOpen] = useState(false);
   const [draftLoading, setDraftLoading] = useState(false);
   const [activeMutationDraft, setActiveMutationDraft] = useState(null);
@@ -629,6 +634,58 @@ export default function InputPage({ onNavigate }) {
     }
   }, []);
 
+  const loadMutationRecommendations = useCallback(async () => {
+    setRecommendationLoading(true);
+    setRecommendationError('');
+    try {
+      const payload = await callBackendAction('getAllStock', { entitas:'ALL' });
+      if (payload?.success !== true || !Array.isArray(payload.items) ||
+          Number(payload.count) !== payload.items.length) {
+        throw new Error(payload?.error || payload?.code || 'Struktur stok live tidak valid.');
+      }
+      const result = buildMutationRecommendations(payload.items, {
+        warehouseId:'FRONT',
+        sourceReadAt:payload.sourceReadAt,
+      });
+      if (!result.ok) throw new Error(result.code || 'Timestamp stok live tidak valid.');
+      setMutationRecommendations(result.recommendations);
+    } catch (error) {
+      setMutationRecommendations([]);
+      setRecommendationError(error?.message || 'Rekomendasi mutasi gagal dihitung dari stok live.');
+    } finally {
+      setRecommendationLoading(false);
+    }
+  }, []);
+
+  const createDraftFromRecommendation = async (recommendation) => {
+    const key = `FRONT:${recommendation.fromKode}:${recommendation.toKode}:${Date.parse(recommendation.stockReadAt)}`;
+    setDraftSavingId(key);
+    try {
+      let session = readStoredSession();
+      if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
+      if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyimpan draft mutasi.');
+      const result = await stageAgentMutationDraft({
+        accessToken:session.access_token,
+        userId:session.user.id,
+        recommendation,
+        idempotencyKey:key,
+      });
+      await loadAgentDrafts(false);
+      setMutationRecommendations((items) => items.filter((item) => !(item.fromKode === recommendation.fromKode && item.toKode === recommendation.toKode)));
+      setStatusBanner(result.created
+        ? 'Draft rekomendasi mutasi tersimpan di Supabase. Belum ada transaksi atau perubahan stok.'
+        : 'Draft dengan sumber stok yang sama sudah tersedia. Tidak ada transaksi atau perubahan stok.');
+    } catch (error) {
+      setStatusBanner(error?.message || 'Draft rekomendasi gagal disimpan. Tidak ada transaksi yang dibuat.');
+    } finally {
+      setDraftSavingId('');
+    }
+  };
+
+  useEffect(() => {
+    void loadMutationRecommendations();
+  }, [loadMutationRecommendations, bootstrapRevision]);
+
   const openAgentDraft = (draft) => {
     if (!draft?.id || !draft?.sku || !draft?.target_sku) {
       setStatusBanner('Draft tidak memiliki identitas SKU berpasangan. Draft dipertahankan dan tidak dapat diproses.');
@@ -691,8 +748,14 @@ export default function InputPage({ onNavigate }) {
       if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
       if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyetujui mutasi.');
 
-      const liveStock = await fetchStock('ALL', { allowDemo: false });
-      if (!Array.isArray(liveStock) || liveStock.demo) throw new Error('Stok live tidak tersedia. Persetujuan ditahan.');
+      const livePayload = await callBackendAction('getAllStock', { entitas:'ALL' });
+      if (livePayload?.success !== true || !Array.isArray(livePayload.items) ||
+          Number(livePayload.count) !== livePayload.items.length) throw new Error('Stok live tidak tersedia atau strukturnya tidak valid. Persetujuan ditahan.');
+      const stockReadAt = String(livePayload.sourceReadAt || '');
+      if (!Number.isFinite(Date.parse(stockReadAt)) || new Date(Date.parse(stockReadAt)).toISOString() !== stockReadAt) {
+        throw new Error('Timestamp pembacaan stok live tidak valid. Persetujuan ditahan.');
+      }
+      const liveStock = livePayload.items;
       const findLive = (entityCode, sku) => liveStock.find((item) => {
         const itemEntity = String(item.entitas || item.entity || '').toUpperCase();
         const itemSku = String(item.kode || item.kodeBarang || '').replace(/\s+/g, '').trim();
@@ -701,15 +764,28 @@ export default function InputPage({ onNavigate }) {
       const sourceLive = findLive(draft.source_entity, draft.sku);
       const targetLive = findLive(draft.target_entity, draft.target_sku);
       if (!sourceLive || !targetLive) throw new Error('SKU asal atau tujuan tidak ditemukan pada stok live. Tidak ada transaksi yang dibuat.');
-      const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.stok);
-      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
-      if (!Number.isFinite(liveSourceBalance) || liveSourceBalance - quantity < liveSourceMinimum) {
+      const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.akhir ?? sourceLive.stok);
+      const liveTargetBalance = Number(targetLive.stockAkhir ?? targetLive.akhir ?? targetLive.stok);
+      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.aman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
+      const liveTargetMinimum = Math.max(Number(targetLive.stockAman || 0), Number(targetLive.aman || 0), Number(targetLive.min || 0), Number(draft.target_minimum || 0));
+      if (!Number.isFinite(liveSourceBalance) || liveSourceMinimum <= 0 || liveSourceBalance - quantity < liveSourceMinimum) {
         throw new Error('Stok live gudang asal tidak cukup di atas batas minimum. Persetujuan ditahan.');
       }
-      const unit = String(draft.unit || '').trim().toLowerCase();
-      if (String(sourceLive.satuan || '').trim().toLowerCase() !== unit
-        || String(targetLive.satuan || '').trim().toLowerCase() !== unit) {
-        throw new Error('Satuan SKU live tidak cocok dengan satuan draft. Perlu pemeriksaan master barang.');
+      if (!Number.isFinite(liveTargetBalance) || liveTargetMinimum <= 0 ||
+          liveTargetBalance >= liveTargetMinimum || quantity > liveTargetMinimum - liveTargetBalance) {
+        throw new Error('Kebutuhan entitas tujuan sudah berubah atau Qty melebihi defisit live. Persetujuan ditahan.');
+      }
+      const normalizeItemText = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+      const sourceName = normalizeItemText(sourceLive.nama || sourceLive.namaBarang || sourceLive.name);
+      const targetName = normalizeItemText(targetLive.nama || targetLive.namaBarang || targetLive.name);
+      const draftName = normalizeItemText(draft.item_name);
+      const sourceSize = normalizeItemText(sourceLive.size || sourceLive.ukuran || '');
+      const targetSize = normalizeItemText(targetLive.size || targetLive.ukuran || '');
+      const unit = normalizeItemText(draft.unit);
+      if (!sourceName || sourceName !== targetName || sourceName !== draftName || sourceSize !== targetSize ||
+          normalizeItemText(sourceLive.satuan || sourceLive.unit) !== unit ||
+          normalizeItemText(targetLive.satuan || targetLive.unit) !== unit) {
+        throw new Error('Nama, ukuran, atau satuan SKU live tidak cocok dengan pasangan draft. Perlu pemeriksaan master barang.');
       }
 
       const sourceClientItemId = 'MUT-SRC-' + draft.id;
@@ -818,9 +894,9 @@ export default function InputPage({ onNavigate }) {
         <h1 className="text-xl font-extrabold flex items-center gap-2 text-slate-900">
           <span className="page-title-icon"><PackagePlus className="w-5 h-5" aria-hidden="true" /></span> Input
         </h1>
-        <button type="button" onClick={() => void loadAgentDrafts(true)} aria-label="Notifikasi Draft Mutasi" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
+        <button type="button" onClick={() => { void loadAgentDrafts(true); void loadMutationRecommendations(); }} aria-label="Notifikasi Mutasi" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
           <Bell className="size-4" />
-          {agentDraftCount > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDraftCount}</span>}
+          {agentDraftCount + mutationRecommendations.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDraftCount + mutationRecommendations.length}</span>}
         </button>
         <button type="button" onClick={() => {
           const next = !dense;
@@ -833,9 +909,26 @@ export default function InputPage({ onNavigate }) {
 
       {draftPanelOpen && <div className="fixed inset-0 z-[70] flex min-h-[100dvh] w-full items-start justify-center overflow-y-auto bg-[var(--bg-app)] p-0" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
         <section className="mutation-draft-page min-h-[100dvh] w-full max-w-none bg-[var(--bg-elevated)] p-4 shadow-none sm:p-6">
-          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Draft Mutasi · Menunggu persetujuan</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
-          {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean…</p>}
-          {!draftLoading && !agentDrafts.length && <p className="py-5 text-sm text-slate-500">Belum ada draft mutasi yang menunggu persetujuan, atau login Supabase diperlukan.</p>}
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Notifikasi Mutasi CV ↔ PT</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
+          {recommendationLoading && <p className="py-3 text-sm text-slate-500">Memeriksa stok CV dan PT dari sumber live…</p>}
+          {recommendationError && <p className="py-3 text-sm text-amber-700">Rekomendasi belum tersedia: {recommendationError}</p>}
+          {mutationRecommendations.length > 0 && <section className="mt-3 space-y-3">
+            <h3 className="text-sm font-extrabold text-slate-800">Rekomendasi baru · Gudang Depan</h3>
+            {mutationRecommendations.map((item) => {
+              const key = `FRONT:${item.fromKode}:${item.toKode}:${Date.parse(item.stockReadAt)}`;
+              return <article key={key} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                <p className="text-sm font-bold text-slate-900">{item.nama} · {item.suggestedQty} {item.satuan}</p>
+                <p className="mt-1 text-xs text-slate-700">{item.fromEntity} {item.fromStock} (min. {item.fromMinimum}) → {item.toEntity} {item.toStock} (min. {item.toMinimum})</p>
+                <p className="mt-1 text-xs text-slate-600">{item.reason}</p>
+                <p className="mt-1 text-[10px] text-slate-500">Dibaca: {new Date(item.stockReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta' })} WIB · cocok nama, satuan, dan ukuran.</p>
+                <button type="button" onClick={() => void createDraftFromRecommendation(item)} disabled={draftSavingId === key || recommendationLoading} className="mt-3 rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">
+                  {draftSavingId === key ? 'Menyimpan…' : 'Simpan Draft'}
+                </button>
+              </article>;
+            })}
+          </section>}
+          {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean draft…</p>}
+          {!draftLoading && !agentDrafts.length && !mutationRecommendations.length && !recommendationLoading && <p className="py-5 text-sm text-slate-500">Belum ada rekomendasi atau draft mutasi yang menunggu pemeriksaan.</p>}
           <div className="mt-3 space-y-3">{agentDrafts.map((draft) => <article key={draft.draftId || draft.id} className="rounded-xl border border-slate-200 p-3">
             <p className="text-sm font-bold text-slate-900">{draft.title || draft.draftId}</p><p className="mt-1 text-xs text-slate-600">{draft.reason || draft.reasonText || ''}</p>
             <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => openAgentDraft(draft)} disabled={draftLoading} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Periksa Draft</button><button type="button" onClick={() => void rejectAgentDraft(draft)} disabled={draftLoading || mutationAppliedDraftId === String(draft.draftId || draft.id || '')} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Tolak</button></div>

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock } from '../worker.js';
+import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock, validateLivePayload } from '../worker.js';
 import { buildSystemPrompt } from '../cloudflare/agentSkills.js';
 import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const backWarehouseSource = readFileSync(new URL('../src/warehouse/BackWarehouseApp.jsx', import.meta.url), 'utf8');
 const syncQueueSource = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
 const mutationDraftsSource = readFileSync(new URL('../src/data/mutationDrafts.js', import.meta.url), 'utf8');
@@ -55,7 +56,55 @@ test('health reports Workers AI primary, auth status and paid fallback disabled'
   assert.equal(payload.anthropicFallbackEnabled, false);
   assert.equal(payload.authRequired, true);
   assert.equal(payload.authConfigured, true);
+  assert.equal(payload.frontDataToolsConfigured, false);
+  assert.equal(payload.backDataToolsConfigured, false);
+  assert.ok(Array.isArray(payload.frontReadOnlyActions));
+  assert.ok(Array.isArray(payload.backReadOnlyActions));
   assert.equal(payload.deploymentTarget, ORIGIN);
+});
+
+test('authenticated diagnostics probe FRONT Sheets and BACK gateway independently without exposing credentials', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id:'diagnostic-operator' }), { status:200 });
+    if (parsed.href === SHEETS_URL) {
+      const body = JSON.parse(options.body);
+      calls.push({ warehouse:'FRONT', action:body.action });
+      assert.equal(body.action, 'ping');
+      assert.equal(body.secret, 'front-secret');
+      return new Response(JSON.stringify({ success:true }), { status:200 });
+    }
+    if (parsed.origin === 'https://back.example') {
+      calls.push({ warehouse:'BACK', action:parsed.searchParams.get('action') });
+      assert.equal(parsed.searchParams.get('action'), 'health');
+      assert.equal(parsed.searchParams.get('token'), 'back-secret');
+      return new Response(JSON.stringify({ success:true }), { status:200 });
+    }
+    throw new Error(`Unexpected fetch: ${parsed.href}`);
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent/diagnostics'), {
+      ...liveEnv,
+      GUDANGAI_SHEETS_API_SECRET:'front-secret',
+      GUDANGAI_BACK_API_URL:'https://back.example/exec',
+      GUDANGAI_BACK_TOKEN:'back-secret',
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(payload.warehouses.FRONT.configured, true);
+    assert.equal(payload.warehouses.FRONT.reachable, true);
+    assert.equal(payload.warehouses.FRONT.code, 'OK');
+    assert.equal(payload.warehouses.BACK.configured, true);
+    assert.equal(payload.warehouses.BACK.reachable, true);
+    assert.equal(payload.warehouses.BACK.code, 'OK');
+    assert.equal(payload.allReachable, true);
+    assert.deepEqual(calls, [{ warehouse:'FRONT', action:'ping' }, { warehouse:'BACK', action:'health' }]);
+    assert.equal(JSON.stringify(payload).includes('front-secret'), false);
+    assert.equal(JSON.stringify(payload).includes('back-secret'), false);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('read-only data gateway proxies allowlisted action without exposing secret', async () => {
@@ -208,7 +257,7 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
     let captured;
     const response = await worker.fetch(makeRequest('/api/agent', {
       method: 'POST',
-      body: { message: 'Cek stok', history: [{ role: 'user', content: 'Cek stok' }] },
+      body: { message: 'Halo, jelaskan kemampuanmu.', history: [{ role: 'user', content: 'Halo, jelaskan kemampuanmu.' }] },
     }), {
       ...validEnv,
       AI: { run: async (model, input) => { captured = { model, input }; return { response: 'Periksa data stok terbaru.' }; } },
@@ -218,7 +267,7 @@ test('agent validates Supabase bearer token then uses Workers AI', async () => {
     assert.equal(payload.provider, 'cloudflare-workers-ai');
     assert.equal(payload.reply, 'Periksa data stok terbaru.');
     assert.equal(captured.model, '@cf/meta/llama-3.1-8b-instruct');
-    assert.equal(captured.input.messages.filter((item) => item.role === 'user' && item.content === 'Cek stok').length, 1);
+    assert.equal(captured.input.messages.filter((item) => item.role === 'user' && item.content === 'Halo, jelaskan kemampuanmu.').length, 1);
   });
 });
 
@@ -562,10 +611,11 @@ test('rejects empty messages after session validation', async () => {
 const SHEETS_URL = 'https://sheets.example/exec';
 const liveEnv = { ...validEnv, GUDANGAI_SHEETS_API_URL: SHEETS_URL, GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
 
-async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general' } = {}) {
+async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general', warehouseId = 'FRONT' } = {}) {
   const originalFetch = globalThis.fetch;
   const sheetCalls = [];
   let systemText = '';
+  let aiCalls = 0;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
     if (String(url) === SHEETS_URL) {
@@ -587,10 +637,10 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
     throw new Error(`unexpected fetch ${url}`);
   };
   try {
-    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill } } }), {
-      ...env, AI: { run: async (_model, { messages }) => { systemText = messages[0].content; return { response: 'ok' }; } },
+    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill, warehouseId } } }), {
+      ...env, AI: { run: async (_model, { messages }) => { aiCalls += 1; systemText = messages[0].content; return { response: 'ok' }; } },
     });
-    return { response, payload: await response.json(), sheetCalls, systemText };
+    return { response, payload: await response.json(), sheetCalls, systemText, aiCalls };
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -631,6 +681,7 @@ test('each selected skill has an explicit live-action route', () => {
     stock: ['getAllStock'],
     stockout: ['getStockoutRisk', 'getStatusPO'],
     purchasing: ['getPOAnalysis', 'getStatusPO'],
+    mutation: ['getAllStock'],
     codegs: ['getAgentKnowledge'],
     audit: ['getTransactionHistory'],
     cold: [],
@@ -640,7 +691,7 @@ test('each selected skill has an explicit live-action route', () => {
     voice: [],
   };
   for (const [skill, actions] of Object.entries(routes)) {
-    assert.deepEqual(getSkillLiveActions(skill, 'Tolong bantu rangkum kebutuhan saya'), actions, skill);
+    assert.deepEqual(getSkillLiveActions(skill, 'Tolong bantu kebutuhan saya'), actions, skill);
   }
   assert.deepEqual(getSkillLiveActions('stock', 'Berapa stok PT-0001'), ['getStockByCode']);
   assert.deepEqual(getSkillLiveActions('stock', 'Tolong tampilkan daftar tab'), ['getAgentKnowledge']);
@@ -704,6 +755,46 @@ test('general stock analysis fetches the complete live stock dataset with proven
   assert.match(systemText, /CV-0001/);
 });
 
+test('required live read failures bypass the language model and return a deterministic error', async () => {
+  const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:false, code:'DASHBOARD_LIVE_SUMMARY_INVALID', error:'Dashboard Live tidak konsisten.',
+    }), { status:200 }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(payload.success, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].action, 'getDashboardData');
+  assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
+  assert.equal(payload.reply, undefined);
+  assert.equal(aiCalls, 0);
+});
+
+test('invalid live source timestamp bypasses the language model and withholds source data', async () => {
+  const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:true, total:987654, aman:987654, waspada:0, kritis:0,
+      sourceReadAt:'not-a-canonical-timestamp',
+    }), { status:200 }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(payload.success, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
+  assert.equal(payload.reply, undefined);
+  assert.equal(aiCalls, 0);
+  assert.equal(JSON.stringify(payload).includes('987654'), false);
+});
+
+test('Front stock intent still triggers a live read when the selected skill is voice', async () => {
+  const { response, payload, sheetCalls, aiCalls } = await runLive('Analisis stok gudang', { skill:'voice' });
+  assert.equal(response.status, 200);
+  assert.equal(sheetCalls.length, 1);
+  assert.equal(sheetCalls[0].action, 'getAllStock');
+  assert.equal(payload.dataSources[0].warehouseId, 'FRONT');
+  assert.equal(aiCalls, 1);
+});
+
 test('stock-change timestamp questions use getLastUpdate and preserve unknown semantics', async () => {
   const { response, payload, sheetCalls, systemText } = await runLive('Kapan stok terakhir berubah?', {
     sheetsResponse: () => new Response(JSON.stringify({
@@ -732,19 +823,20 @@ test('data questions trigger live read-only read and include provenance', async 
 
 test('agent rejects malformed or impossible source timestamps and withholds unverified data', async () => {
   for (const sourceReadAt of ['2026-02-30T10:00:00.000Z', '11/25/2026']) {
-    const { payload, systemText } = await runLive('Tolong ringkasan dashboard hari ini', {
+    const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
       sheetsResponse: () => new Response(JSON.stringify({
         success:true,
         dashboardTotal:987654,
         sourceReadAt,
       }), { status:200 }),
     });
-    assert.equal(payload.dataSources[0].ok, false);
+    assert.equal(response.status, 502);
+    assert.equal(payload.success, false);
+    assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
     assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-    assert.equal(payload.dataSources[0].sourceReadAt, null);
-    assert.ok(payload.dataSources[0].gatewayReceivedAt);
-    assert.doesNotMatch(systemText, /987654/);
-    assert.match(systemText, /SOURCE_TIMESTAMP_INVALID/);
+    assert.equal(payload.reply, undefined);
+    assert.equal(aiCalls, 0);
+    assert.equal(JSON.stringify(payload).includes('987654'), false);
   }
 });
 
@@ -804,12 +896,15 @@ test('exact SKU routing maps every supported prefix to its canonical entity', as
   }
 });
 
-test('unsupported bare BB prefix is rejected without fuzzy or server lookup', async () => {
-  const { sheetCalls, payload, systemText } = await runLive('Berapa stok kode BB-0001');
+test('unsupported bare BB prefix fails closed without fuzzy or server lookup', async () => {
+  const { response, sheetCalls, payload, systemText, aiCalls } = await runLive('Berapa stok kode BB-0001');
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'UNSUPPORTED_STOCK_PREFIX');
-  assert.match(systemText, /Prefix kode barang tidak termasuk keluarga kode CV\/PT/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
 test('Barang Masuk history request selects and validates the exact source sheet', async () => {
@@ -846,22 +941,28 @@ test('exact SKU lookup rejects a mismatched returned entity', async () => {
   assert.doesNotMatch(systemText, /stockAkhir.*88/);
 });
 
-test('ambiguous transaction history does not guess a sheet', async () => {
-  const { sheetCalls, payload, systemText } = await runLive('Bandingkan riwayat Barang Masuk dan Barang Keluar');
+test('ambiguous transaction history fails closed and does not guess a sheet', async () => {
+  const { response, sheetCalls, payload, systemText, aiCalls } = await runLive('Bandingkan riwayat Barang Masuk dan Barang Keluar');
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'TRANSACTION_TYPE_REQUIRED');
-  assert.match(systemText, /Jenis transaksi belum jelas/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
-test('malformed success envelope is fail-closed and never presented as live data', async () => {
-  const { payload, systemText } = await runLive('Tampilkan daftar stok', {
+test('malformed success envelope fails closed before any model response', async () => {
+  const { response, payload, systemText, aiCalls } = await runLive('Tampilkan daftar stok', {
     sheetsResponse: () => new Response(JSON.stringify({ rows:[{ kode:'CV-0030', stockAkhir:999 }] }), { status:200 }),
   });
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(response.status, 502);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'LIVE_DATA_UNVERIFIED');
-  assert.match(systemText, /Respons sumber tidak memiliki success=true/);
-  assert.doesNotMatch(systemText, /999/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
+  assert.equal(JSON.stringify(payload).includes('999'), false);
 });
 
 test('Apps Script manifest action exists and returns dynamic sheet metadata', () => {
@@ -957,17 +1058,25 @@ test('non-data questions do not call spreadsheet', async () => {
   assert.match(systemText, /DATA LIVE: tidak ada/);
 });
 
-test('unconfigured gateway marks data unconfirmed while agent still answers', async () => {
-  const { response, payload, sheetCalls, systemText } = await runLive('status PO', { env: { ...liveEnv, GUDANGAI_SHEETS_API_URL: '' } });
-  assert.equal(response.status, 200); assert.equal(sheetCalls.length, 0);
-  assert.equal(payload.dataSources[0].ok, false); assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
-  assert.match(systemText, /GAGAL DATA_TOOLS_NOT_CONFIGURED/);
+test('unconfigured gateway fails closed and bypasses the language model', async () => {
+  const { response, payload, sheetCalls, systemText, aiCalls } = await runLive('status PO', { env: { ...liveEnv, GUDANGAI_SHEETS_API_URL: '' } });
+  assert.equal(response.status, 502);
+  assert.equal(sheetCalls.length, 0);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
-test('non-JSON upstream response is treated as unconfirmed', async () => {
-  const { payload, systemText } = await runLive('stok menipis', { sheetsResponse: () => new Response('<html>login</html>', { status: 200 }) });
-  assert.equal(payload.dataSources[0].ok, false); assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
-  assert.match(systemText, /belum terkonfirmasi/);
+test('non-JSON upstream response fails closed before any model response', async () => {
+  const { response, payload, systemText, aiCalls } = await runLive('stok menipis', { sheetsResponse: () => new Response('<html>login</html>', { status:200 }) });
+  assert.equal(response.status, 502);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
+  assert.equal(aiCalls, 0);
 });
 
 test('large live data is truncated within the per-action budget', () => {
@@ -980,6 +1089,8 @@ test('health reports the live-data agent stage', async () => {
   const response = await worker.fetch(makeRequest('/api/agent/health'), { ...liveEnv, AI: { run: async () => ({}) } });
   const payload = await response.json();
   assert.equal(payload.agentStage, 'read_only_live_data'); assert.ok(payload.liveIntentActions.includes('getLowStock'));
+  assert.equal(payload.frontDataToolsConfigured, true);
+  assert.equal(payload.backDataToolsConfigured, false);
   const off = await (await worker.fetch(makeRequest('/api/agent/health'), { ...liveEnv, GUDANGAI_SHEETS_API_URL: '', AI: { run: async () => ({}) } })).json();
   assert.equal(off.agentStage, 'analysis_only');
 });
@@ -1178,14 +1289,13 @@ test('duplicate sheet names are rejected and never returned in deterministic man
       sourceReadAt:'2026-11-26T00:00:00.000Z',
     }), { status:200 }),
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 502);
   assert.equal(sheetCalls.length, 1);
   assert.equal(sheetCalls[0].action, 'getAgentKnowledge');
-  assert.equal(payload.mode, 'hybrid');
-  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'MANIFEST_NAMES_INVALID');
-  assert.doesNotMatch(payload.reply, /^\s*\d+\. Stock CV$/m);
-  assert.match(systemText, /MANIFEST_NAMES_INVALID/);
+  assert.equal(payload.reply, undefined);
+  assert.equal(systemText, '');
 });
 
 test('sheet enumeration returns deterministic complete manifest without calling AI', async () => {
@@ -1356,27 +1466,104 @@ test('health API routes are handled by Worker and never fall through to ASSETS',
   assert.equal((await response.json()).success, true);
 });
 
-test('operational mutation intent fails closed before Sheets or AI calls', async () => {
+test('mutation recommendations use the selected BACK stock source and never write a draft', async () => {
   const originalFetch = globalThis.fetch;
-  let sheetCalls = 0;
+  let backUrl;
   let aiCalls = 0;
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
   globalThis.fetch = async (url) => {
-    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
-    if (String(url).startsWith(`${SUPABASE_URL}/rest/v1/agent_reminders?`)) return new Response('[]', { status: 200 });
-    sheetCalls += 1;
-    return new Response('{}', { status: 500 });
+    const parsed = new URL(String(url));
+    if (parsed.href === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'mutation-operator' }), { status: 200 });
+    }
+    if (parsed.pathname === '/rest/v1/agent_reminders') return new Response('[]', { status: 200 });
+    if (parsed.origin === 'https://back.example') {
+      backUrl = parsed;
+      return new Response(JSON.stringify({
+        success:true,
+        count:2,
+        sourceReadAt,
+        items:[
+          { kode:'CV-0001', entitas:'CV', nama:'Ayam Fillet Dada', satuan:'Pack', stockAkhir:8, stockAman:20 },
+          { kode:'PT-0001', entitas:'PT', nama:'ayam fillet dada', satuan:'Pack', stockAkhir:200, stockAman:20 },
+        ],
+      }), { status:200 });
+    }
+    throw new Error(`Unexpected fetch: ${parsed.href}`);
   };
   try {
-    const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message: 'Tolong cek mutasi stok CV ke PT' } }), {
+    const response = await worker.fetch(makeRequest('/api/agent', { method:'POST', body:{
+      message:'Periksa kebutuhan barang CV dan PT',
+      context:{ warehouseId:'BACK', skill:'mutation' },
+    } }), {
       ...validEnv,
-      GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
-      GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-      AI: { run: async () => { aiCalls += 1; return { response: 'Tidak ada rekomendasi mutasi.' }; } },
+      GUDANGAI_BACK_API_URL:'https://back.example/exec',
+      GUDANGAI_BACK_TOKEN:'back-secret',
+      AI:{ run:async()=>{ aiCalls += 1; throw new Error('deterministic recommendation must not invoke AI'); } },
     });
     const payload = await response.json();
-    assert.equal(response.status, 501);
-    assert.equal(payload.code, 'AGENT_MUTATION_NOT_IMPLEMENTED');
-    assert.equal(sheetCalls, 0);
+    assert.equal(response.status, 200);
+    assert.equal(payload.code, 'MUTATION_RECOMMENDATIONS_READY');
+    assert.equal(payload.mutationRecommendations.length, 1);
+    assert.equal(payload.mutationRecommendations[0].warehouseId, 'BACK');
+    assert.equal(payload.mutationRecommendations[0].fromEntity, 'PT');
+    assert.equal(payload.mutationRecommendations[0].toEntity, 'CV');
+    assert.equal(payload.mutationRecommendations[0].suggestedQty, 12);
+    assert.match(payload.reply, /PT → CV/);
+    assert.match(payload.reply, /12 Pack/);
+    assert.equal(payload.dataSources[0].warehouseId, 'BACK');
+    assert.equal(payload.dataSources[0].sourceReadAt, sourceReadAt);
+    assert.equal(backUrl.searchParams.get('action'), 'getAllStock');
+    assert.equal(backUrl.searchParams.get('entitas'), 'ALL');
+    assert.equal(backUrl.searchParams.get('token'), 'back-secret');
+    assert.equal(JSON.stringify(payload).includes('back-secret'), false);
+    assert.equal(aiCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('mutation recommendations use the FRONT Sheets gateway when Front Agent is selected', async () => {
+  const originalFetch = globalThis.fetch;
+  let sheetsRequest;
+  let aiCalls = 0;
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
+  globalThis.fetch = async (url, options) => {
+    const target = String(url);
+    if (target === `${SUPABASE_URL}/auth/v1/user`) return new Response(JSON.stringify({ id:'front-mutation-operator' }), { status:200 });
+    if (target === SHEETS_URL) {
+      sheetsRequest = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        success:true, sourceReadAt, count:2,
+        items:[
+          { kode:'CV-0001', entitas:'CV', nama:'Ayam Fillet Dada', satuan:'Pack', stockAkhir:8, stockAman:20 },
+          { kode:'PT-0001', entitas:'PT', nama:'ayam fillet dada', satuan:'Pack', stockAkhir:200, stockAman:20 },
+        ],
+      }), { status:200 });
+    }
+    if (target.includes('/rest/v1/agent_reminders')) return new Response('[]', { status:200 });
+    throw new Error(`Unexpected fetch: ${target}`);
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/agent', { method:'POST', body:{
+      message:'Periksa kebutuhan barang CV dan PT',
+      context:{ warehouseId:'FRONT', skill:'mutation' },
+    } }), {
+      ...liveEnv,
+      AI:{ run:async()=>{ aiCalls += 1; throw new Error('deterministic recommendation must not invoke AI'); } },
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.code, 'MUTATION_RECOMMENDATIONS_READY');
+    assert.equal(payload.mutationRecommendations.length, 1);
+    assert.equal(payload.mutationRecommendations[0].warehouseId, 'FRONT');
+    assert.equal(payload.mutationRecommendations[0].fromEntity, 'PT');
+    assert.equal(payload.mutationRecommendations[0].toEntity, 'CV');
+    assert.equal(payload.mutationRecommendations[0].suggestedQty, 12);
+    assert.equal(payload.dataSources[0].warehouseId, 'FRONT');
+    assert.equal(payload.dataSources[0].sourceReadAt, sourceReadAt);
+    assert.equal(sheetsRequest.action, 'getAllStock');
+    assert.equal(sheetsRequest.entitas, 'ALL');
+    assert.equal(sheetsRequest.secret, 'server-secret');
+    assert.equal(JSON.stringify(payload).includes('server-secret'), false);
     assert.equal(aiCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
@@ -1435,15 +1622,45 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('BACK transaction history validates its own items envelope without Front sheet assumptions', () => {
+  const sourceReadAt = '2026-12-16T11:33:00.000Z';
+  const back = validateLivePayload('getTransactionHistory', {
+    success:true, count:1, items:[{ id:'H-1', kode:'CV-0001' }], sourceReadAt,
+  }, { warehouseId:'BACK' });
+  const front = validateLivePayload('getTransactionHistory', {
+    success:true, count:1, items:[{ id:'H-1', kode:'CV-0001' }], sourceReadAt,
+  }, { warehouseId:'FRONT', transactionSheet:'Barang masuk' });
+  assert.equal(back.ok, true);
+  assert.equal(front.ok, false);
+  assert.equal(front.code, 'TRANSACTION_SOURCE_MISMATCH');
+});
+
+test('warehouse-aware UI exposes read-only recommendations and keeps BACK execution disabled', () => {
+  assert.match(assistantSource, /warehouseId: String\(warehouseId \|\| 'FRONT'\)/);
+  assert.match(assistantSource, /id: 'mutation'/);
+  assert.match(backWarehouseSource, /warehouseId="BACK"/);
+  assert.match(backWarehouseSource, /buildMutationRecommendations/);
+  assert.match(backWarehouseSource, /Notifikasi Mutasi CV/);
+  assert.match(backWarehouseSource, /Draft dan eksekusi mutasi dua sisi untuk Gudang Belakang belum diaktifkan/);
+  assert.match(inputSource, /callBackendAction\('getAllStock'/);
+  assert.match(inputSource, /buildMutationRecommendations/);
+  assert.match(inputSource, /stageAgentMutationDraft/);
+  assert.match(inputSource, /Simpan Draft/);
+  assert.match(inputSource, /liveTargetMinimum/);
+});
+
 test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
-  assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft|callBackendAction/);
+  assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft/);
   assert.match(inputSource, /listAgentMutationDrafts/);
+  assert.match(inputSource, /stageAgentMutationDraft/);
+  assert.match(inputSource, /callBackendAction\('getAllStock'/);
+  assert.match(inputSource, /stockReadAt/);
+  assert.match(inputSource, /liveTargetMinimum/);
   assert.match(inputSource, /resolveAgentMutationDraft/);
   assert.match(inputSource, /createAgentMutationExecution/);
   assert.match(inputSource, /stagePairedMutationQueue/);
-  assert.match(inputSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
   assert.match(inputSource, /SETUJUI & SIAPKAN 2 TRANSAKSI/);
   assert.match(mutationDraftsSource, /createAgentMutationExecution/);
   assert.match(mutationDraftsSource, /updateAgentMutationExecutionSide/);
