@@ -1,7 +1,7 @@
 # Hold → Mutasi → Auto-resume Sinkronisasi — Design
 
 Tanggal: 2026-12-18  
-Status: Draft untuk persetujuan pengguna  
+Status: Revisi desain — lima pengaman ditambahkan; menunggu verifikasi sumber 62 pasangan dan persetujuan implementasi  
 Repositori: `rudivirawan69-cell/gudangai-rudy-pwa`  
 Target runtime: Cloudflare Worker produksi `gudangai-rudy-pwa-69` (deploy tidak termasuk tahap desain)
 
@@ -40,12 +40,12 @@ Memakai outbox dan ledger yang sudah ada. Item asal tetap terlacak, tugas Mutasi
 4. Sistem menyelesaikan identitas pasangan hanya dari daftar resmi tab `Stok Gabungan Per Divisi` (kolom H `Kode CV`, kolom I `Kode PT/WK/MM`). Prefix `CV-`/`BBCV-` berarti entitas CV; `PT-`/`BBPT-`/`WK-`/`MM-` berarti entitas PT. WK dan MM bukan entitas ketiga.
 5. Operator memeriksa kode dan sisa stok kedua entitas, lalu memasukkan kuantitas mutasi sendiri. Input tidak dibatasi oleh stok minimum, surplus, defisit, atau stok yang tersedia. Jika stok menjadi negatif, angka aktual tetap ditampilkan dengan jelas.
 6. Validasi sebelum Kirim memeriksa integritas data: kode pasangan resmi, arah CV/PT, kuantitas angka positif, satuan/identitas, gudang, dan ID sumber. Status HOLD atau stok rendah/negatif bukan kesalahan validasi dan tidak memblokir kirim.
-7. Klik Kirim membuat dua kaki transaksi dengan jumlah identik: keluar dari entitas sumber dan masuk ke entitas tujuan. Keterangan otomatis: `Mutasi ke entitas PT/CV` pada sheet Keluar dan `Mutasi dari entitas CV/PT` pada sheet Masuk.
+7. Klik Kirim membuat dua kaki transaksi dengan jumlah identik: keluar dari entitas sumber dan masuk ke entitas tujuan. String keterangan wajib persis: Sheet Keluar = `Mutasi ke entitas CV` atau `Mutasi ke entitas PT`; Sheet Masuk = `Mutasi dari entitas CV` atau `Mutasi dari entitas PT`. Nilai entitas berasal dari arah transaksi, bukan awalan SKU.
 8. Kedua kaki dikirim melalui outbox/transaction writer yang sudah ada. Tidak dibuat writer stok kedua.
 9. Ledger menandai masing-masing sisi APPLIED hanya setelah server read-back cocok. Status mutasi DONE/COMPLETED hanya jika kedua sisi APPLIED.
 10. Setelah Mutasi COMPLETED, status transaksi pengeluaran asal berubah menjadi READY_TO_SYNC. Auto-resume mengirim transaksi pengeluaran asal melalui outbox yang sama. Pengeluaran asal tetap merupakan transaksi terpisah dan dicatat satu kali.
 11. Item asal dihapus dari daftar antrean aktif hanya setelah pengeluaran harian itu sendiri mendapat read-back berhasil dan disimpan ke riwayat Sinkronisasi.
-12. Jika mutasi atau pengeluaran gagal, timeout, atau hasilnya ambigu, item tidak hilang; status menjadi perlu verifikasi/rekonsiliasi dan retry memakai ID idempoten yang sama.
+12. Jika mutasi atau pengeluaran gagal, timeout, atau hasilnya ambigu, item tidak hilang; status menjadi perlu verifikasi/rekonsiliasi dan retry memakai ID idempoten yang sama. Pemulihan mutasi memakai forward recovery per sisi (`<execution_id>:OUT` dan `<execution_id>:IN`): cek ID/read-back lebih dulu, lalu hanya tulis sisi yang belum ada; jangan menghapus baris Google Sheets.
 
 ## 5. Model status
 
@@ -95,17 +95,23 @@ Jika kuantitas mutasi operator berbeda dari kuantitas pengeluaran asal, nilai pe
 - Pembuatan notifikasi, draft, ledger, dan outbox harus aman diulang setelah refresh, pindah perangkat, atau timeout.
 - Jangan menghapus outbox asal sebelum sumber berstatus SOURCE_SYNCED dan read-back telah tersimpan.
 - Jika ledger dan outbox berbeda, lakukan rekonsiliasi berdasarkan ID; jangan membuat transaksi pengganti dengan ID baru.
+- Setiap kaki mutasi memiliki idempotency key terpisah: `<execution_id>:OUT` untuk Sheet Keluar dan `<execution_id>:IN` untuk Sheet Masuk. Pada retry, lakukan lookup/read-back per ID dan tulis hanya kaki yang belum terkonfirmasi (forward recovery); jangan pernah menghapus baris Google Sheets.
+- Claim tugas harus atomik di Supabase: satu operasi compare-and-swap `PENDING/READY_TO_SYNC → PROCESSING/SOURCE_SYNCING` dengan `locked_by`, `locked_until`, dan token/lease. Hanya pemenang claim boleh memproses. Lease kedaluwarsa dapat diambil alih setelah pemeriksaan ID transaksi dan status ledger.
 
 ## 8. Aturan pasangan dan data stok
 
 - Gunakan pasangan kode resmi dari `Stok Gabungan Per Divisi`, bukan pencocokan nama/fuzzy.
-- Semua 80 pasangan resmi CV↔PT termasuk BBCV/BBPT dan CV↔WK/MM tetap dianggap pasangan CV/PT sesuai klasifikasi di atas.
+- Daftar pasangan murni untuk workflow mutasi CV↔PT berjumlah **62**: 50 pasangan `CV- ↔ PT-` dan 12 pasangan `BBCV- ↔ BBPT-`.
+- Dari 80 baris pasangan yang pernah dihitung pada sheet sumber, 16 pasangan `CV ↔ WK` dan 2 pasangan `CV ↔ MM` dikecualikan dari daftar murni 62. WK/MM tetap diklasifikasikan sebagai entitas PT untuk label arah, tetapi tidak otomatis dimasukkan ke katalog pasangan murni.
 - 33 item standalone tidak dibuat pasangan secara otomatis.
+- Snapshot kode/nama 62 pasangan disimpan pada `shared/official-mutation-pairs.csv`. CSV harus dicocokkan row-by-row dengan tab sumber terbaru sebelum menjadi runtime map.
 - Tampilkan nama, kode CV, kode sisi PT/WK/MM/BBPT, dan sisa stok masing-masing entitas.
 - Sisa stok hanya informasi kontekstual, bukan batas jumlah mutasi.
 - Data stok yang tidak tersedia/demo/stale atau pasangan tidak ditemukan harus menghasilkan status "perlu pemeriksaan"; sistem tidak boleh menebak pasangan.
 
-**Dependensi data yang belum terverifikasi:** file spreadsheet yang memuat 80 pasangan belum tersedia pada checkout/akses konektor saat dokumen ini ditulis. Sebelum implementasi kode pasangan, builder wajib memperoleh snapshot resmi tab tersebut dan memasukkannya sebagai fixture/data teruji; tidak boleh membuat mapping berdasarkan tebakan.
+**Gate verifikasi identitas barang:** dua pasangan yang ditandai `identity_review=true` di CSV adalah `CV-0079 ↔ PT-0039` (Saos Nasgor Merah; ukuran tercatat 45gr vs 30gr) dan `CV-0090 ↔ PT-0053` (Sosis Vitalia; 420 gram vs 480 gram). Keduanya tetap disimpan sebagai baris sumber, tetapi resolver harus mengembalikan `IDENTITY_REVIEW` dan menolak mutasi otomatis sampai spesifikasi produk dikonfirmasi. Variasi ejaan boleh dinormalisasi hanya untuk tampilan; ukuran, berat, isi, dan spesifikasi tidak boleh dinormalisasi atau diabaikan.
+
+**Gate verifikasi sumber:** CSV harus diverifikasi kembali baris demi baris terhadap tab `Stok Gabungan Per Divisi` (H/I) sebelum dipromosikan menjadi runtime mapping. Tidak boleh menambah pasangan hasil tebakan/fuzzy matching.
 
 ## 9. Batasan ruang lingkup
 
@@ -156,3 +162,12 @@ Tidak termasuk:
 - Menentukan mekanisme durable event/outbox server untuk memulihkan tugas lintas perangkat; local IndexedDB saja tidak cukup untuk auto-resume lintas perangkat.
 - Mengintegrasikan trigger auto-resume dengan lock/claim atomik agar hanya satu worker/operator memproses sumber yang sama.
 - Menjaga satu writer transaksi yang sudah ada dan memanfaatkan Apps Script Idempotency Ledger/read-back.
+
+
+## 13. Lima pengaman wajib sebelum implementasi
+
+1. **WK/MM dan identitas:** WK/MM diklasifikasikan sebagai entitas PT untuk arah/keterangan, tetapi 16 CV↔WK dan 2 CV↔MM dikecualikan dari daftar pasangan murni. Resolver memakai kode persis; konflik ukuran/spesifikasi menghasilkan `IDENTITY_REVIEW`.
+2. **Auto-resume satu kali:** `max_resume_attempts = 1` untuk satu siklus auto-resume. Setelah mutasi COMPLETED, transaksi asal masuk READY_TO_SYNC dan boleh ditulis satu kali melalui outbox. Jangan mengembalikan transaksi ke HOLD hanya karena stok masih kurang/menjadi negatif; stok minus dicatat apa adanya. Kegagalan integritas atau hasil ambigu masuk rekonsiliasi, bukan loop HOLD. Retry jaringan/read-back memakai ID sama dan bukan percobaan tulis baru.
+3. **Tanggal transaksi:** tanggal bisnis di Google Sheets harus memakai tanggal transaksi asli yang tersimpan saat HOLD dibuat. Simpan `executed_at`/timestamp aktual terpisah untuk audit; jangan mengganti tanggal transaksi menjadi tanggal ketika PWA dibuka keesokan hari.
+4. **Claim lintas perangkat:** claim Supabase wajib atomik, memakai status compare-and-swap serta `locked_by`, `locked_until`, dan lease/token. Satu perangkat saja boleh memproses; lease takeover harus memverifikasi ulang status/ID sebelum melanjutkan.
+5. **Forward recovery + backend contract:** tiap sisi mutasi punya ID idempoten terpisah `<execution_id>:OUT` dan `<execution_id>:IN`; retry hanya menulis sisi yang belum ada berdasarkan lookup/read-back. Tidak boleh menghapus baris. String keterangan harus persis seperti di langkah 7. Sebelum implementasi, audit Code.gs aktif untuk membuktikan keterangan tidak ditimpa dan kolom D/E terlindungi/tidak ditulis; tambahkan regression test kontrak kolom. Jika backend saat ini tidak mempertahankan string tersebut, hentikan implementasi writer dan siapkan perubahan backend terisolasi untuk review terlebih dahulu.
