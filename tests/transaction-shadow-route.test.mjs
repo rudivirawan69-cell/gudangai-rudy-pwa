@@ -114,6 +114,19 @@ test('Shadow endpoint fails closed when D1 is not bound and does not read stock'
   } finally { network.restore(); }
 });
 
+
+test('Shadow endpoint rejects oversized payload before reading stock', async () => {
+  const network = mockNetwork();
+  try {
+    const response = await worker.fetch(request('/api/transaction-shadow/evaluate', {
+      body: input({ extra: 'x'.repeat(17000) }),
+    }), env(new MemoryD1()));
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).code, 'REQUEST_TOO_LARGE');
+    assert.equal(network.calls.length, 1);
+  } finally { network.restore(); }
+});
+
 test('Shadow endpoint reads only getStockByCode and records shortage without invoking a writer', async () => {
   const db = new MemoryD1();
   const network = mockNetwork();
