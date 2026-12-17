@@ -1,7 +1,7 @@
 # Hold → Mutasi → Auto-resume Sinkronisasi — Design
 
 Tanggal: 2026-12-18  
-Status: Revisi desain — lima pengaman ditambahkan; menunggu verifikasi sumber 62 pasangan dan persetujuan implementasi  
+Status: Revisi desain — 62 pasangan sumber diverifikasi; lima variasi nama disetujui bersyarat verifikasi spesifikasi; baseline backend 6.8.3 menunggu audit kode lengkap  
 Repositori: `rudivirawan69-cell/gudangai-rudy-pwa`  
 Target runtime: Cloudflare Worker produksi `gudangai-rudy-pwa-69` (deploy tidak termasuk tahap desain)
 
@@ -110,6 +110,10 @@ Jika kuantitas mutasi operator berbeda dari kuantitas pengeluaran asal, nilai pe
 - Data stok yang tidak tersedia/demo/stale atau pasangan tidak ditemukan harus menghasilkan status "perlu pemeriksaan"; sistem tidak boleh menebak pasangan.
 
 **Gate verifikasi identitas barang:** dua pasangan yang ditandai `identity_review=true` di CSV adalah `CV-0079 ↔ PT-0039` (Saos Nasgor Merah; ukuran tercatat 45gr vs 30gr) dan `CV-0090 ↔ PT-0053` (Sosis Vitalia; 420 gram vs 480 gram). Keduanya tetap disimpan sebagai baris sumber, tetapi resolver harus mengembalikan `IDENTITY_REVIEW` dan menolak mutasi otomatis sampai spesifikasi produk dikonfirmasi. Variasi ejaan boleh dinormalisasi hanya untuk tampilan; ukuran, berat, isi, dan spesifikasi tidak boleh dinormalisasi atau diabaikan.
+
+
+
+**Keputusan variasi nama (2026-12-18):** pengguna menyetujui lima variasi nama berikut sebagai kandidat pasangan identik: CV-0011/PT-0012 (Chiken Wing Crispy/Chiken Wing), CV-0034/PT-0004 (Ayam Paha Panggang 750 Gr/Ayam Paha Panggang), CV-0094/PT-0055 (Kacang Merah Presto/Kacang Merah), CV-0005/PT-0006 (Cumi - Cumi/Cumi Cumi), dan CV-0009/PT-0037 (Tulang Krongkongan/Tulang Kerongkongan). Persetujuan ini adalah keputusan bisnis untuk menerima variasi nama, bukan bukti spesifikasi fisik sudah cocok. Kelima baris ditandai `name_variation_approved=true` dan `specification_verified=false` di CSV. Sebelum menjadi runtime mapping aktif, verifikasi satuan, berat/ukuran, isi/kemasan, dan spesifikasi produk dari sheet sumber harus lulus. Jika spesifikasi berbeda atau tidak dapat dibuktikan, status menjadi `IDENTITY_REVIEW` dan mutasi diblokir. Dua konflik ukuran yang sudah ada tetap diblokir.
 
 **Gate verifikasi sumber:** CSV harus diverifikasi kembali baris demi baris terhadap tab `Stok Gabungan Per Divisi` (H/I) sebelum dipromosikan menjadi runtime mapping. Tidak boleh menambah pasangan hasil tebakan/fuzzy matching.
 
