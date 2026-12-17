@@ -8,6 +8,7 @@ import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const assistantSource = readFileSync(new URL('../src/pages/AIAssistantPage.jsx', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const mutationCardSource = readFileSync(new URL('../src/components/MutationRecommendationCard.jsx', import.meta.url), 'utf8');
 const backWarehouseSource = readFileSync(new URL('../src/warehouse/BackWarehouseApp.jsx', import.meta.url), 'utf8');
 const syncQueueSource = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
@@ -1645,7 +1646,8 @@ test('warehouse-aware UI exposes read-only recommendations and keeps BACK execut
   assert.match(inputSource, /callBackendAction\('getAllStock'/);
   assert.match(inputSource, /buildMutationRecommendations/);
   assert.match(inputSource, /stageAgentMutationDraft/);
-  assert.match(inputSource, /Simpan Draft/);
+  assert.match(inputSource, /MutationRecommendationCard/);
+  assert.match(mutationCardSource, /Simpan Draft/);
   assert.match(inputSource, /liveTargetMinimum/);
 });
 
