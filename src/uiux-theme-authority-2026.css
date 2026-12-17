@@ -787,8 +787,8 @@ html[data-theme] .sq-page .sq-empty-icon {
 
 /* Blue Pro Glass login must use its own canonical palette, not legacy shared tokens. */
 html[data-theme="soft_light"] .login-page { color:var(--login-text)!important; background:var(--login-page-bg)!important; }
-html[data-theme="soft_light"] .login-card,
-html[data-theme="soft_light"] .login-reset-modal { color:var(--login-text)!important; background:var(--login-card-bg)!important; border-color:var(--login-border)!important; }
+html[data-theme="soft_light"] .login-card { color:var(--login-text)!important; background:var(--login-card-bg)!important; border-color:var(--login-border)!important; }
+html[data-theme="soft_light"] .login-reset-modal { color:var(--login-text)!important; background:var(--login-modal-bg)!important; border-color:var(--login-border)!important; }
 html[data-theme="soft_light"] .login-page__brand h1,
 html[data-theme="soft_light"] .login-card__title,
 html[data-theme="soft_light"] .login-reset-modal h2 { color:var(--login-text)!important; }
