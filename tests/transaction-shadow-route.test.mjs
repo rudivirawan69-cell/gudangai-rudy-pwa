@@ -155,6 +155,42 @@ test('Shadow endpoint rejects oversized payload before reading stock', async () 
   } finally { network.restore(); }
 });
 
+test('Shadow endpoint bounds chunked request bodies without relying on Content-Length', async () => {
+  const network = mockNetwork();
+  const chunks = [
+    new Uint8Array(8 * 1024).fill(120),
+    new Uint8Array(8 * 1024).fill(120),
+    new Uint8Array(2 * 1024).fill(120),
+  ];
+  let nextChunk = 0;
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      if (nextChunk < chunks.length) controller.enqueue(chunks[nextChunk++]);
+      else controller.close();
+    },
+    cancel() { cancelled = true; },
+  });
+  const streamedRequest = new Request(`${ORIGIN}/api/transaction-shadow/evaluate`, {
+    method: 'POST',
+    headers: {
+      Origin: ORIGIN,
+      Authorization: 'Bearer valid-token',
+      'content-type': 'application/json',
+    },
+    body,
+    duplex: 'half',
+  });
+  try {
+    const response = await worker.fetch(streamedRequest, env(new MemoryD1()));
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).code, 'REQUEST_TOO_LARGE');
+    assert.equal(network.calls.length, 1);
+    assert.equal(network.calls.some((call) => call.href === SHEETS_URL), false);
+    assert.equal(cancelled, true);
+  } finally { network.restore(); }
+});
+
 test('Shadow endpoint reads only getStockByCode and records shortage without invoking a writer', async () => {
   const db = new MemoryD1();
   const network = mockNetwork();
