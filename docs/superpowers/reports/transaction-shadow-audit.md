@@ -135,3 +135,23 @@ Tidak semua action bernama read-only benar-benar bebas mutasi internal:
 - Build, lint, `npm run test:agent`, full test, D1 migration test terhadap SQLite/D1 sungguhan, dan Worker integration test belum dapat diklaim lulus.
 - Review source-level dilakukan melalui PR diff, tetapi belum ada reviewer independen.
 - Tidak ada migration yang dijalankan, merge, deployment, atau write stok.
+
+
+## 9. CI dan verifikasi terbaru (head 2ef9a2a2a9c912c9dc46c6f6d30a0a2150bb9c11)
+
+- Agent Worker Tests: **PASS**, 195/195, 0 failed. Termasuk route auth, payload validation, D1 missing, source read-only, shortage, replay/conflict, dan UNVERIFIABLE.
+- GudangAI Supabase Auth checks: **PASS**.
+- Notion Read-only Adapter Contract: **PASS**.
+- Verify GudangAI PWA: regression suite, Worker syntax, Apps Script syntax/contract tests, lint, dan production build telah selesai **PASS**; Chromium installation masih berjalan dan smoke tests belum mulai.
+- GudangAI RUDY CI and Cloudflare Production Deploy: verification gates sampai production build **PASS**; Chromium installation masih berjalan. Deploy job tidak muncul pada PR branch karena workflow membatasi deploy ke refs/heads/main.
+- CodeQL Advanced: Python, JavaScript/TypeScript, dan Actions analysis **PASS**.
+- Combined status masih menampilkan Vercel preview checks gagal akibat platform build-rate-limit; ini bukan kegagalan tes Worker.
+- Migration SQL diuji secara lokal dengan SQLite 3.46.1: insert berhasil, UPDATE dan DELETE ditolak trigger transaction_shadow_events is append-only. Ini bukan pengganti verifikasi terhadap D1 live.
+
+### Batas implementasi saat ini
+
+- Endpoint tersedia di Worker branch tetapi belum dipanggil otomatis oleh halaman Input, browser outbox, /api/front, atau /api/back. Dengan sengaja tidak ada intersepsi terhadap transaksi legacy. Jadi ini **belum menjadi pemantauan otomatis atas setiap transaksi nyata**.
+- Endpoint fase pertama hanya mengevaluasi CV/PT untuk Barang keluar; Gudang Belakang, Bahan Baku, Barang masuk, Barang Rusak, PO, dan mutasi pasangan belum masuk.
+- Tidak ada UI untuk melihat daftar audit D1; event hanya disimpan pada ledger dan respons endpoint.
+- Tidak ada bukti D1 migration dijalankan pada preview/live.
+- TDD RED tidak tercatat sebagai run terpisah; tes ditulis sebelum modul, namun bukti yang tersedia adalah suite hijau setelah implementasi.
