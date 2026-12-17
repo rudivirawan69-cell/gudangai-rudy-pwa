@@ -14,16 +14,16 @@
 
 - Preserve the existing CV/PT spreadsheet write path and existing `api.js` transaction writer.
 - Keep a HOLD source item in Sinkronisasi until the original outgoing transaction is read-back verified.
-- The 80 official CV↔PT pairs are authoritative; never infer a pair from a similar name or prefix.
+- The authoritative pure CV↔PT catalog contains 62 rows: 50 `CV- ↔ PT-` and 12 `BBCV- ↔ BBPT-`; the filtered transcription is `shared/official-mutation-pairs.csv`. Never infer a pair from a similar name or prefix. Sixteen CV↔WK and two CV↔MM rows are excluded from the pure catalog (WK/MM still classify as PT for direction labels).
 - `CV-`/`BBCV-` map to CV; `PT-`/`BBPT-`/`WK-`/`MM-` map to PT; WK/MM are not separate entities.
-- The 33 standalone items must not be auto-paired.
+- The 33 standalone items must not be auto-paired. Two catalog rows (`CV-0079 ↔ PT-0039`, `CV-0090 ↔ PT-0053`) have conflicting size/weight descriptions and must be `IDENTITY_REVIEW` until confirmed.
 - The operator chooses mutation quantity; do not cap it by stock, surplus, minimum, shortage, or recommendation.
 - HOLD and negative/low stock are informational, not preflight blockers.
 - Invalid/missing pair identity, invalid direction, invalid quantity, invalid warehouse, or malformed source identity must be caught before Kirim.
-- Sheet Keluar description is `Mutasi ke entitas <tujuan>`; sheet Masuk description is `Mutasi dari entitas <asal>`.
-- Mutation completion requires both legs APPLIED with matched server read-back.
+- Sheet Keluar description is exactly `Mutasi ke entitas CV` or `Mutasi ke entitas PT`; Sheet Masuk description is exactly `Mutasi dari entitas CV` or `Mutasi dari entitas PT`. Derive from direction, not SKU prefix.
+- Mutation completion requires both legs APPLIED with matched server read-back. Each leg has separate idempotency keys `<execution_id>:OUT` and `<execution_id>:IN`; recover forward only, never delete Sheets rows.
 - Source outgoing is a separate event and is written once only after mutation COMPLETED.
-- Retries, timeouts, refreshes, and multiple devices must use stable idempotency identities.
+- Retries, timeouts, refreshes, and multiple devices must use stable idempotency identities. Supabase claim is atomic compare-and-swap with `locked_by`, `locked_until`, and lease/token. `max_resume_attempts = 1` for the source write cycle; after COMPLETED mutation, a still-negative balance does not send the source back to HOLD. Preserve the original business transaction date; store actual execution timestamp separately.
 - Never delete a source queue item before its source outgoing write is read-back verified.
 - Do not change PO, Stock Akhir formulas, source-of-truth rules, Agent/Rubee direct-write, general Auth, unrelated UI, `BACKEND_VERSION`, Wrangler bindings, or production configuration.
 - No production deployment or real stock writes in tests.
@@ -121,9 +121,9 @@ Extend `src/data/api.js`:
 - Create: `src/data/mutationPreflight.test.js`
 - Modify: `src/ai/mutationAdvisor.js`
 
-**Dependency:** User-provided official spreadsheet tab `Stok Gabungan Per Divisi`, columns H (`Kode CV`) and I (`Kode PT/WK/MM`). This source is not yet available as a checked-in data artifact. Do not begin coding the map until a downloaded/exported sheet or confirmed TSV is supplied and validated. The expected count is exactly 80: 50 CV↔PT, 12 BBCV↔BBPT, 16 CV↔WK, 2 CV↔MM. The 33 standalone items must remain unpaired.
+**Dependency:** Filtered transcription `shared/official-mutation-pairs.csv` contains 62 pure pairs: 50 CV↔PT and 12 BBCV↔BBPT. The 16 CV↔WK and 2 CV↔MM rows are excluded from the pure catalog; WK/MM remain PT for direction labels. Before runtime use, independently compare every CSV row to `Stok Gabungan Per Divisi` columns H/I. Two rows (`CV-0079 ↔ PT-0039`, `CV-0090 ↔ PT-0053`) have size/weight conflicts and must resolve to `IDENTITY_REVIEW`, not `READY`. The 33 standalone items remain unpaired.
 
-- [ ] Step 1: Add failing tests asserting exactly 80 unique official pair rows, no duplicate CV or PT-side code, correct prefix classification, and no inferred pair for standalone codes.
+- [ ] Step 1: Add failing tests asserting exactly 62 unique pure official pair rows (50 CV/PT + 12 BBCV/BBPT), no duplicate CV or PT-side code, correct prefix classification, and no inferred pair for standalone codes.
 - [ ] Step 2: Run `npx vitest run shared/officialMutationPairs.test.js src/data/mutationPreflight.test.js`; confirm missing module/exports fail.
 - [ ] Step 3: Import the verified official spreadsheet export, normalize whitespace/case without altering the code, classify CV/BBCV as CV and PT/BBPT/WK/MM as PT, and create `shared/officialMutationPairs.js` with the exact rows.
 - [ ] Step 4: Implement `resolveOfficialMutationPair()` as exact code lookup only; return an explicit pair-not-found error for any unmatched code.
@@ -131,7 +131,7 @@ Extend `src/data/api.js`:
 - [ ] Step 6: Change `buildHoldMutationOption()` so it cannot choose a pair by matching name or compute an operator quantity from surplus/shortage. Keep any separate recommendation behavior not used by HOLD unchanged.
 - [ ] Step 7: Run focused tests and review the generated pair file against the supplied spreadsheet row-for-row.
 
-**Acceptance:** Exactly 80 authoritative pairs; no fuzzy fallback; 33 standalone remain unpaired; low/negative stock does not gate mutation.
+**Acceptance:** Exactly 62 pure authoritative pairs; no fuzzy fallback; 16 CV↔WK and 2 CV↔MM excluded from pure catalog; 33 standalone remain unpaired; the two conflicting-size rows are identity-review blocked; low/negative stock does not gate mutation.
 
 ## Task 2: Durable cross-device HOLD task schema
 
@@ -188,7 +188,7 @@ Extend `src/data/api.js`:
 - [ ] Step 4: Render one paired CV/PT view with both official SKUs, both live balances, source/destination labels, source HOLD quantity, and prominent editable operator quantity. Display HOLD and low/negative balance as informational.
 - [ ] Step 5: Bind Kirim disabled state only to preflight integrity errors and in-flight submission; show the exact error next to the affected field.
 - [ ] Step 6: Persist the operator quantity in the pending draft with conditional update/read-back before approval; approved draft quantity becomes immutable.
-- [ ] Step 7: Verify generated descriptions: source leg `Mutasi ke entitas <tujuan>`; target leg `Mutasi dari entitas <asal>`.
+- [ ] Step 7: Verify exact descriptions: Sheet Keluar `Mutasi ke entitas CV` / `Mutasi ke entitas PT`; Sheet Masuk `Mutasi dari entitas CV` / `Mutasi dari entitas PT`. Confirm direction-based entity mapping including WK/MM→PT.
 - [ ] Step 8: Run page/component and draft repository tests.
 
 **Acceptance:** Operator controls the quantity; pair identity is exact; Hold/stock status never blocks; malformed transaction data is blocked before Kirim.
@@ -229,7 +229,7 @@ Extend `src/data/api.js`:
 - [ ] Step 1: Write failing tests: only COMPLETED mutation tasks become resumable; source payload and original client item ID are preserved; source quantity is independent of mutation quantity; concurrent devices cannot both claim; failed source write remains pending; source timeout triggers read-back before retry.
 - [ ] Step 2: Run tests and confirm failure.
 - [ ] Step 3: Add a resumable-task poll on app/SyncQueue activation and after mutation completion. Use a short, bounded poll/revalidation tied to app lifecycle; do not create a permanently running timer when page is hidden.
-- [ ] Step 4: Atomically claim the task, transition to READY_TO_SYNC/SOURCE_SYNCING, and stage the original source item into the existing outbox with the original `clientItemId`, date, entity, warehouse, type, description, and quantity.
+- [ ] Step 4: Atomically claim the task through one Supabase compare-and-swap operation (`PENDING/READY_TO_SYNC → PROCESSING/SOURCE_SYNCING`) that sets `locked_by`, `locked_until`, and lease/token. Only the winner may stage. Use `max_resume_attempts = 1` for the original source write cycle; do not re-trigger HOLD due solely to insufficient/negative stock. Stage the original source item with original `clientItemId`, original business date, entity, warehouse, type, description, and quantity; persist `executed_at` separately.
 - [ ] Step 5: Reuse existing `syncPendingQueue()` and exact server read-back. Never invoke a new stock writer and never stage source while mutation ledger is not COMPLETED.
 - [ ] Step 6: If source write is ambiguous, mark SOURCE_PENDING_VERIFY and run read-back; do not resend until identity lookup proves no write was applied.
 - [ ] Step 7: Transition to SOURCE_SYNCED only after source read-back and history persistence succeed; then remove source item from active queue.
@@ -284,7 +284,8 @@ Extend `src/data/api.js`:
 - Modify: `scripts/test-agent-worker.mjs` only if needed for stable contract assertions.
 
 - [ ] Step 1: Write end-to-end state-machine tests for HOLD → durable task → operator draft → paired queue → both read-backs → mutation COMPLETED → source auto-resume → source read-back → source removed.
-- [ ] Step 2: Add failure-injection tests for source/target partial success, ledger update failure, timeout after write, timeout before write, simultaneous retries, stale stock snapshot, missing pair, RLS denial, offline resume, two devices, and expired claim.
+- [ ] Step 2: Add failure-injection tests for source/target partial success, ledger update failure, timeout after write, timeout before write, simultaneous retries, stale stock snapshot, missing pair, identity-review conflict, RLS denial, offline resume, two devices, expired claim, one-shot source resume, next-day date preservation, and no HOLD loop.
+- [ ] Step 2a: Add backend compatibility regression tests: inspect the active `Code.gs` write path to prove exact `Keterangan` strings survive and protected columns D/E are not overwritten or included in write ranges. Stop the writer integration if this contract cannot be proven.
 - [ ] Step 3: Assert the key accounting example: CV 150, PT 2, mutation 50 gives CV 100/PT 52; original PT daily outgoing 50 then gives PT 2. Assert no double reduction and that mutation quantity remains 50 even if original outgoing quantity differs.
 - [ ] Step 4: Run `npm run test`.
 - [ ] Step 5: Run `npm run test:agent`.
@@ -318,6 +319,10 @@ Extend `src/data/api.js`:
 - **Step granularity:** Each task has a failing-test phase, minimal implementation, and focused verification. Production migration/deploy are explicitly separate approval gates.
 - **Type consistency:** Repository and pure validation interfaces are defined once above and reused consistently.
 - **Review focus coverage:** All five high-risk cases have explicit tests in Tasks 1, 2, 5, 6, and 9.
-- **Known external dependency:** The exact 80-row official pair source is not currently checked into this branch. Task 1 is blocked until the official sheet export is supplied and verified. No guessed mapping is permitted.
+- **Pair catalog:** A filtered 62-row transcription now exists at `shared/official-mutation-pairs.csv` (50 CV/PT + 12 BBCV/BBPT). It is not yet promoted to runtime mapping until all rows are compared against the current sheet. The 16 CV/WK and 2 CV/MM rows are excluded. No guessed mapping is permitted.
 - **Known schema risk:** Existing draft schema requires nonnegative stock balances; if negative stock snapshots are stored there, a narrow additive constraint migration is required. Operator quantity remains positive and independent of stock balances.
+- **Identity exception:** CV-0079/PT-0039 (Saos Nasgor Merah, 45gr vs 30gr) and CV-0090/PT-0053 (Sosis Vitalia, 420g vs 480g) remain in the catalog with `IDENTITY_REVIEW`; no mutation is allowed until their specs are confirmed.
+- **Auto-resume safety:** source write cycle is one-shot (`max_resume_attempts = 1`), no re-HOLD on negative balance, original business date retained, actual execution timestamp separately recorded. Two mutation legs use separate idempotency keys and forward recovery only.
+- **Concurrency safety:** Supabase claim must be atomic compare-and-swap with lock owner, lease expiry, and token; a second device must receive claim conflict.
+- **Backend contract gate:** exact descriptions and protected columns D/E require active `Code.gs` audit and regression test before implementation can send any stock write.
 - **Runtime limitation:** Durable cross-device coordination is Supabase-backed. Auto-resume executes when an authenticated PWA client is active/online; a closed browser cannot run client JavaScript. On next app activation/online event, the task is recovered and resumed. No claim of always-on server background execution is made.
