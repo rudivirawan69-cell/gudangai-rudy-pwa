@@ -18,6 +18,7 @@ import { searchLiveStock } from '../data/liveSearch';
 import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
 import { createAgentMutationExecution, listAgentMutationDrafts, stageAgentMutationDraft, resolveAgentMutationDraft } from '../data/mutationDrafts';
 import { buildMutationRecommendations } from '../../shared/mutationRecommendations.js';
+import MutationRecommendationCard from '../components/MutationRecommendationCard';
 
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
@@ -675,8 +676,10 @@ export default function InputPage({ onNavigate }) {
       setStatusBanner(result.created
         ? 'Draft rekomendasi mutasi tersimpan di Supabase. Belum ada transaksi atau perubahan stok.'
         : 'Draft dengan sumber stok yang sama sudah tersedia. Tidak ada transaksi atau perubahan stok.');
+      return true;
     } catch (error) {
       setStatusBanner(error?.message || 'Draft rekomendasi gagal disimpan. Tidak ada transaksi yang dibuat.');
+      return false;
     } finally {
       setDraftSavingId('');
     }
@@ -916,15 +919,13 @@ export default function InputPage({ onNavigate }) {
             <h3 className="text-sm font-extrabold text-slate-800">Rekomendasi baru · Gudang Depan</h3>
             {mutationRecommendations.map((item) => {
               const key = `FRONT:${item.fromKode}:${item.toKode}:${Date.parse(item.stockReadAt)}`;
-              return <article key={key} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                <p className="text-sm font-bold text-slate-900">{item.nama} · {item.suggestedQty} {item.satuan}</p>
-                <p className="mt-1 text-xs text-slate-700">{item.fromEntity} {item.fromStock} (min. {item.fromMinimum}) → {item.toEntity} {item.toStock} (min. {item.toMinimum})</p>
-                <p className="mt-1 text-xs text-slate-600">{item.reason}</p>
-                <p className="mt-1 text-[10px] text-slate-500">Dibaca: {new Date(item.stockReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta' })} WIB · cocok nama, satuan, dan ukuran.</p>
-                <button type="button" onClick={() => void createDraftFromRecommendation(item)} disabled={draftSavingId === key || recommendationLoading} className="mt-3 rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">
-                  {draftSavingId === key ? 'Menyimpan…' : 'Simpan Draft'}
-                </button>
-              </article>;
+              return <MutationRecommendationCard
+                key={key}
+                item={item}
+                saving={draftSavingId === key}
+                disabled={recommendationLoading}
+                onSaveDraft={createDraftFromRecommendation}
+              />;
             })}
           </section>}
           {draftLoading && <p className="py-4 text-sm text-slate-500">Memuat antrean draft…</p>}
