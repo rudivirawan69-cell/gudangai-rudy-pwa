@@ -13,6 +13,7 @@
 ## Global Constraints
 
 - Preserve the existing CV/PT spreadsheet write path and existing `api.js` transaction writer.
+- Backend compatibility is a hard gate: the latest Library candidate `Code.gs-6.8.1-PO-ARRIVAL-RECONCILIATION-CANDIDATE.gs` currently clamps insufficient `Barang keluar` quantity to zero and appends HOLD text. Do not route mutation legs or resumed source transactions through it until an explicitly authorized, idempotent server-side exception is designed, tested, and separately reviewed. A client-only bypass is forbidden.
 - Keep a HOLD source item in Sinkronisasi until the original outgoing transaction is read-back verified.
 - The authoritative pure CV↔PT catalog contains 62 rows: 50 `CV- ↔ PT-` and 12 `BBCV- ↔ BBPT-`; the filtered transcription is `shared/official-mutation-pairs.csv`. Never infer a pair from a similar name or prefix. Sixteen CV↔WK and two CV↔MM rows are excluded from the pure catalog (WK/MM still classify as PT for direction labels).
 - `CV-`/`BBCV-` map to CV; `PT-`/`BBPT-`/`WK-`/`MM-` map to PT; WK/MM are not separate entities.
@@ -209,6 +210,7 @@ Extend `src/data/api.js`:
 - [ ] Step 3: Extend paired outbox entries with durable `holdMutationTaskId`, `executionId`, and `side` metadata; validate both legs exist and have matching quantity/date/warehouse before queue mutation.
 - [ ] Step 4: Generate description by actual direction and business entity; do not use code prefix as sheet label.
 - [ ] Step 5: Make ledger updates conditional and idempotent; never mark a leg APPLIED without `readback.matched === true`.
+- [ ] Step 5a: Before enabling writes, add a backend contract for authorized paired-mutation/source-resume mode that preserves requested quantity even when live stock is insufficient, while keeping ordinary outgoing HOLD policy unchanged. Server must validate task/execution identity, per-side idempotency, role/authorization, and exact quantity. If a secure server-side authorization cannot be established, stop this feature's write integration.
 - [ ] Step 6: Mutation completion event is emitted only after ledger read-back shows `source_status=APPLIED`, `target_status=APPLIED`, and `status=COMPLETED`.
 - [ ] Step 7: On partial success, keep the successful leg verified and retry/reconcile only the unresolved leg using the same ID; never enqueue a replacement transaction.
 - [ ] Step 8: Run API, mutation ledger, Worker route, and history tests.
@@ -230,7 +232,7 @@ Extend `src/data/api.js`:
 - [ ] Step 2: Run tests and confirm failure.
 - [ ] Step 3: Add a resumable-task poll on app/SyncQueue activation and after mutation completion. Use a short, bounded poll/revalidation tied to app lifecycle; do not create a permanently running timer when page is hidden.
 - [ ] Step 4: Atomically claim the task through one Supabase compare-and-swap operation (`PENDING/READY_TO_SYNC → PROCESSING/SOURCE_SYNCING`) that sets `locked_by`, `locked_until`, and lease/token. Only the winner may stage. Use `max_resume_attempts = 1` for the original source write cycle; do not re-trigger HOLD due solely to insufficient/negative stock. Stage the original source item with original `clientItemId`, original business date, entity, warehouse, type, description, and quantity; persist `executed_at` separately.
-- [ ] Step 5: Reuse existing `syncPendingQueue()` and exact server read-back. Never invoke a new stock writer and never stage source while mutation ledger is not COMPLETED.
+- [ ] Step 5: Reuse existing `syncPendingQueue()` and exact server read-back. Never invoke a new stock writer and never stage source while mutation ledger is not COMPLETED. Require the backend's reviewed one-shot resume mode; frontend flags alone must not bypass backend shortage policy.
 - [ ] Step 6: If source write is ambiguous, mark SOURCE_PENDING_VERIFY and run read-back; do not resend until identity lookup proves no write was applied.
 - [ ] Step 7: Transition to SOURCE_SYNCED only after source read-back and history persistence succeed; then remove source item from active queue.
 - [ ] Step 8: Add recovery for app restart, device switch, expired claim, and offline state. If offline, leave task READY_TO_SYNC and retry on next online/app activation.
@@ -324,5 +326,5 @@ Extend `src/data/api.js`:
 - **Identity exception:** CV-0079/PT-0039 (Saos Nasgor Merah, 45gr vs 30gr) and CV-0090/PT-0053 (Sosis Vitalia, 420g vs 480g) remain in the catalog with `IDENTITY_REVIEW`; no mutation is allowed until their specs are confirmed.
 - **Auto-resume safety:** source write cycle is one-shot (`max_resume_attempts = 1`), no re-HOLD on negative balance, original business date retained, actual execution timestamp separately recorded. Two mutation legs use separate idempotency keys and forward recovery only.
 - **Concurrency safety:** Supabase claim must be atomic compare-and-swap with lock owner, lease expiry, and token; a second device must receive claim conflict.
-- **Backend contract gate:** exact descriptions and protected columns D/E require active `Code.gs` audit and regression test before implementation can send any stock write.
+- **Backend contract gate:** latest Library candidate `Code.gs-6.8.1-PO-ARRIVAL-RECONCILIATION-CANDIDATE.gs` writes only B:C and F:G (D:E protected), but `addTransaction()` and `bulkTransaction()` clamp insufficient outgoing quantity to zero and append HOLD details. Exact descriptions are preserved only when this shortage branch does not alter them. This is a confirmed incompatibility; active production version must be identified, then a narrowly authorized server-side override must be designed and reviewed before any write integration.
 - **Runtime limitation:** Durable cross-device coordination is Supabase-backed. Auto-resume executes when an authenticated PWA client is active/online; a closed browser cannot run client JavaScript. On next app activation/online event, the task is recovered and resumed. No claim of always-on server background execution is made.
