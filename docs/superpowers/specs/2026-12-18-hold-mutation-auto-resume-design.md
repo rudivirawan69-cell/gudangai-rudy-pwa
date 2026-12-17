@@ -171,3 +171,15 @@ Tidak termasuk:
 3. **Tanggal transaksi:** tanggal bisnis di Google Sheets harus memakai tanggal transaksi asli yang tersimpan saat HOLD dibuat. Simpan `executed_at`/timestamp aktual terpisah untuk audit; jangan mengganti tanggal transaksi menjadi tanggal ketika PWA dibuka keesokan hari.
 4. **Claim lintas perangkat:** claim Supabase wajib atomik, memakai status compare-and-swap serta `locked_by`, `locked_until`, dan lease/token. Satu perangkat saja boleh memproses; lease takeover harus memverifikasi ulang status/ID sebelum melanjutkan.
 5. **Forward recovery + backend contract:** tiap sisi mutasi punya ID idempoten terpisah `<execution_id>:OUT` dan `<execution_id>:IN`; retry hanya menulis sisi yang belum ada berdasarkan lookup/read-back. Tidak boleh menghapus baris. String keterangan harus persis seperti di langkah 7. Sebelum implementasi, audit Code.gs aktif untuk membuktikan keterangan tidak ditimpa dan kolom D/E terlindungi/tidak ditulis; tambahkan regression test kontrak kolom. Jika backend saat ini tidak mempertahankan string tersebut, hentikan implementasi writer dan siapkan perubahan backend terisolasi untuk review terlebih dahulu.
+
+
+## 14. Hasil audit kompatibilitas backend (18 Desember 2026)
+
+File Library terbaru yang ditemukan adalah `Code.gs-6.8.1-PO-ARRIVAL-RECONCILIATION-CANDIDATE.gs`; statusnya kandidat Library, bukan bukti bahwa file tersebut sudah aktif di deployment Apps Script produksi. Pemeriksaan fungsi `addTransaction()` pada kandidat menunjukkan:
+
+- Kolom transaksi ditulis pada B:C dan F:G; D:E tidak ditulis. Ini sesuai kontrak kolom terlindungi.
+- `keterangan` normalnya dipertahankan melalui `appendIdentityMarker_()` tanpa menambahkan marker ke teks.
+- **Konflik kritis:** untuk `Barang keluar`, jika kuantitas melebihi stok, `addTransaction()` mengubah `finalQty` menjadi `0`, menambahkan teks HOLD ke `keterangan`, dan mengembalikan `STOCK_KURANG_HOLD_QTY_0`. Jalur `bulkTransaction()` juga memiliki logika shortage serupa.
+- Karena itu, kontrak saat ini belum memenuhi aturan mutasi/auto-resume yang mengizinkan saldo negatif dan mewajibkan kuantitas operator tetap sama. Menambahkan flag frontend saja tidak menyelesaikan masalah.
+
+**Keputusan keselamatan:** jangan menghubungkan workflow baru ke writer untuk transaksi yang berpotensi kekurangan stok sebelum ada kontrak backend eksplisit dan terotorisasi yang membedakan (a) mutasi berpasangan dan (b) satu kali resume transaksi HOLD. Backend harus memvalidasi identitas execution/task, idempotency per sisi, otorisasi operator, serta memastikan `finalQty` tetap sama dengan `requestedQty` untuk mode khusus tersebut. Default semua transaksi biasa tetap memakai aturan HOLD yang sekarang. Uji harus membuktikan string keterangan tetap persis, dan B:C/F:G tetap menjadi satu-satunya range tulis. Perubahan kandidat backend dan penerapannya harus ditinjau terpisah; jangan mengubah Apps Script produksi dalam tahap ini.
