@@ -100,7 +100,7 @@ Tidak semua action bernama read-only benar-benar bebas mutasi internal:
 ## 6. Desain Shadow yang direkomendasikan
 
 - Route terpisah: `POST /api/transaction-shadow/evaluate`.
-- Wajib Supabase auth, batas ukuran payload, validasi ketat, dan D1 binding.
+- Wajib Supabase auth, allowlist FRONT_WRITE_USER_IDS, batas ukuran payload, validasi ketat, dan D1 binding.
 - Fase 1 mengevaluasi `Barang keluar` saja, karena shortage/HOLD merupakan aturan keputusan yang relevan.
 - Sumber snapshot: `getStockByCode` melalui gateway read path yang sudah ada.
 - Keputusan: `SUFFICIENT`, `SHORTAGE`, `UNVERIFIABLE`, atau `REJECTED`.
