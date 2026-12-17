@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, Package, PackagePlus, ClipboardList, BrainCircuit,
-  Clock3, RefreshCw, Bell, Settings, Menu, X,
+  Clock3, RefreshCw, Bell, Settings, Menu, X, ArrowLeftRight,
 } from 'lucide-react';
 import './curved-menu.css';
 
@@ -12,6 +12,7 @@ const DESTINATIONS = [
   { id: 'po', label: 'PO', Icon: ClipboardList },
   { id: 'ai', label: 'Agent Rubee AI', Icon: BrainCircuit },
   { id: 'riwayat', label: 'Riwayat', Icon: Clock3 },
+  { id: 'mutasi', label: 'Mutasi', Icon: ArrowLeftRight },
   { id: 'sync', label: 'Sinkronisasi', Icon: RefreshCw },
   { id: 'notifications', label: 'Notifikasi', Icon: Bell },
   { id: 'settings', label: 'Pengaturan', Icon: Settings },

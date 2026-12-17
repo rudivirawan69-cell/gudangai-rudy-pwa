@@ -27,6 +27,7 @@ const POPage = lazy(() => import('./pages/POPage'));
 const RiwayatPage = lazy(() => import('./pages/RiwayatPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const SyncQueuePage = lazy(() => import('./pages/SyncQueuePage'));
+const MutationHistoryDashboard = lazy(() => import('./components/MutationHistoryDashboard'));
 const loadAIAssistantPage = () => import('./pages/AIAssistantPage');
 const AIAssistantPage = lazy(loadAIAssistantPage);
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
@@ -291,11 +292,12 @@ function AppShell({ onSwitchWarehouse }) {
     case 'stok': page = <StokPage />; break;
     case 'input': page = <InputPage onNavigate={goTab} />; break;
     case 'po': page = <POPage onNavigate={goTab} initialHub={poInitialHub} />; break;
-    case 'ai': page = <AIAssistantPage onNavigate={goTab} />; break;
+    case 'ai': page = <AIAssistantPage onNavigate={goTab} warehouseId="FRONT" />; break;
     case 'riwayat': page = <RiwayatPage onNavigate={goTab} />; break;
     case 'settings': page = <SettingsPage onNavigate={goTab} />; break;
     case 'notifications': page = <NotificationsPage />; break;
     case 'sync': page = <SyncQueuePage onBack={() => goTab('settings')} onNavigate={goTab} />; break;
+    case 'mutasi': page = <MutationHistoryDashboard onBack={() => goTab('dashboard')} />; break;
     default: page = (
       <DashboardPage
         onNavigate={goTab}

@@ -3,6 +3,7 @@ import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemP
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
 import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
+import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
@@ -284,6 +285,72 @@ function redactBackSecrets(value, token) {
   if (typeof value === 'string' && token) return value.split(token).join('[redacted]');
   return value;
 }
+async function callBackAgentRead(env, action, params = {}) {
+  if (!BACK_READ_ACTIONS.has(action)) return { success:false, code:'BACK_ACTION_UNSUPPORTED', error:`Action ${action} belum tersedia pada gateway Gudang Belakang.` };
+  if (!configuredBack(env)) return { success:false, code:'BACK_NOT_CONFIGURED', error:'Gateway Gudang Belakang belum dikonfigurasi.' };
+  const target = new URL(String(env.GUDANGAI_BACK_API_URL).trim());
+  target.searchParams.set('action', action);
+  const token = String(env.GUDANGAI_BACK_TOKEN).trim();
+  target.searchParams.set('token', token);
+  for (const key of BACK_QUERY_KEYS) {
+    const value = params?.[key];
+    if (value !== undefined && value !== null && value !== '') target.searchParams.set(key, String(value).slice(0, 200));
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(target.toString(), { method:'GET', redirect:'follow', signal:controller.signal });
+    const text = await response.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch {
+      return { success:false, code:'BACK_NON_JSON', error:'Apps Script BACK mengembalikan respons bukan JSON.' };
+    }
+    if (!response.ok || payload?.success === false || payload?.ok === false) {
+      return { success:false, code:payload?.code || 'BACK_UPSTREAM_FAILED', error:payload?.error || `Apps Script BACK HTTP ${response.status}.` };
+    }
+    const safePayload = redactBackSecrets(payload, token);
+    const nestedItems = Array.isArray(safePayload?.data?.items) ? safePayload.data.items
+      : Array.isArray(safePayload?.data?.stock) ? safePayload.data.stock
+      : Array.isArray(safePayload?.data?.rows) ? safePayload.data.rows
+      : Array.isArray(safePayload?.data) ? safePayload.data : null;
+    const items = Array.isArray(safePayload?.items) ? safePayload.items : nestedItems;
+    return {
+      ...safePayload,
+      success:safePayload.success === true || safePayload.ok === true,
+      ...(items ? { items, count:Number(safePayload.count ?? items.length) } : {}),
+      ...(safePayload.sourceReadAt || safePayload.data?.sourceReadAt ? { sourceReadAt:safePayload.sourceReadAt || safePayload.data.sourceReadAt } : {}),
+      source:'Apps Script BACK read-only gateway',
+      action,
+      gatewayReceivedAt:new Date().toISOString(),
+    };
+  } catch (error) {
+    return { success:false, code:error?.name === 'AbortError' ? 'BACK_TIMEOUT' : 'BACK_UPSTREAM_FAILED',
+      error:error?.name === 'AbortError' ? 'Pembacaan Apps Script BACK melewati batas waktu.' : 'Apps Script BACK tidak dapat dijangkau.' };
+  } finally { clearTimeout(timer); }
+}
+async function callAgentDataRead(env, action, params = {}, warehouseId = 'FRONT') {
+  const warehouse = String(warehouseId || 'FRONT').trim().toUpperCase();
+  if (warehouse === 'FRONT') return callSheetsRead(env, action, params);
+  if (warehouse !== 'BACK') return { success:false, code:'WAREHOUSE_INVALID', error:'Sumber gudang Agent tidak valid.' };
+  if (action === 'getLowStock' || action === 'searchByName') {
+    const raw = await callBackAgentRead(env, 'getAllStock', { entitas:'ALL' });
+    if (raw?.success !== true || !Array.isArray(raw.items)) return raw;
+    let items = raw.items;
+    if (action === 'getLowStock') {
+      items = items.filter((item) => {
+        const stock = Number(item?.stockAkhir ?? item?.akhir ?? item?.stok ?? item?.stock);
+        const minimum = Number(item?.stockAman ?? item?.aman ?? item?.min ?? item?.minimum);
+        return Number.isFinite(stock) && Number.isFinite(minimum) && minimum > 0 && stock < minimum;
+      });
+    } else {
+      const query = String(params.q || params.query || params.nama || '').trim().toLocaleLowerCase('id-ID');
+      if (query) items = items.filter((item) => String(item?.nama || item?.namaBarang || '').toLocaleLowerCase('id-ID').includes(query));
+    }
+    return { ...raw, items, count:items.length, action };
+  }
+  if (action === 'getLastUpdate') return callBackAgentRead(env, 'getSourceMetadata', params);
+  return callBackAgentRead(env, action, params);
+}
 function validateBackTransaction(body) {
   const type = String(body?.type || '').trim().toUpperCase();
   const entity = String(body?.entity || '').trim().toUpperCase();
@@ -438,8 +505,14 @@ export function validateLivePayload(action, raw, expected = {}) {
     if (raw.stockAkhir == null || raw.stockAkhir === '' || !Number.isFinite(Number(raw.stockAkhir))) return { ok:false, code:'SKU_STOCK_VALUE_INVALID', error:'Saldo stok sumber tidak tersedia atau bukan angka yang valid.' };
   }
   if (action === 'getTransactionHistory') {
-    if (raw.sheet !== expected.transactionSheet) return { ok:false, code:'TRANSACTION_SOURCE_MISMATCH', error:'Nama sheet pada hasil tidak sama dengan sheet yang diminta.' };
-    if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
+    if (expected.warehouseId === 'BACK') {
+      const rows = Array.isArray(raw.items) ? raw.items : Array.isArray(raw.data) ? raw.data : null;
+      const count = Number(raw.count ?? rows?.length);
+      if (!rows || !Number.isInteger(count) || count !== rows.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat Gudang Belakang tidak valid.' };
+    } else {
+      if (raw.sheet !== expected.transactionSheet) return { ok:false, code:'TRANSACTION_SOURCE_MISMATCH', error:'Nama sheet pada hasil tidak sama dengan sheet yang diminta.' };
+      if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
+    }
   }
   if (action === 'getAgentKnowledge') {
     if (!raw.sourceReadAt) {
@@ -507,7 +580,8 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
   stock: ['getAllStock'],
   stockout: ['getStockoutRisk', 'getStatusPO'],
   purchasing: ['getPOAnalysis', 'getStatusPO'],
-  codegs: ['getCodeSnapshotContext'],
+  mutation: ['getAllStock'],
+  codegs: ['getAgentKnowledge'],
   audit: ['getTransactionHistory'],
   cold: [],
   sop: [],
@@ -521,17 +595,15 @@ export function getSkillLiveActions(skill, message = '') {
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
-  // The user's current request is more authoritative than the selected UI skill.
-  // A skill supplies defaults only when no explicit read-only intent was detected.
   const detectedActions = detectLiveActions(text);
   if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
-  if (/(?:Code\.gs|doPost|doGet|fungsi\s+[A-Za-z_$][\w$]*)/i.test(text)) return ['getCodeSnapshotContext'];
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
   return Array.isArray(configuredActions) ? configuredActions.slice(0, MAX_LIVE_ACTIONS) : [];
 }
 
 export function detectLiveActions(message) {
   const text = String(message||'');
+  if (/(?:evaluasi|analisis|analisa|rekomendasi|tinjau).{0,30}(?:\bpo\b|pembelian)|(?:\bpo\b|pembelian).{0,30}(?:evaluasi|analisis|rekomendasi|tinjau)/i.test(text)) return ['getPOAnalysis', 'getStatusPO'];
   if (extractExactStockCode(text)) return ['getStockByCode'];
   // A time-bounded stockout forecast is more specific than the generic low-stock
   // detector. Keep it to one read action so the forecast is not diluted by a
@@ -555,88 +627,13 @@ function extractStockQuery(message) {
   const stop = /\b(berapa|tolong|cek|lihat|tampilkan|stock|stok|akhir|sisa|saat ini|sekarang|untuk|yang|ada|mohon|info|informasi|entitas|cv|pt|wk|divisi)\b/gi;
   return String(message||'').replace(stop,' ').replace(/[^\w\s\-./]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
-async function gatherCodeSnapshotContext(message) {
-  const action = 'getCodeSnapshotContext';
-  const commitUrl = 'https://api.github.com/repos/rudivirawan69-cell/gudangai-rudy-pwa/commits/main';
-  const requestedAt = new Date().toISOString();
-  try {
-    const commitResponse = await fetch(commitUrl, {
-      headers: { accept: 'application/vnd.github+json' },
-      cf: { cacheTtl: 60, cacheEverything: true },
-    });
-    if (!commitResponse.ok) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_COMMIT_UNAVAILABLE', error:'GitHub commit lookup returned HTTP ' + commitResponse.status + '.' };
-    }
-    const commit = await commitResponse.json();
-    const sha = String(commit?.sha || '').trim();
-    if (!/^[a-f0-9]{40}$/i.test(sha)) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_COMMIT_INVALID', error:'GitHub tidak mengembalikan commit SHA yang valid.' };
-    }
-    const rawUrl = 'https://raw.githubusercontent.com/rudivirawan69-cell/gudangai-rudy-pwa/' + sha + '/Code.gs';
-    const sourceResponse = await fetch(rawUrl, { cf: { cacheTtl: 300, cacheEverything: true } });
-    if (!sourceResponse.ok) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_SOURCE_UNAVAILABLE', error:'Code.gs snapshot returned HTTP ' + sourceResponse.status + '.' };
-    }
-    const source = await sourceResponse.text();
-    if (!source || source.length > 600000) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_SOURCE_INVALID', error:'Ukuran atau isi Code.gs snapshot tidak valid.' };
-    }
-    const declarations = [];
-    const pattern = /^\s*function\s+([A-Za-z_$][\w$]*)\s*\([^\n]*$/gm;
-    let match;
-    while ((match = pattern.exec(source)) !== null) {
-      declarations.push({ name: match[1], start: match.index, line: source.slice(0, match.index).split('\n').length });
-    }
-    const query = String(message || '');
-    const lower = query.toLocaleLowerCase('id-ID');
-    const requestedNames = declarations.filter(({ name }) => lower.includes(name.toLocaleLowerCase('id-ID')));
-    const keywordNames = [
-      ...(/dashboard|ringkasan/.test(lower) ? ['getDashboardData'] : []),
-      ...(/stok|stock|inventory/.test(lower) ? ['getAllStock', 'getLowStock', 'getStockByCode'] : []),
-      ...(/\bpo\b|pembelian/.test(lower) ? ['getStatusPO', 'getPOAnalysis'] : []),
-      ...(/transaksi|barang masuk|barang keluar|barang rusak/.test(lower) ? ['getTransactionHistory', 'addTransaction'] : []),
-      ...(/konfigurasi|periode|config/.test(lower) ? ['getConfigReadOnly_', 'getActiveMonthFromName_'] : []),
-      ...(/dopost|doget|endpoint|api/.test(lower) ? ['doPost', 'doGet'] : []),
-    ];
-    const selectedNames = [...new Set([...requestedNames.map((item) => item.name), ...keywordNames])]
-      .filter((name) => declarations.some((item) => item.name === name)).slice(0, 3);
-    const selected = selectedNames.length
-      ? selectedNames
-      : declarations.filter(({ name }) => /^(doPost|getDashboardData|getAllStock|getStatusPO|getAgentKnowledge)$/.test(name)).map(({ name }) => name).slice(0, 3);
-    const functions = selected.map((name) => {
-      const index = declarations.findIndex((item) => item.name === name);
-      const declaration = declarations[index];
-      const nextStart = declarations[index + 1]?.start ?? source.length;
-      return { name, startLine: declaration.line, excerpt: source.slice(declaration.start, nextStart).trim().slice(0, 6500) };
-    });
-    if (!functions.length) {
-      return { action, ok:false, code:'CODE_SNAPSHOT_FUNCTION_NOT_FOUND', error:'Tidak ditemukan fungsi Code.gs yang cocok dengan pertanyaan.' };
-    }
-    return {
-      action, ok:true,
-      source:'GitHub repository snapshot; bukan bukti source deployment Apps Script aktif',
-      sourceKind:'repository_snapshot', sourceRef:sha, gatewayReceivedAt:new Date().toISOString(),
-      data:{
-        repository:'rudivirawan69-cell/gudangai-rudy-pwa', branch:'main', commitSha:sha,
-        filePath:'Code.gs',
-        fileUrl:'https://github.com/rudivirawan69-cell/gudangai-rudy-pwa/blob/' + sha + '/Code.gs',
-        retrievedAt:requestedAt,
-        warning:'SNAPSHOT REPOSITORY. Tidak membuktikan kode yang sedang berjalan pada deployment Google Apps Script.',
-        functions,
-      },
-    };
-  } catch (error) {
-    return { action, ok:false, code:'CODE_SNAPSHOT_READ_FAILED', error:String(error?.message || 'GitHub snapshot read failed').slice(0, 240) };
-  }
-}
-
-async function gatherLiveData(env, message, skill = 'general', correlationId = null) {
+async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT') {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
   if (actions.includes('getCodeSnapshotContext')) return { results:[await gatherCodeSnapshotContext(text)] };
   const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
-  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context/mutasi belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
+  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context Code.gs belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : actions;
   const query = exactCode ? '' : extractStockQuery(text);
@@ -669,13 +666,13 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
       params.limit = 100;
     }
     const actionStartedAt = Date.now();
-    const raw = await callSheetsRead(env, action, params);
-    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet });
+    const raw = await callAgentDataRead(env, action, params, warehouseId);
+    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId });
     const ok = validation.ok;
     logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
-      action, ok, code: ok?undefined:validation.code,
+      action, warehouseId, ok, code: ok?undefined:validation.code,
       error: ok?undefined:validation.error,
       source: source||'Apps Script read-only gateway',
       sourceReadAt: validation.ok ? sourceReadAt : null,
@@ -698,10 +695,59 @@ export function liveDataBlock(live) {
       const names = item.data.sheets.map((sheet, index) => `${index + 1}. ${String(sheet?.name || '').trim()}`);
       return `[getAgentKnowledge | mode: manifest | title: ${item.data.spreadsheetTitle || '-'} | total: ${item.data.sheetCount ?? names.length} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'}]\nDAFTAR SHEET (LENGKAP):\n${names.join('\n')}`;
     }
-    return `[${item.action} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'} | diterima gateway: ${item.gatewayReceivedAt || 'tidak tercatat'} | ${item.source}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
+    return `[${item.action} | gudang: ${item.warehouseId || 'FRONT'} | waktu baca sumber: ${item.sourceReadAt || 'tidak diberikan sumber'} | diterima gateway: ${item.gatewayReceivedAt || 'tidak tercatat'} | ${item.source}]\n${truncate(JSON.stringify(item.data), LIVE_DATA_CHAR_BUDGET)}`;
   });
   return `DATA LIVE (read-only):\n${parts.join('\n\n')}`;
 }
+async function loadAgentMemories(env, userId, accessToken, limit = 12) {
+  const params = new URLSearchParams({
+    select: 'title,kind,scope,memory_key,content,updated_at',
+    user_id: `eq.${userId}`,
+    scope: 'eq.global',
+    order: 'updated_at.desc',
+    limit: String(Math.min(20, Math.max(1, Number(limit) || 12))),
+  });
+  try {
+    const { response, payload } = await mutationRest(env, accessToken, `agent_memories?${params}`);
+    if (!response?.ok || !Array.isArray(payload)) return [];
+    return payload.map((row) => ({
+      title: String(row.title || 'Memori operasional').slice(0, 120),
+      kind: String(row.kind || 'idea').slice(0, 24),
+      content: String(row.content || '').slice(0, 700),
+      scope: String(row.scope || 'global').slice(0, 40),
+      key: String(row.memory_key || '').slice(0, 80),
+      updatedAt: row.updated_at || null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function saveAgentMemory(env, userId, accessToken, content) {
+  const cleanContent = String(content || '').trim();
+  if (!cleanContent || cleanContent.length > 1200) return { ok:false, code:'INVALID_MEMORY' };
+  const config = getMutationSupabaseConfig(env);
+  if (!config.ok) return { ok:false, code:'MEMORY_NOT_CONFIGURED' };
+  const row = {
+    user_id: userId,
+    title: 'Memori operasional',
+    content: cleanContent,
+    kind: 'idea',
+    scope: 'global',
+    memory_key: `rubee-note-${crypto.randomUUID()}`,
+    source: 'rubee-operator',
+  };
+  try {
+    const { response, payload } = await mutationRest(env, accessToken, 'agent_memories', {
+      method:'POST', headers:{ Prefer:'return=representation' }, body:JSON.stringify(row),
+    });
+    if (!response?.ok) return { ok:false, code:'MEMORY_SAVE_FAILED' };
+    return { ok:true, item:Array.isArray(payload) ? payload[0] : payload };
+  } catch {
+    return { ok:false, code:'MEMORY_SAVE_FAILED' };
+  }
+}
+
 function systemPrompt(context={}, liveBlock='') {
   return buildSystemPrompt(context, liveBlock);
 }
@@ -858,28 +904,65 @@ async function loadActiveAgentReminders(env, accessToken) {
     clearTimeout(timer);
   }
 }
-function respondWithAgentHistory(ctx, env, auth, message, payload, origin) {
-  if (typeof payload?.reply === 'string' && payload.reply.trim()) {
+function respondWithAgentHistory(ctx, env, auth, message, payload, origin, historyContext = {}) {
+  const conversationId = historyContext.conversationId || payload?.conversationId || null;
+  const actionName = payload?.actionName ||
+    payload?.dataSources?.find((source) => source?.ok && source?.action)?.action || null;
+  const usage = payload?.usage || payload?.tokenUsage || {};
+  const tokensIn = usage.input_tokens ?? usage.prompt_tokens ?? payload?.tokensIn ?? null;
+  const tokensOut = usage.output_tokens ?? usage.completion_tokens ?? payload?.tokensOut ?? null;
+  const latencyMs = Number.isFinite(historyContext.requestStartedAt)
+    ? Date.now() - historyContext.requestStartedAt
+    : (Number.isFinite(payload?.latencyMs) ? payload.latencyMs : null);
+
+  if (typeof payload?.reply === 'string' && payload.reply.trim() && conversationId) {
     const persistence = safeAppendExchange(env, {
+      conversationId,
       userId: auth.userId,
+      channel: 'pwa',
       userMessage: message,
       assistantMessage: payload.reply,
       provider: payload.provider || 'unknown',
       model: payload.model || 'unknown',
+      actionName,
+      tokensIn,
+      tokensOut,
+      latencyMs,
     });
     if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(persistence);
     else void persistence;
   }
-  return json(payload, 200, origin);
+  return json({ ...payload, ...(conversationId ? { conversationId } : {}) }, 200, origin);
 }
 async function handleAgent(request, env, origin, ctx) {
+  const requestStartedAt = Date.now();
   const auth = await verifySupabaseAccessToken(request, env);
   if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
   const body = await request.json().catch(()=>null);
+  const conversationId = typeof body?.conversationId === 'string' && body.conversationId.trim()
+    ? body.conversationId.trim().slice(0, 200)
+    : crypto.randomUUID();
+  const historyContext = { conversationId, requestStartedAt };
   const message = String(body?.message||'').trim();
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
+  const rememberMatch = message.match(/^ingat\s*:\s*([\s\S]+)$/i);
+  if (rememberMatch) {
+    const saved = await saveAgentMemory(env, auth.userId, auth.accessToken, rememberMatch[1]);
+    if (!saved.ok) return json({ success:false, code:saved.code || 'MEMORY_SAVE_FAILED', error:'Memori belum dapat disimpan. Tidak ada perubahan yang dikonfirmasi.' }, saved.code === 'INVALID_MEMORY' ? 400 : 503, origin);
+    return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      reply:'Baik, catatan operasional ini berhasil disimpan ke memori akun Anda.',
+      model:'deterministic-memory',
+      provider:'supabase-user-scoped',
+      mode:'deterministic',
+      dataSources:[{ action:'saveAgentMemory', ok:true }],
+    }, origin, historyContext);
+  }
   const context = body?.context && typeof body.context==='object' ? body.context : {};
+  const warehouseId = String(context.warehouseId || 'FRONT').trim().toUpperCase();
+  if (!['FRONT', 'BACK'].includes(warehouseId)) return json({ success:false, code:'INVALID_WAREHOUSE_CONTEXT', error:'Agent hanya mendukung sumber Gudang Depan atau Gudang Belakang.' }, 400, origin);
+  context.warehouseId = warehouseId;
   const agentKnowledge = context.agentKnowledge;
   if (agentKnowledge) {
     const summary = agentKnowledge.stockSummary || {};
@@ -927,30 +1010,68 @@ async function handleAgent(request, env, origin, ctx) {
       ? 'Tidak ditemukan halaman dokumentasi Notion yang diizinkan dan dapat dibaca untuk topik tersebut.'
       : 'Halaman Notion yang diizinkan berhasil dibaca, tetapi tidak berisi teks yang dapat digunakan.',
     model:'notion-read-only', provider:'notion', mode:'deterministic', correlationId:notionCorrelationId,
-    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin);
-  if (!notionIntent && MUTATION_INTENT_PATTERN.test(message)) return json({ success:false, code:'AGENT_MUTATION_NOT_IMPLEMENTED', error:'Rekomendasi dan draft mutasi belum tersedia karena handler serta penyimpanan draft lintas sistem belum terverifikasi. Tidak ada transaksi atau draft yang dibuat.' }, 501, origin);
+    dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
+  if (!notionIntent && (MUTATION_INTENT_PATTERN.test(message) || skill === 'mutation')) {
+    const startedAt = Date.now();
+    const stock = await callAgentDataRead(env, 'getAllStock', { entitas:'ALL' }, warehouseId);
+    const validation = validateLivePayload('getAllStock', stock, { warehouseId });
+    if (!validation.ok) return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      code:'MUTATION_STOCK_UNVERIFIED',
+      reply:`Saya belum dapat menyusun rekomendasi mutasi karena stok live ${warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan'} belum lolos verifikasi (${validation.code}). Tidak ada draft atau transaksi yang dibuat.`,
+      model:'deterministic-mutation-failure',
+      provider:'read-only-gateway',
+      dataSources:[{ action:'getAllStock', ok:false, code:validation.code, warehouseId }],
+    }, origin, historyContext);
+    const result = buildMutationRecommendations(stock.items, { warehouseId, sourceReadAt:stock.sourceReadAt });
+    if (!result.ok) return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true, code:result.code,
+      reply:'Data stok diterima, tetapi tidak memiliki timestamp atau struktur yang cukup untuk menyusun rekomendasi mutasi. Tidak ada draft atau transaksi yang dibuat.',
+      model:'deterministic-mutation-failure', provider:'read-only-gateway',
+      dataSources:[{ action:'getAllStock', ok:true, sourceReadAt:stock.sourceReadAt, warehouseId }],
+    }, origin, historyContext);
+    const label = warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan';
+    const recommendations = result.recommendations;
+    const lines = recommendations.map((item, index) =>
+      `${index + 1}. ${item.fromEntity} → ${item.toEntity} · ${item.nama}: ${item.suggestedQty} ${item.satuan}. ${item.fromEntity} ${item.fromStock} (minimum ${item.fromMinimum}); ${item.toEntity} ${item.toStock} (minimum ${item.toMinimum}).`);
+    const readAt = new Date(stock.sourceReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', dateStyle:'medium', timeStyle:'short' });
+    const reply = recommendations.length
+      ? `Rekomendasi mutasi untuk ${label} berdasarkan stok yang dibaca ${readAt} WIB:\\n${lines.join('\\n')}\\n\\nKecocokan memakai nama, satuan, dan ukuran yang sama; jumlah dibatasi oleh kekurangan entitas tujuan dan surplus entitas asal di atas minimum. Ini rekomendasi saja—tidak ada draft atau transaksi yang dibuat.`
+      : `Belum ada pasangan item CV ↔ PT di ${label} yang memenuhi syarat mutasi pada pembacaan ${readAt} WIB. Sistem hanya mencocokkan nama, satuan, dan ukuran yang sama serta memerlukan satu item unik per entitas, stok tujuan di bawah minimum, dan surplus asal di atas minimum. Tidak ada draft atau transaksi yang dibuat.`;
+    logAgentAction({ action:'getMutationRecommendations', ok:true, code:'OK', correlationId:agentRequestCorrelationId, skill, latencyMs:Date.now() - startedAt });
+    return respondWithAgentHistory(ctx, env, auth, message, {
+      success:true,
+      code:'MUTATION_RECOMMENDATIONS_READY',
+      reply,
+      model:'deterministic-mutation-recommendations',
+      provider:'stock-balancing-engine',
+      mode:'deterministic',
+      mutationRecommendations:recommendations,
+      dataSources:[{ action:'getAllStock', ok:true, source:stock.source || (warehouseId === 'BACK' ? 'Apps Script BACK read-only gateway' : 'Apps Script read-only gateway'),
+        sourceReadAt:stock.sourceReadAt, gatewayReceivedAt:stock.gatewayReceivedAt, warehouseId }],
+    }, origin, historyContext);
+  }
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
-    : await gatherLiveData(env, message, skill, agentRequestCorrelationId);
-  const liveFailures = (live.results || []).filter((item) => item.ok !== true);
-  if (live.results?.length && liveFailures.length === live.results.length) {
-    const dataSources = live.results.map(({ action, ok, sourceReadAt, gatewayReceivedAt, code, sourceRef, sourceKind }) => ({
-      action, ok, sourceReadAt, gatewayReceivedAt,
-      ...(code ? { code } : {}),
-      ...(sourceRef ? { sourceRef } : {}),
-      ...(sourceKind ? { sourceKind } : {}),
+    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
+  const failedLiveReads = (live.results || []).filter((item) => item?.ok !== true);
+  if (failedLiveReads.length) {
+    const dataSources = failedLiveReads.map((item) => ({
+      action:item.action,
+      ok:false,
+      code:item.code || 'LIVE_DATA_UNVERIFIED',
+      warehouseId,
     }));
-    const failureDetails = liveFailures.map((item) => (item.action || 'sumber data') + ': ' + (item.code || 'LIVE_DATA_UNVERIFIED')).join('; ');
-    return respondWithAgentHistory(ctx, env, auth, message, {
-      success:true,
-      code:'LIVE_DATA_UNAVAILABLE',
-      reply:'Saya belum dapat memberikan jawaban operasional karena seluruh sumber data yang diperlukan gagal diverifikasi. ' + failureDetails + '. Data belum dapat diverifikasi dan tidak akan saya tebak. Periksa koneksi sumber data atau konfigurasi gateway, lalu coba kembali.',
-      model:'deterministic-live-failure',
-      provider:'read-only-gateway',
-      mode:'deterministic',
+    const failureCodes = failedLiveReads.map((item) => `${item.action}: ${item.code || 'LIVE_DATA_UNVERIFIED'}`).join('; ');
+    logAgentAction({ action:'live-read-failed', ok:false, code:'LIVE_DATA_UNVERIFIED', correlationId:agentRequestCorrelationId, warehouseId, failedActions:failedLiveReads.length });
+    return json({
+      success:false,
+      code:'LIVE_DATA_UNVERIFIED',
+      error:`Data live belum dapat diverifikasi (${failureCodes}). Rubee tidak akan membuat kesimpulan dari data yang gagal dibaca.`,
+      correlationId:agentRequestCorrelationId,
       dataSources,
-    }, origin);
+    }, 502, origin);
   }
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
@@ -963,11 +1084,12 @@ async function handleAgent(request, env, origin, ctx) {
         + names.map((name, index) => `${index + 1}. ${name}`).join('\n')
         + (manifest.sourceReadAt ? `\n\nsourceReadAt: ${manifest.sourceReadAt}` : '');
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, reply, model:'deterministic-manifest', provider:'manifest', mode:'deterministic',
-        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin);
+        dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin, historyContext);
     }
   }
+  context.persistentMemory = await loadAgentMemories(env, auth.userId, auth.accessToken);
   const system = systemPrompt(context, liveDataBlock(live));
-  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code,sourceRef,sourceKind})=>({action,ok,sourceReadAt,gatewayReceivedAt,...(code?{code}:{}),...(sourceRef?{sourceRef}:{}),...(sourceKind?{sourceKind}:{}),
+  const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,warehouseId,...(code?{code}:{}),
     ...(action === 'notionSearch' ? { correlationId:notionCorrelationId, partial:notion?.partial === true, failureCount:notion?.failures?.length || 0 } : {})}));
   const messages = [{ role:'system', content:system }, ...history, { role:'user', content:message }];
   const anthropicEnabled = String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() === 'true' && Boolean(String(env.ANTHROPIC_API_KEY || '').trim());
@@ -976,7 +1098,7 @@ async function handleAgent(request, env, origin, ctx) {
   if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
     try {
       const result = await runNineRouter(env, messages);
-      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, origin);
+      return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}) }, origin, historyContext);
     } catch (error) {
       routerError = error;
     }
@@ -984,7 +1106,7 @@ async function handleAgent(request, env, origin, ctx) {
   try {
     const result = await runWorkersAI(env, messages);
     return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin);
+      ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin, historyContext);
   } catch (error) {
     primaryError = error;
   }
@@ -992,7 +1114,7 @@ async function handleAgent(request, env, origin, ctx) {
     try {
       const result = await runAnthropic(env, messages);
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin);
+        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin, historyContext);
     } catch (fallbackError) {
       return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
         providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
@@ -1110,6 +1232,197 @@ async function handleFrontApi(request, env, origin, url) {
   }
 }
 
+const MUTATION_ALLOWED_SOURCES = new Set(['HOLD', 'REBALANCE', 'MANUAL', 'AGENT']);
+const MUTATION_ALLOWED_ENTITIES = new Set(['CV', 'PT', 'BAHAN_BAKU']);
+const MUTATION_ALLOWED_STATUSES = new Set(['DRAFT', 'APPROVED', 'EXECUTED', 'REJECTED', 'EXPIRED']);
+const MUTATION_TRANSITIONS = Object.freeze({
+  DRAFT: new Set(['APPROVED', 'REJECTED', 'EXPIRED']),
+  APPROVED: new Set(['EXECUTED', 'REJECTED', 'EXPIRED']),
+  EXECUTED: new Set(),
+  REJECTED: new Set(),
+  EXPIRED: new Set(),
+});
+const MUTATION_SELECT = 'id,user_id,idempotency_key,source,from_entity,to_entity,from_code,to_code,item_name,qty,unit,status,reason,operator_name,client_item_id,stock_snapshot,executed_at,created_at,updated_at';
+
+function getMutationSupabaseConfig(env) {
+  const supabaseUrl = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const apiKey = String(env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  return { supabaseUrl, apiKey, ok: Boolean(supabaseUrl && apiKey) };
+}
+
+async function mutationRest(env, accessToken, path, init = {}) {
+  const config = getMutationSupabaseConfig(env);
+  if (!config.ok) return { response: null, payload: null };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
+      ...init,
+      headers: {
+        apikey: config.apiKey,
+        Authorization: `Bearer ${accessToken}`,
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.headers || {}),
+      },
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => null);
+    return { response, payload };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function isIsoDateOnly(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function handleMutationHistory(request, env, origin, url) {
+  const auth = await verifySupabaseAccessToken(request, env);
+  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  if (!getMutationSupabaseConfig(env).ok) {
+    return json({ success:false, code:'MUTATION_HISTORY_NOT_CONFIGURED', error:'Konfigurasi Supabase belum lengkap di Worker.' }, 503, origin);
+  }
+
+  const method = request.method.toUpperCase();
+  if (method === 'GET') {
+    const params = new URLSearchParams({
+      select: MUTATION_SELECT,
+      user_id: `eq.${auth.userId}`,
+      order: 'created_at.desc',
+      limit: String(Math.min(500, Math.max(1, Number(url.searchParams.get('limit') || 100)))),
+
+    });
+    for (const [parameter, column, allowed] of [
+      ['status', 'status', MUTATION_ALLOWED_STATUSES],
+      ['source', 'source', MUTATION_ALLOWED_SOURCES],
+      ['from_entity', 'from_entity', MUTATION_ALLOWED_ENTITIES],
+      ['to_entity', 'to_entity', MUTATION_ALLOWED_ENTITIES],
+    ]) {
+      const value = String(url.searchParams.get(parameter) || '').trim().toUpperCase();
+      if (value && value !== 'ALL' && !allowed.has(value)) {
+        return json({ success:false, code:'INVALID_FILTER', error:`Filter ${parameter} tidak valid.` }, 400, origin);
+      }
+      if (value && value !== 'ALL') params.set(column, `eq.${value}`);
+    }
+    const fromDate = String(url.searchParams.get('from') || '').trim();
+    const toDate = String(url.searchParams.get('to') || '').trim();
+    if (fromDate && !isIsoDateOnly(fromDate)) return json({ success:false, code:'INVALID_DATE', error:'Tanggal awal harus YYYY-MM-DD.' }, 400, origin);
+    if (toDate && !isIsoDateOnly(toDate)) return json({ success:false, code:'INVALID_DATE', error:'Tanggal akhir harus YYYY-MM-DD.' }, 400, origin);
+    if (fromDate && toDate && fromDate > toDate) return json({ success:false, code:'INVALID_DATE_RANGE', error:'Rentang tanggal tidak valid.' }, 400, origin);
+    if (fromDate) params.append('created_at', `gte.${fromDate}T00:00:00+07:00`);
+    if (toDate) params.append('created_at', `lte.${toDate}T23:59:59+07:00`);
+    const q = String(url.searchParams.get('q') || '').trim().replace(/[\\\\,()*%_]/g, ' ').slice(0, 60);
+    if (q) params.set('or', `(item_name.ilike.*${q}*,from_code.ilike.*${q}*,to_code.ilike.*${q}*)`);
+
+    try {
+      const { response, payload } = await mutationRest(env, auth.accessToken, `mutation_history?${params}`);
+      if (!response?.ok || !Array.isArray(payload)) return json({ success:false, code:'MUTATION_HISTORY_READ_FAILED', error:'Gagal membaca riwayat mutasi.' }, 502, origin);
+      const summary = payload.reduce((acc, row) => {
+        acc.total += 1;
+        const status = String(row.status || 'DRAFT').toUpperCase();
+        if (status === 'DRAFT') acc.draft += 1;
+        else if (status === 'APPROVED') acc.approved += 1;
+        else if (status === 'EXECUTED') acc.executed += 1;
+        else if (status === 'REJECTED') acc.rejected += 1;
+        else if (status === 'EXPIRED') acc.expired += 1;
+        if (row.source === 'HOLD') acc.fromHold += 1;
+        return acc;
+      }, { total:0, draft:0, approved:0, executed:0, rejected:0, expired:0, fromHold:0 });
+      return json({ success:true, items:payload, summary, actor:auth.userId }, 200, origin);
+    } catch {
+      return json({ success:false, code:'MUTATION_HISTORY_READ_FAILED', error:'Layanan riwayat mutasi tidak dapat dijangkau.' }, 502, origin);
+    }
+  }
+
+  if (method === 'POST') {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 16000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload terlalu besar.' }, 413, origin);
+    let body;
+    try { body = JSON.parse(raw); } catch { body = null; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ success:false, code:'INVALID_JSON', error:'Payload JSON tidak valid.' }, 400, origin);
+    const idempotencyKey = String(body.idempotency_key || '').trim();
+    const source = String(body.source || 'HOLD').trim().toUpperCase();
+    const fromEntity = String(body.from_entity || '').trim().toUpperCase();
+    const toEntity = String(body.to_entity || '').trim().toUpperCase();
+    const itemName = String(body.item_name || '').trim();
+    const qty = Number(body.qty);
+    if (idempotencyKey.length < 8 || idempotencyKey.length > 160) return json({ success:false, code:'INVALID_IDEMPOTENCY_KEY', error:'Kunci idempotensi harus 8–160 karakter.' }, 400, origin);
+    if (!MUTATION_ALLOWED_SOURCES.has(source)) return json({ success:false, code:'INVALID_SOURCE', error:'Sumber mutasi tidak valid.' }, 400, origin);
+    if (!MUTATION_ALLOWED_ENTITIES.has(fromEntity) || !MUTATION_ALLOWED_ENTITIES.has(toEntity) || fromEntity === toEntity) return json({ success:false, code:'INVALID_ENTITY', error:'Entitas mutasi tidak valid.' }, 400, origin);
+    if (!itemName || itemName.length > 180 || !Number.isFinite(qty) || qty <= 0 || qty > 1000000) return json({ success:false, code:'INVALID_MUTATION_PAYLOAD', error:'Nama barang atau kuantitas tidak valid.' }, 400, origin);
+    if (body.status && String(body.status).toUpperCase() !== 'DRAFT') return json({ success:false, code:'INVALID_INITIAL_STATUS', error:'Catatan mutasi baru harus berstatus DRAFT.' }, 400, origin);
+    const snapshot = body.stock_snapshot ?? {};
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || JSON.stringify(snapshot).length > 8000) return json({ success:false, code:'INVALID_STOCK_SNAPSHOT', error:'Snapshot stok tidak valid.' }, 400, origin);
+    const record = {
+      user_id: auth.userId,
+      idempotency_key: idempotencyKey,
+      source,
+      from_entity: fromEntity,
+      to_entity: toEntity,
+      from_code: String(body.from_code || '').trim().slice(0, 60),
+      to_code: String(body.to_code || '').trim().slice(0, 60),
+      item_name: itemName,
+      qty,
+      unit: String(body.unit || 'Pack').trim().slice(0, 40) || 'Pack',
+      status: 'DRAFT',
+      reason: String(body.reason || '').trim().slice(0, 600),
+      operator_name: String(body.operator_name || '').trim().slice(0, 120),
+      client_item_id: String(body.client_item_id || '').trim().slice(0, 120),
+      stock_snapshot: snapshot,
+    };
+    try {
+      const lookup = new URLSearchParams({ select:MUTATION_SELECT, user_id:`eq.${auth.userId}`, idempotency_key:`eq.${idempotencyKey}`, limit:'1' });
+      const existing = await mutationRest(env, auth.accessToken, `mutation_history?${lookup}`);
+      if (!existing.response?.ok || !Array.isArray(existing.payload)) return json({ success:false, code:'MUTATION_HISTORY_READ_FAILED', error:'Tidak dapat memeriksa kunci idempotensi.' }, 502, origin);
+      if (existing.payload[0]) return json({ success:true, created:false, item:existing.payload[0], actor:auth.userId }, 200, origin);
+      const saved = await mutationRest(env, auth.accessToken, 'mutation_history', {
+        method:'POST', headers:{ Prefer:'return=representation' }, body:JSON.stringify(record),
+      });
+      if (!saved.response?.ok || !Array.isArray(saved.payload) || !saved.payload[0]) {
+        const recovered = await mutationRest(env, auth.accessToken, `mutation_history?${lookup}`);
+        if (recovered.response?.ok && Array.isArray(recovered.payload) && recovered.payload[0]) return json({ success:true, created:false, item:recovered.payload[0], actor:auth.userId }, 200, origin);
+        return json({ success:false, code:'MUTATION_HISTORY_WRITE_FAILED', error:'Gagal menyimpan riwayat mutasi.' }, 502, origin);
+      }
+      return json({ success:true, created:true, item:saved.payload[0], actor:auth.userId }, 201, origin);
+    } catch {
+      return json({ success:false, code:'MUTATION_HISTORY_WRITE_FAILED', error:'Layanan riwayat mutasi tidak dapat dijangkau.' }, 502, origin);
+    }
+  }
+
+  if (method === 'PATCH') {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 4000) return json({ success:false, code:'REQUEST_TOO_LARGE', error:'Payload terlalu besar.' }, 413, origin);
+    let body;
+    try { body = JSON.parse(raw); } catch { body = null; }
+    const id = String(body?.id || '').trim();
+    const nextStatus = String(body?.status || '').trim().toUpperCase();
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !MUTATION_ALLOWED_STATUSES.has(nextStatus)) return json({ success:false, code:'INVALID_PATCH', error:'ID dan status mutasi tidak valid.' }, 400, origin);
+    const lookup = new URLSearchParams({ select:'id,status', id:`eq.${id}`, user_id:`eq.${auth.userId}`, limit:'1' });
+    try {
+      const current = await mutationRest(env, auth.accessToken, `mutation_history?${lookup}`);
+      const row = Array.isArray(current.payload) ? current.payload[0] : null;
+      if (!current.response?.ok) return json({ success:false, code:'MUTATION_HISTORY_READ_FAILED', error:'Gagal memeriksa status mutasi.' }, 502, origin);
+      if (!row) return json({ success:false, code:'MUTATION_NOT_FOUND', error:'Catatan mutasi tidak ditemukan.' }, 404, origin);
+      if (!MUTATION_TRANSITIONS[row.status]?.has(nextStatus)) return json({ success:false, code:'INVALID_STATUS_TRANSITION', error:`Perubahan status ${row.status} → ${nextStatus} tidak diizinkan.` }, 409, origin);
+      const patch = { status:nextStatus, ...(typeof body.reason === 'string' ? { reason:body.reason.trim().slice(0, 600) } : {}), ...(nextStatus === 'EXECUTED' ? { executed_at:new Date().toISOString() } : {}) };
+      const updateQuery = new URLSearchParams({ id:`eq.${id}`, user_id:`eq.${auth.userId}`, status:`eq.${row.status}`, select:MUTATION_SELECT });
+      const updated = await mutationRest(env, auth.accessToken, `mutation_history?${updateQuery}`, {
+        method:'PATCH', headers:{ Prefer:'return=representation' }, body:JSON.stringify(patch),
+      });
+      if (!updated.response?.ok) return json({ success:false, code:'MUTATION_HISTORY_UPDATE_FAILED', error:'Gagal memperbarui status mutasi.' }, 502, origin);
+      if (!Array.isArray(updated.payload) || !updated.payload[0]) return json({ success:false, code:'MUTATION_CONFLICT', error:'Status berubah bersamaan. Muat ulang dan coba kembali.' }, 409, origin);
+      return json({ success:true, item:updated.payload[0], actor:auth.userId }, 200, origin);
+    } catch {
+      return json({ success:false, code:'MUTATION_HISTORY_UPDATE_FAILED', error:'Layanan riwayat mutasi tidak dapat dijangkau.' }, 502, origin);
+    }
+  }
+
+  return json({ success:false, code:'METHOD_NOT_ALLOWED', error:'Method tidak diizinkan.' }, 405, origin);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1138,6 +1451,29 @@ export default {
       }
       return assetResponse;
     }
+    if (url.pathname === '/api/agent/diagnostics') {
+      if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
+      const auth = await verifySupabaseAccessToken(request, env);
+      if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, corsOrigin);
+      const [front, back] = await Promise.all([
+        callSheetsRead(env, 'ping', {}),
+        callBackAgentRead(env, 'health', {}),
+      ]);
+      const connection = (configured, result, missingCode) => ({
+        configured,
+        reachable:configured && result?.success === true,
+        code:!configured ? missingCode : (result?.success === true ? 'OK' : (result?.code || 'UPSTREAM_UNAVAILABLE')),
+      });
+      const frontStatus = connection(configuredSheets(env), front, 'DATA_TOOLS_NOT_CONFIGURED');
+      const backStatus = connection(configuredBack(env), back, 'BACK_NOT_CONFIGURED');
+      return json({
+        success:true,
+        checkedAt:new Date().toISOString(),
+        warehouses:{ FRONT:frontStatus, BACK:backStatus },
+        allConfigured:frontStatus.configured && backStatus.configured,
+        allReachable:frontStatus.reachable && backStatus.reachable,
+      }, 200, corsOrigin);
+    }
     if (url.pathname === '/api/agent/health' || url.pathname === '/api/health') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return json({
@@ -1145,8 +1481,16 @@ export default {
         primaryConfigured:Boolean(env.AI), nineRouterConfigured:Boolean(env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL),
         model:String(env.AI_MODEL||DEFAULT_MODEL), anthropicFallbackEnabled:String(env.ANTHROPIC_FALLBACK_ENABLED||'').toLowerCase()==='true', anthropicConfigured:Boolean(String(env.ANTHROPIC_API_KEY||'').trim()), anthropicModel:String(env.ANTHROPIC_MODEL||'claude-sonnet-5-5'),
         authRequired:true, authConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         agentHistoryConfigured:Boolean(env.DB && typeof env.DB.prepare === 'function'),
+        mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
+        memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         dataToolsConfigured:configuredSheets(env), dataToolsMode:'read_only_allowlist',
+        frontDataToolsConfigured:configuredSheets(env),
+        frontReadOnlyActions:Array.from(READ_ONLY_ACTIONS),
+        backDataToolsConfigured:configuredBack(env),
+        backReadOnlyActions:Array.from(BACK_READ_ACTIONS),
         notionConfigured:Boolean(String(env.NOTION_API_KEY||'').trim() && String(env.NOTION_ALLOWED_PAGE_IDS||'').trim() && String(env.NOTION_ALLOWED_USER_IDS||'').trim()),
         agentStage: configuredSheets(env) ? 'read_only_live_data' : 'analysis_only',
         liveIntentActions:LIVE_INTENTS.map(i=>i.action),
@@ -1167,6 +1511,9 @@ export default {
     if (url.pathname === '/api/agent' || url.pathname === '/api/claude') {
       if (request.method !== 'POST') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
       return handleAgent(request, env, corsOrigin, ctx);
+    }
+    if (url.pathname === '/api/mutation-history') {
+      return handleMutationHistory(request, env, corsOrigin, url);
     }
     if (url.pathname === '/api/sync-all') {
       if (request.method !== 'GET') return json({ success:false, error:'Method not allowed' }, 405, corsOrigin);
