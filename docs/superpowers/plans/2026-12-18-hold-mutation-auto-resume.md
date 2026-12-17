@@ -113,6 +113,8 @@ Extend `src/data/api.js`:
 - The source payload must be identical to the originally held transaction fields. Do not create a new client item ID.
 - Existing `stagePairedMutationQueue()` remains the only paired local outbox staging function; its leg descriptions become direction-derived.
 
+- [ ] Verify the five user-approved name variants against unit, weight/size, pack/content, and product specification in the source workbook before setting `specification_verified=true` or enabling runtime mapping: CV-0011/PT-0012, CV-0034/PT-0004, CV-0094/PT-0055, CV-0005/PT-0006, CV-0009/PT-0037. If any specification differs or cannot be proven, keep that pair in `IDENTITY_REVIEW` and block mutation.
+
 ## Task 1: Official mapping data gate and deterministic pair resolver
 
 **Files:**
