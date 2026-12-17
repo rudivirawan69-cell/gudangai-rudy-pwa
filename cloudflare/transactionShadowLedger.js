@@ -20,6 +20,7 @@ function mapRow(row) {
     request_id: row.request_id,
     payload_hash: row.payload_hash,
     transaction_id: row.transaction_id,
+    transaction_date: row.transaction_date,
     operation: row.operation,
     entity: row.entity,
     sku: row.sku,
@@ -37,6 +38,7 @@ function validateEvent(event) {
   const userId = cleanText(event?.userId, MAX_USER_ID);
   const requestId = cleanText(event?.requestId, MAX_IDENTITY);
   const transactionId = cleanText(event?.transactionId, MAX_IDENTITY);
+  const transactionDate = String(event?.transactionDate || '').trim();
   const payloadHash = String(event?.payloadHash || '').trim().toLowerCase();
   const operation = String(event?.operation || '').trim().toUpperCase();
   const entity = String(event?.entity || '').trim().toUpperCase();
@@ -48,14 +50,14 @@ function validateEvent(event) {
   const shortageQty = event?.shortageQty == null ? null : Number(event.shortageQty);
 
   if (!userId || !requestId || requestId.length < 8 || !transactionId || transactionId.length < 8 ||
-      !/^[a-f0-9]{64}$/.test(payloadHash) || operation !== 'BARANG_KELUAR' ||
+      !/^[a-f0-9]{64}$/.test(payloadHash) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(transactionDate) || operation !== 'BARANG_KELUAR' ||
       !['CV', 'PT'].includes(entity) || !sku || !Number.isFinite(qty) || qty <= 0 || qty > 1_000_000 ||
       !DECISIONS.has(decision) || !reasonCode ||
       (availableQty !== null && (!Number.isFinite(availableQty) || availableQty < 0)) ||
       (shortageQty !== null && (!Number.isFinite(shortageQty) || shortageQty < 0))) {
     return { ok: false, code: 'INVALID_SHADOW_EVENT' };
   }
-  return { ok: true, value: { userId, requestId, transactionId, payloadHash, operation, entity, sku, qty,
+  return { ok: true, value: { userId, requestId, transactionId, transactionDate, payloadHash, operation, entity, sku,
     availableQty, shortageQty, decision, reasonCode,
     sourceReadAt: cleanText(event?.sourceReadAt, 80) || null } };
 }
@@ -102,12 +104,12 @@ export async function writeShadowEvent(dbOrEnv, rawEvent) {
     const createdAt = new Date().toISOString();
     await db.prepare(`
       INSERT INTO transaction_shadow_events (
-        id, user_id, request_id, payload_hash, transaction_id, operation, entity,
+        id, user_id, request_id, payload_hash, transaction_id, transaction_date, operation, entity,
         sku, qty, available_qty, shortage_qty, decision, reason_code, source_read_at, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, request_id) DO NOTHING
     `).bind(
-      id, event.userId, event.requestId, event.payloadHash, event.transactionId, event.operation,
+      id, event.userId, event.requestId, event.payloadHash, event.transactionId, event.transactionDate, event.operation,
       event.entity, event.sku, event.qty, event.availableQty, event.shortageQty, event.decision,
       event.reasonCode, event.sourceReadAt, createdAt,
     ).run();
