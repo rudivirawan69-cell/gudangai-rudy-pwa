@@ -944,7 +944,7 @@ async function handleAgent(request, env, origin, ctx) {
   const message = String(body?.message||'').trim();
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
-  const rememberMatch = message.match(/^ingat\\s*:\\s*([\\s\\S]+)$/i);
+  const rememberMatch = message.match(/^ingat\s*:\s*([\s\S]+)$/i);
   if (rememberMatch) {
     const saved = await saveAgentMemory(env, auth.userId, auth.accessToken, rememberMatch[1]);
     if (!saved.ok) return json({ success:false, code:saved.code || 'MEMORY_SAVE_FAILED', error:'Memori belum dapat disimpan. Tidak ada perubahan yang dikonfirmasi.' }, saved.code === 'INVALID_MEMORY' ? 400 : 503, origin);
