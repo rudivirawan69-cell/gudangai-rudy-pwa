@@ -100,7 +100,7 @@ Tidak semua action bernama read-only benar-benar bebas mutasi internal:
 ## 6. Desain Shadow yang direkomendasikan
 
 - Route terpisah: `POST /api/transaction-shadow/evaluate`.
-- Wajib Supabase auth, allowlist FRONT_WRITE_USER_IDS, batas ukuran payload, validasi ketat, dan D1 binding.
+- Default-disabled melalui GUDANGAI_TRANSACTION_SHADOW_ENABLED; setelah diaktifkan wajib Supabase auth, allowlist FRONT_WRITE_USER_IDS, batas ukuran payload, validasi ketat, dan D1 binding.
 - Fase 1 mengevaluasi `Barang keluar` saja, karena shortage/HOLD merupakan aturan keputusan yang relevan.
 - Sumber snapshot: `getStockByCode` melalui gateway read path yang sudah ada.
 - Keputusan: `SUFFICIENT`, `SHORTAGE`, `UNVERIFIABLE`, atau `REJECTED`.
@@ -150,7 +150,7 @@ Tidak semua action bernama read-only benar-benar bebas mutasi internal:
 
 ### Batas implementasi saat ini
 
-- Endpoint tersedia di Worker branch tetapi belum dipanggil otomatis oleh halaman Input, browser outbox, /api/front, atau /api/back. Dengan sengaja tidak ada intersepsi terhadap transaksi legacy. Jadi ini **belum menjadi pemantauan otomatis atas setiap transaksi nyata**.
+- Endpoint tersedia di Worker branch tetapi default-disabled (tidak ada GUDANGAI_TRANSACTION_SHADOW_ENABLED di Wrangler vars) dan belum dipanggil otomatis oleh halaman Input, browser outbox, /api/front, atau /api/back. Dengan sengaja tidak ada intersepsi terhadap transaksi legacy. Jadi ini **belum menjadi pemantauan otomatis atas setiap transaksi nyata**.
 - Endpoint fase pertama hanya mengevaluasi CV/PT untuk Barang keluar; Gudang Belakang, Bahan Baku, Barang masuk, Barang Rusak, PO, dan mutasi pasangan belum masuk.
 - Tidak ada UI untuk melihat daftar audit D1; event hanya disimpan pada ledger dan respons endpoint.
 - Tidak ada bukti D1 migration dijalankan pada preview/live.
