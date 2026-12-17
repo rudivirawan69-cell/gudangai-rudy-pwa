@@ -45,8 +45,9 @@ export function sanitizeSpeechText(value) {
     .trim();
 
   text = expandStockCodes(text);
+  text = normalizeUppercaseWords(text);
   for (const [pattern, replacement] of ACRONYM_SPEECH) text = text.replace(pattern, replacement);
-  return normalizeUppercaseWords(text).replace(/\s+/g, ' ').trim();
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 export function buildSpeechSegments(value) {
