@@ -18,7 +18,7 @@ Menjalankan evaluator transaksi kedua secara paralel dan read-only untuk menguku
 ## Alur
 
 - PWA atau operator mengirim permintaan evaluasi dengan request ID stabil, transaction ID, operasi, entitas, SKU, kuantitas, dan tanggal.
-- Worker memvalidasi Supabase session dan ukuran/struktur payload.
+- Worker memvalidasi Supabase session, membatasi operator ke allowlist FRONT_WRITE_USER_IDS yang sama dengan writer Gudang Depan, dan memeriksa ukuran/struktur payload.
 - Worker membaca stok dari sumber live menggunakan aksi `getStockByCode` yang di-allowlist. Aksi ini tidak menulis stock sheet, tetapi Apps Script dapat memperbarui CacheService master-map bila pointer baris cache tidak cocok; efek cache non-stok ini harus dianggap sebagai side effect yang diketahui.
 - Evaluator menghitung keputusan bayangan dan menyimpan hasil ke tabel D1 khusus.
 - Permintaan berulang dengan request ID dan payload yang sama mengembalikan hasil lama; ID sama dengan payload berbeda ditolak sebagai konflik.
