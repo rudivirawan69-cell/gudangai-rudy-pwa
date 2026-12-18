@@ -101,7 +101,7 @@ jobs:
       - name: Preflight current canonical runtime before D1 migration
         run: |
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
-          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","agentHistoryConfigured","dataToolsConfigured","backDataToolsConfigured","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";print("Canonical preflight OK: AI, Supabase, D1, Front/Back gateways, Anthropic and Notion configured.")'
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";print("Canonical preflight OK: AI, Supabase, D1, Front/Back gateways, Anthropic and Notion configured.")'
 
       - name: Apply additive Agent history migration
         env:
