@@ -1129,21 +1129,68 @@ async function handleAgent(request, env, origin, ctx) {
     detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
 }
 async function handleReadOnlyData(request, env, origin) {
+  const correlationId = agentCorrelationId(request);
+  const startedAt = Date.now();
+  const audit = (action, ok, code) => logAgentAction({
+    action:action || 'api-data',
+    skill:'api-data',
+    ok,
+    code,
+    correlationId,
+    latencyMs:Date.now() - startedAt,
+  });
   const auth = await verifySupabaseAccessToken(request, env);
-  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  if (!auth.ok) {
+    audit('api-data-auth', false, auth.code || 'AUTH_FAILED');
+    return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  }
   const body = await request.json().catch(()=>null);
   const action = String(body?.action||'').trim();
-  if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
-  if (!READ_ONLY_ACTIONS.has(action)) return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
+  if (BLOCKED_AGENT_ACTIONS.has(action)) {
+    audit(action, false, 'AGENT_ACTION_NOT_IMPLEMENTED');
+    return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
+  }
+  if (!READ_ONLY_ACTIONS.has(action)) {
+    audit(action || 'unknown', false, 'READ_ACTION_NOT_ALLOWED');
+    return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
+  }
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
-    if (!['manifest','page','search','registry'].includes(params.mode)) {
-      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.' }, 501, origin);
+    // The checked-in Apps Script backend currently implements manifest only.
+    // Reject future modes before the upstream call rather than accepting a
+    // manifest response as page/search/registry data.
+    if (params.mode !== 'manifest') {
+      audit(action, false, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+      return json({
+        success:false,
+        code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
+        error:'Backend Apps Script saat ini hanya mendukung mode manifest.',
+        supportedModes:['manifest'],
+        actor:auth.userId,
+        permissions:'read_only',
+        correlationId,
+      }, 501, origin);
     }
   }
   const result = await callSheetsRead(env, action, params);
-  return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
+  let ok = result?.success === true;
+  let code = result?.code || (ok ? 'OK' : 'LIVE_DATA_UNVERIFIED');
+  let payload = result;
+  if (action === 'getAgentKnowledge' && ok) {
+    const validation = validateLivePayload(action, result);
+    if (!validation.ok) {
+      ok = false;
+      code = validation.code || 'LIVE_DATA_UNVERIFIED';
+      payload = { ...result, success:false, code, error:validation.error || 'Payload knowledge tidak lolos validasi.' };
+    } else if (String(result.mode || '').trim().toLowerCase() !== params.mode) {
+      ok = false;
+      code = 'AGENT_KNOWLEDGE_MODE_MISMATCH';
+      payload = { ...result, success:false, code, error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.' };
+    }
+  }
+  audit(action, ok, code);
+  return json({ ...payload, actor:auth.userId, permissions:'read_only', correlationId }, ok ? 200 : 502, origin);
 }
 
 async function readBoundedRequestText(request, maxBytes) {
@@ -1603,13 +1650,14 @@ export default {
         mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         agentHistoryConfigured:Boolean(env.DB && typeof env.DB.prepare === 'function'),
-        mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
-        memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         dataToolsConfigured:configuredSheets(env), dataToolsMode:'read_only_allowlist',
         frontDataToolsConfigured:configuredSheets(env),
         frontReadOnlyActions:Array.from(READ_ONLY_ACTIONS),
         backDataToolsConfigured:configuredBack(env),
         backReadOnlyActions:Array.from(BACK_READ_ACTIONS),
+        frontWriteAllowlistConfigured:String(env.FRONT_WRITE_USER_IDS||'').split(',').some((value)=>value.trim()),
+        backWritesEnabled:String(env.GUDANGAI_BACK_WRITES_ENABLED||'').toLowerCase()==='true',
+        transactionShadowEnabled:String(env.GUDANGAI_TRANSACTION_SHADOW_ENABLED||'').toLowerCase()==='true',
         notionConfigured:Boolean(String(env.NOTION_API_KEY||'').trim() && String(env.NOTION_ALLOWED_PAGE_IDS||'').trim() && String(env.NOTION_ALLOWED_USER_IDS||'').trim()),
         agentStage: configuredSheets(env) ? 'read_only_live_data' : 'analysis_only',
         liveIntentActions:LIVE_INTENTS.map(i=>i.action),

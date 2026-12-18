@@ -22,6 +22,17 @@
   "compatibility_date": "2026-10-04",
   "main": "worker.js",
 
+  // Wrangler validates these names before deploy; values stay encrypted in Cloudflare.
+  "secrets": {
+    "required": [
+      "ANTHROPIC_API_KEY",
+      "GUDANGAI_BACK_TOKEN",
+      "GUDANGAI_SHEETS_API_SECRET",
+      "NOTION_API_KEY",
+      "SUPABASE_URL"
+    ]
+  },
+
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -73,6 +84,7 @@
     "GUDANGAI_BACK_WRITES_ENABLED": "true",
     "GUDANGAI_FRONT_SPREADSHEET_ID": "1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI",
     "GUDANGAI_SHEETS_API_URL": "https://script.google.com/macros/s/AKfycbw2L5ra8Jj5wDYYRf93Rnl2ndBVG06t27nTJ2JgDQE4fcxz0cWZ9WO-MmlTLKZFnqoCgg/exec",
+    "GUDANGAI_TRANSACTION_SHADOW_ENABLED": "false",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nrVxMRbrQihkzwFmWEs7QA_PlVFDWOz"
   },
 
