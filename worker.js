@@ -1129,12 +1129,31 @@ async function handleAgent(request, env, origin, ctx) {
     detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
 }
 async function handleReadOnlyData(request, env, origin) {
+  const correlationId = agentCorrelationId(request);
+  const startedAt = Date.now();
+  const audit = (action, ok, code) => logAgentAction({
+    action:action || 'api-data',
+    skill:'api-data',
+    ok,
+    code,
+    correlationId,
+    latencyMs:Date.now() - startedAt,
+  });
   const auth = await verifySupabaseAccessToken(request, env);
-  if (!auth.ok) return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  if (!auth.ok) {
+    audit('api-data-auth', false, auth.code || 'AUTH_FAILED');
+    return json({ success:false, code:auth.code, error:auth.error }, auth.status, origin);
+  }
   const body = await request.json().catch(()=>null);
   const action = String(body?.action||'').trim();
-  if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
-  if (!READ_ONLY_ACTIONS.has(action)) return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
+  if (BLOCKED_AGENT_ACTIONS.has(action)) {
+    audit(action, false, 'AGENT_ACTION_NOT_IMPLEMENTED');
+    return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
+  }
+  if (!READ_ONLY_ACTIONS.has(action)) {
+    audit(action || 'unknown', false, 'READ_ACTION_NOT_ALLOWED');
+    return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
+  }
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
