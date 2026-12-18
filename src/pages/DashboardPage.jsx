@@ -1,4 +1,5 @@
 import React from 'react';
+import { dateKeyInWib, shiftDateKey, todayWibKey, weekdayWibShort } from '../utils/wibDate';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useStock } from '../hooks/useStock';
 import {
@@ -402,24 +403,10 @@ async function fetchDashboardTransactionHistory(days = 7) {
   if (!apiUrl) throw new Error('URL API belum diatur');
   const session = readStoredSession();
   const sheetNames = ['Barang masuk', 'Barang keluar', 'Barang Rusak'];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const keyOf = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-  const endKey = keyOf(today);
-  const start = new Date(today);
-  start.setDate(start.getDate() - Math.max(1, Math.min(31, Number(days) || 7)) + 1);
-  const startKey = keyOf(start);
-
-  const dateKeyOf = (value) => {
-    if (value === undefined || value === null || value === '') return '';
-    const raw = String(value).trim();
-    const iso = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-    if (iso) return iso[1];
-    const dmy = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-    if (dmy) return dmy[3] + '-' + dmy[2].padStart(2, '0') + '-' + dmy[1].padStart(2, '0');
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? '' : keyOf(parsed);
-  };
+  const endKey = todayWibKey();
+  const dayCount = Math.max(1, Math.min(31, Number(days) || 7));
+  const startKey = shiftDateKey(endKey, -(dayCount - 1));
+  const dateKeyOf = dateKeyInWib;
 
   const readSheet = async (sheetName) => {
     const query = new URLSearchParams({ action: 'getTransactionHistory', sheet: sheetName, limit: '500' });
@@ -496,30 +483,23 @@ async function fetchDashboardTransactionHistory(days = 7) {
 
 function Movement7Days({ history }) {
   const days = useMemo(() => {
-    const now = new Date();
+    const todayKey = todayWibKey();
     const out = [];
     for (let i = 6; i >= 0; i -= 1) {
-      const d = new Date(now);
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - i);
-      const key = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      const key = shiftDateKey(todayKey, -i);
       let masuk = 0; let keluar = 0;
       (history || []).forEach((entry) => {
         const rawAt = entry?.at ?? entry?.timestamp ?? entry?.time ?? entry?.createdAt ?? entry?.created_at ?? '';
         if (!rawAt) return;
-        const rawDate = String(rawAt).trim();
-        const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
-        const ed = new Date(rawAt);
-        if (Number.isNaN(ed.getTime())) return;
-        const entryKey = dateOnly || [ed.getFullYear(), String(ed.getMonth() + 1).padStart(2, '0'), String(ed.getDate()).padStart(2, '0')].join('-');
-        if (entryKey !== key) return;
+        const entryKey = dateKeyInWib(rawAt);
+        if (!entryKey || entryKey !== key) return;
         const qty = (entry.items || []).reduce((sum, it) => sum + (Number(it.qty) || 0), 0) || (Number(entry.qty) || 0);
         const type = String(entry.type || '').toLowerCase();
         if (type.includes('masuk')) masuk += qty;
         else if (type.includes('keluar')) keluar += qty;
       });
       out.push({
-        label: d.toLocaleDateString('id-ID', { weekday: 'short' }).replace('.', ''),
+        label: weekdayWibShort(key),
         masuk,
         keluar,
       });
