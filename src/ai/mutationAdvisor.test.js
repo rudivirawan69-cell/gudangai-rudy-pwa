@@ -27,15 +27,15 @@ describe('mutationAdvisor', () => {
 
   it('builds a cross-entity mutation option for HOLD / shortage queue rows when partner entity has stock', () => {
     const stock = [
-      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
-      { kode: 'PT-010', nama: 'Chicken Wing Crispy', entitas: 'PT', stockAkhir: 14, satuan: 'Pack' },
+      { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+      { kode: 'PT-0001', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 14, satuan: 'Pack' },
     ];
     const row = {
       queueStatus: 'HOLD',
       type: 'keluar',
       entity: 'CV',
-      kode: 'CV-010',
-      nama: 'Chicken Wing Crispy',
+      kode: 'CV-0001',
+      nama: 'Ayam Fillet Dada',
       qty: 5,
       satuan: 'Pack',
     };
@@ -45,8 +45,8 @@ describe('mutationAdvisor', () => {
     expect(option).toMatchObject({
       fromEntity: 'PT',
       toEntity: 'CV',
-      fromKode: 'PT-010',
-      toKode: 'CV-010',
+      fromKode: 'PT-0001',
+      toKode: 'CV-0001',
       currentStock: 2,
       partnerStock: 14,
       suggestedQty: 3,
@@ -57,26 +57,26 @@ describe('mutationAdvisor', () => {
 
   it('returns null for non-hold rows or when no partner entity holds stock', () => {
     const stock = [
-      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+      { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
     ];
-    expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
   });
 
   it('never recommends consuming partner stock below its live minimum', () => {
     const stock = [
-      { kode: 'CV-010', nama: 'Chicken Wing Crispy', entitas: 'CV', stockAkhir: 2, stockAman: 5, satuan: 'Pack' },
-      { kode: 'PT-010', nama: 'Chicken Wing Crispy', entitas: 'PT', stockAkhir: 7, stockAman: 7, satuan: 'Pack' },
+      { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, stockAman: 5, satuan: 'Pack' },
+      { kode: 'PT-0001', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 7, stockAman: 7, satuan: 'Pack' },
     ];
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-010', nama: 'Chicken Wing Crispy', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
   });
 
   it('limits the suggested quantity to partner surplus above its minimum', () => {
     const stock = [
-      { kode: 'CV-011', nama: 'Ayam Fillet', entitas: 'CV', stockAkhir: 1, stockAman: 5, satuan: 'Pack' },
-      { kode: 'PT-011', nama: 'Ayam Fillet', entitas: 'PT', stockAkhir: 9, stockAman: 6, satuan: 'Pack' },
+      { kode: 'CV-0002', nama: 'Ayam Fillet Paha', entitas: 'CV', stockAkhir: 1, stockAman: 5, satuan: 'Pack' },
+      { kode: 'PT-0002', nama: 'Ayam Fillet Paha', entitas: 'PT', stockAkhir: 9, stockAman: 6, satuan: 'Pack' },
     ];
-    const option = buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-011', nama: 'Ayam Fillet', qty: 6 }, stock);
+    const option = buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0002', nama: 'Ayam Fillet Paha', qty: 6 }, stock);
     expect(option).toMatchObject({ suggestedQty: 3, partnerMinimum: 6, availableSurplus: 3, canCoverFull: false });
   });
 });
