@@ -1138,12 +1138,40 @@ async function handleReadOnlyData(request, env, origin) {
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
-    if (!['manifest','page','search','registry'].includes(params.mode)) {
-      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.' }, 501, origin);
+    // The checked-in Apps Script backend currently implements manifest only.
+    // Reject future modes before the upstream call rather than accepting a
+    // manifest response as page/search/registry data.
+    if (params.mode !== 'manifest') {
+      audit(action, false, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+      return json({
+        success:false,
+        code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
+        error:'Backend Apps Script saat ini hanya mendukung mode manifest.',
+        supportedModes:['manifest'],
+        actor:auth.userId,
+        permissions:'read_only',
+        correlationId,
+      }, 501, origin);
     }
   }
   const result = await callSheetsRead(env, action, params);
-  return json({ ...result, actor:auth.userId, permissions:'read_only' }, result.success===true ? 200 : 502, origin);
+  let ok = result?.success === true;
+  let code = result?.code || (ok ? 'OK' : 'LIVE_DATA_UNVERIFIED');
+  let payload = result;
+  if (action === 'getAgentKnowledge' && ok) {
+    const validation = validateLivePayload(action, result);
+    if (!validation.ok) {
+      ok = false;
+      code = validation.code || 'LIVE_DATA_UNVERIFIED';
+      payload = { ...result, success:false, code, error:validation.error || 'Payload knowledge tidak lolos validasi.' };
+    } else if (String(result.mode || '').trim().toLowerCase() !== params.mode) {
+      ok = false;
+      code = 'AGENT_KNOWLEDGE_MODE_MISMATCH';
+      payload = { ...result, success:false, code, error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.' };
+    }
+  }
+  audit(action, ok, code);
+  return json({ ...payload, actor:auth.userId, permissions:'read_only', correlationId }, ok ? 200 : 502, origin);
 }
 
 async function readBoundedRequestText(request, maxBytes) {
