@@ -1603,8 +1603,6 @@ export default {
         mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         agentHistoryConfigured:Boolean(env.DB && typeof env.DB.prepare === 'function'),
-        mutationHistoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
-        memoryConfigured:Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY||env.SUPABASE_PUBLISHABLE_KEY)),
         dataToolsConfigured:configuredSheets(env), dataToolsMode:'read_only_allowlist',
         frontDataToolsConfigured:configuredSheets(env),
         frontReadOnlyActions:Array.from(READ_ONLY_ACTIONS),

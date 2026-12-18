@@ -1,8 +1,8 @@
+import officialMutationPairsCsv from '../../shared/official-mutation-pairs.csv?raw';
+
 export function normalizeItemName(name) {
   return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
-
-import officialMutationPairsCsv from '../../shared/official-mutation-pairs.csv?raw';
 
 function parseCsvLine(line) {
   const cells = [];
