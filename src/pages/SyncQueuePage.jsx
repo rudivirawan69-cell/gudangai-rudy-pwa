@@ -30,6 +30,15 @@ const BATCH = 30;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
 
+function formatHoldTimestamp(value) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return raw;
+  return new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date) + ' WIB';
+}
+
 const TYPE_LABEL = {
   masuk: 'Barang Masuk',
   barangMasuk: 'Barang Masuk',
@@ -62,6 +71,7 @@ function flattenQueue(queue) {
         type,
         entity,
         tanggal,
+        createdAt: it.createdAt || it.created_at || entry.createdAt || entry.created_at || entry.updatedAt || entry.updated_at || '',
         entryId,
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
@@ -107,7 +117,7 @@ const QUEUE_STATUS_LABEL = {
   NEEDS_ATTENTION: 'Perlu perhatian',
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing, mutationOption, onStageMutation }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
@@ -130,7 +140,8 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
             <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-xs text-amber-950" role="status" aria-label="Laporan transaksi HOLD">
               <p className="font-extrabold">LAPORAN HOLD · STOK TIDAK CUKUP</p>
               <p className="mt-1 break-words">Barang: <b>{row.nama || '—'}</b> · Kode: <b>{row.kode || '—'}</b></p>
-              <p className="mt-1">Entitas: <b>{row.entity || '—'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b> · Waktu transaksi: <b>{row.tanggal || 'Tidak tersedia'}</b></p>
+              <p className="mt-1">Entitas: <b>{row.entity || '—'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b> · Waktu kejadian: <b>{formatHoldTimestamp(row.createdAt) || row.tanggal || 'Tidak tersedia'}</b></p>
+              <p className="mt-1">Stok aktual {row.entity}: <b>{stockSnapshot && Number.isFinite(Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok)) ? Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok) + ' ' + (stockSnapshot.satuan || row.satuan || '') : 'Belum dapat diverifikasi'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b>.</p>
               <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
               {mutationOption ? (
                 <>
@@ -627,6 +638,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 onManualResolve={handleManualResolve}
                 syncing={isBusy}
                     mutationOption={buildHoldMutationOption(row, stockItems)}
+                    stockSnapshot={stockItems.find((item) => String(item.entity || item.entitas || '').trim().toUpperCase() === String(row.entity || '').trim().toUpperCase() && String(item.kode || item.kodeBarang || '').trim().toUpperCase() === String(row.kode || '').trim().toUpperCase())}
                     onStageMutation={handleStageHoldMutation}
               />
             ))}
