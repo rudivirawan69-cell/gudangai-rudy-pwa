@@ -67,35 +67,36 @@ function getEntityCode(item) {
 
 export function findLowStockCrossEntityCandidates(stockItems = [], options = {}) {
   const threshold = Number.isFinite(Number(options.threshold)) ? Number(options.threshold) : 10;
-  const groups = new Map();
-
-  for (const item of stockItems || []) {
-    const entity = getEntityCode(item);
-    const key = normalizeItemName(item?.nama);
-    if (!entity || !key) continue;
-    const entry = groups.get(key) || { CV: null, PT: null };
-    if (!entry[entity]) {
-      entry[entity] = {
-        kode: String(item.kode || item.kodeBarang || '').trim(),
-        nama: String(item.nama || '').trim(),
-        satuan: String(item.satuan || 'Pack').trim() || 'Pack',
-        entity,
-        stockAkhir: getAvailableQty(item),
-      };
-    }
-    groups.set(key, entry);
-  }
-
+  const items = Array.isArray(stockItems) ? stockItems : [];
   const results = [];
-  for (const [key, pair] of groups.entries()) {
-    if (!pair.CV || !pair.PT) continue;
-    const cvLow = pair.CV.stockAkhir < threshold;
-    const ptLow = pair.PT.stockAkhir < threshold;
+
+  // Recommendations are derived only from explicit, reviewed rows in the official catalog.
+  for (const officialPair of OFFICIAL_MUTATION_PAIRS) {
+    if (officialPair.identityReview) continue;
+    const cv = items.find((item) => getEntityCode(item) === 'CV' && getItemCode(item) === officialPair.kodeCv);
+    const pt = items.find((item) => getEntityCode(item) === 'PT' && getItemCode(item) === officialPair.kodePt);
+    if (!cv || !pt || !namesMatchOfficialPair(cv.nama, cv.nama, pt.nama, officialPair)) continue;
+
+    const cvItem = {
+      kode: officialPair.kodeCv,
+      nama: String(cv.nama || '').trim(),
+      satuan: String(cv.satuan || pt.satuan || 'Pack').trim() || 'Pack',
+      entity: 'CV',
+      stockAkhir: getAvailableQty(cv),
+    };
+    const ptItem = {
+      kode: officialPair.kodePt,
+      nama: String(pt.nama || '').trim(),
+      satuan: String(pt.satuan || cv.satuan || 'Pack').trim() || 'Pack',
+      entity: 'PT',
+      stockAkhir: getAvailableQty(pt),
+    };
+    const cvLow = cvItem.stockAkhir < threshold;
+    const ptLow = ptItem.stockAkhir < threshold;
     if (cvLow === ptLow) continue;
 
-    const target = cvLow ? pair.CV : pair.PT;
-    const partner = cvLow ? pair.PT : pair.CV;
-    if (!target.kode || !partner.kode) continue;
+    const target = cvLow ? cvItem : ptItem;
+    const partner = cvLow ? ptItem : cvItem;
     if (partner.stockAkhir <= threshold) continue;
 
     const shortage = Math.max(1, Math.ceil(threshold - target.stockAkhir));
@@ -106,7 +107,7 @@ export function findLowStockCrossEntityCandidates(stockItems = [], options = {})
     const satuan = target.satuan || partner.satuan || 'Pack';
     const itemName = target.nama || partner.nama;
     results.push({
-      key,
+      key: officialPair.kodeCv + '|' + officialPair.kodePt,
       nama: itemName,
       satuan,
       fromEntity: partner.entity,
@@ -119,26 +120,8 @@ export function findLowStockCrossEntityCandidates(stockItems = [], options = {})
       title: `Mutasi ${partner.entity} → ${target.entity}: ${itemName} (${suggestedQty} ${satuan})`,
       alasan: `Sisa stok ${target.entity} (${target.stockAkhir} ${satuan}) di bawah ${threshold} ${satuan}, sedangkan ${partner.entity} masih memiliki ${partner.stockAkhir} ${satuan}.`,
       transactions: [
-        {
-          step: 1,
-          type: 'keluar',
-          entity: partner.entity,
-          kode: partner.kode,
-          nama: itemName,
-          satuan,
-          qty: suggestedQty,
-          keterangan: `Mutasi keluar ke ${target.entity} (stok ${target.entity} < ${threshold} ${satuan})`,
-        },
-        {
-          step: 2,
-          type: 'masuk',
-          entity: target.entity,
-          kode: target.kode,
-          nama: itemName,
-          satuan,
-          qty: suggestedQty,
-          keterangan: `Mutasi masuk dari ${partner.entity} (stok ${target.entity} < ${threshold} ${satuan})`,
-        },
+        { step: 1, type: 'keluar', entity: partner.entity, kode: partner.kode, nama: itemName, satuan, qty: suggestedQty, keterangan: `Mutasi keluar ke ${target.entity} (stok ${target.entity} < ${threshold} ${satuan})` },
+        { step: 2, type: 'masuk', entity: target.entity, kode: target.kode, nama: itemName, satuan, qty: suggestedQty, keterangan: `Mutasi masuk dari ${partner.entity} (stok ${target.entity} < ${threshold} ${satuan})` },
       ],
     });
   }

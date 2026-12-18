@@ -4,11 +4,11 @@ import { buildHoldMutationOption, findLowStockCrossEntityCandidates } from './mu
 describe('mutationAdvisor', () => {
   it('detects same-name CV/PT items when one entity has stock below 10 pack and partner has surplus', () => {
     const stock = [
-      { kode: 'CV-001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 4, satuan: 'Pack' },
-      { kode: 'PT-001', nama: 'ayam  fillet dada', entitas: 'PT', stockAkhir: 25, satuan: 'Pack' },
-      { kode: 'CV-002', nama: 'Sosis Sapi', entitas: 'CV', stockAkhir: 12, satuan: 'Pack' },
-      { kode: 'PT-002', nama: 'Sosis Sapi', entitas: 'PT', stockAkhir: 18, satuan: 'Pack' },
-      { kode: 'CV-003', nama: 'Item Khusus CV', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
+      { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 4, satuan: 'Pack' },
+      { kode: 'PT-0001', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 25, satuan: 'Pack' },
+      { kode: 'CV-0002', nama: 'Ayam Fillet Paha', entitas: 'CV', stockAkhir: 12, satuan: 'Pack' },
+      { kode: 'PT-0002', nama: 'Ayam Fillet Paha', entitas: 'PT', stockAkhir: 18, satuan: 'Pack' },
+      { kode: 'CV-0003', nama: 'Item Khusus CV', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
     ];
 
     const candidates = findLowStockCrossEntityCandidates(stock, { threshold: 10 });
@@ -16,13 +16,29 @@ describe('mutationAdvisor', () => {
     expect(candidates[0]).toMatchObject({
       fromEntity: 'PT',
       toEntity: 'CV',
-      fromKode: 'PT-001',
-      toKode: 'CV-001',
+      fromKode: 'PT-0001',
+      toKode: 'CV-0001',
       qtyDisarankan: 6,
     });
     expect(candidates[0].transactions).toHaveLength(2);
-    expect(candidates[0].transactions[0]).toMatchObject({ type: 'keluar', entity: 'PT', kode: 'PT-001', qty: 6 });
-    expect(candidates[0].transactions[1]).toMatchObject({ type: 'masuk', entity: 'CV', kode: 'CV-001', qty: 6 });
+    expect(candidates[0].transactions[0]).toMatchObject({ type: 'keluar', entity: 'PT', kode: 'PT-0001', qty: 6 });
+    expect(candidates[0].transactions[1]).toMatchObject({ type: 'masuk', entity: 'CV', kode: 'CV-0001', qty: 6 });
+  });
+
+  it('does not recommend an unlisted same-name CV/PT SKU pair', () => {
+    const stock = [
+      { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 1 },
+      { kode: 'PT-0039', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 30 },
+    ];
+    expect(findLowStockCrossEntityCandidates(stock, { threshold: 10 })).toHaveLength(0);
+  });
+
+  it('does not recommend catalog pairs marked identity_review=true', () => {
+    const stock = [
+      { kode: 'CV-0079', nama: 'Saos Nasgor Merah', entitas: 'CV', stockAkhir: 1 },
+      { kode: 'PT-0039', nama: 'Saos Nasgor Merah', entitas: 'PT', stockAkhir: 30 },
+    ];
+    expect(findLowStockCrossEntityCandidates(stock, { threshold: 10 })).toHaveLength(0);
   });
 
   it('builds a cross-entity mutation option for HOLD / shortage queue rows when partner entity has stock', () => {
