@@ -29,5 +29,5 @@ export function weekdayWibShort(dateKey) {
   const validKey = shiftDateKey(dateKey, 0);
   if (!validKey) return '';
   return new Intl.DateTimeFormat('id-ID', { timeZone: WIB_TIME_ZONE, weekday: 'short' })
-    .format(new Date(`${validKey}T00:00:00+07:00')).replace(/\./g, '');
+    .format(new Date(`${validKey}T00:00:00+07:00`)).replace(/\./g, '');
 }
