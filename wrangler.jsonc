@@ -22,6 +22,17 @@
   "compatibility_date": "2026-10-04",
   "main": "worker.js",
 
+  // Wrangler validates these names before deploy; values stay encrypted in Cloudflare.
+  "secrets": {
+    "required": [
+      "ANTHROPIC_API_KEY",
+      "GUDANGAI_BACK_TOKEN",
+      "GUDANGAI_SHEETS_API_SECRET",
+      "NOTION_API_KEY",
+      "SUPABASE_URL"
+    ]
+  },
+
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
