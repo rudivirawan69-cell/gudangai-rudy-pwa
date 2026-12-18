@@ -122,16 +122,25 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
             <span className="sq-chip sq-chip--neutral text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
             <span className="sq-chip sq-chip--accent text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-100">{row.entity || '—'}</span>
             {row.tanggal ? <span className="sq-item-date text-[10px] text-slate-400">{row.tanggal}</span> : null}
-            <span className={`sq-status-chip text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification ? 'sq-status-chip--warning bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'sq-status-chip--danger bg-red-100 text-red-800' : 'sq-status-chip--neutral bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
+            <span className={`sq-status-chip text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification || normalizedStatus === 'HOLD' ? 'sq-status-chip--warning bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'sq-status-chip--danger bg-red-100 text-red-800' : 'sq-status-chip--neutral bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
           </div>
           <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
           <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
-                {mutationOption && (
-            <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border px-3 py-2 text-left text-xs">
-              <p>
-                Stok {row.entity} kurang (sisa {mutationOption.currentStock} {mutationOption.satuan}). {mutationOption.fromEntity} memiliki {mutationOption.partnerStock} {mutationOption.satuan} untuk barang yang sama.
-              </p>
-              <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Siapkan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-10 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Siapkan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
+                {normalizedStatus === 'HOLD' && (
+            <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-xs text-amber-950" role="status" aria-label="Laporan transaksi HOLD">
+              <p className="font-extrabold">LAPORAN HOLD · STOK TIDAK CUKUP</p>
+              <p className="mt-1 break-words">Barang: <b>{row.nama || '—'}</b> · Kode: <b>{row.kode || '—'}</b></p>
+              <p className="mt-1">Entitas: <b>{row.entity || '—'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b> · Waktu transaksi: <b>{row.tanggal || 'Tidak tersedia'}</b></p>
+              <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
+              {mutationOption ? (
+                <>
+                  <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
+                  <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>; surplus setelah minimum <b>{mutationOption.availableSurplus} {mutationOption.satuan}</b>.</p>
+                  <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
+                </>
+              ) : (
+                <p className="mt-1 font-semibold">Tidak ada rekomendasi mutasi: pasangan SKU resmi belum cocok, sedang ditinjau, atau stok live belum memenuhi syarat.</p>
+              )}
             </div>
           )}
     <div className="mt-3 grid grid-cols-3 gap-2">
@@ -250,7 +259,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       return s === 'HOLD' || s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
     });
     if (!hasHoldOrError) return;
-    fetchStock('ALL', { allowDemo: true })
+    fetchStock('ALL', { allowDemo: false })
       .then((res) => {
         const list = Array.isArray(res) ? res : (res?.items || res?.data || []);
         if (Array.isArray(list) && list.length > 0) setStockItems(list);
