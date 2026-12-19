@@ -51,6 +51,14 @@ Provide one trustworthy operational view of synchronization across Gudang Depan 
 - **Supabase:** remains responsible for authentication/RLS and staged mutation drafts.
 - **Cloudflare D1:** remains responsible for Agent conversation/history/audit records; it is not a stock ledger.
 
+## Existing repository baseline
+
+The repository already has an authenticated read-only diagnostic route: `GET /api/agent/diagnostics` in `worker.js`. It verifies the Supabase access token, probes FRONT through the Sheets `ping` action and BACK through the BACK `health` action independently, and returns per-warehouse `configured`, `reachable`, and safe `code` fields. The existing Worker test `scripts/test-agent-worker.mjs` verifies independent probes and that FRONT/BACK credentials are not returned.
+
+The current limitation is that the route reports only a point-in-time boolean reachability result: it does not expose source-read freshness or independently validated warehouse identity. The current Settings connection test uses `healthCheck()` for the FRONT path and does not present the two-warehouse diagnostic result as a unified operational view.
+
+Therefore B1 must extend and test this existing diagnostic contract and connect it to the UI; it must not create a duplicate diagnostics endpoint or infer source freshness from `checkedAt`. A probe is healthy only when the correct warehouse responds with a valid, attributable source result.
+
 ## Transaction state contract
 
 Use explicit states, mapped to existing persisted values where compatibility requires it:
