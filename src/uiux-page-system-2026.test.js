@@ -353,12 +353,10 @@ describe('Cross-page independent card design system', () => {
     expect(authority).toContain('.po-shortcut,.po-hub-card');
   });
 
-  it('does not change data, API, authentication, or transaction source files', () => {
-    const changedPaths = ['src/uiux-theme-authority-2026.css', 'src/uiux-page-system-2026.test.js'];
-    expect(changedPaths).toEqual(expect.arrayContaining([
-      'src/uiux-theme-authority-2026.css',
-      'src/uiux-page-system-2026.test.js',
-    ]));
-    for (const path of changedPaths) expect(path).not.toMatch(/(api|auth|worker|database|transaction)/i);
+  it('keeps the new shared layer strictly presentational', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const sharedLayer = authority.slice(authority.indexOf('/* Independent card system — final shared authority'));
+    expect(sharedLayer).not.toMatch(/fetch\\s*\\(|localStorage|sessionStorage|addEventListener|onClick|onSubmit/);
+    expect(sharedLayer).not.toMatch(/--api-|--auth-|worker\\s*\\{/i);
   });
 });
