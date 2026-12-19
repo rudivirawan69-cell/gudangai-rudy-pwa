@@ -46,6 +46,8 @@ jobs:
         run: |
           node --check worker.js
           node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true'); if(c.vars?.GUDANGAI_TRANSACTION_SHADOW_ENABLED !== 'false') throw new Error('Shadow Mode must remain explicitly disabled until separately approved'); if(c.ai?.binding !== 'AI') throw new Error('AI binding must be AI'); const db=c.d1_databases?.find((item)=>item.binding==='DB'); if(db?.database_name !== 'gudangai-rudy-pwa-69-db' || db.database_id !== '76d2e260-1435-4b26-8324-a331cb8ea3f0' || db.migrations_dir !== 'migrations') throw new Error('Agent history D1 binding is incomplete'); const required=['ANTHROPIC_API_KEY','GUDANGAI_BACK_TOKEN','GUDANGAI_SHEETS_API_SECRET','NOTION_API_KEY','SUPABASE_URL']; if(!required.every((key)=>c.secrets?.required?.includes(key))) throw new Error('Required Worker secrets are not declared'); for(const key of ['GUDANGAI_SHEETS_API_URL','GUDANGAI_BACK_API_URL','SUPABASE_PUBLISHABLE_KEY','FRONT_WRITE_USER_IDS','GUDANGAI_BACK_WRITES_ENABLED']) if(!String(c.vars?.[key]||'').trim()) throw new Error('Required Worker variable missing: '+key); console.log('Wrangler target, bindings, migrations, vars and required secret declarations OK', c.name);"
+      - name: Test production deployment preflight
+        run: node --test scripts/test-preflight.mjs
       - name: Test Agent Worker security and routing
         run: npm run test:agent
       - name: Test application behavior and adapters
@@ -85,23 +87,20 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Run fail-closed Cloudflare, D1 and model preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/preflight.mjs
       - name: Production build
         env:
           CLOUDFLARE_WORKERS: 'true'
         run: npm run build
-      - name: Validate Cloudflare deployment credentials
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Production secret CLOUDFLARE_API_TOKEN is missing."; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Production variable/secret CLOUDFLARE_ACCOUNT_ID is missing."; exit 1; }
-          echo "Cloudflare token and account identifier are present; token value remains masked."
 
       - name: Preflight current canonical runtime before D1 migration
         run: |
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
-          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";print("Canonical preflight OK: AI, Supabase, D1, Front/Back gateways, Anthropic and Notion configured.")'
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","frontWriteAllowlistConfigured","backWritesEnabled","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";assert d.get("transactionShadowEnabled") is False, "Transaction Shadow Mode must remain disabled";print("Canonical preflight OK: AI, Supabase, Front/Back gateways, write allowlist, Anthropic and Notion configured.")'
 
       - name: Apply additive Agent history migration
         env:
