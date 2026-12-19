@@ -969,7 +969,8 @@ test('malformed success envelope fails closed before any model response', async 
   assert.equal(payload.reply, undefined);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
-  assert.equal(JSON.stringify(payload).includes('999'), false);
+  assert.equal(JSON.stringify(payload).includes('"stockAkhir":999'), false);
+  assert.equal(payload.dataSources[0].data, undefined);
 });
 
 test('Apps Script manifest action exists and returns dynamic sheet metadata', () => {
