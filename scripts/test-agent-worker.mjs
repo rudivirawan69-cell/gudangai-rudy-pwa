@@ -969,7 +969,8 @@ test('malformed success envelope fails closed before any model response', async 
   assert.equal(payload.reply, undefined);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
-  assert.equal(JSON.stringify(payload).includes('999'), false);
+  assert.equal(JSON.stringify(payload).includes('"stockAkhir":999'), false);
+  assert.equal(payload.dataSources[0].data, undefined);
 });
 
 test('Apps Script manifest action exists and returns dynamic sheet metadata', () => {
@@ -1868,3 +1869,22 @@ test('Code.gs skill still routes live dashboard questions to Apps Script', async
 });
 
 
+
+
+test('required live read failure bypasses the language model and returns a deterministic error', async () => {
+  const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    sheetsResponse: () => new Response(JSON.stringify({
+      success:false,
+      code:'DASHBOARD_LIVE_SUMMARY_INVALID',
+      error:'Dashboard Live tidak konsisten.',
+    }), { status:200 }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(payload.success, false);
+  assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
+  assert.equal(payload.dataSources[0].action, 'getDashboardData');
+  assert.equal(payload.dataSources[0].ok, false);
+  assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
+  assert.equal(payload.reply, undefined);
+  assert.equal(aiCalls, 0);
+});
