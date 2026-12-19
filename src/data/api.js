@@ -1,3 +1,4 @@
+```javascript
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
@@ -6,8 +7,8 @@ import { updateAgentMutationExecutionSide } from './mutationDrafts';
 const RETRY_COUNT = 2;
 const RETRY_BASE_MS = 400;
 const REQUEST_TIMEOUT_MS = 15000;
-/** Chunk 35 item; jangan dinaikkan tanpa pengukuran latency dan validasi read-back di produksi. */
-const BATCH_CHUNK_SIZE = 35;
+/** Chunk 15 item — selaras Code.gs 6.8.5 (BULK_MAX_ITEMS = 15). */
+const BATCH_CHUNK_SIZE = 15;
 const BATCH_TIMEOUT_MS = 120000;
 const SINGLE_TIMEOUT_MS = 60000;
 const SCHEMA_VERSION = '1.0';
@@ -16,6 +17,9 @@ const DETERMINISTIC_BATCH_REJECTS = new Set([
   'ENTITY_MISMATCH', 'CODE_ENTITY_MISMATCH', 'CODE_REQUIRED', 'INVALID_QTY',
   'SHEET_NOT_ALLOWED', 'SHEET_NOT_FOUND', 'PROTECTED_FIELD', 'UNKNOWN_FIELD',
   'DUPLICATE_MASTER_ITEM', 'DUPLICATE_ITEM', 'QUEUE_APPROVAL_REQUIRED',
+  'CHUNK_TOO_LARGE', 'BLOCKED_IDENTITY_REVIEW', 'NON_PURE_MUTATION_CODE',
+  'NON_PURE_MUTATION_PAIR', 'SAME_ENTITY_MUTATION', 'INVALID_MUTATION_QTY',
+  'MUTATION_QTY_MISMATCH', 'UNREGISTERED_MUTATION_PAIR',
 ]);
 const SAFE_WRITE_BACKEND_RE = /STOCK-READONLY|STOCK-SOURCE-LOCKED|6\.6\.5\+?(?:BULK[-_]?STABLE|DEPLOY[-_]?READY)|6\.6\.[5-9]|6\.7\.5\+ORDER-RECAP-VALIDATOR|V?6\.6\.[5-9]|7\.0\.\d+|PERFORMANCE[-_]?CANDIDATE|RECONSTRUCTION|BULK[-_]?STABLE|DEPLOY[-_]?READY/i;
 
@@ -446,7 +450,7 @@ async function submitOneItem(sheetOrAction, entity, it, tanggal) {
     const verification = data?.readBack?.matched === true ? { success: true, readBack: data.readBack, transactionId: data.transactionId || 'TX-' + cid } : await verifyPendingItem({ clientItemId: cid, type: verifyType, entity, tanggal, kode: it.kode || it.kodeBarang, qty: it.qty, keterangan: it.keterangan });
     if (!verification.success || verification.readBack?.matched !== true) return { success: false, clientItemId: cid, error: verification.error || 'Write diterima, tetapi ID transaksi belum ditemukan pada read-back. Item tidak dianggap sukses.' };
     markApplied(cid);
-    return { success: true, clientItemId: cid, stockAkhir: data.stockAkhir, readBack: verification.readBack, readBackConfirmed: true, transactionId: verification.transactionId || data.transactionId || 'TX-' + cid };
+    return { success: true, clientItemId: cid, qty: data.qty, shortage: data.shortage === true, syncState: data.syncState || null, mutationRecommendation: data.mutationRecommendation || null, stockAkhir: data.stockAkhir, readBack: verification.readBack, readBackConfirmed: true, transactionId: verification.transactionId || data.transactionId || 'TX-' + cid };
   }
   return { success: false, error: (data && (data.error || data.message)) || 'Gagal tulis', clientItemId: cid };
 }
@@ -512,7 +516,16 @@ async function submitBatchChunk(action, entity, chunkItems, tanggal) {
       || indexedItem?.clientItemId;
     const ok = r?.success === true || r?.skipped === true || r?.idempotent === true ||
       r?.status === 'APPLIED' || r?.status === 'OK' || r?.status === 'SUCCESS' || r?.status === 'DUPLICATE';
-    return { ...r, clientItemId, success: ok };
+    const isHold = r?.shortage === true
+      || String(r?.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION'
+      || String(r?.stockPolicy || '').toUpperCase().includes('HOLD');
+    return {
+      ...r,
+      clientItemId,
+      success: ok,
+      isHold,
+      mutationRecommendation: r?.mutationRecommendation || null,
+    };
   }) : [];
 
   // Validation/rejection is final for this payload. Do not turn it into an
@@ -579,11 +592,33 @@ async function submitBatchChunk(action, entity, chunkItems, tanggal) {
   // Persist only IDs whose exact sheet row/ledger identity was confirmed by read-back.
   markAppliedMany(results.filter((r) => r.success && r.readBackConfirmed && r.clientItemId).map((r) => r.clientItemId));
   const successCount = results.filter((r) => r.success).length;
+  const holdCount = results.filter((r) => r.success && r.isHold).length;
+  const doneCount = successCount - holdCount;
   const failCount = results.length - successCount;
-  return { success: successCount === normalized.length, successCount, failCount, results, serverExecMs: Number(data?.execMs) || null };
+  return { success: successCount === normalized.length, successCount, doneCount, holdCount, failCount, results, serverExecMs: Number(data?.execMs) || null };
 }
 function emitProgress(sent, total, chunkResult) {
-  try { window.dispatchEvent(new CustomEvent('gudangai-submit-progress', { detail: { sent, total, success: chunkResult?.successCount || 0, queued: chunkResult?.queuedCount || 0, failed: chunkResult?.failCount || 0 } })); } catch (_) {}
+  const success = Number(chunkResult?.successCount || 0);
+  const hold = Number(chunkResult?.holdCount || 0);
+  const done = chunkResult?.doneCount != null ? Number(chunkResult.doneCount) : Math.max(0, success - hold);
+  const failed = Number(chunkResult?.failCount || 0);
+  const sisa = Math.max(0, Number(total || 0) - done - hold);
+  try {
+    window.dispatchEvent(new CustomEvent('gudangai-submit-progress', {
+      detail: {
+        sent,
+        total,
+        totalProses: total,
+        success,
+        done,
+        hold,
+        sisa,
+        queued: Number(chunkResult?.queuedCount || 0),
+        failed,
+        activeEntity: chunkResult?.activeEntity || '',
+      },
+    }));
+  } catch (_) {}
 }
 async function submitItems(action, entity, items, tanggal, options = {}) {
   const clientStartedAt = Date.now();
@@ -650,7 +685,7 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
   }
 
   const allResults = [...confirmedResults, ...unresolvedResults];
-  let totalSuccess = confirmedResults.length, totalFail = unverifiedApplied.length, totalQueued = queuedUnverified.length;
+  let totalSuccess = confirmedResults.length, totalHold = 0, totalFail = unverifiedApplied.length, totalQueued = queuedUnverified.length;
   let totalServerExecMs = 0, measuredServerChunks = 0;
   for (let i = 0; i < listSafe.length; i += BATCH_CHUNK_SIZE) {
     const chunk = listSafe.slice(i, i + BATCH_CHUNK_SIZE);
@@ -661,10 +696,18 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
         measuredServerChunks++;
       }
       const sc = batchRes.successCount || 0;
+      const hc = batchRes.holdCount || 0;
       const fc = batchRes.failCount || 0;
-      totalSuccess += sc; totalFail += fc;
+      totalSuccess += sc; totalHold += hc; totalFail += fc;
       if (batchRes.results) allResults.push(...batchRes.results);
-      emitProgress(Math.min(i + chunk.length, originalList.length), originalList.length, { successCount: totalSuccess, failCount: totalFail, queuedCount: totalQueued });
+      emitProgress(Math.min(i + chunk.length, originalList.length), originalList.length, {
+        successCount: totalSuccess,
+        doneCount: Math.max(0, totalSuccess - totalHold),
+        holdCount: totalHold,
+        failCount: totalFail,
+        queuedCount: totalQueued,
+        activeEntity: String(entity || '').toUpperCase(),
+      });
       const failedIds = new Set((batchRes.results || []).filter(r => !r.success && !r.skipped && r.clientItemId).map(r => r.clientItemId));
       const knownIds = new Set((batchRes.results || []).map(r => r.clientItemId).filter(Boolean));
       if (batchRes.backendRejected) {
@@ -728,7 +771,7 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
   return {
     success: totalSuccess === originalList.length,
     partial: totalSuccess > 0 && totalSuccess < originalList.length,
-    count: totalSuccess, failed: totalFail, queuedCount: totalQueued, total: originalList.length,
+    count: totalSuccess, doneCount: Math.max(0, totalSuccess - totalHold), holdCount: totalHold, failed: totalFail, queuedCount: totalQueued, total: originalList.length,
     results: allResults,
     serverExecMs: measuredServerChunks ? totalServerExecMs : null,
     clientElapsedMs: Date.now() - clientStartedAt,
@@ -797,7 +840,8 @@ export async function stagePairedMutationQueue({
     const nama = normalizeTransactionText(item?.nama || item?.name);
     const satuan = normalizeTransactionText(item?.satuan || item?.unit || 'Pack');
     if (!kode || !nama || !satuan) throw new Error('Identitas barang ' + label + ' belum lengkap.');
-    return { kode, nama, satuan, qty, keterangan: 'Mutasi berpasangan CV ↔ PT', clientItemId: label === 'asal' ? sourceId : targetId };
+    const autoKet = label === 'asal' ? ('Mutasi ke ' + target) : ('Mutasi dari ' + source);
+    return { kode, nama, satuan, qty, keterangan: autoKet, clientItemId: label === 'asal' ? sourceId : targetId };
   };
   const sourceLeg = normalizeLeg(sourceItem, 'asal');
   const targetLeg = normalizeLeg(targetItem, 'tujuan');
@@ -1131,6 +1175,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     }
 
     const confirmedIds = new Set();
+    const confirmedHoldIds = new Set();
     const confirmedHistory = new Map();
     const failureDetails = new Map();
     const ledgerPendingIds = new Set();
@@ -1160,7 +1205,17 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
             }
           }
           confirmedIds.add(result.clientItemId);
-          if (item) confirmedHistory.set(String(result.clientItemId), { item, type: group.type, entity: group.entity, tanggal: group.tanggal, readBack: result.readBack || null });
+          if (result.isHold) confirmedHoldIds.add(String(result.clientItemId));
+          if (item) confirmedHistory.set(String(result.clientItemId), {
+            item,
+            type: group.type,
+            entity: group.entity,
+            tanggal: group.tanggal,
+            readBack: result.readBack || null,
+            isHold: !!result.isHold,
+            syncState: result.syncState || null,
+            mutationRecommendation: result.mutationRecommendation || null,
+          });
         } else if (result.clientItemId) {
           failureDetails.set(String(result.clientItemId), result.error || result.code || 'Belum terkonfirmasi oleh server.');
         }
@@ -1179,11 +1234,14 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         const metadata = confirmedHistory.get(id) || { item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal };
         saveToHistory({
           type: metadata.type, entity: metadata.entity, tanggal: metadata.tanggal,
-          kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.item.qty,
+          kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.isHold ? 0 : metadata.item.qty,
+          originalQty: metadata.item.qty,
           keterangan: metadata.item.keterangan || '', source: 'queue-sync-confirmed',
-          clientItemId: id, transactionId: 'TX-' + id, status: 'success',
+          clientItemId: id, transactionId: 'TX-' + id, status: metadata.isHold ? 'hold' : 'success',
+          syncState: metadata.syncState || null,
+          mutationRecommendation: metadata.mutationRecommendation || null,
           readBack: metadata.readBack || null,
-          items: [{ kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.item.qty, satuan: metadata.item.satuan || '' }],
+          items: [{ kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.isHold ? 0 : metadata.item.qty, satuan: metadata.item.satuan || '' }],
         }, { silent: true });
         historyWrittenIds.push(id);
       }
@@ -1230,8 +1288,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         body: `${synced} item terkonfirmasi dan dicatat di Riwayat · ${failed} item masih perlu verifikasi.`,
       });
     }
+    const holdTotal = confirmedHoldIds.size;
+    const doneTotal = Math.max(0, synced - holdTotal) + readBackVerified;
     return {
       synced: synced + readBackVerified,
+      doneCount: doneTotal,
+      holdCount: holdTotal,
       failed: failed + verificationPending,
       readBackVerified,
       verificationPending,
@@ -1279,8 +1341,8 @@ export function saveToHistory(entry, { silent = false } = {}) {
     at: savedAt,
     timestamp: savedAt,
     items: normalizedItems,
-    status: /^(sukses|success|applied|terkirim|ok)$/i.test(String(source.status || 'success')) ? 'success' : (source.status || 'success'),
-    syncStatus: 'success',
+    status: /^(sukses|success|applied|terkirim|ok)$/i.test(String(source.status || 'success')) ? 'success' : (/^hold$/i.test(String(source.status || '')) ? 'hold' : (source.status || 'success')),
+    syncStatus: /^hold$/i.test(String(source.status || '')) ? 'hold' : 'success',
   };
   const dedupeKey = clientItemId || transactionId;
   const next = dedupeKey
@@ -1404,7 +1466,96 @@ export function markNotificationsRead() {
   return changedCount;
 }
 export function unreadNotificationCount() { return getNotifications().filter((n) => !n.read).length; }
+/**
+ * Eksekusi mutasi berpasangan CV <-> PT secara atomik melalui Code.gs 6.8.5.
+ * - Tidak pernah mengirim field internal (_allowNegativeStock, _skipScriptLock, _deferPostWriteSync).
+ * - Menyimpan pairId sama saat retry NEEDS_RECONCILIATION agar server menjalankan forward recovery.
+ */
+export async function executePairedMutation({ pairId, source, target } = {}) {
+  const cleanPairId = String(pairId || '').trim() || ('PAIR-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()));
+  const srcQty = Number(source?.qty);
+  const tgtQty = Number(target?.qty);
+  if (!Number.isFinite(srcQty) || srcQty <= 0 || !Number.isFinite(tgtQty) || tgtQty <= 0) {
+    return { success: false, status: 'REJECTED', code: 'INVALID_MUTATION_QTY', pairId: cleanPairId, error: 'Qty mutasi wajib lebih dari 0.' };
+  }
+  if (srcQty !== tgtQty) {
+    return { success: false, status: 'REJECTED', code: 'MUTATION_QTY_MISMATCH', pairId: cleanPairId, error: 'Qty keluar dan masuk wajib sama.' };
+  }
+  const srcKode = normalizeItemCode(source?.kodeBarang || source?.kode).toUpperCase();
+  const tgtKode = normalizeItemCode(target?.kodeBarang || target?.kode).toUpperCase();
+  if (!srcKode || !tgtKode) {
+    return { success: false, status: 'REJECTED', code: 'CODE_REQUIRED', pairId: cleanPairId, error: 'Kode barang asal dan tujuan wajib diisi.' };
+  }
+  const payload = {
+    action: 'executePairedMutation',
+    pairId: cleanPairId,
+    source: {
+      kodeBarang: srcKode,
+      qty: srcQty,
+      tanggal: normalizeTanggal(source?.tanggal),
+      keterangan: normalizeTransactionText(source?.keterangan).slice(0, 160),
+    },
+    target: {
+      kodeBarang: tgtKode,
+      qty: tgtQty,
+      tanggal: normalizeTanggal(target?.tanggal || source?.tanggal),
+      keterangan: normalizeTransactionText(target?.keterangan).slice(0, 160),
+    },
+  };
+  try {
+    const res = await postJson(payload, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
+    return { ...res, pairId: res?.pairId || cleanPairId };
+  } catch (err) {
+    return {
+      success: false,
+      status: 'UNKNOWN',
+      code: 'PAIRED_MUTATION_TRANSPORT_ERROR',
+      pairId: cleanPairId,
+      needsReconciliation: true,
+      error: err?.message || 'Koneksi terputus saat mutasi. Gunakan tombol Retry dengan pairId yang sama.',
+    };
+  }
+}
+
+/**
+ * Retry aman untuk item PENDING_VERIFY/UNKNOWN setelah read-back memastikan baris BELUM tertulis.
+ * Mempertahankan transactionId/nonce yang sama agar Code.gs 6.8.5 melakukan auto-recovery.
+ */
+export async function retryUnwrittenPendingItem(item) {
+  if (!item?.clientItemId) {
+    return { success: false, status: 'REJECTED', code: 'QUEUE_IDENTITY_REQUIRED', error: 'clientItemId tidak ditemukan.' };
+  }
+  const check = await verifyPendingItem(item);
+  if (check.success === true && check.readBack?.matched === true) {
+    return resolvePendingItem(item);
+  }
+  const res = await submitOneItem(item.type || 'barangKeluar', item.entity, item, item.tanggal);
+  if (!res.success) return res;
+  const isHold = res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
+  saveToHistory({
+    type: item.type,
+    entity: item.entity,
+    kode: item.kode,
+    nama: item.nama,
+    qty: res.qty != null ? res.qty : item.qty,
+    originalQty: item.qty,
+    keterangan: item.keterangan || '',
+    tanggal: item.tanggal,
+    source: 'queue-auto-recovered',
+    clientItemId: item.clientItemId,
+    status: isHold ? 'hold' : 'success',
+    syncState: res.syncState || null,
+    mutationRecommendation: res.mutationRecommendation || null,
+    transactionId: res.transactionId || ('TX-' + item.clientItemId),
+    readBack: res.readBack || null,
+    items: [{ kode: item.kode, nama: item.nama, qty: res.qty != null ? res.qty : item.qty, satuan: item.satuan || '' }],
+  });
+  await removePendingByClientIds([item.clientItemId]);
+  return { ...res, removed: true, isHold };
+}
+
 export async function submitPO(payload) {
   try { return await postJson({ action: 'submitPO', ...(payload || {}), requestId: newIds().requestId }); }
   catch (err) { return { success: false, error: err.message }; }
 }
+```
