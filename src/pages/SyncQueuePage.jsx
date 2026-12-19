@@ -1,8 +1,10 @@
+```react
 import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRef } from 'react';
 import {
   getPendingQueue,
   syncPendingQueue,
   resolvePendingItem,
+  retryUnwrittenPendingItem,
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
@@ -26,7 +28,7 @@ import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth'
 import { stageAgentMutationDraft } from '../data/mutationDrafts';
 import { recordMutationHistory } from '../data/mutationHistoryApi';
 
-const BATCH = 30;
+const BATCH = 15;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
 
@@ -75,6 +77,7 @@ function flattenQueue(queue) {
         entryId,
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
+        mutationRecommendation: it.mutationRecommendation || null,
         transactionId: it.transactionId || entry.transactionId || '',
         nonce: it.nonce || entry.nonce || '',
       });
@@ -117,10 +120,12 @@ const QUEUE_STATUS_LABEL = {
   NEEDS_ATTENTION: 'Perlu perhatian',
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
+  const retryItem = useCallback(() => onRetry?.(row), [onRetry, row]);
+  const serverRec = row.mutationRecommendation || null;
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
@@ -143,19 +148,28 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRemove, onManualRes
               <p className="mt-1">Entitas: <b>{row.entity || '—'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b> · Waktu kejadian: <b>{formatHoldTimestamp(row.createdAt) || row.tanggal || 'Tidak tersedia'}</b></p>
               <p className="mt-1">Stok aktual {row.entity}: <b>{stockSnapshot && Number.isFinite(Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok)) ? Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok) + ' ' + (stockSnapshot.satuan || row.satuan || '') : 'Belum dapat diverifikasi'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b>.</p>
               <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
-              {mutationOption ? (
+              {serverRec?.status === 'BLOCKED_IDENTITY_REVIEW' ? (
+                <p className="mt-1 font-semibold text-red-800">DITAHAN (Tinjau Identitas): {serverRec.reason || serverRec.blockedReason || 'Pasangan sedang ditinjau'}{serverRec.kodePengirim ? ` (${serverRec.kodePengirim})` : ''}.</p>
+              ) : serverRec?.status === 'BLOCKED_NON_PURE_PREFIX' ? (
+                <p className="mt-1 font-semibold text-slate-700">Tidak didukung mutasi otomatis (prefix non-murni WK/MM){serverRec.kodePengirim ? `: ${serverRec.kodePengirim}` : ''}.</p>
+              ) : mutationOption ? (
                 <>
                   <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
                   <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>; surplus setelah minimum <b>{mutationOption.availableSurplus} {mutationOption.satuan}</b>.</p>
-                  <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} ({mutationOption.suggestedQty} {mutationOption.satuan})</button>
+                  <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} (qty bebas operator)</button>
                 </>
+              ) : serverRec?.available === true && serverRec?.kodePengirim ? (
+                <p className="mt-1 font-semibold text-emerald-900">Pasangan resmi tersedia: <b>{serverRec.dariEntitas} ({serverRec.kodePengirim}) → {serverRec.keEntitas} ({serverRec.kodePenerima})</b> · Keterangan otomatis: {serverRec.defaultKeteranganKeluar} / {serverRec.defaultKeteranganMasuk}.</p>
               ) : (
                 <p className="mt-1 font-semibold">Tidak ada rekomendasi mutasi: pasangan SKU resmi belum cocok, sedang ditinjau, atau stok live belum memenuhi syarat.</p>
               )}
             </div>
           )}
-    <div className="mt-3 grid grid-cols-3 gap-2">
+    <div className={`mt-3 grid gap-2 ${requiresVerification ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             <button type="button" onClick={verify} disabled={syncing} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
+            {requiresVerification && (
+              <button type="button" onClick={retryItem} disabled={syncing || !row.clientItemId} title="Cek read-back dulu; bila belum tertulis di Spreadsheet, kirim ulang dengan ID yang sama (auto-recovery 6.8.5)." className="sq-action sq-action--primary min-h-14 px-2 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><RefreshCw className="w-4 h-4" />Kirim ulang aman</button>
+            )}
             <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
             <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
           </div>
@@ -397,6 +411,32 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     }
   }, [syncing, refresh]);
 
+  const handleRetryItem = useCallback(async (row) => {
+    if (!row?.clientItemId || bulkRunningRef.current || syncing) return;
+    setError(null);
+    setResult(null);
+    setSyncing(true);
+    try {
+      const res = await retryUnwrittenPendingItem(row);
+      setRows(flattenQueue(getPendingQueue()));
+      if (!res.success) {
+        setError(res.error || 'Kirim ulang belum berhasil. Item tetap aman di antrean.');
+      } else {
+        setResult({
+          synced: 1,
+          failed: 0,
+          message: res.isHold
+            ? 'Item dipulihkan dan dipindahkan ke Riwayat (HOLD — cek rekomendasi mutasi).'
+            : 'Item dipulihkan dan dicatat di Riwayat (Sukses).',
+        });
+      }
+    } catch (err) {
+      setError(err?.message || 'Kirim ulang gagal. Item tetap dipertahankan di antrean.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing]);
+
   const handleMarkSuccess = useCallback(async (row) => {
     if (!row?.clientItemId || bulkRunningRef.current) return;
     setError(null);
@@ -586,9 +626,27 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       )}
 
       {syncing && progress && (
-        <div className="sq-surface sq-status--info rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs text-cyan-900" role="status">
-          <p className="font-semibold">Mengirim {progress.sent || 0}/{progress.total || 0} · terkonfirmasi {progress.success || 0} · perlu verifikasi {progress.failed || 0}</p>
-          <progress className="mt-2 h-1.5 w-full accent-cyan-700" aria-label="Progres sinkronisasi" max={Math.max(1, progress.total || 1)} value={Math.min(progress.total || 0, progress.sent || 0)} />
+        <div className="sq-surface sq-status--info rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs text-cyan-900 space-y-2" role="status">
+          <div className="grid grid-cols-4 gap-1.5 text-center">
+            <div className="rounded-lg bg-white/80 py-1.5 border border-cyan-100">
+              <p className="text-[10px] font-semibold text-slate-500">Proses</p>
+              <p className="text-sm font-black text-slate-900 tabular-nums">{progress.totalProses ?? progress.total ?? 0}</p>
+            </div>
+            <div className="rounded-lg bg-emerald-50 py-1.5 border border-emerald-200">
+              <p className="text-[10px] font-semibold text-emerald-700">Done</p>
+              <p className="text-sm font-black text-emerald-800 tabular-nums">{progress.done ?? progress.success ?? 0}</p>
+            </div>
+            <div className="rounded-lg bg-amber-50 py-1.5 border border-amber-200">
+              <p className="text-[10px] font-semibold text-amber-700">Hold</p>
+              <p className="text-sm font-black text-amber-800 tabular-nums">{progress.hold ?? 0}</p>
+            </div>
+            <div className="rounded-lg bg-cyan-100/70 py-1.5 border border-cyan-200">
+              <p className="text-[10px] font-semibold text-cyan-800">Sisa</p>
+              <p className="text-sm font-black text-cyan-900 tabular-nums">{progress.sisa ?? Math.max(0, (progress.total || 0) - (progress.sent || 0))}</p>
+            </div>
+          </div>
+          <p className="font-semibold text-[11px]">{progress.activeEntity ? `[${progress.activeEntity}] ` : ''}Chunk {progress.sent || 0}/{progress.total || 0}{progress.failed > 0 ? ` · perlu verifikasi ${progress.failed}` : ''}</p>
+          <progress className="h-1.5 w-full accent-cyan-700" aria-label="Progres sinkronisasi" max={Math.max(1, progress.total || 1)} value={Math.min(progress.total || 0, (progress.done ?? progress.success ?? 0) + (progress.hold ?? 0))} />
         </div>
       )}
 
@@ -634,6 +692,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 key={row.key}
                 row={row}
                 onVerify={handleMarkSuccess}
+                onRetry={handleRetryItem}
                 onRemove={handleRemove}
                 onManualResolve={handleManualResolve}
                 syncing={isBusy}
@@ -745,3 +804,4 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     </div>
   );
 }
+```
