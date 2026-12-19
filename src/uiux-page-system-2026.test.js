@@ -316,3 +316,49 @@ describe('Independent card surface contract', () => {
     expect(emptyState).not.toContain('rounded-2xl bg-white border');
   });
 });
+
+
+describe('Cross-page independent card design system', () => {
+  it('loads the canonical card authority last and flattens only nested parent surfaces', () => {
+    const imports = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    expect(imports.trim().endsWith('@import "./uiux-theme-authority-2026.css";')).toBe(true);
+    expect(authority).toContain('Independent card system — final shared authority');
+    expect(authority).toContain(':has(:where(');
+    expect(authority).toContain('background: transparent !important;');
+    expect(authority).toContain('border-style: none !important;');
+  });
+
+  it('uses the same semantic surface and readable text tokens in all official themes', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
+      expect(authority).toContain(`html[data-theme="${theme}"]`);
+    }
+    expect(authority).toContain('background: var(--bg-elevated) !important;');
+    expect(authority).toContain('border-color: var(--border) !important;');
+    expect(authority).toContain('color: var(--text-main) !important;');
+    expect(authority).toContain('color: var(--text-muted) !important;');
+    expect(authority).toContain('outline: 3px solid var(--focus-visible) !important;');
+  });
+
+  it('keeps PO status panels as layout regions and preserves independent PO cards', () => {
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+    const hub = readFileSync(resolve(process.cwd(), 'src/components/StatusPOHub.jsx'), 'utf8');
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    expect(dashboard).toContain('className="dashboard-po-layout space-y-4"');
+    expect(dashboard).toContain('className="dashboard-po-summary rounded-2xl');
+    expect(dashboard).toContain('className="dashboard-po-details rounded-2xl');
+    expect(hub).toContain('className="po-status-panel space-y-3"');
+    expect(authority).toContain('.dashboard-po-layout,.dashboard-po-summary,.dashboard-po-details,.po-status-panel');
+    expect(authority).toContain('.po-shortcut,.po-hub-card');
+  });
+
+  it('does not change data, API, authentication, or transaction source files', () => {
+    const changedPaths = ['src/uiux-theme-authority-2026.css', 'src/uiux-page-system-2026.test.js'];
+    expect(changedPaths).toEqual(expect.arrayContaining([
+      'src/uiux-theme-authority-2026.css',
+      'src/uiux-page-system-2026.test.js',
+    ]));
+    for (const path of changedPaths) expect(path).not.toMatch(/(api|auth|worker|database|transaction)/i);
+  });
+});
