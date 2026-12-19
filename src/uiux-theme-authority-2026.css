@@ -805,3 +805,92 @@ html[data-theme="soft_light"] .login-input::placeholder { color:var(--login-plac
 html[data-theme="soft_light"] .login-submit,
 html[data-theme="soft_light"] .login-reset-modal__actions button:last-child { color:var(--login-cta-text)!important; background:var(--login-cta-bg)!important; border-color:var(--login-accent)!important; }
 html[data-theme="soft_light"] .login-reset-modal__actions button:first-child { color:var(--login-text)!important; background:var(--bg-muted)!important; border-color:var(--login-border)!important; }
+
+
+/* Independent card system — final shared authority across every PWA page.
+   Layout wrappers that contain card surfaces are flattened; the child cards remain
+   independent. Theme tokens keep surfaces and text coherent in all three themes. */
+html[data-theme] :is(.app-content,.page-content) :where(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
+  .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
+  .dashboard-po-summary,.dashboard-po-details,.dashboard-quick-card,
+  .dashboard-3d-card,.po-shortcut,.po-hub-card,.po-item-card,
+  .po-recommendation-panel,.ops-card,.ops-status-card,.ops-notes-card,
+  .sk-item,.rw-row,.draft-card,.input-cart,.input-item-card,
+  .sq-item,.pdf-review-row,.settings-menu-list,.more-sheet,.more-row
+) {
+  color: var(--text-main) !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--border) !important;
+  border-radius: var(--surface-radius-sm) !important;
+  box-shadow: var(--shadow-1) !important;
+  text-shadow: none !important;
+}
+
+/* A card-like parent is only a layout group when it contains real child cards.
+   Remove the parent surface rather than stacking one card inside another. */
+html[data-theme] :is(.app-content,.page-content)
+  :where(
+    .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
+    .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
+    .dashboard-po-summary,.dashboard-po-details,.dashboard-po-layout,
+    .po-page,.po-hub-card,.po-status-panel,.po-recommendation-panel,
+    .ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,.input-cart,
+    .input-item-card,.sq-item,.settings-menu-list,
+    [class*="rounded-"][class*="border"],
+    [class*="rounded-"][class*="shadow"]
+  ):has(:where(
+    .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
+    .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
+    .dashboard-po-summary,.dashboard-po-details,.dashboard-3d-card,
+    .po-shortcut,.po-hub-card,.po-item-card,.po-recommendation-panel,
+    .ops-card,.ops-status-card,.sk-item,.rw-row,.draft-card,.input-cart,
+    .input-item-card,.sq-item,.pdf-review-row,
+    [class*="rounded-"][class*="border"]
+  )) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  border-style: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* PO status panels are content/layout regions; their metric and item cards own
+   their own surfaces. This also prevents a second panel behind the status card. */
+html[data-theme] :is(.app-content,.page-content) :is(
+  .dashboard-po-layout,.dashboard-po-summary,.dashboard-po-details,.po-status-panel
+) {
+  min-width: 0;
+  color: var(--text-main);
+}
+html[data-theme] .po-status-panel :is(h1,h2,h3,h4,strong,b) {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+html[data-theme] .po-status-panel :is(p,small,.po-operational-context) {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+html[data-theme] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-status-tile,.dashboard-quick-card,.po-shortcut,.po-hub-card,
+  .po-item-card,.ops-card,.ops-status-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card,.sq-item
+):focus-visible {
+  outline: 3px solid var(--focus-visible) !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 600px) {
+  html[data-theme] :is(.app-content,.page-content) :is(
+    .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+    .dashboard-status-tile,.dashboard-quick-card,.po-shortcut,.po-hub-card,
+    .po-item-card,.ops-card,.ops-status-card,.sk-item,.rw-row,.draft-card,
+    .input-cart,.input-item-card,.sq-item
+  ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
