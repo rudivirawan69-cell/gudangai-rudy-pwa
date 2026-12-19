@@ -178,7 +178,7 @@ test('getConversationHistory returns a structured failure when D1 read fails', a
     });
     assert.deepEqual(result, { ok:false, code:'D1_READ_FAILED', messages:[] });
     assert.equal(logs.length, 1);
-    assert.match(logs[0], /agent\\.history\\.read/);
+    assert.match(logs[0], /agent\.history\.read/);
     assert.doesNotMatch(logs[0], /database unavailable/);
   } finally {
     console.error = originalError;
