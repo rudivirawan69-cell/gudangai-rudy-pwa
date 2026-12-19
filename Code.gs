@@ -214,6 +214,32 @@ function readConfig_() {
 }
 
 
+function getConfigReadOnly_() {
+ const sheet = getSS().getSheetByName(CONFIG_SHEET_NAME);
+ if (!sheet) return { success:false, code:"CONFIG_SHEET_NOT_FOUND", error:"Tab Config tidak ditemukan; endpoint read-only tidak akan membuat tab." };
+ const config = {};
+ const lastRow = sheet.getLastRow();
+ if (lastRow >= 4) {
+ sheet.getRange(4, 1, lastRow - 3, 2).getValues().forEach(function(row) {
+ const key = String(row[0] || "").trim();
+ if (key) config[key] = row[1];
+ });
+ }
+ const inferred = getActiveMonthFromName_();
+ const activeMonth = inferred.nama !== "UNKNOWN" ? inferred : parseActivePeriod_(config.PERIODE_AKTIF);
+ return { success:true, config:config, activeMonth:activeMonth, title:APP_TITLE, version:BACKEND_VERSION, build:BACKEND_BUILD };
+}
+
+
+function getAgentKnowledge(params) {
+ const ss = getSS();
+ const sheets = ss.getSheets();
+ const result = getAgentKnowledge_(params || {});
+ if (!result || result.success !== true) return result;
+ return Object.assign({}, result, {sheetCount:sheets.length, sourceReadAt:new Date().toISOString()});
+}
+
+
 function setupConfigSheet() {
  const sheet = getConfigSheet_();
  const existing = readConfig_();
@@ -461,10 +487,10 @@ function doPost(e) {
  case "maintenanceCleanup": return jsonResponse(maintenanceCleanup(true));
 
 
- case "getAgentKnowledge": return jsonResponse(withSourceReadAt_(getAgentKnowledge_(body)));
+ case "getAgentKnowledge": return jsonResponse(getAgentKnowledge(body));
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "executePairedMutation": return jsonResponse(executePairedMutation_(body));
- case "getConfig": return jsonResponse(withSourceReadAt_({ success: true, config: readConfig_(), activeMonth: getActiveMonth(), title: APP_TITLE }));
+ case "getConfig": return jsonResponse(withSourceReadAt_(getConfigReadOnly_()));
  case "diagnoseStockFormulas": return jsonResponse(withSourceReadAt_(diagnoseStockFormulaPatterns_()));
  case "setupConfig": return jsonResponse(setupConfigSheet());
  case "setActivePeriod": return jsonResponse(setActivePeriod(body.period || body.periode || body.activePeriod));
@@ -513,7 +539,7 @@ function doGet(e) {
  case "status":
  case "healthCheck":
  case "ping": return jsonResponse(withSourceReadAt_(getHealthStatus_({ requestId: e.parameter.requestId })));
- case "getConfig": return jsonResponse(withSourceReadAt_({ success: true, config: readConfig_(), activeMonth: getActiveMonth(), title: APP_TITLE, version: BACKEND_VERSION, build: BACKEND_BUILD }));
+ case "getConfig": return jsonResponse(withSourceReadAt_(getConfigReadOnly_()));
  case "runPOAnalysis":
  case "getPOAnalysis": return jsonResponse(withSourceReadAt_(analyzePORecommendations_()));
  case "diagnoseStockFormulas": return jsonResponse(withSourceReadAt_(diagnoseStockFormulaPatterns_()));
@@ -2449,7 +2475,9 @@ function getTransactionHistory(params) {
  return { values: row, rowNumber: config.headerRow + 1 + index };
  }).filter(function(entry) {
  if (!days) return true;
- const dateKey = normalizeTransactionDateKey_(entry.values[1]);
+ const row = entry.values;
+ const parsedDate = parseTransactionDate_(row[1]);
+ const dateKey = parsedDate ? Utilities.formatDate(parsedDate, TIMEZONE, "yyyy-MM-dd") : String(row[1] == null ? "" : row[1]).trim();
  // Baris legacy tanpa tanggal tetap dipertahankan, seperti baseline.
  return !dateKey || dateKey >= cutoffKey;
  });
@@ -2486,13 +2514,10 @@ function getTransactionHistory(params) {
 
  return {
  success: true,
- sheet: sheetName,
- count: result.length,
- totalCount: eligible.length,
- data: result,
- hasMore: hasMore,
- nextBeforeRow: nextBeforeRow,
- sourceReadAt: new Date().toISOString()
+ sheet:sheetName,
+ count: result.length, totalCount: eligible.length, data: result,
+ hasMore: hasMore, nextBeforeRow: nextBeforeRow,
+ sourceReadAt:new Date().toISOString()
  };
 }
 
@@ -4993,16 +5018,19 @@ function getPOPeriodBounds_(poDate) {
  if (!(poDate instanceof Date) || isNaN(poDate.getTime())) return null;
  const poKey = Utilities.formatDate(poDate, TIMEZONE, "yyyy-MM-dd");
  const p = poKey.split("-").map(Number);
- const startUtc = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
- const endInclusiveUtc = new Date(startUtc.getTime());
- endInclusiveUtc.setUTCDate(endInclusiveUtc.getUTCDate() + 6);
- const endExclusiveUtc = new Date(startUtc.getTime());
- endExclusiveUtc.setUTCDate(endExclusiveUtc.getUTCDate() + 7);
+ const dateUtc = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+ const day = dateUtc.getUTCDay() || 7;
+ const monday = new Date(dateUtc.getTime());
+ monday.setUTCDate(monday.getUTCDate() - day + 1);
+ const nextMonday = new Date(monday.getTime());
+ nextMonday.setUTCDate(nextMonday.getUTCDate() + 7);
+ const sunday = new Date(nextMonday.getTime());
+ sunday.setUTCDate(sunday.getUTCDate() - 1);
  return {
  poStart: poKey,
- periodStart: poKey,
- periodEnd: Utilities.formatDate(endInclusiveUtc, "UTC", "yyyy-MM-dd"),
- periodEndExclusive: Utilities.formatDate(endExclusiveUtc, "UTC", "yyyy-MM-dd"),
+ periodStart: Utilities.formatDate(monday, "UTC", "yyyy-MM-dd"),
+ periodEnd: Utilities.formatDate(sunday, "UTC", "yyyy-MM-dd"),
+ periodEndExclusive: Utilities.formatDate(nextMonday, "UTC", "yyyy-MM-dd"),
  weekKey: getWeekKey_(poDate)
  };
 }
@@ -5176,7 +5204,7 @@ function isNonSupplierArrival_(keterangan) {
  return false;
 }
 
-function getStatusPO(body) {
+function getStatusPO_currentSnapshot_(body) {
  body = body || {};
  const ss = getSS();
  const po = ss.getSheetByName("purchase order");
@@ -5196,7 +5224,7 @@ function getStatusPO(body) {
  const poKey = info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd") : null;
  const effectiveEndExclusive = info.periodEndExclusive || null;
 
- // Peta kedatangan PO berbasis tanggal + nama barang (kecualikan mutasi / retur / returt / tambahan)
+ // Peta kedatangan PO berbasis tanggal + nama barang (kecualikan mutasi / retur / tambahan)
  const arrivalsByCanonList = Object.create(null);
  const ignoredTransfers = [];
 
@@ -5334,6 +5362,176 @@ function getStatusPO(body) {
  items: items,
  sourceReadAt: new Date().toISOString()
  };
+}
+
+
+function isExcludedPOArrivalDescription_(description) {
+ const ket = String(description == null ? "" : description).toUpperCase().replace(/\s+/g, " ").trim();
+ if (!ket) return false;
+ if (ket.indexOf("RETUR") >= 0) return true;
+ return /DARI\s+STOCK\s+GUDANG\s+BELAKANG|DARI\s+CV\b|DARI\s+PT\b/.test(ket);
+}
+
+
+function resolvePOArrivalEntity_(kodeBarang, candidates) {
+ const code = String(kodeBarang == null ? "" : kodeBarang).trim().toUpperCase();
+ const prefix = code.match(/^(CV|PT)[-_]/);
+ if (prefix) return prefix[1];
+ const entities = {};
+ (candidates || []).forEach(function(item) {
+ if (Number(item.poCV || 0) > Number(item.arrivalCV || 0)) entities.CV = true;
+ if (Number(item.poPT || 0) > Number(item.arrivalPT || 0)) entities.PT = true;
+ });
+ const available = Object.keys(entities);
+ return available.length === 1 ? available[0] : "";
+}
+
+
+function allocatePOArrivalUnassignedQty_(item, quantity) {
+ const current = Math.max(0, Number(item.arrivalUnassigned) || 0);
+ const total = Math.max(0, Number(item.totalPO) || 0);
+ const assigned = Math.max(0, Number(item.arrivalCV) || 0) + Math.max(0, Number(item.arrivalPT) || 0);
+ const room = Math.max(0, total - assigned - current);
+ const applied = Math.min(room, Math.max(0, Number(quantity) || 0));
+ item.arrivalUnassigned = current + applied;
+ return Math.max(0, Number(quantity || 0) - applied);
+}
+
+
+function allocatePOArrivalQty_(item, entity, quantity) {
+ const key = entity === "CV" ? "arrivalCV" : (entity === "PT" ? "arrivalPT" : "");
+ const targetKey = entity === "CV" ? "poCV" : (entity === "PT" ? "poPT" : "");
+ if (!key || !targetKey) return Math.max(0, Number(quantity) || 0);
+ const current = Math.max(0, Number(item[key]) || 0);
+ const target = Math.max(0, Number(item[targetKey]) || 0);
+ const room = Math.max(0, target - current);
+ const applied = Math.min(room, Math.max(0, Number(quantity) || 0));
+ item[key] = current + applied;
+ return Math.max(0, Number(quantity || 0) - applied);
+}
+
+
+function buildPOItemArrivalPattern_(noPO) {
+ const value = String(noPO || "").trim();
+ if (!value) return null;
+ const escaped = value.split("").map(function(ch) {
+ return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+ }).join("");
+ return new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "\\s*\\[\\s*ITEM\\s*:\\s*([0-9]+)\\s*\\]", "i");
+}
+
+
+function hasPOIdentity_(description, noPO) {
+ const value = String(noPO || "").trim();
+ if (!value) return false;
+ const escaped = value.split("").map(function(ch) {
+ return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+ }).join("");
+ const pattern = new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "(?![A-Za-z0-9])", "i");
+ return pattern.test(String(description || ""));
+}
+
+
+function getStatusPO(body) {
+ body = body || {};
+ const ss = getSS();
+ const po = ss.getSheetByName("purchase order");
+ const masuk = ss.getSheetByName("Barang masuk");
+ if (!po) return { success: false, status: "ERROR", code: "PO_SHEET_NOT_FOUND", error: "Sheet 'purchase order' tidak ditemukan" };
+ if (!masuk) return { success: false, status: "ERROR", code: "INBOUND_SHEET_NOT_FOUND", error: "Sheet 'Barang masuk' tidak ditemukan" };
+ const info = getPOInfoFromHeader_(po);
+ const noPO = info.noPO;
+ const last = po.getLastRow();
+ const rows = last >= PO_DATA_START_ROW ? po.getRange(PO_DATA_START_ROW, PO_DATA_START_COL, last - PO_DATA_START_ROW + 1, PO_DATA_NUM_COLS).getDisplayValues() : [];
+ const items = [];
+ const itemsByName = {};
+ const allStockForPO_ = getAllStock("ALL").items || [];
+ rows.forEach(function(r, idx) {
+ if (!String(r.join("")).trim()) return;
+ const no = Number(r[0]) || idx + 1;
+ const nama = String(r[1] || "").trim();
+ const poCV = Math.max(0, toNumber_(r[4]));
+ const poPT = Math.max(0, toNumber_(r[5]));
+ const total = Math.max(0, toNumber_(r[6]) || poCV + poPT);
+ const key = normalizePONameKey_(nama);
+ if (!nama || !key || total <= 0) return;
+ const cvCandidates = allStockForPO_.filter(function(stockItem) { return stockItem.entitas === "CV" && normalizePONameKey_(stockItem.nama) === key; });
+ const ptCandidates = allStockForPO_.filter(function(stockItem) { return stockItem.entitas === "PT" && normalizePONameKey_(stockItem.nama) === key; });
+ const tglKedatanganDate = parseTransactionDate_(r[7]);
+ const item = { no:no, itemNo:no, nama:nama, totalPO:total, qtyPO:total, poCV:poCV, poPT:poPT,
+ kodeCV:cvCandidates.length === 1 ? cvCandidates[0].kode : null,
+ kodePT:ptCandidates.length === 1 ? ptCandidates[0].kode : null,
+ tglKedatangan:tglKedatanganDate ? Utilities.formatDate(tglKedatanganDate, TIMEZONE, "yyyy-MM-dd") : null,
+ arrivalCV:0, arrivalPT:0, arrivalUnassigned:0 };
+ items.push(item);
+ if (!itemsByName[key]) itemsByName[key] = [];
+ itemsByName[key].push(item);
+ });
+ if (masuk.getLastRow() >= 4 && info.tanggal && info.periodEndExclusive) {
+ const transactions = masuk.getRange(4, 2, masuk.getLastRow() - 3, 6).getDisplayValues();
+ const poKey = Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd");
+ transactions.forEach(function(r) {
+ const tanggalMasuk = parseTransactionDate_(r[0]);
+ const kodeBarang = String(r[1] || "").trim();
+ const namaMasuk = String(r[2] || "").trim();
+ const qty = Math.max(0, toNumber_(r[4]));
+ const ket = String(r[5] || "");
+ if (qty <= 0 || !namaMasuk) return;
+ if (isExcludedPOArrivalDescription_(ket)) return;
+ if (!tanggalMasuk || isNaN(tanggalMasuk.getTime())) return;
+ const masukKey = Utilities.formatDate(tanggalMasuk, TIMEZONE, "yyyy-MM-dd");
+ if (masukKey < poKey || masukKey >= info.periodEndExclusive) return;
+ const key = normalizePONameKey_(namaMasuk);
+ const candidates = itemsByName[key] || [];
+ if (!candidates.length) return;
+ const entity = resolvePOArrivalEntity_(kodeBarang, candidates);
+ let remaining = qty;
+ for (let i = 0; i < candidates.length && remaining > 0; i++) {
+ remaining = entity ? allocatePOArrivalQty_(candidates[i], entity, remaining) : allocatePOArrivalUnassignedQty_(candidates[i], remaining);
+ }
+ });
+ }
+ let totalAktif = 0, totalKonfirmasi = 0, itemMenunggu = 0, itemSebagian = 0, itemSelesai = 0;
+ let totalKonfirmasiQty = 0, totalPOQty = 0;
+ items.forEach(function(item) {
+ const datangCV = Math.min(item.poCV, item.arrivalCV);
+ const datangPT = Math.min(item.poPT, item.arrivalPT);
+ const datangTidakTerpetakan = Math.min(Math.max(0, item.totalPO - datangCV - datangPT), Math.max(0, item.arrivalUnassigned));
+ const datang = Math.min(item.totalPO, datangCV + datangPT + datangTidakTerpetakan);
+ const belumDatang = Math.max(0, item.totalPO - datang);
+ const status = datang <= 0 ? "MENUNGGU" : (datang < item.totalPO ? "SEBAGIAN" : "SELESAI");
+ totalPOQty += item.totalPO;
+ totalKonfirmasiQty += datang;
+ if (status === "SELESAI") { itemSelesai++; totalKonfirmasi++; }
+ else if (status === "SEBAGIAN") { itemSebagian++; totalAktif++; }
+ else { itemMenunggu++; totalAktif++; }
+ item.qtyDatangCV = datangCV;
+ item.qtyDatangPT = datangPT;
+ item.qtyDatangTidakTerpetakan = datangTidakTerpetakan;
+ item.qtyBelumDatangCV = Math.max(0, item.poCV - datangCV);
+ item.qtyBelumDatangPT = Math.max(0, item.poPT - datangPT);
+ item.qtyDatang = datang;
+ item.qtyBelumDatang = belumDatang;
+ item.status = status;
+ item.tanggalPO = info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd") : null;
+ item.kodeUnik = noPO ? ("No : " + noPO + "[ ITEM : " + String(item.no).padStart(2, "0") + " ]") : null;
+ item.progressPct = item.totalPO ? Math.min(100, Math.round(datang / item.totalPO * 1000) / 10) : 0;
+ delete item.arrivalCV;
+ delete item.arrivalPT;
+ delete item.arrivalUnassigned;
+ });
+ const todayKey = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd");
+ const periodStatus = !info.periodStart || !info.periodEndExclusive ? "TANGGAL_PO_TIDAK_VALID" :
+ (todayKey < info.periodStart ? "BELUM_MULAI" : (todayKey >= info.periodEndExclusive ? "TERTUNDA" : "AKTIF"));
+ const previousSnapshot = getPreviousPOStatus_();
+ const previousWeek = previousSnapshot && previousSnapshot.weekKey && previousSnapshot.weekKey !== info.weekKey ? previousSnapshot : null;
+ return { success:true, status:"OK", timestamp:new Date().toISOString(), noPO:noPO,
+ tanggalPO:info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, DATE_FORMAT) : (info.tanggalText || null),
+ weekKey:info.weekKey, periodStart:info.periodStart, periodEnd:info.periodEnd, periodEndExclusive:info.periodEndExclusive,
+ periodStatus: periodStatus, isActivePeriod: periodStatus === "AKTIF", previousWeek:previousWeek,
+ summary:{ totalAktif:totalAktif, totalKonfirmasi:totalKonfirmasi, itemMenunggu:itemMenunggu, itemSebagian:itemSebagian,
+ itemSelesai:itemSelesai, totalItem:items.length, totalPOQty:totalPOQty, totalKonfirmasiQty:totalKonfirmasiQty,
+ totalSisaQty:Math.max(0, totalPOQty - totalKonfirmasiQty) }, items:items, sourceReadAt: new Date().toISOString() };
 }
 
 
