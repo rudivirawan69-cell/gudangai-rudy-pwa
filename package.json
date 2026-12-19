@@ -20,7 +20,8 @@
     "ensure-app": "node scripts/ensure-app-jsx.mjs",
     "pretest": "node scripts/ensure-app-jsx.mjs",
     "prebuild": "node scripts/ensure-app-jsx.mjs",
-    "test:notion": "node --test tests/notion-read-only-adapter.test.mjs"
+    "test:notion": "node --test tests/notion-read-only-adapter.test.mjs",
+    "smoke:endpoint": "node scripts/smoke-endpoint.mjs"
   },
   "dependencies": {
     "@vercel/speed-insights": "^2.0.0",
