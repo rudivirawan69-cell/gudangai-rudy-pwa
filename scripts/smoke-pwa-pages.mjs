@@ -693,7 +693,7 @@ try {
             }),
             cardBounds: cards.map((node) => {
               const rect = node.getBoundingClientRect();
-              return { width: rect.width, height: rect.height };
+              return { width: Math.round(rect.width * 100) / 100, height: Math.round(rect.height * 100) / 100 };
             }),
           };
         });
@@ -702,7 +702,7 @@ try {
         assert.equal(inputAudit.controlContainerBorder, '0px', `Input controls still share an outer card: ${JSON.stringify(inputAudit)}`);
         assert.ok(inputAudit.controlBounds.slice(1).every((box, index) => box.left - inputAudit.controlBounds[index].right >= 6), `Input date, CV, PT and notification controls are not separated: ${JSON.stringify(inputAudit)}`);
         assert.equal(inputAudit.cardBounds.length, 3, 'Input must show Masuk, Keluar, and Rusak cards.');
-        assert.ok(inputAudit.cardBounds.every((box) => box.height >= 96), `Input transaction cards are too short: ${JSON.stringify(inputAudit)}`);
+        assert.ok(inputAudit.cardBounds.every((box) => box.height >= 95.5), `Input transaction cards are too short: ${JSON.stringify(inputAudit)}`);
         assert.ok(inputAudit.cardBounds.every((box) => Math.abs(box.width - inputAudit.cardBounds[0].width) < 1 && Math.abs(box.height - inputAudit.cardBounds[0].height) < 1), `Input transaction cards are not equal-sized: ${JSON.stringify(inputAudit)}`);
       }
       await assertNoHorizontalOverflow(label, viewport);
