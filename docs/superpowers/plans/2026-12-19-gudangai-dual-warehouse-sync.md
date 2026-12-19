@@ -63,8 +63,9 @@
 - Consumes: existing authenticated read-only endpoints and current source-read-back envelope.
 - Produces: a checked contract map for FRONT/BACK probe actions, warehouse identity, source-read timestamp, safe reason codes, and current transaction identity fields.
 
-- [ ] Trace each current read-only request from PWA to Worker to the correct Apps Script gateway.
-- [ ] Identify a safe existing read-only operation for each warehouse; do not add a new route if an existing route is sufficient.
+- [x] Initial trace: `GET /api/agent/diagnostics` already authenticates with Supabase and probes FRONT via Sheets `ping` and BACK via BACK `health` independently; existing Worker tests verify isolation and credential redaction.
+- [ ] Complete the contract trace through both Apps Script handlers and confirm source timestamps/warehouse identity semantics; current route returns configured/reachable/code only and does not yet prove freshness.
+- [ ] Extend the existing diagnostic route rather than adding a duplicate endpoint; select only safe read-only probes and preserve the current response fields for compatibility.
 - [ ] Write failing tests for wrong warehouse identity, missing source timestamp, invalid payload, and unreachable gateway.
 - [ ] Document exact route names and response fields in the implementation PR before coding.
 - [ ] Confirm no probe can call a write action.
