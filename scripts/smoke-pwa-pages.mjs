@@ -693,7 +693,7 @@ try {
             }),
             cardBounds: cards.map((node) => {
               const rect = node.getBoundingClientRect();
-              return { width: rect.width, height: rect.height };
+              return { width: Math.round(rect.width * 100) / 100, height: Math.round(rect.height * 100) / 100 };
             }),
           };
         });
