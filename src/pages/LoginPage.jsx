@@ -24,9 +24,11 @@ export default function LoginPage() {
   const configured = isSupabaseConfigured();
 
   useEffect(() => {
-    const rafId = window.requestAnimationFrame(() => setVisualReady(true));
+    // The reveal gate must not depend on requestAnimationFrame: browsers may
+    // throttle or pause RAF in backgrounded CI tabs, preventing the lazy stage
+    // from mounting at all. A post-commit effect reliably releases the gate.
+    setVisualReady(true);
     return () => {
-      window.cancelAnimationFrame(rafId);
       if (resetTimerRef.current) window.clearInterval(resetTimerRef.current);
     };
   }, []);
