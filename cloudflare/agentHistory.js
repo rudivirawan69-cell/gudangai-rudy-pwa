@@ -161,7 +161,7 @@ export async function getConversationHistory(dbOrEnv, {
     logHistory('agent.history.read', { outcome:'ok', conversationId, count:messages.length });
     return { ok:true, conversationId, messages };
   } catch (error) {
-    logHistory('agent.history.read', { outcome:'error', code:'D1_READ_FAILED', conversationId, error:message.slice(0, 300) });
+    logHistory('agent.history.read', { outcome:'error', code:'D1_READ_FAILED', conversationId, errorName:error instanceof Error ? error.name : 'UnknownError' });
     return { ok:false, code:'D1_READ_FAILED', messages:[] };
   }
 }
