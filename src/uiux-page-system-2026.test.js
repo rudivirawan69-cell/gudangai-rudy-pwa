@@ -356,7 +356,7 @@ describe('Cross-page independent card design system', () => {
   it('keeps the new shared layer strictly presentational', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     const sharedLayer = authority.slice(authority.indexOf('/* Independent card system — final shared authority'));
-    expect(sharedLayer).not.toMatch(/fetch\\s*\\(|localStorage|sessionStorage|addEventListener|onClick|onSubmit/);
-    expect(sharedLayer).not.toMatch(/--api-|--auth-|worker\\s*\\{/i);
+    expect(sharedLayer).not.toMatch(/fetch\s*\(|localStorage|sessionStorage|addEventListener|onClick|onSubmit/);
+    expect(sharedLayer).not.toMatch(/--api-|--auth-|worker\s*\{/i);
   });
 });
