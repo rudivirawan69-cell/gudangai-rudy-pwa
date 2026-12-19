@@ -105,7 +105,7 @@ for (const origin of allowedOrigins) {
     assert(response.status === 200, `expected HTTP 200, received ${response.status}`);
     assert(response.headers.get('access-control-allow-origin') === origin, 'Access-Control-Allow-Origin does not match requested origin');
     const methods = response.headers.get('access-control-allow-methods') || '';
-    assert(/\\bGET\\b/i.test(methods) && /\\bOPTIONS\\b/i.test(methods), 'CORS allow-methods must include GET and OPTIONS');
+    assert(/\bGET\b/i.test(methods) && /\bOPTIONS\b/i.test(methods), 'CORS allow-methods must include GET and OPTIONS');
     const headers = response.headers.get('access-control-allow-headers') || '';
     assert(/authorization/i.test(headers) && /content-type/i.test(headers), 'CORS allow-headers must include authorization and content-type');
     return { httpStatus: response.status, elapsedMs, origin };
@@ -139,8 +139,8 @@ await check('GET /sw.js returns JavaScript with revalidation cache policy', asyn
 await check('GET /index.html returns HTML with revalidation cache policy', async () => {
   const { response, elapsedMs, bodyText } = await request('/index.html');
   assert(response.status === 200, `expected HTTP 200, received ${response.status}`);
-  assert(/text\\/html/i.test(response.headers.get('content-type') || ''), 'content-type must be text/html');
-  assert(/<html[\\s>]/i.test(bodyText), 'response body does not look like HTML');
+  assert(/text\/html/i.test(response.headers.get('content-type') || ''), 'content-type must be text/html');
+  assert(/<html[\s>]/i.test(bodyText), 'response body does not look like HTML');
   const cache = response.headers.get('cache-control') || '';
   assert(/no-cache|no-store|max-age=0/i.test(cache), `unexpected cache-control: ${cache || '(missing)'}`);
   return { httpStatus: response.status, elapsedMs, cacheControl: cache };
@@ -150,7 +150,7 @@ await check('GET nonexistent hashed asset returns real 404, not SPA fallback', a
   const missingPath = `/assets/smoke-missing-${randomUUID()}.js`;
   const { response, elapsedMs } = await request(missingPath);
   assert(response.status === 404, `expected HTTP 404, received ${response.status}`);
-  assert(!/text\\/html/i.test(response.headers.get('content-type') || ''), 'missing asset incorrectly returned HTML');
+  assert(!/text\/html/i.test(response.headers.get('content-type') || ''), 'missing asset incorrectly returned HTML');
   return { httpStatus: response.status, elapsedMs, path: missingPath };
 });
 
