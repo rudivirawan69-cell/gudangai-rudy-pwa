@@ -1,4 +1,3 @@
-```react
 import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRef } from 'react';
 import {
   getPendingQueue,
@@ -804,4 +803,3 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     </div>
   );
 }
-```
