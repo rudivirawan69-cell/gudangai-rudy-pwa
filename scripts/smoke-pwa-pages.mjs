@@ -1199,6 +1199,9 @@ try {
     const frameStyle = getComputedStyle(frame);
     return {
       frame: box(frame), stage: box(stage), brand: box(brand), card: box(card),
+      visualContentOpacity: getComputedStyle(frame.firstElementChild).opacity,
+      stageVisibility: stageStyle.visibility,
+      stageOpacity: stageStyle.opacity,
       mascot: Boolean(stage?.querySelector('.login-robot-fallback,canvas')),
       stageBackground: stageStyle.backgroundColor,
       stageBorder: stageStyle.borderTopWidth,
@@ -1209,6 +1212,10 @@ try {
     };
   });
   assert.ok(firstPaintMascot.mascot, 'Login mascot must have an immediate visual fallback or rendered 3D canvas.');
+  assert.ok(Number(firstPaintMascot.visualContentOpacity) > 0.5,
+    `Login mascot reveal gate must not remain transparent: ${JSON.stringify(firstPaintMascot)}`);
+  assert.equal(firstPaintMascot.stageVisibility, 'visible',
+    `Login mascot stage must not be hidden by CSS: ${JSON.stringify(firstPaintMascot)}`);
   assert.equal(firstPaintMascot.stageBackground, 'rgba(0, 0, 0, 0)', 'Login mascot stage must have no background panel.');
   assert.equal(firstPaintMascot.stageBorder, '0px', 'Login mascot stage must have no border or box.');
   assert.equal(firstPaintMascot.stageShadow, 'none', 'Login mascot stage must have no card shadow.');
