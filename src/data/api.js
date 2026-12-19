@@ -1020,7 +1020,8 @@ export async function verifyPendingItem(item) {
       data = await postJson({ action: 'getTransactionStatus', ...params, requestId: 'VERIFY-' + item.clientItemId }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
     }
     const readBackMatched = data?.readBack?.matched === true;
-    const applied = data?.success === true && data?.status === 'APPLIED' && readBackMatched;
+    const readBackStatus = String(data?.status || '').trim().toUpperCase();
+    const applied = data?.success === true && ['APPLIED', 'MATCHED'].includes(readBackStatus) && readBackMatched;
     return applied
       ? { ...data, success: true, status: 'APPLIED', clientItemId: item.clientItemId, sheet }
       : {

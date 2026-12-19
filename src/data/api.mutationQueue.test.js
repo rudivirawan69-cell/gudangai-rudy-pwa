@@ -109,7 +109,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
 
   it('does not write again when read-back confirms MATCHED/APPLIED', async () => {
     const matched = {
-      success: true, status: 'APPLIED', transactionId: 'TX-' + pending.clientItemId,
+      success: true, status: 'MATCHED', transactionId: 'TX-' + pending.clientItemId,
       nonce: 'NC-' + pending.clientItemId, readBack: { matched: true },
     };
     const calls = mockFetchForReadback(matched);
