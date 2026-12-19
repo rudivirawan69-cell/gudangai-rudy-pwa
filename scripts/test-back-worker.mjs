@@ -196,3 +196,64 @@ test('BACK requires HTTPS endpoint and server token configuration', async () => 
     assert.equal((await response.json()).code, 'BACK_NOT_CONFIGURED');
   });
 });
+
+
+test('FRONT executePairedMutation forwards the complete pair for an allowlisted Supabase user', async () => {
+  const forwarded = [];
+  const env = {
+    ...BASE_ENV,
+    GUDANGAI_SHEETS_API_URL: BACK_URL,
+    GUDANGAI_SHEETS_API_SECRET: 'server-only-sheets-secret',
+    FRONT_WRITE_USER_IDS: 'operator-1',
+  };
+  const pairPayload = {
+    action: 'executePairedMutation',
+    pairId: 'PAIR-TEST-685-001',
+    source: { kodeBarang: 'PT-0001', qty: 4, tanggal: '2026-12-19', keterangan: 'Mutasi asal' },
+    target: { kodeBarang: 'CV-0001', qty: 4, tanggal: '2026-12-19', keterangan: 'Mutasi tujuan' },
+  };
+  await withMockFetch(async (input, init) => {
+    assert.equal(String(input), BACK_URL);
+    const body = JSON.parse(init.body);
+    forwarded.push(body);
+    return new Response(JSON.stringify({ success: true, status: 'COMPLETED', pairId: body.pairId }), { status: 200 });
+  }, async () => {
+    const response = await worker.fetch(request('/api/front', { method: 'POST', body: pairPayload }), env);
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(result.status, 'COMPLETED');
+  });
+  assert.equal(forwarded.length, 1);
+  assert.equal(forwarded[0].action, 'executePairedMutation');
+  assert.equal(forwarded[0].pairId, pairPayload.pairId);
+  assert.deepEqual(forwarded[0].source, pairPayload.source);
+  assert.deepEqual(forwarded[0].target, pairPayload.target);
+  for (const key of ['_allowNegativeStock', '_skipScriptLock', '_deferPostWriteSync']) {
+    assert.equal(Object.hasOwn(forwarded[0], key), false);
+    assert.equal(Object.hasOwn(forwarded[0].source, key), false);
+    assert.equal(Object.hasOwn(forwarded[0].target, key), false);
+  }
+  assert.equal(forwarded[0].secret, 'server-only-sheets-secret');
+});
+
+test('FRONT executePairedMutation remains denied for a Supabase user outside FRONT_WRITE_USER_IDS', async () => {
+  let upstreamCalls = 0;
+  const env = {
+    ...BASE_ENV,
+    GUDANGAI_SHEETS_API_URL: BACK_URL,
+    GUDANGAI_SHEETS_API_SECRET: 'server-only-sheets-secret',
+    FRONT_WRITE_USER_IDS: 'another-user',
+  };
+  await withMockFetch(async () => {
+    upstreamCalls += 1;
+    throw new Error('Unauthorized writer must not reach Apps Script');
+  }, async () => {
+    const response = await worker.fetch(request('/api/front', {
+      method: 'POST',
+      body: { action: 'executePairedMutation', pairId: 'PAIR-DENIED', source: { kodeBarang: 'PT-0001', qty: 1 }, target: { kodeBarang: 'CV-0001', qty: 1 } },
+    }), env);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'FRONT_WRITE_FORBIDDEN');
+  });
+  assert.equal(upstreamCalls, 0);
+});

@@ -1,9 +1,8 @@
-```javascript
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
-/** GudangAI RUDY — API layer V6.7.2 stable-chunk (BATCH=20) + queue serial fallback + tanggal YYYY-MM-DD */
-/** PRODUCTION-WRITE-RECOVERY-2026-10-05: canonical main build marker; preserve CV/PT write path and 20-item batching. */
+/** GudangAI RUDY — API layer; serial queue processing, chunk size 15, tanggal YYYY-MM-DD. */
+/** Paired-mutation 6.8.5 contract; preserve CV/PT write path and deterministic transaction identity. */
 const RETRY_COUNT = 2;
 const RETRY_BASE_MS = 400;
 const REQUEST_TIMEOUT_MS = 15000;
@@ -1529,6 +1528,28 @@ export async function retryUnwrittenPendingItem(item) {
   if (check.success === true && check.readBack?.matched === true) {
     return resolvePendingItem(item);
   }
+
+  // A write retry is allowed only after the server explicitly confirms absence
+  // for the exact deterministic transaction identity. UNKNOWN, OFFLINE,
+  // READBACK_FAILED, transport errors, and every ambiguous status stay queued.
+  const identity = queueItemIdentity(item);
+  const readBackStatus = String(check?.status || '').trim().toUpperCase();
+  const definitelyNotWritten = readBackStatus === 'NOT_WRITTEN'
+    && check?.confirmedNotWritten === true
+    && check?.readBack?.matched === false
+    && String(check?.transactionId || '') === identity.transactionId
+    && String(check?.nonce || '') === identity.nonce;
+  if (!definitelyNotWritten) {
+    return {
+      ...check,
+      success: false,
+      status: readBackStatus || 'UNKNOWN',
+      needsReconciliation: true,
+      writeSkipped: true,
+      error: check?.error || 'Status server belum memastikan transaksi belum tertulis. Item ditahan untuk rekonsiliasi; tidak ada write ulang.',
+    };
+  }
+
   const res = await submitOneItem(item.type || 'barangKeluar', item.entity, item, item.tanggal);
   if (!res.success) return res;
   const isHold = res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
@@ -1558,4 +1579,3 @@ export async function submitPO(payload) {
   try { return await postJson({ action: 'submitPO', ...(payload || {}), requestId: newIds().requestId }); }
   catch (err) { return { success: false, error: err.message }; }
 }
-```

@@ -1316,7 +1316,7 @@ const FRONT_READ_ACTIONS = new Set([
 ]);
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
-  'bulkSync','reconcileBatch','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
+  'bulkSync','reconcileBatch','executePairedMutation','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 
