@@ -85,10 +85,10 @@ test('Notion reader never reads a page outside the explicit allowlist', async ()
     throw new Error(`Unexpected or non-allowlisted Notion endpoint: ${parsed.pathname}`);
   };
   const result = await gatherNotionDocumentation(singlePageEnv, USER, 'Cari dokumentasi Notion', fetchImpl);
-  assert.equal(result.ok, true);
-  assert.equal(result.pages.length, 1);
-  assert.equal(result.pages[0].empty, true);
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 422);
   assert.equal(result.code, 'NOTION_EMPTY_CONTENT');
+  assert.equal(Object.hasOwn(result, 'pages'), false);
   assert.equal(calls.some((path) => path.includes(OTHER_PAGE.replace(/-/g, ''))), false);
 });
 
