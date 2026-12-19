@@ -34,7 +34,7 @@ const SUPPORTED_MODELS = {
 };
 
 function stripJsonComments(source) {
-  return source.replace(/^\\s*\\/\\/.*$/gm, '');
+  return source.replace(/^\s*\/\/.*$/gm, '');
 }
 
 export function loadWranglerConfig(configPath = path.join(ROOT, 'wrangler.jsonc')) {
