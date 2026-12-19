@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Deploy to production after every verification gate passes (default true)"
+        description: "Deploy to production only after explicit approval (default false)"
         required: true
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
   deploy:
     name: Deploy canonical Cloudflare Worker
     needs: verify
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.deploy)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy == true
     runs-on: ubuntu-24.04
     environment: Production
     timeout-minutes: 20
