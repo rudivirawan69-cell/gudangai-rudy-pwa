@@ -81,6 +81,24 @@ test('Notion 403 capability failures and 404 inaccessible pages have distinct sa
   }
 });
 
+test('rate-limit retry guidance is preserved as structured metadata', async () => {
+  const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
+    fetchImpl: async () => new Response('{}', { status:429, headers:{ 'Retry-After':'3' } }) });
+  await assert.rejects(adapter.search('docs'), (error) => {
+    assert.equal(error.code, 'NOTION_RATE_LIMITED');
+    assert.equal(error.retryAfter, 3);
+    return true;
+  });
+});
+
+test('page identity mismatches retain an allowlist-specific error code', async () => {
+  const adapter = createNotionReadOnlyAdapter({ token: 'secret', allowedPageIds: [ALLOWED],
+    fetchImpl: async () => jsonResponse(page(OTHER, 'Different page')) });
+  await assert.rejects(adapter.getPage(ALLOWED), {
+    code:'NOTION_PAGE_NOT_ALLOWLISTED', status:403,
+  });
+});
+
 test('rate limits and provider failures use stable safe error codes', async () => {
   const cases = [[429, 'NOTION_RATE_LIMITED', 503], [500, 'NOTION_PROVIDER_ERROR', 502]];
   for (const [httpStatus, code, status] of cases) {
