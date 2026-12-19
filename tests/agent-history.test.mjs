@@ -149,3 +149,38 @@ test('D1 failures are logged structurally without leaking conversation text', as
     console.error = originalError;
   }
 });
+
+
+test('getConversationHistory returns a structured failure when D1 read fails', async () => {
+  const DB = {
+    prepare(query) {
+      return {
+        bind() {
+          return {
+            async first() {
+              if (/SELECT id, user_id FROM agent_conversations/.test(query)) {
+                return { id:'conversation-A', user_id:'user-A' };
+              }
+              return null;
+            },
+            async all() { throw new Error('database unavailable'); },
+          };
+        },
+      };
+    },
+  };
+  const originalError = console.error;
+  const logs = [];
+  console.error = (value) => logs.push(String(value));
+  try {
+    const result = await getConversationHistory({ DB }, {
+      userId:'user-A', conversationId:'conversation-A',
+    });
+    assert.deepEqual(result, { ok:false, code:'D1_READ_FAILED', messages:[] });
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /agent\\.history\\.read/);
+    assert.doesNotMatch(logs[0], /database unavailable/);
+  } finally {
+    console.error = originalError;
+  }
+});
