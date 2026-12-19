@@ -810,10 +810,10 @@ html[data-theme="soft_light"] .login-reset-modal__actions button:first-child { c
 /* Independent card system — final shared authority across every PWA page.
    Layout wrappers that contain card surfaces are flattened; the child cards remain
    independent. Theme tokens keep surfaces and text coherent in all three themes. */
-html[data-theme] :is(.app-content,.page-content) :where(
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) :where(
   .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
   .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
-  .dashboard-po-summary,.dashboard-po-details,.dashboard-quick-card,
+  .dashboard-po-summary,.dashboard-po-details,
   .dashboard-3d-card,.po-shortcut,.po-hub-card,.po-item-card,
   .po-recommendation-panel,.ops-card,.ops-status-card,.ops-notes-card,
   .sk-item,.rw-row,.draft-card,.input-cart,.input-item-card,
@@ -829,7 +829,7 @@ html[data-theme] :is(.app-content,.page-content) :where(
 
 /* A card-like parent is only a layout group when it contains real child cards.
    Remove the parent surface rather than stacking one card inside another. */
-html[data-theme] :is(.app-content,.page-content)
+html[data-theme] body #root .app-shell :is(.app-content,.page-content)
   :where(
     .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
     .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
