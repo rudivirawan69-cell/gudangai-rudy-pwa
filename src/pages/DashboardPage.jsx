@@ -556,7 +556,7 @@ export function StockComparison({ cv, pt }) {
     { id: 'pt', label: 'PT', value: ptValue, pct: ptPct, color: 'var(--dashboard-pt-color)', textColor: 'var(--dashboard-pt-text)' },
   ];
   return (
-    <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Perbandingan stok CV dan PT">
+    <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Komposisi stok CV dan PT">
       <div className="mb-3 text-center">
         <h2 className="text-base font-extrabold tracking-tight text-slate-900">Komposisi stok CV dan PT</h2>
       </div>
