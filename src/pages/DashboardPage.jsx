@@ -556,10 +556,9 @@ export function StockComparison({ cv, pt }) {
     { id: 'pt', label: 'PT', value: ptValue, pct: ptPct, color: 'var(--dashboard-pt-color)', textColor: 'var(--dashboard-pt-text)' },
   ];
   return (
-    <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Perbandingan stok CV dan PT">
-      <div className="mb-3">
-        <p className="text-sm font-extrabold text-slate-900">Perbandingan Stok</p>
-        <p className="mt-1 text-[10px] font-semibold text-slate-500">Komposisi stok CV dan PT</p>
+    <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Komposisi stok CV dan PT">
+      <div className="mb-3 text-center">
+        <h2 className="text-base font-extrabold tracking-tight text-slate-900">Komposisi stok CV dan PT</h2>
       </div>
       <div className="dashboard-stock-comparison-grid">
         {entities.map((entity) => (
@@ -1255,6 +1254,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
 
   return (
     <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
+      <StockComparison cv={stats.cv} pt={stats.pt} />
+
       {confirmMsg && (
         <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">{confirmMsg}</p>
       )}
@@ -1313,8 +1314,6 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
           </details>
         </div>
       </section>
-
-      <StockComparison cv={stats.cv} pt={stats.pt} />
 
       <details className="dashboard-greeting-layout group">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
