@@ -102,3 +102,14 @@ html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graph
 .gp-floating-3d-btn.curved-menu__launcher.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
 
 .gp-floating-3d-btn.rubee-mini-fab { z-index:70; }
+
+/* MENU keeps its established click contract while sharing the same 3D theme and bounce physics. */
+.curved-menu__launcher.gp-menu-physics {
+  width:56px; min-width:56px; height:56px; padding:7px 8px;
+  border:1px solid var(--gp-menu-border);
+  border-radius:16px;
+  color:var(--gp-menu-fg);
+  background:var(--gp-menu-bg);
+  box-shadow:var(--gp-menu-shadow);
+}
+.curved-menu__launcher.gp-menu-physics.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
