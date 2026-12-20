@@ -44,6 +44,9 @@ function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyK
     throw new Error('Snapshot stok tidak valid.');
   }
   return {
+    status: 'PENDING_APPROVAL',
+    resolved_by: null,
+    resolved_at: null,
     idempotency_key: key,
     created_by: userId,
     source_entity: sourceEntity,
