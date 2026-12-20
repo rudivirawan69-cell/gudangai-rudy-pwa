@@ -37,14 +37,27 @@ test('unsupported AI model identifier fails closed', () => {
   assert.match(result.errors.join(' '), /Unsupported or invalid AI_MODEL/);
 });
 
-test('unsafe Shadow Mode or disabled required fallback fails closed', () => {
+test('enabled Shadow Mode passes preflight while Back Writes remains explicitly enabled', () => {
   const changed = structuredClone(config);
   changed.vars.GUDANGAI_TRANSACTION_SHADOW_ENABLED = 'true';
-  changed.vars.ANTHROPIC_FALLBACK_ENABLED = 'false';
+  changed.vars.GUDANGAI_BACK_WRITES_ENABLED = 'true';
   const result = validatePreflight(changed, env);
-  assert.equal(result.ok, false);
-  assert.match(result.errors.join(' '), /Shadow Mode/);
-  assert.match(result.errors.join(' '), /ANTHROPIC_FALLBACK_ENABLED/);
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.equal(changed.vars.GUDANGAI_BACK_WRITES_ENABLED, 'true');
+});
+
+test('Shadow Mode disabled or Back Writes changed fails closed', () => {
+  const shadowDisabled = structuredClone(config);
+  shadowDisabled.vars.GUDANGAI_TRANSACTION_SHADOW_ENABLED = 'false';
+  const shadowResult = validatePreflight(shadowDisabled, env);
+  assert.equal(shadowResult.ok, false);
+  assert.match(shadowResult.errors.join(' '), /Shadow Mode/);
+
+  const backWritesDisabled = structuredClone(config);
+  backWritesDisabled.vars.GUDANGAI_BACK_WRITES_ENABLED = 'false';
+  const backResult = validatePreflight(backWritesDisabled, env);
+  assert.equal(backResult.ok, false);
+  assert.match(backResult.errors.join(' '), /GUDANGAI_BACK_WRITES_ENABLED/);
 });
 
 test('Cloudflare access probe verifies active token and performs only a read-only D1 query', async () => {
