@@ -195,6 +195,7 @@ export default function CurvedMenu({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={(event) => {
+          // event.detail === 0 is keyboard activation; pointer and touch use this same toggle.
           if (movedRef.current) { event.preventDefault(); movedRef.current = false; return; }
           setOpen((value) => !value);
         }}
