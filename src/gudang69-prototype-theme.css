@@ -96,5 +96,5 @@ html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graph
 
 /* Existing Rubee and Menu actions now use the shared draggable physics surface. */
 .gp-floating-3d-btn.rubee-mini-fab { right:auto; bottom:auto; display:grid; place-items:center; min-width:50px; min-height:50px; padding:0; }
-.gp-floating-3d-btn.curved-menu__launcher { right:auto; bottom:auto; }
+ .gp-floating-3d-btn.curved-menu__launcher { right:auto; bottom:auto; width:56px; min-width:56px; height:56px; padding:7px 8px; }
 .gp-floating-3d-btn.curved-menu__launcher.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
