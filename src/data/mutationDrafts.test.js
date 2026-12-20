@@ -48,7 +48,7 @@ describe('Supabase mutation draft repository', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await stageAgentMutationDraft({
-      accessToken, userId, recommendation: recommendation(), idempotencyKey: 'mutasi-test-key-001',
+      accessToken, userId, recommendation: recommendation({ stockReadAt: '', sourceReadAt: '2026-12-15T03:00:00.000Z' }), idempotencyKey: 'mutasi-test-key-001',
     });
 
     expect(result).toEqual({ draft: saved, created: true });
@@ -60,6 +60,10 @@ describe('Supabase mutation draft repository', () => {
     expect(JSON.parse(options.body)).toMatchObject({
       source_entity: 'PT', target_entity: 'CV', sku: 'PT-001', target_sku: 'CV-001', quantity: 8,
       created_by: userId,
+      stock_read_at: '2026-12-15T03:00:00.000Z',
+      status: 'PENDING_APPROVAL',
+      resolved_by: null,
+      resolved_at: null,
     });
   });
 
