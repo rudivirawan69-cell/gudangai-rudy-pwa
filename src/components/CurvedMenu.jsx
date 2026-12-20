@@ -100,6 +100,8 @@ export default function CurvedMenu({
         initialRight={16}
         initialBottom={18}
         ariaLabel={open ? 'Tutup navigasi' : 'Buka navigasi'}
+        ariaExpanded={panelOpen}
+        ariaControls="curved-menu-panel"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
