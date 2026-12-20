@@ -59,6 +59,8 @@ jobs:
         env:
           CLOUDFLARE_WORKERS: 'true'
         run: npm run build
+      - name: Run read-only canonical endpoint smoke test
+        run: npm run smoke:endpoint
       - name: Install Chromium for full PWA smoke tests
         run: |
           npm install --no-save --package-lock=false playwright
