@@ -1905,7 +1905,7 @@ test('Code.gs skill routes context and mutation knowledge through the read-only 
   assert.equal(context.sheetCalls[0].mode, 'context');
   assert.equal(context.payload.dataSources[0].ok, true);
   assert.equal(context.payload.dataSources[0].sourceReadAt, sourceReadAt);
-  assert.equal(context.payload.dataSources[0].data.mode, 'context');
+  assert.match(context.systemText, /"mode":"context"/);
 
   const mutationSource = {
     success:true, readOnly:true, count:0, recommendations:[], sourceReadAt,
@@ -1919,7 +1919,7 @@ test('Code.gs skill routes context and mutation knowledge through the read-only 
   assert.equal(mutation.sheetCalls[0].mode, 'mutasi');
   assert.equal(mutation.payload.dataSources[0].ok, true);
   assert.equal(mutation.payload.dataSources[0].sourceReadAt, sourceReadAt);
-  assert.equal(mutation.payload.dataSources[0].data.mode, 'mutasi');
+  assert.match(mutation.systemText, /"mode":"mutasi"/);
 });
 
 
