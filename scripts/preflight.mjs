@@ -80,8 +80,8 @@ export function validatePreflight(config, env = process.env) {
   if (String(config.vars?.GUDANGAI_BACK_WRITES_ENABLED).toLowerCase() !== 'true') {
     add('GUDANGAI_BACK_WRITES_ENABLED must remain true.');
   }
-  if (String(config.vars?.GUDANGAI_TRANSACTION_SHADOW_ENABLED).toLowerCase() !== 'false') {
-    add('Transaction Shadow Mode must remain explicitly disabled.');
+  if (String(config.vars?.GUDANGAI_TRANSACTION_SHADOW_ENABLED).toLowerCase() !== 'true') {
+    add('Transaction Shadow Mode must be explicitly enabled in the reviewed source configuration.');
   }
 
   const token = String(env.CLOUDFLARE_API_TOKEN || '').trim();
