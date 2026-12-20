@@ -104,3 +104,22 @@ test('single and bulk write attempts are marked ambiguous before setValues can t
   assert.ok(bulkWrite >= 0 && bulkTouched >= 0 && bulkTouched < bulkWrite,
     'bulk write must be marked potentially written before calling setValues');
 });
+
+test('send-all retries PENDING_VERIFY through the same fail-closed item retry path', () => {
+  const syncStart = api.indexOf('export async function syncPendingQueue');
+  const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
+  const sync = api.slice(syncStart, syncEnd);
+  assert.match(sync, /batch\.map\(\(item\) => retryUnwrittenPendingItem\(item\)\)/);
+  assert.doesNotMatch(sync, /batch\.map\(\(item\) => resolvePendingItem\(item\)\)/);
+});
+
+test('paired retry updates Supabase execution state before removing the queue item', () => {
+  const retryStart = api.indexOf('export async function retryUnwrittenPendingItem');
+  const retryEnd = api.indexOf('export async function submitPO', retryStart);
+  const retry = api.slice(retryStart, retryEnd);
+  const ledgerUpdate = retry.indexOf('markPairedMutationSideApplied(item, res.readBack)');
+  const remove = retry.indexOf('removePendingByClientIds([item.clientItemId])');
+  assert.ok(ledgerUpdate >= 0 && remove > ledgerUpdate);
+  const page = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /pairedMutationId: it\.pairedMutationId \|\| entry\.pairedMutationId/);
+});
