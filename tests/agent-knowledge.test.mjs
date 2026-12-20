@@ -62,7 +62,7 @@ test('Code.gs knowledge intent selects manifest, context, page, search, registry
   assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan semua tab spreadsheet', 'codegs'), { mode:'manifest' });
   assert.deepEqual(resolveAgentKnowledgeRequest('Jelaskan struktur operasional spreadsheet', 'codegs'), { mode:'context' });
   assert.deepEqual(resolveAgentKnowledgeRequest('Baca isi sheet Stock CV', 'codegs'), { mode:'page', sheetName:'Stock CV', limit:25 });
-  assert.deepEqual(resolveAgentKnowledgeRequest('Cari kode CV-0001 pada spreadsheet', 'codegs'), { mode:'search', query:'kode CV-0001 pada spreadsheet', limit:24 });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Cari fungsi getAllStock di Code.gs', 'codegs'), { mode:'search', query:'fungsi getAllStock di Code.gs', limit:24 });
   assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan registry Agent Knowledge', 'codegs'), { mode:'registry' });
   assert.deepEqual(resolveAgentKnowledgeRequest('Siapkan rekomendasi mutasi CV ke PT', 'codegs'), { mode:'mutasi' });
 });
