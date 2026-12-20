@@ -79,7 +79,7 @@ export default function CurvedMenu({
     if (!drag || drag.pointerId !== event.pointerId || !el) return;
     const dx = event.clientX - drag.lastX;
     const dy = event.clientY - drag.lastY;
-    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) movedRef.current = true;
+    if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) >= 8) movedRef.current = true;
     if (!movedRef.current) return;
     const now = performance.now();
     const dt = Math.max(1, now - drag.lastTime);
