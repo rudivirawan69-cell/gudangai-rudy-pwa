@@ -111,6 +111,7 @@ export default function CurvedMenu({
     setDragging(false);
     // Click activation is handled by onClick for pointer and keyboard parity.
     if (!movedRef.current) return;
+    requestAnimationFrame(() => { movedRef.current = false; });
     setLauncherX(drag.x);
     setLauncherY(drag.y);
     const animate = () => {
