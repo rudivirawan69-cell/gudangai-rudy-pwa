@@ -1405,13 +1405,25 @@ function addTransaction(body, internalOpts) {
  try {
  targetRow = findSafeEmptyRowAdaptively(sheet, config);
  if (!verifyRowStillEmptyPath2(sheet, targetRow)) {
- // Baris terisi proses lain sebelum setValues -> writeTouched masih false -> retry langsung ke baris baru
+ // Baris terisi proses lain sebelum setValues -> belum ada write yang dicoba; cari baris lain.
  flags.push("ROW_COLLISION_RETRIED");
  throw new Error("Baris target " + targetRow + " terisi proses paralel.");
  }
+
+ // Persist the exact destination row before touching the transaction sheet.
+ // If setValues throws after a server-side commit, read-back can still inspect this row.
+ ledgerRecord = updateIdempotencyRecord_(ledgerRecord, {
+   dataRow: targetRow, status: "IN_PROGRESS", writeOccurred: false,
+   details: "Reserved target row before first sheet write"
+ });
+ if (!ledgerRecord || Number(ledgerRecord.dataRow) !== targetRow) {
+   throw new Error("IDEMPOTENCY_ROW_RESERVATION_FAILED: " + transactionId);
+ }
+
  // Hanya kolom writable: B:C dan F:G. Kolom D:E tetap terlindungi.
- sheet.getRange(targetRow, 2, 1, 2).setValues([[formattedDate, kode]]);
+ // Set the ambiguity flag BEFORE the network-backed Spreadsheet call.
  writeTouched = true;
+ sheet.getRange(targetRow, 2, 1, 2).setValues([[formattedDate, kode]]);
  sheet.getRange(targetRow, 6, 1, 2).setValues([[finalQty, keterangan]]);
  // HARD RULE: transaksi API tidak pernah menulis/mengubah Stock CV/Stock PT.
  // Stock CV/PT adalah MASTER/SOURCE OF TRUTH dan hanya dibaca untuk validasi stok.
@@ -1780,8 +1792,10 @@ function bulkTransaction(body) {
  }
 
 
- sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues(bcValues);
+ // Mark the write as ambiguous before the first remote setValues call.
+ // The reserved row range lets getTransactionStatus distinguish empty from partial commits.
  writeTouched = true;
+ sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues(bcValues);
  sheet.getRange(startRow, 6, rowsToWrite.length, 2).setValues(fgValues);
  SpreadsheetApp.flush();
 
