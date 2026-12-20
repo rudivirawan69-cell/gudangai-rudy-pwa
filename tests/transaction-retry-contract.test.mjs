@@ -74,3 +74,15 @@ test('read-back rejects mixed transactionId and nonce identities', () => {
   assert.match(fn, /rec\.nonce !== nonce/);
   assert.match(fn, /code: "IDENTITY_PAIR_MISMATCH"/);
 });
+
+test('single transaction reserves its exact sheet row in the ledger before the first write', () => {
+  const start = code.indexOf('function addTransaction(');
+  const end = code.indexOf('function bulkTransaction(body)', start);
+  assert.ok(start >= 0 && end > start, 'addTransaction function must exist');
+  const fn = code.slice(start, end);
+  const emptyCheck = fn.indexOf('verifyRowStillEmptyPath2(sheet, targetRow)');
+  const reserve = fn.indexOf('dataRow: targetRow');
+  const firstWrite = fn.indexOf('sheet.getRange(targetRow, 2, 1, 2).setValues');
+  assert.ok(emptyCheck >= 0 && reserve > emptyCheck && firstWrite > reserve,
+    'ledger row reservation must be persisted after row-empty validation and before the first sheet write');
+});
