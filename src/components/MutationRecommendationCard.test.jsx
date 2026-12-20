@@ -23,9 +23,28 @@ describe('MutationRecommendationCard', () => {
     fireEvent.change(screen.getByLabelText(/Catatan \/ alasan/i), { target: { value: 'Pemenuhan stok kritis' } });
     fireEvent.click(screen.getByRole('button', { name: /Simpan Draft Supabase/i }));
     await waitFor(() => expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining({
-      suggestedQty: 6, reason: 'Pemenuhan stok kritis', alasan: 'Pemenuhan stok kritis',
+      suggestedQty: 6, stockReadAt: item.stockReadAt, reason: 'Pemenuhan stok kritis', alasan: 'Pemenuhan stok kritis',
     })));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('uses sourceReadAt when stockReadAt is empty', async () => {
+    const onSaveDraft = vi.fn().mockResolvedValue(true);
+    render(<MutationRecommendationCard item={{ ...item, stockReadAt: '', sourceReadAt: item.stockReadAt }} onSaveDraft={onSaveDraft} />);
+    fireEvent.click(screen.getByRole('button', { name: /Siapkan Mutasi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Draft Supabase/i }));
+    await waitFor(() => expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining({
+      stockReadAt: item.stockReadAt,
+    })));
+  });
+
+  it('shows structured save failures inside the modal and keeps it open', async () => {
+    const onSaveDraft = vi.fn().mockResolvedValue({ ok: false, error: 'RLS menolak draft.' });
+    render(<MutationRecommendationCard item={item} onSaveDraft={onSaveDraft} />);
+    fireEvent.click(screen.getByRole('button', { name: /Siapkan Mutasi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Draft Supabase/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('RLS menolak draft.');
+    expect(screen.getByRole('dialog', { name: /Keranjang Validasi Mutasi/i })).toBeInTheDocument();
   });
 
   it('blocks quantities above the source surplus and destination deficit', async () => {
