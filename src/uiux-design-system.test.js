@@ -127,7 +127,7 @@ describe('GudangAI unified UI theme system', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     expect(authority).toContain('html[data-theme] .input-cart-row');
     expect(authority).toContain('background: var(--bg-elevated) !important;');
-    expect(authority).toContain(':not(.input-cart-row):has(',
+    expect(authority).toContain(':not(.input-cart-row):not(.sq-queue-item):has(',
       'The generic nested-card flattening rule must not erase the cart row surface.');
   });
 
