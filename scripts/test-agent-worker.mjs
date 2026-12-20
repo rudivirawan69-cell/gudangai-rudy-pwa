@@ -599,6 +599,26 @@ test('allows Authorization in CORS preflight for configured origin', async () =>
   assert.match(response.headers.get('access-control-allow-headers'), /authorization/i);
 });
 
+test('allows the three official nasgor69 origins when dashboard vars are stale', async () => {
+  const origins = [
+    'https://nasgor69.com',
+    'https://app.nasgor69.com',
+    'https://www.nasgor69.com',
+  ];
+  for (const origin of origins) {
+    const response = await worker.fetch(new Request(`${ORIGIN}/api/agent`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: origin,
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'authorization,content-type',
+      },
+    }), { ...validEnv, ALLOWED_ORIGINS: ORIGIN });
+    assert.equal(response.status, 200, `preflight failed for ${origin}`);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+  }
+});
+
 test('rejects empty messages after session validation', async () => {
   await withSupabaseAuth(async () => {
     const response = await worker.fetch(makeRequest('/api/agent', {
