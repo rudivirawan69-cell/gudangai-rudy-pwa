@@ -1092,7 +1092,7 @@ async function handleAgent(request, env, origin, ctx) {
       warehouseId,
     }));
     const failureCodes = failedLiveReads.map((item) => `${item.action}: ${item.code || 'LIVE_DATA_UNVERIFIED'}`).join('; ');
-    logAgentAction({ action:'live-read-failed', ok:false, code:'LIVE_DATA_UNVERIFIED', correlationId:agentRequestCorrelationId, warehouseId, failedActions:failedLiveReads.length });
+    logAgentAction({ action:'live-read-failed', ok:false, code:'LIVE_DATA_UNVERIFIED', correlationId:agentRequestCorrelationId, warehouseId, failedActions:failedLiveReads.length, failureCodes });
     return json({
       success:false,
       code:'LIVE_DATA_UNVERIFIED',
