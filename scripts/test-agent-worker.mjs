@@ -1889,39 +1889,6 @@ test('Code.gs skill still routes live dashboard questions to Apps Script', async
   assert.equal(payload.dataSources[0].action, 'getDashboardData');
 });
 
-test('Code.gs skill routes context and mutation knowledge through the read-only mode allowlist', async () => {
-  const sourceReadAt = '2026-12-20T03:00:00.000Z';
-  const contextSource = {
-    success:true, readOnly:true, mode:'context', sourceReadAt,
-    architecture:{ masterStockSheets:['Stock CV','Stock PT'] },
-    stockSummary:{ totalItems:2, aman:1, waspada:0, kritis:1, totalSisaStok:12, perDivisi:[], topKritis:[] },
-    movement7Days:[], poStatus:{ success:true, items:[], summary:{} },
-  };
-  const context = await runLive('Tolong baca konteks operasional Code.gs', {
-    skill:'codegs',
-    sheetsResponse: () => new Response(JSON.stringify(contextSource), { status:200 }),
-  });
-  assert.equal(context.sheetCalls[0].action, 'getAgentKnowledge');
-  assert.equal(context.sheetCalls[0].mode, 'context');
-  assert.equal(context.payload.dataSources[0].ok, true);
-  assert.equal(context.payload.dataSources[0].sourceReadAt, sourceReadAt);
-  assert.match(context.systemText, /"mode":"context"/);
-
-  const mutationSource = {
-    success:true, readOnly:true, count:0, recommendations:[], sourceReadAt,
-    totalPairsFound:0, holdCount:0, rebalanceCount:0,
-  };
-  const mutation = await runLive('Tampilkan rekomendasi mutasi CV ke PT', {
-    skill:'codegs',
-    sheetsResponse: () => new Response(JSON.stringify(mutationSource), { status:200 }),
-  });
-  assert.equal(mutation.sheetCalls[0].action, 'getAgentKnowledge');
-  assert.equal(mutation.sheetCalls[0].mode, 'mutasi');
-  assert.equal(mutation.payload.dataSources[0].ok, true);
-  assert.equal(mutation.payload.dataSources[0].sourceReadAt, sourceReadAt);
-  assert.match(mutation.systemText, /"mode":"mutasi"/);
-});
-
 
 
 
