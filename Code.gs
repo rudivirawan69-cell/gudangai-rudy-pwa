@@ -817,7 +817,7 @@ function readBackByRecord_(rec) {
    && rec.operation === "bulkTransaction"
    && rec.status !== "APPLIED"
    && !rec.dataRow
-   && /^Batch claim\\b/.test(String(rec.details || ""));
+   && /^Batch claim\b/.test(String(rec.details || ""));
  if (unreservedBulkClaim) {
    return { matched: false, rowEmpty: true, row: null, unreserved: true };
  }
