@@ -58,6 +58,12 @@ test('Shadow Mode disabled or Back Writes changed fails closed', () => {
   const backResult = validatePreflight(backWritesDisabled, env);
   assert.equal(backResult.ok, false);
   assert.match(backResult.errors.join(' '), /GUDANGAI_BACK_WRITES_ENABLED/);
+
+  const noWriterAllowlist = structuredClone(config);
+  noWriterAllowlist.vars.FRONT_WRITE_USER_IDS = '  ';
+  const allowlistResult = validatePreflight(noWriterAllowlist, env);
+  assert.equal(allowlistResult.ok, false);
+  assert.match(allowlistResult.errors.join(' '), /FRONT_WRITE_USER_IDS/);
 });
 
 test('Cloudflare access probe verifies active token and performs only a read-only D1 query', async () => {
