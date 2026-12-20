@@ -665,8 +665,8 @@ html[data-theme] .sq-page .sq-action:disabled {
 }
 
 /* Per-item cart: strong quantity hierarchy, legible fields and mode-matched states. */
-html[data-theme] main[data-ui-page="input"]:is(.app-content,.page-content) .input-page .input-cart-row,
-html[data-theme] :is(.app-content,.page-content) .input-cart-row {
+html[data-theme] main[data-ui-page="input"] .input-cart-row,
+html[data-theme] .input-cart-row {
   color: var(--text-main) !important;
   background: var(--bg-elevated) !important;
   border-color: var(--surface-line) !important;
