@@ -46,3 +46,31 @@ test('Cloudflare Front gateway allows the authenticated paired-mutation action',
   assert.match(worker, /'executePairedMutation'/);
   assert.match(worker, /const FRONT_WRITE_ACTIONS = new Set\(\[/);
 });
+
+test('bulk stock snapshot is read only after the shared ScriptLock is acquired', () => {
+  const start = code.indexOf('function bulkTransaction(body)');
+  const end = code.indexOf('function normalizeEntityGroup_', start);
+  assert.ok(start >= 0 && end > start, 'bulkTransaction function must exist');
+  const fn = code.slice(start, end);
+  const lockAt = fn.indexOf('if (!lock.tryLock(30000))');
+  const stockAt = fn.indexOf('var allStock = getAllStock(entitas)');
+  assert.ok(lockAt >= 0 && stockAt > lockAt, 'stock must be read inside the locked section');
+});
+
+test('bulk retry rejects reused transaction identities with a different payload', () => {
+  const start = code.indexOf('function bulkTransaction(body)');
+  const end = code.indexOf('function normalizeEntityGroup_', start);
+  const fn = code.slice(start, end);
+  assert.match(fn, /priorIdentityMatches = identityPayloadMatches_\(prior/);
+  assert.match(fn, /code: "IDENTITY_REUSE_CONFLICT"/);
+  assert.ok(fn.indexOf('IDENTITY_REUSE_CONFLICT') < fn.indexOf('readBackByRecord_'));
+});
+
+test('read-back rejects mixed transactionId and nonce identities', () => {
+  const start = code.indexOf('function getTransactionStatus(body)');
+  const end = code.indexOf('function buildStableStockSnapshot_', start);
+  const fn = code.slice(start, end);
+  assert.match(fn, /rec\.transactionId !== transactionId/);
+  assert.match(fn, /rec\.nonce !== nonce/);
+  assert.match(fn, /code: "IDENTITY_PAIR_MISMATCH"/);
+});
