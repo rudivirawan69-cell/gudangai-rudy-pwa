@@ -54,7 +54,7 @@ test('mutation knowledge payload is accepted using the requested read-only mode 
 });
 
 test('codegs skill routes through getAgentKnowledge read-only modes', () => {
-  assert.deepEqual(getSkillLiveActions('codegs', 'Jelaskan ringkasan sistem dan kondisi gudang.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Jelaskan dokumentasi fungsi Code.gs.'), ['getAgentKnowledge']);
   assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan rekomendasi mutasi stok.'), ['getAgentKnowledge']);
 });
 
