@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import worker, { getSkillLiveActions, validateLivePayload } from '../worker.js';
+import worker, { getSkillLiveActions, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
@@ -56,6 +56,21 @@ test('mutation knowledge payload is accepted using the requested read-only mode 
 test('codegs skill routes through getAgentKnowledge read-only modes', () => {
   assert.deepEqual(getSkillLiveActions('codegs', 'Jelaskan dokumentasi fungsi Code.gs.'), ['getAgentKnowledge']);
   assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan rekomendasi mutasi stok.'), ['getAgentKnowledge']);
+});
+
+test('Code.gs knowledge intent selects manifest, context, page, search, registry and mutation modes', () => {
+  assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan semua tab spreadsheet', 'codegs'), { mode:'manifest' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Jelaskan struktur operasional spreadsheet', 'codegs'), { mode:'context' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Baca isi sheet Stock CV', 'codegs'), { mode:'page', sheetName:'Stock CV', limit:25 });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Cari kode CV-0001 pada spreadsheet', 'codegs'), { mode:'search', query:'kode CV-0001 pada spreadsheet', limit:24 });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan registry Agent Knowledge', 'codegs'), { mode:'registry' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Siapkan rekomendasi mutasi CV ke PT', 'codegs'), { mode:'mutasi' });
+});
+
+test('Code.gs search/page/registry intents are routed to knowledge, not stock name search', () => {
+  assert.deepEqual(getSkillLiveActions('codegs', 'Cari fungsi doPost di Code.gs.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Baca isi sheet Stock CV.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan registry Agent Knowledge.'), ['getAgentKnowledge']);
 });
 
 test('incorrect sheetCount is rejected', () => {
