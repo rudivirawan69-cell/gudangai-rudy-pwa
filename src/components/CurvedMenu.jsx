@@ -47,6 +47,7 @@ export default function CurvedMenu({
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(null);
   const movedRef = useRef(false);
+  const pointerHandledRef = useRef(false);
   const launcherRef = useRef(null);
   const panelRef = useRef(null);
 
@@ -64,6 +65,7 @@ export default function CurvedMenu({
     const rect = event.currentTarget.getBoundingClientRect();
     const now = performance.now();
     movedRef.current = false;
+    pointerHandledRef.current = false;
     dragRef.current = {
       pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
       lastX: event.clientX, lastY: event.clientY, lastTime: now,
@@ -191,8 +193,13 @@ export default function CurvedMenu({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={(event) => {
-          if (event.detail === 0) setOpen((value) => !value);
-          if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
+          if (event.detail === 0) { setOpen((value) => !value); return; }
+          if (pointerHandledRef.current) {
+            if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
+            return;
+          }
+          if (movedRef.current) { event.preventDefault(); movedRef.current = false; return; }
+          setOpen(true);
         }}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
