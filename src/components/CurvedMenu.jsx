@@ -106,7 +106,8 @@ export default function CurvedMenu({
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     setDragging(false);
-    if (!movedRef.current) { setOpen((value) => !value); return; }
+    // Click activation is handled by onClick for pointer and keyboard parity.
+    if (!movedRef.current) return;
     setLauncherX(drag.x);
     setLauncherY(drag.y);
     const animate = () => {
@@ -190,8 +191,9 @@ export default function CurvedMenu({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={(event) => {
-          if (event.detail === 0) setOpen((value) => !value);
-          if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
+          if (movedRef.current) { event.preventDefault(); movedRef.current = false; return; }
+          // Keep keyboard activation explicit while also toggling normal pointer clicks.
+          if (event.detail === 0 || !movedRef.current) setOpen((value) => !value);
         }}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
