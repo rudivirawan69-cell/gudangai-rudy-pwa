@@ -809,6 +809,19 @@ function readBackTransactionByIdentity_(identity, preferredSheet, preloadedRecor
 function readBackByRecord_(rec) {
  const cfg = SHEET_CONFIG[rec.sheet];
  const row = Number(rec.dataRow);
+
+ // bulkTransaction writes only after every item has a persisted row reservation.
+ // Therefore a fresh bulk claim with no dataRow cannot have touched the transaction
+ // sheet; it is safe to resume through addTransaction using the same TX/nonce.
+ const unreservedBulkClaim = !!rec
+   && rec.operation === "bulkTransaction"
+   && rec.status !== "APPLIED"
+   && !rec.dataRow
+   && /^Batch claim\\b/.test(String(rec.details || ""));
+ if (unreservedBulkClaim) {
+   return { matched: false, rowEmpty: true, row: null, unreserved: true };
+ }
+
  if (!cfg || !Number.isInteger(row) || row <= cfg.headerRow) return { matched: false, rowEmpty: false };
  const sh = getSS().getSheetByName(rec.sheet);
  if (!sh || row > sh.getMaxRows()) return { matched: false, rowEmpty: false };
