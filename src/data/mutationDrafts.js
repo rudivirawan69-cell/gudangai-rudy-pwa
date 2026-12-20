@@ -22,7 +22,7 @@ function finiteNonNegative(value, label) {
   return number;
 }
 
-function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyKey }) {
+export function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyKey }) {
   if (!accessToken || !userId) throw new Error('Login Supabase diperlukan untuk menyimpan draft mutasi.');
   if (!recommendation || typeof recommendation !== 'object') throw new Error('Rekomendasi mutasi tidak valid.');
   const sourceEntity = String(recommendation.fromEntity || recommendation.sourceEntity || '').toUpperCase();
@@ -60,6 +60,9 @@ function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyK
     recommendation_reason: cleanText(recommendation.alasan || recommendation.reason, 1000, 'Alasan rekomendasi'),
     stock_read_at: stockReadAt,
     stock_snapshot: stockSnapshot,
+    status: 'PENDING_APPROVAL',
+    resolved_by: null,
+    resolved_at: null,
     expires_at: recommendation.expiresAt || null,
   };
 }

@@ -1596,7 +1596,7 @@ test('mutation recommendations use the FRONT Sheets gateway when Front Agent is 
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('unsupported read actions and non-manifest knowledge modes fail before Sheets access', async () => {
+test('unsupported direct actions and unsupported knowledge modes fail before Sheets access', async () => {
   const originalFetch = globalThis.fetch;
   let sheetCalls = 0;
   globalThis.fetch = async (url) => {
@@ -1607,8 +1607,9 @@ test('unsupported read actions and non-manifest knowledge modes fail before Shee
   try {
     for (const [body, expectedCode] of [
       [{ action: 'getMutationRecommendations', entitas: 'ALL' }, 'AGENT_ACTION_NOT_IMPLEMENTED'],
-      [{ action: 'getAgentKnowledge', mode: 'context' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
-      [{ action: 'getAgentKnowledge', mode: 'mutasi' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [{ action: 'getAgentKnowledge', mode: 'page' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [{ action: 'getAgentKnowledge', mode: 'search' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [{ action: 'getAgentKnowledge', mode: 'registry' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
     ]) {
       const response = await worker.fetch(makeRequest('/api/data', { method: 'POST', body }), validEnv);
       const payload = await response.json();

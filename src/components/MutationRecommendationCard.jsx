@@ -66,8 +66,9 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
       });
       return;
     }
-    if (!Number.isFinite(Date.parse(String(item?.stockReadAt || '')))) {
-      setFeedback({ type: 'error', text: 'Pembacaan stok live tidak valid. Muat ulang rekomendasi sebelum menyimpan draft.' });
+    const readAtRaw = String(item?.stockReadAt || item?.sourceReadAt || '');
+    if (!Number.isFinite(Date.parse(readAtRaw))) {
+      setFeedback({ type: 'error', text: 'Waktu pembacaan stok live tidak valid. Muat ulang stok terlebih dahulu.' });
       return;
     }
     if (noteInput.trim().length > 1000) {
@@ -81,13 +82,14 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
     setFeedback(null);
     const recommendation = {
       ...item,
+      stockReadAt: readAtRaw,
       suggestedQty: qty,
       ...(noteInput.trim() ? { reason: noteInput.trim(), alasan: noteInput.trim() } : {}),
     };
     try {
       const result = await onSaveDraft(recommendation);
-      if (result === false) {
-        setFeedback({ type: 'error', text: 'Draft belum tersimpan. Periksa pesan status dan coba lagi.' });
+      if (result === false || result?.ok === false) {
+        setFeedback({ type: 'error', text: result?.error || 'Draft belum tersimpan. Periksa pesan status dan coba lagi.' });
         return;
       }
       setFeedback({ type: 'ok', text: 'Draft tersimpan di Supabase. Belum ada transaksi atau perubahan stok.' });
@@ -108,7 +110,7 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
           <span className="mrc-badge">Rebalance</span>
         </div>
         <p className="mrc-reason">{item?.reason || item?.alasan || 'Rekomendasi berdasarkan pembacaan stok live.'}</p>
-        <p className="mrc-meta">Dibaca: {dateLabel(item?.stockReadAt)} · kecocokan nama, satuan, dan ukuran.</p>
+        <p className="mrc-meta">Dibaca: {dateLabel(item?.stockReadAt || item?.sourceReadAt)} · kecocokan nama, satuan, dan ukuran.</p>
         <div className="mrc-actions">
           <button type="button" onClick={() => { setQtyInput(String(suggestedQty)); setNoteInput(String(item?.reason || item?.alasan || '')); setFeedback(null); setModalOpen(true); }} disabled={disabled || saving} className="mrc-button mrc-button--primary">
             <ShoppingCart size={16} aria-hidden="true" /> Siapkan Mutasi
