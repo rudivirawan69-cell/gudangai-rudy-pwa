@@ -839,7 +839,7 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content)
     .input-item-card,.sq-item,.settings-menu-list,
     [class*="rounded-"][class*="border"],
     [class*="rounded-"][class*="shadow"]
-  ):has(:where(
+  ):not(.input-cart-row):has(:where(
     .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
     .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
     .dashboard-po-summary,.dashboard-po-details,.dashboard-3d-card,
