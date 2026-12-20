@@ -1254,7 +1254,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   }), { total: 0, kritis: 0 });
   const connectionOnline = operationalStatus?.connection?.online === true && operationalStatus?.connection?.status !== 'error';
   const opsBadge = connectionOnline ? 'Koneksi online' : (operationalStatus?.connection?.status === 'error' ? 'Perlu pemeriksaan' : 'Memeriksa koneksi');
-  const poActiveCount = Number(poData?.summary?.totalAktif ?? poData?.summary?.itemMenunggu ?? 0) + Number(poData?.summary?.itemSebagian ?? 0);
+  const poActiveCount = Number(poData?.summary?.totalAktif ?? ((Number(poData?.summary?.itemMenunggu) || 0) + (Number(poData?.summary?.itemSebagian) || 0)));
   const openStatusDetail = (id) => {
     const targets = { ops: 'system-status-detail', divisi: 'division-status-detail', po: 'po-status-detail' };
     const target = document.getElementById(targets[id]);
@@ -1273,6 +1273,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   return (
     <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
       <StockComparison cv={stats.cv} pt={stats.pt} />
+      <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
 
       <div className="gp-shell rounded-2xl px-3 py-3 sm:px-4">
         <div className="gp-triangle-toolbar">
