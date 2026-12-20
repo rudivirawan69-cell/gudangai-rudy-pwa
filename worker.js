@@ -532,7 +532,11 @@ export function validateLivePayload(action, raw, expected = {}) {
       return { ok:false, code:'SOURCE_TIMESTAMP_INVALID', error:'Timestamp sourceReadAt wajib ISO UTC berakhiran Z.' };
     }
 
-    const mode = String(raw.mode || '').trim().toLowerCase();
+    const requestedMode = String(expected.knowledgeMode || expected.mode || raw.mode || '').trim().toLowerCase();
+    const mode = requestedMode === 'overview' || requestedMode === 'summary'
+      ? 'context'
+      : requestedMode === 'mutation' ? 'mutasi' : requestedMode;
+    const returnedMode = String(raw.mode || '').trim().toLowerCase();
     if (mode === 'manifest') {
       if (typeof raw.spreadsheetTitle !== 'string' || !raw.spreadsheetTitle.trim() ||
           !Array.isArray(raw.sheets) || !Number.isInteger(raw.sheetCount) ||
@@ -567,10 +571,32 @@ export function validateLivePayload(action, raw, expected = {}) {
       }
       return { ok:true, code:'OK' };
     }
+    if (mode === 'context') {
+      const counts = raw.stockSummary && typeof raw.stockSummary === 'object' ? raw.stockSummary : {};
+      const countValue = (lower, upper) => counts[lower] ?? counts[upper];
+      const hasCounts = ['aman', 'waspada', 'kritis'].every((key) => Number.isFinite(Number(countValue(key, key[0].toUpperCase() + key.slice(1)))));
+      const architectureOk = raw.architecture && typeof raw.architecture === 'object' && !Array.isArray(raw.architecture);
+      const summaryOk = raw.stockSummary && typeof raw.stockSummary === 'object' && !Array.isArray(raw.stockSummary);
+      if (!['context', 'overview', 'summary'].includes(returnedMode) ||
+          !architectureOk || !summaryOk || !hasCounts ||
+          !Array.isArray(raw.movement7Days) ||
+          !raw.poStatus || typeof raw.poStatus !== 'object' || Array.isArray(raw.poStatus)) {
+        return { ok:false, code:'CONTEXT_SCHEMA_INVALID', error:'Skema mode context tidak lengkap atau tidak valid.' };
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'mutasi') {
+      if ((returnedMode && !['mutasi', 'mutation'].includes(returnedMode)) ||
+          raw.readOnly !== true || !Array.isArray(raw.recommendations) ||
+          !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.recommendations.length) {
+        return { ok:false, code:'MUTATION_SCHEMA_INVALID', error:'Skema rekomendasi mutasi read-only tidak valid.' };
+      }
+      return { ok:true, code:'OK' };
+    }
     return {
       ok:false,
       code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
-      error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.',
+      error:'Mode getAgentKnowledge harus manifest, context/overview/summary, mutasi/mutation, page, search, atau registry.',
     };
   }
   if (action === 'getAllStock' || action === 'getLowStock') {
@@ -591,6 +617,7 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
   stockout: ['getStockoutRisk', 'getStatusPO'],
   purchasing: ['getPOAnalysis', 'getStatusPO'],
   mutation: ['getAllStock'],
+  // Code.gs knowledge is read-only: manifest, context/overview/summary, and mutasi/mutation.
   codegs: ['getAgentKnowledge'],
   audit: ['getTransactionHistory'],
   cold: [],
@@ -605,6 +632,7 @@ export function getSkillLiveActions(skill, message = '') {
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
+  if (String(skill || '').trim().toLowerCase() === 'codegs') return ['getAgentKnowledge'];
   const detectedActions = detectLiveActions(text);
   if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
@@ -642,10 +670,14 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
   if (actions.includes('getCodeSnapshotContext')) return { results:[await gatherCodeSnapshotContext(text)] };
-  const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
-  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context Code.gs belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
-  if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
-  const plannedActions = manifestRequest ? ['getAgentKnowledge'] : actions;
+  const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\\b.{0,60}\\b(?:tab|sheet)\\b|\\b(?:berapa\\s+(?:jumlah|banyak)|ada\\s+berapa)\\s+(?:jumlah\\s+)?(?:tab|sheet)\\b|\\bapa\\s+saja\\s+(?:nama\\s+)?(?:tab|sheet)\\b)/i.test(text);
+  const knowledgeMode = actions.includes('getAgentKnowledge')
+    ? (manifestRequest ? 'manifest' : String(skill || '').trim().toLowerCase() === 'codegs'
+      ? (MUTATION_INTENT_PATTERN.test(text) ? 'mutasi' : 'context')
+      : null)
+    : null;
+  if (!actions.length && !exactCode && /\\b(stok|stock|sisa|fillet|barang)\\b/i.test(text)) actions.push('getAllStock');
+  const plannedActions = knowledgeMode ? ['getAgentKnowledge'] : actions;
   const query = exactCode ? '' : extractStockQuery(text);
   const transactionSheet = resolveTransactionSheet(text);
   const results = await Promise.all(plannedActions.map(async (action) => {
@@ -662,7 +694,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = 'manifest';
+    if (action === 'getAgentKnowledge') params.mode = knowledgeMode || 'manifest';
     if (action === 'getMutationRecommendations') params.entitas = 'ALL';
     if (action === 'validateImportedItems') {
       params.entitas = 'ALL';
@@ -677,17 +709,20 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     }
     const actionStartedAt = Date.now();
     const raw = await callAgentDataRead(env, action, params, warehouseId);
-    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId });
+    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, knowledgeMode });
     const ok = validation.ok;
     logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
+    const normalizedData = action === 'getAgentKnowledge' && knowledgeMode
+      ? { ...data, mode: knowledgeMode }
+      : data;
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
       error: ok?undefined:validation.error,
       source: source||'Apps Script read-only gateway',
       sourceReadAt: validation.ok ? sourceReadAt : null,
       gatewayReceivedAt: gatewayReceivedAt || null,
-      data: ok?data:undefined,
+      data: ok?normalizedData:undefined,
       query: query||undefined,
     };
   }));
@@ -1163,18 +1198,20 @@ async function handleReadOnlyData(request, env, origin) {
     return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
   }
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
+  let knowledgeMode = '';
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
-    // The checked-in Apps Script backend currently implements manifest only.
-    // Reject future modes before the upstream call rather than accepting a
-    // manifest response as page/search/registry data.
-    if (params.mode !== 'manifest') {
+    knowledgeMode = params.mode === 'overview' || params.mode === 'summary'
+      ? 'context'
+      : params.mode === 'mutation' ? 'mutasi' : params.mode;
+    const supportedModes = ['manifest', 'context', 'overview', 'summary', 'mutasi', 'mutation'];
+    if (!supportedModes.includes(params.mode)) {
       audit(action, false, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
       return json({
         success:false,
         code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
-        error:'Backend Apps Script saat ini hanya mendukung mode manifest.',
-        supportedModes:['manifest'],
+        error:'Mode getAgentKnowledge belum didukung oleh gateway read-only.',
+        supportedModes,
         actor:auth.userId,
         permissions:'read_only',
         correlationId,
@@ -1186,15 +1223,25 @@ async function handleReadOnlyData(request, env, origin) {
   let code = result?.code || (ok ? 'OK' : 'LIVE_DATA_UNVERIFIED');
   let payload = result;
   if (action === 'getAgentKnowledge' && ok) {
-    const validation = validateLivePayload(action, result);
+    const validation = validateLivePayload(action, result, { mode: knowledgeMode });
     if (!validation.ok) {
       ok = false;
       code = validation.code || 'LIVE_DATA_UNVERIFIED';
       payload = { ...result, success:false, code, error:validation.error || 'Payload knowledge tidak lolos validasi.' };
-    } else if (String(result.mode || '').trim().toLowerCase() !== params.mode) {
-      ok = false;
-      code = 'AGENT_KNOWLEDGE_MODE_MISMATCH';
-      payload = { ...result, success:false, code, error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.' };
+    } else {
+      const returnedMode = String(result.mode || '').trim().toLowerCase();
+      const modeMatches = knowledgeMode === 'mutasi'
+        ? (!returnedMode || ['mutasi', 'mutation'].includes(returnedMode))
+        : knowledgeMode === 'context'
+          ? ['context', 'overview', 'summary'].includes(returnedMode)
+          : returnedMode === knowledgeMode;
+      if (!modeMatches) {
+        ok = false;
+        code = 'AGENT_KNOWLEDGE_MODE_MISMATCH';
+        payload = { ...result, success:false, code, error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.' };
+      } else {
+        payload = { ...result, mode:knowledgeMode };
+      }
     }
   }
   audit(action, ok, code);
