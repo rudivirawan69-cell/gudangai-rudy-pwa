@@ -1,6 +1,6 @@
 const ALLOWED_KEYS = new Set([
   'event', 'timestamp', 'correlationId', 'skill', 'action',
-  'ok', 'outcome', 'code', 'latencyMs',
+  'ok', 'outcome', 'code', 'latencyMs', 'failureCodes',
 ]);
 
 export function agentCorrelationId(request) {
@@ -26,6 +26,9 @@ export function logAgentAction(entry = {}) {
     outcome: ok ? 'accepted' : 'rejected',
     code: typeof entry.code === 'string' ? entry.code.slice(0, 96) : (ok ? 'OK' : 'UNKNOWN_ERROR'),
     latencyMs: Number.isFinite(entry.latencyMs) ? Math.max(0, Math.round(entry.latencyMs)) : null,
+    failureCodes: typeof entry.failureCodes === 'string'
+      ? entry.failureCodes.replace(/[^A-Za-z0-9_.:; -]/g, '').slice(0, 512)
+      : null,
   };
   const clean = Object.fromEntries(
     [...ALLOWED_KEYS].filter((key) => record[key] !== null && record[key] !== undefined)
