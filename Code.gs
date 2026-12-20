@@ -1088,6 +1088,18 @@ function getTransactionStatus(body) {
      };
    }
 
+   // When both identity fields are supplied, they must resolve to the same ledger row.
+   // A mixed TX/nonce pair must never verify or recover another transaction.
+   if ((transactionId && rec.transactionId && rec.transactionId !== transactionId)
+       || (nonce && rec.nonce && rec.nonce !== nonce)) {
+     return {
+       success: false, status: "CONFLICT", code: "IDENTITY_PAIR_MISMATCH",
+       transactionId: transactionId || null, nonce: nonce || null,
+       writeOccurred: false, retryable: false,
+       error: "transactionId dan nonce tidak menunjuk ke satu record ledger yang sama."
+     };
+   }
+
    const readBack = readBackByRecord_(rec);
    if (readBack.matched) {
      const updated = rec.status === "APPLIED" ? rec : updateIdempotencyRecord_(rec, {
@@ -1546,8 +1558,16 @@ function bulkTransaction(body) {
  }
 
 
- // Load stok 1x (untuk shortage HOLD pada keluar)
+ // Stok harus dibaca SETELAH ScriptLock didapat agar keputusan shortage
+ // tidak memakai snapshot yang kedaluwarsa saat transaksi lain sedang menulis.
  var stockMap = {};
+ var isKeluar = sheetName === "Barang keluar";
+ var lock = LockService.getScriptLock();
+ if (!lock.tryLock(30000)) {
+ return { success: false, status: "UNKNOWN", code: "LOCK_TIMEOUT", batchId: batchId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; lakukan read-back sebelum retry." };
+ }
+
+ // Load stok 1x di dalam critical section, sebelum memproses seluruh item batch.
  try {
  var allStock = getAllStock(entitas);
  if (allStock && allStock.success && allStock.items) {
@@ -1555,6 +1575,7 @@ function bulkTransaction(body) {
  stockMap[String(it.kode || "").trim()] = {
  stockAkhir: clampStockToZero_(it.stockAkhir),
  nama: it.nama || "",
+ satuan: it.satuan || it.unit || "",
  entitas: it.entitas || entitas
  };
  });
@@ -1562,14 +1583,6 @@ function bulkTransaction(body) {
  } catch (eStock) {
  console.error("bulkTransaction stock load: " + eStock.message);
  }
-
-
- var isKeluar = sheetName === "Barang keluar";
- var lock = LockService.getScriptLock();
- if (!lock.tryLock(30000)) {
- return { success: false, status: "UNKNOWN", code: "LOCK_TIMEOUT", batchId: batchId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; lakukan read-back sebelum retry." };
- }
-
 
  var results = [];
  var successCount = 0;
@@ -1588,6 +1601,25 @@ function bulkTransaction(body) {
  // from the ledger status alone: the exact reserved spreadsheet row is authoritative.
  if (prior) {
    var priorReadBack = null;
+   var priorIdentityMatches = identityPayloadMatches_(prior, {
+     sheet: sheetName,
+     entitas: entitas,
+     kodeBarang: item.kodeBarang,
+     qty: Number(item.qty) || 0,
+     tanggal: normalizeTransactionDateKey_(item.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT))
+   });
+   if (!priorIdentityMatches) {
+     results.push({
+       success: false, status: "CONFLICT", code: "IDENTITY_REUSE_CONFLICT",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       retryable: false,
+       error: "transactionId/nonce sudah terikat pada payload berbeda. Item ditahan agar tidak menulis transaksi lain."
+     });
+     failCount++;
+     continue;
+   }
    try {
      priorReadBack = readBackByRecord_(prior);
    } catch (reconcileErr) {
