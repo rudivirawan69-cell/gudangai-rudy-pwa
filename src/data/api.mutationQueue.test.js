@@ -5,6 +5,13 @@ vi.mock('./offlineStore', () => ({
   persistQueueBackup: vi.fn(async () => ({ ok: true })),
 }));
 
+vi.mock('./supabaseAuth', () => ({
+  readStoredSession: vi.fn(() => ({ access_token: 'mock-supabase-token' })),
+}));
+vi.mock('./mutationDrafts', () => ({
+  updateAgentMutationExecutionSide: vi.fn(async () => ({ success: true })),
+}));
+
 const pair = {
   executionId: '00000000-0000-4000-8000-000000000003',
   transactionDate: '2026-12-15',
@@ -161,5 +168,88 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     expect(result.status).toBe('OFFLINE');
     expect(result.writeSkipped).toBe(true);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
+  const queuedItem = {
+    clientItemId: 'QUEUE-BULK-RECOVER-001', type: 'barangKeluar', entity: 'PT',
+    kode: 'PT-0001', nama: 'Ayam Fillet', qty: 2, satuan: 'Pack',
+    tanggal: '2026-12-19', keterangan: 'Retry setelah koneksi putus',
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const url = new URL(String(input), 'https://gudangai.test');
+      const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
+      const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      if (action === 'getTransactionStatus') {
+        return new Response(JSON.stringify({
+          success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true,
+          transactionId: 'TX-' + queuedItem.clientItemId,
+          nonce: 'NC-' + queuedItem.clientItemId,
+          readBack: { matched: false, rowEmpty: true },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (action === 'addTransaction') {
+        return new Response(JSON.stringify({
+          success: true, status: 'APPLIED', transactionId: body.transactionId,
+          nonce: body.nonce, qty: body.qty,
+          readBack: { matched: true, transactionId: body.transactionId, sheet: body.sheet },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('Unexpected action: ' + action);
+    }));
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  });
+
+  it('retries confirmed NOT_WRITTEN items when the user selects send all', async () => {
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-' + queuedItem.clientItemId,
+      transactionId: 'TX-' + queuedItem.clientItemId,
+      status: 'PENDING_VERIFY', type: queuedItem.type, entity: queuedItem.entity,
+      tanggal: queuedItem.tanggal, items: [queuedItem],
+    }]));
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
+    const result = await syncPendingQueue();
+    expect(result.synced).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(getPendingQueue()).toHaveLength(0);
+    expect(fetch.mock.calls.some(([input, init]) => {
+      const method = String(init?.method || 'GET').toUpperCase();
+      return method === 'POST' && JSON.parse(init.body || '{}').action === 'addTransaction';
+    })).toBe(true);
+  });
+
+  it('updates the Supabase paired execution side before removing a retried queue item', async () => {
+    const { retryUnwrittenPendingItem } = await import('./api');
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    const result = await retryUnwrittenPendingItem({
+      ...queuedItem, pairedMutationId: 'EXECUTION-PAIR-001', mutationSide: 'source',
+    });
+    expect(result.success).toBe(true);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
+      executionId: 'EXECUTION-PAIR-001', side: 'source', sideStatus: 'APPLIED',
+      readback: expect.objectContaining({ matched: true }),
+    }));
+  });
+
+  it('keeps a retried paired item queued when the Supabase execution ledger update fails', async () => {
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    updateAgentMutationExecutionSide.mockRejectedValueOnce(new Error('Supabase ledger unavailable'));
+    const { retryUnwrittenPendingItem, getPendingQueue } = await import('./api');
+    const item = { ...queuedItem, pairedMutationId: 'EXECUTION-PAIR-002', mutationSide: 'source' };
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-' + item.clientItemId, transactionId: 'TX-' + item.clientItemId,
+      status: 'PENDING_VERIFY', type: item.type, entity: item.entity,
+      pairedMutationId: item.pairedMutationId, tanggal: item.tanggal, items: [item],
+    }]));
+    const result = await retryUnwrittenPendingItem(item);
+    expect(result.success).toBe(false);
+    expect(result.code).toBe('MUTATION_LEDGER_UPDATE_FAILED');
+    expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(1);
   });
 });
