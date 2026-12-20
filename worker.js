@@ -532,7 +532,7 @@ export function validateLivePayload(action, raw, expected = {}) {
       return { ok:false, code:'SOURCE_TIMESTAMP_INVALID', error:'Timestamp sourceReadAt wajib ISO UTC berakhiran Z.' };
     }
 
-    const mode = String(raw.mode || '').trim().toLowerCase();
+    const mode = String(raw.mode || expected.mode || '').trim().toLowerCase();
     if (mode === 'manifest') {
       if (typeof raw.spreadsheetTitle !== 'string' || !raw.spreadsheetTitle.trim() ||
           !Array.isArray(raw.sheets) || !Number.isInteger(raw.sheetCount) ||
@@ -546,6 +546,24 @@ export function validateLivePayload(action, raw, expected = {}) {
           return { ok:false, code:'MANIFEST_NAMES_INVALID', error:'Nama sheet pada manifest kosong atau duplikat.' };
         }
         seen.add(name);
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'context' || mode === 'overview' || mode === 'summary') {
+      const summary = raw.stockSummary || {};
+      const counts = summary.statusCounts || summary.counts || summary;
+      if (!raw.architecture || typeof raw.architecture !== 'object' ||
+          !['Aman', 'Waspada', 'Kritis'].every((key) => Number.isFinite(Number(counts[key] ?? counts[key.toLowerCase()]))) ||
+          !Array.isArray(summary.topKritis) || !Array.isArray(raw.movement7Days) ||
+          !raw.poStatus || typeof raw.poStatus !== 'object') {
+        return { ok:false, code:'CONTEXT_SCHEMA_INVALID', error:'Skema mode context tidak valid.' };
+      }
+      return { ok:true, code:'OK' };
+    }
+    if (mode === 'mutasi' || mode === 'mutation') {
+      if (raw.readOnly !== true || !Array.isArray(raw.recommendations) ||
+          !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.recommendations.length) {
+        return { ok:false, code:'MUTATION_RECOMMENDATIONS_SCHEMA_INVALID', error:'Skema rekomendasi mutasi read-only tidak valid.' };
       }
       return { ok:true, code:'OK' };
     }
@@ -570,7 +588,7 @@ export function validateLivePayload(action, raw, expected = {}) {
     return {
       ok:false,
       code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
-      error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.',
+      error:'Mode getAgentKnowledge harus manifest, context, mutasi, page, search, atau registry.',
     };
   }
   if (action === 'getAllStock' || action === 'getLowStock') {
@@ -602,6 +620,7 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
 
 export function getSkillLiveActions(skill, message = '') {
   const text = String(message || '');
+  if (skill === 'codegs') return ['getAgentKnowledge'];
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
@@ -643,7 +662,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
   const actions = getSkillLiveActions(skill, text);
   if (actions.includes('getCodeSnapshotContext')) return { results:[await gatherCodeSnapshotContext(text)] };
   const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
-  if (actions.includes('getAgentKnowledge') && !manifestRequest) return { results:[{ action:'getAgentKnowledge', ok:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode context Code.gs belum tersedia; hanya manifest yang didukung oleh handler Apps Script terverifikasi.' }] };
+  const knowledgeMode = manifestRequest ? 'manifest' : (skill === 'codegs' && MUTATION_INTENT_PATTERN.test(text) ? 'mutasi' : 'context');
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : actions;
   const query = exactCode ? '' : extractStockQuery(text);
@@ -662,7 +681,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = 'manifest';
+    if (action === 'getAgentKnowledge') params.mode = knowledgeMode;
     if (action === 'getMutationRecommendations') params.entitas = 'ALL';
     if (action === 'validateImportedItems') {
       params.entitas = 'ALL';
@@ -677,7 +696,7 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     }
     const actionStartedAt = Date.now();
     const raw = await callAgentDataRead(env, action, params, warehouseId);
-    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId });
+    const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
     logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
