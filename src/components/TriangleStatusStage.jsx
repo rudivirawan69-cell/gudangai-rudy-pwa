@@ -272,7 +272,11 @@ export function FloatingBouncyButton({
     <button
       ref={buttonRef} id={id} type="button" aria-label={ariaLabel} aria-expanded={ariaExpanded} aria-controls={ariaControls}
       className={`gp-floating-3d-btn ${className}`}
-      onClick={(event) => { if (event.detail === 0) onClick?.(); }}
+      onClick={() => {
+        const state = physicsRef.current;
+        if (state.moved) { state.moved = false; return; }
+        onClick?.();
+      }}
       onPointerDown={(event) => {
         if (event.button !== undefined && event.button !== 0) return;
         const el = buttonRef.current;
@@ -304,8 +308,10 @@ export function FloatingBouncyButton({
         buttonRef.current?.releasePointerCapture?.(event.pointerId);
         buttonRef.current?.classList.remove('is-dragging');
         s.dragging = false; s.pointerId = null;
-        if (!s.moved) onClick?.();
-        else s.raf = requestAnimationFrame(animate);
+        if (s.moved) {
+          s.raf = requestAnimationFrame(animate);
+          requestAnimationFrame(() => { s.moved = false; });
+        }
       }}
       onPointerCancel={(event) => {
         const s = physicsRef.current;
