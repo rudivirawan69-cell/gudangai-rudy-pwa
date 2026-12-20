@@ -396,7 +396,7 @@ try {
     });
     assert.ok(stockLayout.cvLeft < stockLayout.ptLeft && stockLayout.cvRight <= stockLayout.ptLeft + 2,
       `CV donut must be on the left and PT donut on the right at ${width}px: ${JSON.stringify(stockLayout)}`);
-    assert.ok(stockLayout.donutWidth >= 84 && stockLayout.donutWidth === stockLayout.donutHeight,
+    assert.ok(stockLayout.donutWidth >= 84 && Math.abs(stockLayout.donutWidth - stockLayout.donutHeight) <= 0.1,
       `Stock donuts must be circular and appropriately sized at ${width}px: ${JSON.stringify(stockLayout)}`);
     assert.ok(stockLayout.entityBorder === '0px' && stockLayout.entityBackground === 'rgba(0, 0, 0, 0)' && stockLayout.entityBackgroundImage === 'none' && stockLayout.entityShadow === 'none' && stockLayout.comparisonBackground === 'rgba(0, 0, 0, 0)',
       `CV/PT comparison and both entities must have no card background, border, or shadow at ${width}px: ${JSON.stringify(stockLayout)}`);

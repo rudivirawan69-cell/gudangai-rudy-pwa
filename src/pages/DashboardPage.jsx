@@ -11,6 +11,7 @@ import { readStoredSession } from '../data/supabaseAuth';
 import { classifyStockLevel } from '../data/stockStatus';
 import { formatStockComparisonValue } from './dashboardHelpersA';
 import HomeAgentAssistant from '../components/HomeAgentAssistant';
+import { TriangleStatusStage } from '../components/TriangleStatusStage';
 import OperationalConnectionManager from '../components/OperationalConnectionManager';
 import {
   AlertTriangle, RefreshCw, FileText, Package, Users, Boxes, ShieldAlert, CheckCircle2, AlertCircle, X,
@@ -1007,6 +1008,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 }
 
 export default function DashboardPage({ onNavigate, operationalStatus }) {
+  const [triangleResetSignal, setTriangleResetSignal] = useState(0);
 
   // DASHBOARD MASTER SOURCE:
   // Ringkasan total/status/divisi hanya berasal dari Dashboard Live.
@@ -1245,6 +1247,22 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   // No local fallback: totals must never diverge from the Dashboard Live source.
   const dashboardTotalItem = dashboardData?.totalItemAktif ?? dashboardData?.totalItem ?? null;
 
+  const divisionRows = Array.isArray(dashboardData?.statusPerDivisi) ? dashboardData.statusPerDivisi : [];
+  const divisionSummary = divisionRows.reduce((acc, row) => ({
+    total: acc.total + (Number(row.total ?? row.totalItem) || 0),
+    kritis: acc.kritis + (Number(row.kritis) || 0),
+  }), { total: 0, kritis: 0 });
+  const connectionOnline = operationalStatus?.connection?.online === true && operationalStatus?.connection?.status !== 'error';
+  const opsBadge = connectionOnline ? 'Koneksi online' : (operationalStatus?.connection?.status === 'error' ? 'Perlu pemeriksaan' : 'Memeriksa koneksi');
+  const poActiveCount = Number(poData?.summary?.totalAktif ?? ((Number(poData?.summary?.itemMenunggu) || 0) + (Number(poData?.summary?.itemSebagian) || 0)));
+  const openStatusDetail = (id) => {
+    const targets = { ops: 'system-status-detail', divisi: 'division-status-detail', po: 'po-status-detail' };
+    const target = document.getElementById(targets[id]);
+    if (!target) return;
+    target.open = true;
+    window.requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
   const pending = useMemo(() => {
     try {
       const q = getPendingQueue() || [];
@@ -1255,6 +1273,21 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   return (
     <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
       <StockComparison cv={stats.cv} pt={stats.pt} />
+      <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
+
+      <div className="gp-shell rounded-2xl px-3 py-3 sm:px-4">
+        <div className="gp-triangle-toolbar">
+          <h2>Ringkasan Status Operasional</h2>
+          <button type="button" onClick={() => setTriangleResetSignal((value) => value + 1)} aria-label="Reset posisi kartu status">Reset posisi</button>
+        </div>
+        <TriangleStatusStage
+          opsCard={{ title: 'Sistem Operasional', badge: opsBadge, icon: <ShieldAlert size={20} aria-hidden="true" /> }}
+          divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
+          poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
+          onCardClick={openStatusDetail}
+          resetSignal={triangleResetSignal}
+        />
+      </div>
 
       {confirmMsg && (
         <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">{confirmMsg}</p>
@@ -1293,10 +1326,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
           <Movement7Days history={history} />
         </div>
         <div className="xl:col-span-2">
-          <HomeAgentAssistant onNavigate={onNavigate} />
-        </div>
-        <div className="xl:col-span-2">
-          <details className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <details id="system-status-detail" className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
@@ -1315,7 +1345,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </section>
 
-      <details className="dashboard-greeting-layout group">
+      <details id="division-status-detail" className="dashboard-greeting-layout group">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
@@ -1340,7 +1370,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </details>
 
-      <details className="dashboard-greeting-layout group scroll-mt-4">
+      <details id="po-status-detail" className="dashboard-greeting-layout group scroll-mt-4">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-orange h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
