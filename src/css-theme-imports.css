@@ -34,3 +34,6 @@
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
 @import "./uiux-theme-authority-2026.css";
+
+/* GUDANG69_PRODIS isolated three-mode prototype layer. */
+@import "./gudang69-prototype-theme.css";
