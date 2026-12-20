@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { FloatingBouncyButton } from './TriangleStatusStage';
 import {
   LayoutDashboard, Package, PackagePlus, ClipboardList, BrainCircuit,
   Clock3, RefreshCw, Bell, Settings, Menu, X, ArrowLeftRight,
@@ -43,6 +42,13 @@ export default function CurvedMenu({
     if (typeof controlledOpen !== 'boolean') setInternalOpen(nextOpen);
     onOpenChange?.(nextOpen);
   };
+  const [launcherX, setLauncherX] = useState(null);
+  const [launcherY, setLauncherY] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(null);
+  const movedRef = useRef(false);
+  const launcherRef = useRef(null);
+  const panelRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -53,13 +59,89 @@ export default function CurvedMenu({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  const onPointerDown = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const now = performance.now();
+    movedRef.current = false;
+    dragRef.current = {
+      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      lastX: event.clientX, lastY: event.clientY, lastTime: now,
+      x: rect.left, y: rect.top, vx: 0, vy: 0,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setDragging(true);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    const el = launcherRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !el) return;
+    const dx = event.clientX - drag.lastX;
+    const dy = event.clientY - drag.lastY;
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) movedRef.current = true;
+    if (!movedRef.current) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastTime);
+    const viewport = window.visualViewport;
+    const width = viewport?.width ?? window.innerWidth;
+    const height = viewport?.height ?? window.innerHeight;
+    const offsetX = viewport?.offsetLeft ?? 0;
+    const offsetY = viewport?.offsetTop ?? 0;
+    drag.x = Math.max(offsetX + 8, Math.min(drag.x + dx, offsetX + width - el.offsetWidth - 8));
+    drag.y = Math.max(offsetY + 12, Math.min(drag.y + dy, offsetY + height - el.offsetHeight - 12));
+    drag.vx = Math.max(-28, Math.min(28, dx / dt * 16));
+    drag.vy = Math.max(-28, Math.min(28, dy / dt * 16));
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    drag.lastTime = now;
+    el.style.left = `${drag.x}px`;
+    el.style.top = `${drag.y}px`;
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+  };
+
+  const onPointerUp = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (!movedRef.current) { setOpen((value) => !value); return; }
+    setLauncherX(drag.x);
+    setLauncherY(drag.y);
+    const animate = () => {
+      const el = launcherRef.current;
+      if (!el) return;
+      const viewport = window.visualViewport;
+      const width = viewport?.width ?? window.innerWidth;
+      const height = viewport?.height ?? window.innerHeight;
+      const offsetX = viewport?.offsetLeft ?? 0;
+      const offsetY = viewport?.offsetTop ?? 0;
+      const maxX = offsetX + Math.max(8, width - el.offsetWidth - 8);
+      const maxY = offsetY + Math.max(12, height - el.offsetHeight - 12);
+      drag.vx *= .94;
+      drag.vy *= .94;
+      drag.x += drag.vx;
+      drag.y += drag.vy;
+      if (drag.x < offsetX + 8 || drag.x > maxX) { drag.x = Math.max(offsetX + 8, Math.min(drag.x, maxX)); drag.vx *= -.72; }
+      if (drag.y < offsetY + 12 || drag.y > maxY) { drag.y = Math.max(offsetY + 12, Math.min(drag.y, maxY)); drag.vy *= -.72; }
+      el.style.left = `${drag.x}px`;
+      el.style.top = `${drag.y}px`;
+      if (Math.abs(drag.vx) > .15 || Math.abs(drag.vy) > .15) requestAnimationFrame(animate);
+      else { setLauncherX(drag.x); setLauncherY(drag.y); }
+    };
+    requestAnimationFrame(animate);
+  };
+
   const choose = (id) => {
     setOpen(false);
     onNavigate?.(id);
   };
 
-  const panelSide = 'curved-menu__panel--right';
-  // FloatingBouncyButton owns onPointerDown/onPointerMove and keyboard event.detail === 0 activation.
+  const launcherStyle = launcherX === null
+    ? { right: 'max(16px, env(safe-area-inset-right, 0px))' }
+    : { left: launcherX, top: launcherY, right: 'auto', bottom: 'auto' };
+  const panelSide = launcherX !== null && launcherX < window.innerWidth / 2 ? 'curved-menu__panel--left' : 'curved-menu__panel--right';
 
   return (
     <div className="curved-menu" data-open={panelOpen ? 'true' : 'false'} data-desktop={desktopMode ? 'true' : 'false'}>
@@ -95,20 +177,27 @@ export default function CurvedMenu({
           </div>
         </nav>
       )}
-      <FloatingBouncyButton
-        id="curved-menu-launcher"
-        className={`curved-menu__launcher gp-floating-menu${open ? ' is-open' : ''}`}
-        initialRight={16}
-        initialBottom={18}
-        ariaLabel={open ? 'Tutup navigasi' : 'Buka navigasi'}
-        ariaExpanded={panelOpen}
-        ariaControls="curved-menu-panel"
-        onClick={() => setOpen((value) => !value)}
+      <button
+        type="button"
+        ref={launcherRef}
+        className={`curved-menu__launcher gp-menu-physics${open ? ' is-open' : ''}${dragging ? ' is-dragging' : ''}`}
+        style={launcherStyle}
+        aria-expanded={panelOpen}
+        aria-controls="curved-menu-panel"
+        aria-label={open ? 'Tutup navigasi' : 'Buka navigasi'}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onClick={(event) => {
+          if (event.detail === 0) setOpen((value) => !value);
+          if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
+        }}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
         <span>{open ? 'TUTUP' : 'MENU'}</span>
         {!open && pendingCount > 0 && <i className="curved-menu__launcher-dot" aria-label={`${pendingCount} antrean tertunda`} />}
-      </FloatingBouncyButton>
+      </button>
     </div>
   );
 }
