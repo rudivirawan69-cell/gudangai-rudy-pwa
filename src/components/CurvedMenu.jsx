@@ -191,9 +191,8 @@ export default function CurvedMenu({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={(event) => {
-          if (movedRef.current) { event.preventDefault(); movedRef.current = false; return; }
-          // Keep keyboard activation explicit while also toggling normal pointer clicks.
-          if (event.detail === 0 || !movedRef.current) setOpen((value) => !value);
+          if (event.detail === 0) setOpen((value) => !value);
+          if (movedRef.current) { event.preventDefault(); movedRef.current = false; }
         }}
       >
         {open ? <X size={23} /> : <Menu size={23} />}
