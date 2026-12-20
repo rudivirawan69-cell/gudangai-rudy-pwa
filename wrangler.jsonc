@@ -74,7 +74,7 @@
 
   "vars": {
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
-    "ALLOWED_ORIGINS": "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app",
+    "ALLOWED_ORIGINS": "https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev,https://gudangai-rudy-pwa-live.vercel.app,https://nasgor69.com,https://app.nasgor69.com,https://www.nasgor69.com",
     "ANTHROPIC_FALLBACK_ENABLED": "true",
     "ANTHROPIC_MODEL": "claude-sonnet-5-5",
     "CACHE_VERSI": "2",

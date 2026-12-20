@@ -45,7 +45,8 @@ jobs:
       - name: Check Worker syntax and canonical Wrangler target
         run: |
           node --check worker.js
-          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true'); if(c.vars?.GUDANGAI_TRANSACTION_SHADOW_ENABLED !== 'false') throw new Error('Shadow Mode must remain explicitly disabled until separately approved'); if(c.ai?.binding !== 'AI') throw new Error('AI binding must be AI'); const db=c.d1_databases?.find((item)=>item.binding==='DB'); if(db?.database_name !== 'gudangai-rudy-pwa-69-db' || db.database_id !== '76d2e260-1435-4b26-8324-a331cb8ea3f0' || db.migrations_dir !== 'migrations') throw new Error('Agent history D1 binding is incomplete'); const required=['ANTHROPIC_API_KEY','GUDANGAI_BACK_TOKEN','GUDANGAI_SHEETS_API_SECRET','NOTION_API_KEY','SUPABASE_URL']; if(!required.every((key)=>c.secrets?.required?.includes(key))) throw new Error('Required Worker secrets are not declared'); for(const key of ['GUDANGAI_SHEETS_API_URL','GUDANGAI_BACK_API_URL','SUPABASE_PUBLISHABLE_KEY','FRONT_WRITE_USER_IDS','GUDANGAI_BACK_WRITES_ENABLED']) if(!String(c.vars?.[key]||'').trim()) throw new Error('Required Worker variable missing: '+key); console.log('Wrangler target, bindings, migrations, vars and required secret declarations OK', c.name);"
+          node --check scripts/smoke-endpoint.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const raw=fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm, ''); const c=JSON.parse(raw); if(c.name !== 'gudangai-rudy-pwa-69') throw new Error('Unexpected Worker name: '+c.name); if(c.main !== 'worker.js') throw new Error('Unexpected Worker entrypoint: '+c.main); if(c.assets?.directory !== './dist') throw new Error('Unexpected assets directory'); if(!c.assets?.run_worker_first?.includes('/assets/*')) throw new Error('Hashed assets must pass through Worker first'); if(c.keep_vars !== true) throw new Error('keep_vars must be true'); const corsOrigins=String(c.vars?.ALLOWED_ORIGINS||'').split(',').map((value)=>value.trim()); for(const origin of ['https://nasgor69.com','https://app.nasgor69.com','https://www.nasgor69.com']) if(!corsOrigins.includes(origin)) throw new Error('Official CORS origin missing: '+origin); if(c.vars?.GUDANGAI_TRANSACTION_SHADOW_ENABLED !== 'false') throw new Error('Shadow Mode must remain explicitly disabled until separately approved'); if(c.ai?.binding !== 'AI') throw new Error('AI binding must be AI'); const db=c.d1_databases?.find((item)=>item.binding==='DB'); if(db?.database_name !== 'gudangai-rudy-pwa-69-db' || db.database_id !== '76d2e260-1435-4b26-8324-a331cb8ea3f0' || db.migrations_dir !== 'migrations') throw new Error('Agent history D1 binding is incomplete'); const required=['ANTHROPIC_API_KEY','GUDANGAI_BACK_TOKEN','GUDANGAI_SHEETS_API_SECRET','NOTION_API_KEY','SUPABASE_URL']; if(!required.every((key)=>c.secrets?.required?.includes(key))) throw new Error('Required Worker secrets are not declared'); for(const key of ['GUDANGAI_SHEETS_API_URL','GUDANGAI_BACK_API_URL','SUPABASE_PUBLISHABLE_KEY','FRONT_WRITE_USER_IDS','GUDANGAI_BACK_WRITES_ENABLED']) if(!String(c.vars?.[key]||'').trim()) throw new Error('Required Worker variable missing: '+key); console.log('Wrangler target, bindings, migrations, vars and required secret declarations OK', c.name);"
       - name: Test production deployment preflight
         run: node --test scripts/test-preflight.mjs
       - name: Test Agent Worker security and routing
@@ -112,6 +113,22 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy
+
+      - name: Capture deployed Worker version ID
+        id: worker_version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          version_id=$(curl --silent --show-error --fail \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/gudangai-rudy-pwa-69/versions?per_page=1" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("success") is True, "Cloudflare version query failed"; items=(d.get("result") or {}).get("items") or []; assert items and items[0].get("id"), "No deployed Worker version returned"; print(items[0]["id"])')
+          echo "id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "Cloudflare Worker version ID: $version_id"
+
+      - name: Run read-only canonical endpoint smoke test
+        run: npm run smoke:endpoint
       - name: Verify live Worker health and CORS
         run: |
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"

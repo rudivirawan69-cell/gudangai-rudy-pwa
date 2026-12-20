@@ -27,6 +27,7 @@ import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth'
 import { stageAgentMutationDraft } from '../data/mutationDrafts';
 import { recordMutationHistory } from '../data/mutationHistoryApi';
 
+/** UI pagination window only (15 rows); write chunking remains BATCH_CHUNK_SIZE=15 in api.js. */
 const BATCH = 15;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
