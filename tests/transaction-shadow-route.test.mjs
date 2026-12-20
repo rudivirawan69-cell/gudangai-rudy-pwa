@@ -100,24 +100,32 @@ test('Shadow endpoint is disabled by default and performs no auth, stock, or D1 
 });
 
 test('Shadow endpoint rejects unauthenticated requests before reading stock or D1', async () => {
+  const db = new MemoryD1();
   const network = mockNetwork({ auth:false });
   try {
-    const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), { ...env(new MemoryD1()) });
+    const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), { ...env(db) });
     assert.equal(response.status, 401);
     assert.equal(network.calls.length, 1);
+    assert.equal(network.calls[0].href, `${SUPABASE_URL}/auth/v1/user`);
+    assert.equal(db.queries.length, 0);
+    assert.equal(network.calls.some((call) => call.href === SHEETS_URL), false);
   } finally { network.restore(); }
 });
 
 
 test('Shadow endpoint denies authenticated users outside the existing warehouse writer allowlist', async () => {
+  const db = new MemoryD1();
   const network = mockNetwork();
   try {
     const response = await worker.fetch(request('/api/transaction-shadow/evaluate'), {
-      ...env(new MemoryD1()), FRONT_WRITE_USER_IDS:'another-operator',
+      ...env(db), FRONT_WRITE_USER_IDS:'shadow-user-10',
     });
     assert.equal(response.status, 403);
     assert.equal((await response.json()).code, 'SHADOW_USER_FORBIDDEN');
     assert.equal(network.calls.length, 1);
+    assert.equal(network.calls[0].href, `${SUPABASE_URL}/auth/v1/user`);
+    assert.equal(db.queries.length, 0);
+    assert.equal(network.calls.some((call) => call.href === SHEETS_URL), false);
   } finally { network.restore(); }
 });
 
