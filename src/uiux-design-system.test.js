@@ -122,6 +122,13 @@ describe('GudangAI unified UI theme system', () => {
     expect(authority).toContain('.warehouse-choice');
   });
 
+
+  it('applies the active elevated theme surface to Input cart rows without relying on wrapper classes', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    expect(authority).toContain('html[data-theme] .input-cart-row');
+    expect(authority).toContain('background: var(--bg-elevated) !important;');
+  });
+
   it('covers all supported page content roots', () => {
     expect(designSystem).toMatch(/\.app-content|\.page-content/);
   });
