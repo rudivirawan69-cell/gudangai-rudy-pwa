@@ -894,3 +894,11 @@ html[data-theme] :is(.app-content,.page-content) :is(
     max-width: 100%;
   }
 }
+
+/* Keep synchronization queue cards on the glass surface token after generic page-card normalization. */
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sq-page .sq-queue-item {
+  background: var(--surface-glass-strong) !important;
+  background-color: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
