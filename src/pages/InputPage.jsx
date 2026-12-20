@@ -659,7 +659,14 @@ export default function InputPage({ onNavigate }) {
   }, []);
 
   const createDraftFromRecommendation = async (recommendation) => {
-    const key = `FRONT:${recommendation.fromKode}:${recommendation.toKode}:${Date.parse(recommendation.stockReadAt)}`;
+    const readAtRaw = String(recommendation?.stockReadAt || recommendation?.sourceReadAt || '');
+    const readAtMs = Date.parse(readAtRaw);
+    if (!Number.isFinite(readAtMs)) {
+      const msg = 'Waktu pembacaan stok live tidak valid. Muat ulang rekomendasi sebelum menyimpan draft.';
+      setStatusBanner(msg);
+      return { ok: false, error: msg };
+    }
+    const key = `FRONT:${recommendation.fromKode}:${recommendation.toKode}:${readAtMs}`;
     setDraftSavingId(key);
     try {
       let session = readStoredSession();
@@ -668,7 +675,7 @@ export default function InputPage({ onNavigate }) {
       const result = await stageAgentMutationDraft({
         accessToken:session.access_token,
         userId:session.user.id,
-        recommendation,
+        recommendation: { ...recommendation, stockReadAt: readAtRaw },
         idempotencyKey:key,
       });
       await loadAgentDrafts(false);
@@ -676,10 +683,11 @@ export default function InputPage({ onNavigate }) {
       setStatusBanner(result.created
         ? 'Draft rekomendasi mutasi tersimpan di Supabase. Belum ada transaksi atau perubahan stok.'
         : 'Draft dengan sumber stok yang sama sudah tersedia. Tidak ada transaksi atau perubahan stok.');
-      return true;
+      return { ok: true };
     } catch (error) {
-      setStatusBanner(error?.message || 'Draft rekomendasi gagal disimpan. Tidak ada transaksi yang dibuat.');
-      return false;
+      const msg = error?.message || 'Draft rekomendasi gagal disimpan. Tidak ada transaksi yang dibuat.';
+      setStatusBanner(msg);
+      return { ok: false, error: msg };
     } finally {
       setDraftSavingId('');
     }
