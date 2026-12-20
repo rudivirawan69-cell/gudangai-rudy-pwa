@@ -1330,15 +1330,27 @@ function addTransaction(body, internalOpts) {
  return { success: false, status: "CONFLICT", code: "IDENTITY_REUSE_CONFLICT", requestId: request.requestId, transactionId: transactionId, nonce: nonce, writeOccurred: false, error: "Identity sudah pernah dipakai untuk payload berbeda." };
  }
  if (ledgerRecord) {
- const priorRead = readBackTransactionByIdentity_({ transactionId: transactionId, nonce: nonce }, sheetName, ledgerRecord);
+ const priorRead = readBackByRecord_(ledgerRecord);
  if (priorRead && priorRead.matched) {
  ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: priorRead.row, writeOccurred: true, errorCode: "" });
- return { success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId, transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode, qty: priorRead.qty, originalQty: numericQty, readBack: priorRead, replayed: true };
+ return { success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId, transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode, qty: numericQty, originalQty: numericQty, readBack: priorRead, replayed: true };
  }
- // AUTO-RECOVERY [6.8.5]: Jika read-back memastikan baris BELUM tertulis di sheet utama,
- // reset status UNKNOWN/FAILED/stale IN_PROGRESS dan izinkan tulis ulang ke baris kosong baru.
+ // Never write a second row over an APPLIED, partial, missing, or mismatched reservation.
+ // Only a ledger-owned destination row that is verifiably empty can be resumed.
+ const safeEmptyReservation = priorRead && priorRead.rowEmpty === true
+   && ledgerRecord.status !== "APPLIED"
+   && String(ledgerRecord.writeOccurred || "").toLowerCase() !== "true";
+ if (!safeEmptyReservation) {
+   return {
+     success: false, status: "UNKNOWN", code: "READBACK_AMBIGUOUS",
+     requestId: request.requestId, transactionId: transactionId, nonce: nonce,
+     sheet: sheetName, writeOccurred: ledgerRecord.writeOccurred,
+     retryable: false, readBack: priorRead || { matched: false, rowEmpty: false },
+     error: "Baris reservasi tidak terbukti kosong atau payload tidak cocok. Transaksi ditahan agar tidak membuat duplikasi."
+   };
+ }
  const priorRecoveredFrom = (ledgerRecord.status === "UNKNOWN" || ledgerRecord.writeOccurred === "unknown") ? "UNKNOWN_RECOVERED_TO_RETRY" : "";
- ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "IN_PROGRESS", requestId: request.requestId, deviceId: deviceId, errorCode: "", writeOccurred: false, details: priorRecoveredFrom || "Retry after read-back miss" });
+ ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "IN_PROGRESS", requestId: request.requestId, deviceId: deviceId, errorCode: "", writeOccurred: false, details: priorRecoveredFrom || "Retry after confirmed empty read-back" });
  if (priorRecoveredFrom) flags.push("AUTO_RECOVERED_FROM_UNKNOWN");
  } else {
  ledgerRecord = appendIdempotencyRecord_({ transactionId: transactionId, nonce: nonce, requestId: request.requestId, deviceId: deviceId, operation: operation, sheet: sheetName, entitas: entitas, kodeBarang: kode, qty: numericQty, tanggal: expectedDateKey, status: "IN_PROGRESS", writeOccurred: false, details: "Claimed before write" });
@@ -1572,33 +1584,36 @@ function bulkTransaction(body) {
  for (var p = 0; p < prepared.length; p++) {
  var item = prepared[p];
  var prior = ledgerIdx.byTx[String(item.transactionId || "").trim()] || ledgerIdx.byNonce[String(item.nonce || "").trim()] || null;
- // Reconcile before every re-write. IN_PROGRESS/UNKNOWN may mean the previous
- // request actually committed but the client timed out before receiving the response.
- if (prior && prior.status !== "APPLIED") {
- try {
- var priorReadBack = readBackTransactionByIdentity_({ transactionId: item.transactionId, nonce: item.nonce }, sheetName, prior);
- if (priorReadBack && priorReadBack.matched) {
- recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "APPLIED", dataRow: priorReadBack.row, writeOccurred: true, errorCode: "" }) || prior;
- results.push({ success: true, status: "APPLIED", code: "READBACK_CONFIRMED", batchId: batchId, batchIndex: p + 1, transactionId: item.transactionId, nonce: item.nonce, requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "", sheet: sheetName, row: priorReadBack.row, kode: priorReadBack.kodeBarang, qty: priorReadBack.qty, replayed: true, writeOccurred: true });
- successCount++;
- continue;
- }
- } catch (reconcileErr) {
- console.error("bulkTransaction reconciliation gagal: " + reconcileErr.message);
- }
- }
- if (prior && prior.status === "APPLIED") {
- results.push({
- success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY",
- batchId: batchId, batchIndex: p + 1,
- transactionId: item.transactionId, nonce: item.nonce,
- requestId: item.requestId || "",
- clientItemId: item.clientItemId || item.requestId || "",
- sheet: sheetName, kode: item.kodeBarang,
- qty: prior.qty != null ? prior.qty : item.qty, replayed: true
- });
- successCount++;
- continue;
+ // Reconcile every prior identity, including APPLIED. Never infer success or retry
+ // from the ledger status alone: the exact reserved spreadsheet row is authoritative.
+ if (prior) {
+   var priorReadBack = null;
+   try {
+     priorReadBack = readBackByRecord_(prior);
+   } catch (reconcileErr) {
+     console.error("bulkTransaction reconciliation gagal: " + reconcileErr.message);
+   }
+   if (priorReadBack && priorReadBack.matched) {
+     recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "APPLIED", dataRow: priorReadBack.row, writeOccurred: true, errorCode: "" }) || prior;
+     results.push({ success: true, status: "APPLIED", code: "READBACK_CONFIRMED", batchId: batchId, batchIndex: p + 1, transactionId: item.transactionId, nonce: item.nonce, requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "", sheet: sheetName, row: priorReadBack.row, kode: item.kodeBarang, qty: prior.qty != null ? prior.qty : item.qty, replayed: true, writeOccurred: true });
+     successCount++;
+     continue;
+   }
+   var safeEmptyReservation = priorReadBack && priorReadBack.rowEmpty === true
+     && prior.status !== "APPLIED"
+     && String(prior.writeOccurred || "").toLowerCase() !== "true";
+   if (!safeEmptyReservation) {
+     results.push({
+       success: false, status: "UNKNOWN", code: "READBACK_AMBIGUOUS",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       writeOccurred: prior.writeOccurred, retryable: false,
+       error: "Baris reservasi tidak terbukti kosong atau payload tidak cocok. Item ditahan agar tidak membuat duplikasi."
+     });
+     failCount++;
+     continue;
+   }
  }
 
 
