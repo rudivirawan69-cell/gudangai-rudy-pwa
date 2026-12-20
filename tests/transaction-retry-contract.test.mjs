@@ -86,3 +86,21 @@ test('single transaction reserves its exact sheet row in the ledger before the f
   assert.ok(emptyCheck >= 0 && reserve > emptyCheck && firstWrite > reserve,
     'ledger row reservation must be persisted after row-empty validation and before the first sheet write');
 });
+
+test('single and bulk write attempts are marked ambiguous before setValues can throw', () => {
+  const singleStart = code.indexOf('function addTransaction(');
+  const singleEnd = code.indexOf('function bulkTransaction(body)', singleStart);
+  const single = code.slice(singleStart, singleEnd);
+  const singleWrite = single.indexOf('sheet.getRange(targetRow, 2, 1, 2).setValues');
+  const singleTouched = single.lastIndexOf('writeTouched = true', singleWrite);
+  assert.ok(singleWrite >= 0 && singleTouched >= 0 && singleTouched < singleWrite,
+    'single write must be marked potentially written before calling setValues');
+
+  const bulkStart = code.indexOf('function bulkTransaction(body)');
+  const bulkEnd = code.indexOf('function normalizeEntityGroup_', bulkStart);
+  const bulk = code.slice(bulkStart, bulkEnd);
+  const bulkWrite = bulk.indexOf('sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues');
+  const bulkTouched = bulk.lastIndexOf('writeTouched = true', bulkWrite);
+  assert.ok(bulkWrite >= 0 && bulkTouched >= 0 && bulkTouched < bulkWrite,
+    'bulk write must be marked potentially written before calling setValues');
+});
