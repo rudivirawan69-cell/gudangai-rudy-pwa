@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { detectLiveActions, getSkillLiveActions, liveDataBlock, validateLivePayload } from '../worker.js';
+import { logAgentAction } from '../cloudflare/agentObservability.js';
 import { buildSystemPrompt } from '../cloudflare/agentSkills.js';
 import { getAgentRealityReply } from '../src/ai/agentRealityResponses.js';
 
@@ -1907,4 +1908,23 @@ test('required live read failure bypasses the language model and returns a deter
   assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
   assert.equal(payload.reply, undefined);
   assert.equal(aiCalls, 0);
+});
+
+
+test('logs sanitized failureCodes for rejected live reads', () => {
+  const originalLog = console.log;
+  let output = '';
+  console.log = (value) => { output = String(value); };
+  try {
+    const record = logAgentAction({
+      action:'live-read-failed',
+      ok:false,
+      code:'LIVE_DATA_UNVERIFIED',
+      correlationId:'test-correlation',
+      failureCodes:'getDashboardData: DASHBOARD_LIVE_SUMMARY_INVALID; getAllStock: SHEETS_READ_FAILED',
+    });
+    assert.equal(record.failureCodes, 'getDashboardData: DASHBOARD_LIVE_SUMMARY_INVALID; getAllStock: SHEETS_READ_FAILED');
+    assert.equal(JSON.parse(output).failureCodes, record.failureCodes);
+    assert.equal(output.includes('server-secret'), false);
+  } finally { console.log = originalLog; }
 });
