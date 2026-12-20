@@ -121,50 +121,62 @@ test('malformed mode schemas and non-canonical sourceReadAt are rejected', () =>
   })).code, 'SOURCE_TIMESTAMP_INVALID');
 });
 
-test('read-only gateway validates manifest and rejects unsupported knowledge modes before upstream', async () => {
+test('read-only gateway proxies every implemented Apps Script knowledge mode and rejects unknown modes before upstream', async () => {
   const originalFetch = globalThis.fetch;
   const forwardedModes = [];
+  const sourceReadAt = '2026-12-15T13:30:00.000Z';
+  const payloadFor = (mode) => {
+    if (mode === 'manifest') return validManifest();
+    if (mode === 'context') return {
+      success:true, mode:'context', architecture:{ masterStockSheets:['Stock CV','Stock PT'] },
+      stockSummary:{ aman:10, waspada:2, kritis:1, topKritis:[] },
+      movement7Days:[], poStatus:{}, sourceReadAt,
+    };
+    if (mode === 'page') return { success:true, mode:'page', sheetName:'Stock CV', rows:[], sourceReadAt };
+    if (mode === 'search') return { success:true, mode:'search', spreadsheetTitle:'Cold Storage', results:[], sourceReadAt };
+    if (mode === 'registry') return { success:true, mode:'registry', knowledgeModes:['manifest','context','page','search','registry','mutasi'], readActions:[], writeActions:[], sourceReadAt };
+    if (mode === 'mutasi') return { success:true, mode:'mutasi', readOnly:true, count:0, recommendations:[], sourceReadAt };
+    throw new Error('Unexpected mode: ' + mode);
+  };
   globalThis.fetch = async (url, options) => {
     if (String(url) === 'https://project.supabase.co/auth/v1/user') {
       return new Response(JSON.stringify({ id: 'test-user' }), { status: 200 });
     }
-    forwardedModes.push(JSON.parse(options.body).mode);
-    return new Response(JSON.stringify(validManifest()), { status: 200 });
+    const body = JSON.parse(options.body);
+    forwardedModes.push(body.mode);
+    return new Response(JSON.stringify(payloadFor(body.mode)), { status: 200 });
   };
   try {
-    const manifestResponse = await worker.fetch(new Request('https://worker.example/api/data', {
-      method: 'POST',
-      headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'getAgentKnowledge' }),
-    }), {
+    const env = {
       SUPABASE_URL: 'https://project.supabase.co',
       SUPABASE_ANON_KEY: 'test-key',
       GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
       GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-    });
-    assert.equal(manifestResponse.status, 200);
-    const manifestBody = await manifestResponse.json();
-    assert.equal(manifestBody.mode, 'manifest');
-    assert.ok(manifestBody.correlationId);
-
-    for (const mode of ['page', 'search', 'registry']) {
+    };
+    for (const mode of ['manifest','context','page','search','registry','mutasi','mutation']) {
       const response = await worker.fetch(new Request('https://worker.example/api/data', {
         method: 'POST',
         headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'getAgentKnowledge', mode }),
-      }), {
-        SUPABASE_URL: 'https://project.supabase.co',
-        SUPABASE_ANON_KEY: 'test-key',
-        GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
-        GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-      });
-      assert.equal(response.status, 501);
-      assert.equal((await response.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+      }), env);
+      assert.equal(response.status, 200, mode);
+      const body = await response.json();
+      assert.equal(body.success, true, mode);
+      assert.equal(body.mode, mode === 'mutation' ? 'mutasi' : mode, mode);
+      assert.equal(body.permissions, 'read_only');
+      assert.ok(body.correlationId);
     }
+    const unsupported = await worker.fetch(new Request('https://worker.example/api/data', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'getAgentKnowledge', mode:'write' }),
+    }), env);
+    assert.equal(unsupported.status, 501);
+    assert.equal((await unsupported.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
   } finally {
     globalThis.fetch = originalFetch;
   }
-  assert.deepEqual(forwardedModes, ['manifest']);
+  assert.deepEqual(forwardedModes, ['manifest','context','page','search','registry','mutasi','mutasi']);
 });
 
 test('action logs use an allowlist and never serialize payload fields', () => {
