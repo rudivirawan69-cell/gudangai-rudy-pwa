@@ -74,11 +74,12 @@ PR check snapshot: **BLOCKED** — Vercel deployment checks failed with the plat
 
 | Action | Source handler evidence | Worker behavior on this branch | Status |
 |---|---|---|---|
-| `getAgentKnowledge` mode `manifest` | Root `Code.gs` implements dynamic sheet manifest and `sourceReadAt`. | Allowed only when `mode === "manifest"`. | **SOURCE VERIFIED** |
-| `getAgentKnowledge` modes `context` / `mutasi` | No matching implementation in root `Code.gs`. | Rejected with `AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED` before Sheets fetch. | **BLOCKED / FAIL-CLOSED** |
-| `getMutationRecommendations` | No matching root `Code.gs` handler. | Removed from executable read allowlist; direct calls rejected with `AGENT_ACTION_NOT_IMPLEMENTED`. Operational mutation intent returns `AGENT_MUTATION_NOT_IMPLEMENTED` before Sheets/AI calls. | **BLOCKED / FAIL-CLOSED** |
-| `getPendingAgentDrafts` | No matching root `Code.gs` handler or verified persistence owner. | Removed from Front read allowlist; direct call rejected with `AGENT_ACTION_NOT_IMPLEMENTED`. | **BLOCKED / FAIL-CLOSED** |
-| `stageAgentDraft` / `resolveAgentDraft` | No matching root `Code.gs` handler or verified persistence/idempotency owner. | Removed from Front write allowlist and rejected before Apps Script access. | **BLOCKED / FAIL-CLOSED** |
+| `getAgentKnowledge` mode `manifest` | Root `Code.gs` implements the dynamic sheet manifest and returns canonical `sourceReadAt`. | Worker validates title, sheet list/count, unique names, and timestamp. | **SOURCE VERIFIED / READ-ONLY** |
+| `getAgentKnowledge` modes `context` / `overview` / `summary` | Root `Code.gs:getAgentContextOverview_` returns architecture, stock summary, 7-day movement, and PO context; wrapper adds `sourceReadAt`. | Worker accepts the aliases, validates required context fields and canonical timestamp, and normalizes the returned mode to `context`. | **SOURCE VERIFIED / READ-ONLY** |
+| `getAgentKnowledge` modes `mutasi` / `mutation` | Root `Code.gs:getMutationRecommendations_` returns read-only paired/HOLD recommendations; wrapper adds `sourceReadAt`. The payload does not currently include its own `mode` field. | Worker validates `readOnly:true`, recommendation array/count, and timestamp; normalizes mode to `mutasi`. | **SOURCE VERIFIED / READ-ONLY** |
+| `getMutationRecommendations` direct action | The underlying recommendation function is private to the `getAgentKnowledge` knowledge handler; no separate public action contract is enabled. | Remains blocked by `BLOCKED_AGENT_ACTIONS`; no direct action allowlist is added. | **BLOCKED / FAIL-CLOSED** |
+| `getPendingAgentDrafts` | No public Worker action/persistence contract is enabled for this direct action. | Remains blocked by `BLOCKED_AGENT_ACTIONS`. | **BLOCKED / FAIL-CLOSED** |
+| `stageAgentDraft` / `resolveAgentDraft` | No public Worker action contract is enabled for these direct actions. | Remain blocked by `BLOCKED_AGENT_ACTIONS`; no Agent path stages or resolves these drafts. | **BLOCKED / FAIL-CLOSED** |
 
 The PWA assistant's automatic draft scan and local fallback staging path are removed. No agent path may turn a recommendation into a warehouse transaction. Re-enable only after the Apps Script/Worker persistence owner, operator authorization, duplicate protection, approval state machine, read-back, and regression suite are reviewed.
 
