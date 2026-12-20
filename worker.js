@@ -455,10 +455,18 @@ async function handleBackApi(request, env, origin, url) {
     return json({ success:false, code:timeout ? 'BACK_TIMEOUT' : 'BACK_UPSTREAM_FAILED', error:timeout ? 'Permintaan Apps Script BACK melewati batas waktu.' : 'Apps Script BACK tidak dapat dijangkau.' }, 502, origin);
   } finally { clearTimeout(timer); }
 }
+const OFFICIAL_ALLOWED_ORIGINS = Object.freeze([
+  'https://nasgor69.com',
+  'https://app.nasgor69.com',
+  'https://www.nasgor69.com',
+]);
 function allowedOrigins(request, env) {
   const requestOrigin = new URL(request.url).origin;
   const configured = String(env.ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);
-  return new Set(configured.length ? configured : [requestOrigin]);
+  const baseOrigins = configured.length ? configured : [requestOrigin];
+  // keep_vars=true preserves dashboard variables; union the explicitly approved
+  // public domains so a stale dashboard ALLOWED_ORIGINS value cannot block them.
+  return new Set([...baseOrigins, ...OFFICIAL_ALLOWED_ORIGINS]);
 }
 function json(data, status=200, origin='') {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', vary:'Origin' };
