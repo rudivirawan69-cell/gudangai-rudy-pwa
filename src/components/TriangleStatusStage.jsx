@@ -203,7 +203,7 @@ export function TriangleStatusStage({
 
 export function FloatingBouncyButton({
   id, className = '', initialRight = 16, initialBottom = 22,
-  onClick, ariaLabel, children,
+  onClick, ariaLabel, ariaExpanded, ariaControls, children,
 }) {
   const buttonRef = useRef(null);
   const physicsRef = useRef({ x: 0, y: 0, vx: 0, vy: 0, dragging: false, moved: false, pointerId: null, raf: 0, lastX: 0, lastY: 0, lastTime: 0, startX: 0, startY: 0 });
@@ -270,7 +270,7 @@ export function FloatingBouncyButton({
 
   return (
     <button
-      ref={buttonRef} id={id} type="button" aria-label={ariaLabel}
+      ref={buttonRef} id={id} type="button" aria-label={ariaLabel} aria-expanded={ariaExpanded} aria-controls={ariaControls}
       className={`gp-floating-3d-btn ${className}`}
       onClick={(event) => { if (event.detail === 0) onClick?.(); }}
       onPointerDown={(event) => {
