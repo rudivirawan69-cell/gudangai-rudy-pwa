@@ -1,9 +1,9 @@
 /**
  * ============================================================
- * BACKEND GudangAI-69 V6.6.5 — Apps Script Unified Dashboard & Operations
+ * BACKEND GudangAI-69 V6.8.5 — Apps Script Unified Dashboard & Operations
  * ============================================================
  * Spreadsheet Target : COLD STORAGE (auto-detect bulan)
- * Versi : 6.6.5+DEPLOY-READY — realtime divisi + timestamp + dashboard charts + PO date simple
+ * Versi : 6.8.5+PAIRED-MUTATION+RETRY-HARDENED (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
  * Tanggal : 24 September 2026
  *
  * GABUNGAN TERBAIK V6.0 + V6.1 + V6.2:
@@ -81,7 +81,7 @@ const COOLDOWN_EMAIL_MS = 10 * 60 * 1000; // 10 menit
 const AUDIT_LOG_ARCHIVE_THRESHOLD = 5000;
 const QUEUE_SUBJECT_TAG = "GUDANGAI_QUEUE";
 const CONFIG_SHEET_NAME = "Config";
-const APP_TITLE = "BACKEND GudangAI-69 V6.6.5 DEPLOY";
+const APP_TITLE = "BACKEND GudangAI-69 V6.8.5 DEPLOY";
 const BACKEND_VERSION = "6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE"; // JANGAN diubah: PWA memakai string ini sebagai gerbang tulis
 const BACKEND_BUILD = "6.8.5+PAIRED-MUTATION+RETRY-HARDENED"; // penanda build, dilaporkan di field terpisah "build"
 const PO_DATE_ROW = 4;
