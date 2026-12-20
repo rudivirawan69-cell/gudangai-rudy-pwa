@@ -61,12 +61,12 @@ html[data-theme="graphite_titanium"] {
 .gp-triangle-stage { position:relative; width:100%; height:clamp(320px,46vh,390px); min-height:320px; overflow:hidden; isolation:isolate; }
 .gp-triangle-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
 .gp-status-card { position:absolute; z-index:2; min-height:104px; padding:11px 9px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; border-radius:16px; background:var(--gp-card-bg); color:var(--gp-text-primary); border:1px solid var(--gp-ops-border); box-shadow:var(--gp-card-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); touch-action:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; transition:box-shadow .2s ease,transform .15s ease; }
-.gp-card-ops { width:clamp(136px,40vw,160px); left:50%; transform:translateX(-50%); }
+.gp-card-ops { width:clamp(136px,40vw,160px); }
 .gp-card-side { width:clamp(128px,37vw,152px); }
 .gp-card-divisi { border-color:var(--gp-div-border); }
 .gp-card-po { border-color:var(--gp-po-border); }
 .gp-status-card.dragging { cursor:grabbing; transform:scale(1.035); z-index:4; box-shadow:var(--gp-card-shadow-drag); }
-.gp-card-ops.dragging { transform:translateX(-50%) scale(1.035); }
+.gp-card-ops.dragging { transform:scale(1.035); }
 .gp-status-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; background:var(--gp-ops-bg); color:var(--gp-ops-fg); }
 .gp-card-divisi .gp-status-icon { background:var(--gp-div-bg); color:var(--gp-div-fg); }
 .gp-card-po .gp-status-icon { background:var(--gp-po-bg); color:var(--gp-po-fg); }
