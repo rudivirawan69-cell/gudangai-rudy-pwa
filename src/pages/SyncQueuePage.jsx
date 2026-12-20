@@ -74,6 +74,8 @@ function flattenQueue(queue) {
         tanggal,
         createdAt: it.createdAt || it.created_at || entry.createdAt || entry.created_at || entry.updatedAt || entry.updated_at || '',
         entryId,
+        pairedMutationId: it.pairedMutationId || entry.pairedMutationId || null,
+        mutationSide: it.mutationSide || entry.mutationSide || null,
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         mutationRecommendation: it.mutationRecommendation || null,
