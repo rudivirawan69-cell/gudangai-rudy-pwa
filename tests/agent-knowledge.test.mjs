@@ -194,6 +194,47 @@ test('read-only gateway proxies every implemented Apps Script knowledge mode and
   assert.deepEqual(forwardedModes, ['manifest','context','page','search','registry','mutasi','mutasi']);
 });
 
+test('Front proxy accepts and validates context and mutation knowledge modes as read-only', async () => {
+  const originalFetch = globalThis.fetch;
+  const forwarded = [];
+  const sourceReadAt = '2026-12-15T13:30:00.000Z';
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === 'https://project.supabase.co/auth/v1/user') {
+      return new Response(JSON.stringify({ id:'front-test-user' }), { status:200 });
+    }
+    const request = JSON.parse(options.body);
+    forwarded.push(request.mode);
+    const payload = request.mode === 'context'
+      ? { success:true, mode:'context', architecture:{ masterStockSheets:['Stock CV'] },
+          stockSummary:{ aman:1, waspada:0, kritis:0, topKritis:[] }, movement7Days:[], poStatus:{}, sourceReadAt }
+      : { success:true, mode:'mutasi', readOnly:true, count:0, recommendations:[], sourceReadAt };
+    return new Response(JSON.stringify(payload), { status:200 });
+  };
+  try {
+    const env = {
+      SUPABASE_URL:'https://project.supabase.co',
+      SUPABASE_ANON_KEY:'test-key',
+      GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET:'server-secret',
+    };
+    for (const mode of ['context','mutation']) {
+      const response = await worker.fetch(new Request('https://worker.example/api/front', {
+        method:'POST',
+        headers:{ authorization:'Bearer test-token', 'content-type':'application/json' },
+        body:JSON.stringify({ action:'getAgentKnowledge', mode }),
+      }), env);
+      assert.equal(response.status, 200, mode);
+      const body = await response.json();
+      assert.equal(body.success, true);
+      assert.equal(body.mode, mode === 'mutation' ? 'mutasi' : mode);
+      assert.equal(body.actor, 'front-test-user');
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(forwarded, ['context','mutasi']);
+});
+
 test('action logs use an allowlist and never serialize payload fields', () => {
   const captured = [];
   const original = console.log;
