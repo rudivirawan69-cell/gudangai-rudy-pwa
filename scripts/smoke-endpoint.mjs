@@ -65,7 +65,7 @@ for(const origin of allowedOrigins){
 await check('9 GET /sw.js has no-cache policy',async()=>{
  const {response,elapsedMs}=await request('/sw.js'); const cacheControl=response.headers.get('cache-control')||'';
  assert(response.status===200,`expected HTTP 200, received ${response.status}`);
- assert(/no-cache|no-store|max-age=0/i.test(cacheControl),`unexpected cache-control: ${cacheControl||'(missing)'}`);
+ assert(/no-cache/i.test(cacheControl),`unexpected cache-control: ${cacheControl||'(missing)'}`);
  return {httpStatus:response.status,elapsedMs,cacheControl};
 });
 await check('10 GET /index.html is HTML with no-cache policy',async()=>{
@@ -74,7 +74,7 @@ await check('10 GET /index.html is HTML with no-cache policy',async()=>{
  assert(response.status===200,`expected HTTP 200, received ${response.status}`);
  assert(/text\/html/i.test(contentType),`expected text/html, received ${contentType||'(missing)'}`);
  assert(/<html[\s>]/i.test(bodyText),'response body does not look like HTML');
- assert(/no-cache|no-store|max-age=0/i.test(cacheControl),`unexpected cache-control: ${cacheControl||'(missing)'}`);
+ assert(/no-cache/i.test(cacheControl),`unexpected cache-control: ${cacheControl||'(missing)'}`);
  return {httpStatus:response.status,elapsedMs,contentType,cacheControl};
 });
 const failures=results.filter((x)=>x.status==='FAIL');
