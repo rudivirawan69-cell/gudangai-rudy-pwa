@@ -1556,7 +1556,7 @@ export async function retryUnwrittenPendingItem(item) {
 
   // A local APPLIED marker cannot override the server's explicit NOT_WRITTEN result.
   // Clear it before submitOneItem so the same deterministic identity is actually resent.
-  unmarkApplied(item.clientItemId);
+  unmarkAppliedMany([item.clientItemId]);
   const res = await submitOneItem(item.type || 'barangKeluar', item.entity, item, item.tanggal);
   if (!res.success) return res;
   if (res.readBack?.matched !== true) {
