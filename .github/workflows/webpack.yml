@@ -98,10 +98,11 @@ jobs:
           CLOUDFLARE_WORKERS: 'true'
         run: npm run build
 
+      # The old production version must still have Shadow Mode OFF before this deployment. The reviewed Wrangler config turns it ON only when the new Worker is deployed.
       - name: Preflight current canonical runtime before D1 migration
         run: |
           URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
-          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","frontWriteAllowlistConfigured","backWritesEnabled","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";assert d.get("transactionShadowEnabled") is True, "Transaction Shadow Mode must be enabled by this reviewed change";print("Canonical preflight OK: AI, Supabase, Front/Back gateways, write allowlist, Anthropic and Notion configured.")'
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","frontWriteAllowlistConfigured","backWritesEnabled","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing, "Canonical preflight missing configuration: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True, "Anthropic fallback flag unexpectedly disabled";assert d.get("transactionShadowEnabled") is False, "Shadow Mode must remain off until the reviewed Worker version is deployed";print("Canonical preflight OK: AI, Supabase, Front/Back gateways, write allowlist, Anthropic and Notion configured.")'
 
       - name: Apply additive Agent history migration
         env:
