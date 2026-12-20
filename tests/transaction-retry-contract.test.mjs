@@ -123,3 +123,14 @@ test('paired retry updates Supabase execution state before removing the queue it
   const page = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
   assert.match(page, /pairedMutationId: it\.pairedMutationId \|\| entry\.pairedMutationId/);
 });
+
+test('unreserved bulk ledger claims are safely classified as not written', () => {
+  const start = code.indexOf('function readBackByRecord_(rec)');
+  const end = code.indexOf('function reconcileBatch_', start);
+  assert.ok(start >= 0 && end > start, 'readBackByRecord_ helper must exist');
+  const fn = code.slice(start, end);
+  assert.match(fn, /rec\.operation === "bulkTransaction"/);
+  assert.match(fn, /Batch claim/);
+  assert.match(fn, /rowEmpty: true/);
+  assert.match(fn, /unreserved: true/);
+});
