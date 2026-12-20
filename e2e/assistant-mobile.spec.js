@@ -25,6 +25,8 @@ async function expectVisibleRubeeMascot(page, mode) {
 
 
 test('mobile assistant keeps the empty state, hero controls, and quick actions fully visible and scrollable', async ({ page }) => {
+  // This test repeats the full assistant flow at three mobile widths, including 3D mascot rendering.
+  test.setTimeout(60_000);
   await page.route('**/auth/v1/user', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
