@@ -54,4 +54,6 @@ CREATE POLICY agent_reminders_delete_own
   ON public.agent_reminders FOR DELETE TO authenticated
   USING (auth.uid() = user_id);
 
+REVOKE ALL ON TABLE public.agent_memories FROM anon;
+
 COMMIT;
