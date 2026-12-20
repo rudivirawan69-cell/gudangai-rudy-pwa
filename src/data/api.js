@@ -1122,7 +1122,10 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     let verificationPending = 0;
     for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
-      const outcomes = await Promise.all(batch.map((item) => resolvePendingItem(item)));
+      // Retry each uncertain item through the same strict read-back gate used by
+      // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
+      // with the same TX/nonce; UNKNOWN remains held without a write.
+      const outcomes = await Promise.all(batch.map((item) => retryUnwrittenPendingItem(item)));
       outcomes.forEach((outcome) => {
         if (outcome?.success === true && outcome?.removed === true) readBackVerified += 1;
         else verificationPending += 1;
@@ -1551,8 +1554,26 @@ export async function retryUnwrittenPendingItem(item) {
     };
   }
 
+  // A local APPLIED marker cannot override the server's explicit NOT_WRITTEN result.
+  // Clear it before submitOneItem so the same deterministic identity is actually resent.
+  unmarkApplied(item.clientItemId);
   const res = await submitOneItem(item.type || 'barangKeluar', item.entity, item, item.tanggal);
   if (!res.success) return res;
+  if (res.readBack?.matched !== true) {
+    return {
+      ...res, success: false, status: 'UNKNOWN', code: 'RETRY_READBACK_REQUIRED',
+      needsReconciliation: true,
+      error: 'Write retry belum memiliki read-back cocok. Item tetap di antrean.',
+    };
+  }
+  try {
+    await markPairedMutationSideApplied(item, res.readBack);
+  } catch (error) {
+    return {
+      ...res, success: false, code: 'MUTATION_LEDGER_UPDATE_FAILED',
+      error: error?.message || 'Execution ledger belum diperbarui; item tetap di antrean.',
+    };
+  }
   const isHold = res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
   saveToHistory({
     type: item.type,
