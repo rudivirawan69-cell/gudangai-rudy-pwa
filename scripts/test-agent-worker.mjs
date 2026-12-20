@@ -1597,7 +1597,7 @@ test('mutation recommendations use the FRONT Sheets gateway when Front Agent is 
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('unsupported read actions and non-manifest knowledge modes fail before Sheets access', async () => {
+test('implemented knowledge modes reach Sheets while unknown modes and blocked actions fail before access', async () => {
   const originalFetch = globalThis.fetch;
   let sheetCalls = 0;
   globalThis.fetch = async (url) => {
@@ -1606,22 +1606,31 @@ test('unsupported read actions and non-manifest knowledge modes fail before Shee
     return new Response('{}', { status: 500 });
   };
   try {
-    for (const [body, expectedCode] of [
-      [{ action: 'getMutationRecommendations', entitas: 'ALL' }, 'AGENT_ACTION_NOT_IMPLEMENTED'],
-      [{ action: 'getAgentKnowledge', mode: 'context' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
-      [{ action: 'getAgentKnowledge', mode: 'mutasi' }, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
-    ]) {
-      const response = await worker.fetch(makeRequest('/api/data', { method: 'POST', body }), validEnv);
-      const payload = await response.json();
-      assert.equal(response.status, 501);
-      assert.equal(payload.code, expectedCode);
+    const blocked = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getMutationRecommendations', entitas:'ALL' } }), validEnv);
+    assert.equal(blocked.status, 501);
+    assert.equal((await blocked.json()).code, 'AGENT_ACTION_NOT_IMPLEMENTED');
+
+    for (const mode of ['context','mutasi']) {
+      const response = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode } }), validEnv);
+      assert.equal(response.status, 502);
+      assert.equal((await response.json()).code, 'SHEETS_HTTP_ERROR');
     }
-    const frontContext = await worker.fetch(makeRequest('/api/front?action=getAgentKnowledge&mode=context', { method: 'GET' }), {
-      ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret',
+
+    const unsupported = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode:'write' } }), validEnv);
+    assert.equal(unsupported.status, 501);
+    assert.equal((await unsupported.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+
+    const frontContext = await worker.fetch(makeRequest('/api/front?action=getAgentKnowledge&mode=context', { method:'GET' }), {
+      ...validEnv, GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET:'server-secret',
     });
-    assert.equal(frontContext.status, 501);
-    assert.equal((await frontContext.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
-    assert.equal(sheetCalls, 0);
+    assert.equal(frontContext.status, 502);
+    assert.equal((await frontContext.json()).code, 'FRONT_UPSTREAM_HTTP_ERROR');
+    const frontUnsupported = await worker.fetch(makeRequest('/api/front?action=getAgentKnowledge&mode=write', { method:'GET' }), {
+      ...validEnv, GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET:'server-secret',
+    });
+    assert.equal(frontUnsupported.status, 501);
+    assert.equal((await frontUnsupported.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+    assert.equal(sheetCalls, 3);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -1637,7 +1646,7 @@ test('unimplemented draft read/write actions fail closed before Apps Script acce
     const env = { ...validEnv, GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
     const requests = [
       [makeRequest('/api/front?action=getPendingAgentDrafts', { method: 'GET' }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
-      [makeRequest('/api/front?action=getAgentKnowledge&mode=context', { method: 'GET' }), 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
+      [makeRequest('/api/front?action=getAgentKnowledge&mode=write', { method: 'GET' }), 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED'],
       [makeRequest('/api/front', { method: 'POST', body: { action: 'stageAgentDraft', draftId: 'draft-test' } }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
       [makeRequest('/api/front', { method: 'POST', body: { action: 'resolveAgentDraft', draftId: 'draft-test', decision: 'APPROVED' } }), 'AGENT_ACTION_NOT_IMPLEMENTED'],
     ];
