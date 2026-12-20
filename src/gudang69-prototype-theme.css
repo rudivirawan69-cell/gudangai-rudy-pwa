@@ -100,3 +100,5 @@ html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graph
 .gp-floating-3d-btn.curved-menu__launcher.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
 
 .gp-floating-3d-btn.curved-menu__launcher.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
+
+.gp-floating-3d-btn.rubee-mini-fab { z-index:70; }
