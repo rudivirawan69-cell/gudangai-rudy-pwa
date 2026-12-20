@@ -63,6 +63,29 @@ describe('Supabase mutation draft repository', () => {
     });
   });
 
+  it('uses sourceReadAt when stockReadAt is empty and initializes pending approval metadata', async () => {
+    const saved = { id: draftId, status: 'PENDING_APPROVAL', created_by: userId };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([saved], 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await stageAgentMutationDraft({
+      accessToken,
+      userId,
+      recommendation: recommendation({ stockReadAt: '', sourceReadAt: '2026-12-15T04:00:00.000Z' }),
+      idempotencyKey: 'mutasi-source-read-at-001',
+    });
+
+    const [, options] = fetchMock.mock.calls[1];
+    expect(JSON.parse(options.body)).toMatchObject({
+      status: 'PENDING_APPROVAL',
+      resolved_by: null,
+      resolved_at: null,
+      stock_read_at: '2026-12-15T04:00:00.000Z',
+    });
+  });
+
   it('does not stage a duplicate after an ambiguous insert response', async () => {
     const existing = { id: draftId, status: 'PENDING_APPROVAL', created_by: userId };
     const fetchMock = vi.fn()

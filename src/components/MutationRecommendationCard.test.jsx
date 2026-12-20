@@ -28,6 +28,25 @@ describe('MutationRecommendationCard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('uses sourceReadAt as the fallback and forwards it as stockReadAt', async () => {
+    const onSaveDraft = vi.fn().mockResolvedValue({ ok: true });
+    render(<MutationRecommendationCard item={{ ...item, stockReadAt: '', sourceReadAt: '2026-12-17T03:00:00.000Z' }} onSaveDraft={onSaveDraft} />);
+    fireEvent.click(screen.getByRole('button', { name: /Siapkan Mutasi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Draft Supabase/i }));
+    await waitFor(() => expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining({
+      stockReadAt: '2026-12-17T03:00:00.000Z',
+    })));
+  });
+
+  it('shows a structured save error inside the modal and keeps it open', async () => {
+    const onSaveDraft = vi.fn().mockResolvedValue({ ok: false, error: 'Supabase menolak draft.' });
+    render(<MutationRecommendationCard item={item} onSaveDraft={onSaveDraft} />);
+    fireEvent.click(screen.getByRole('button', { name: /Siapkan Mutasi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Draft Supabase/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Supabase menolak draft.');
+    expect(screen.getByRole('dialog', { name: /Keranjang Validasi Mutasi/i })).toBeInTheDocument();
+  });
+
   it('blocks quantities above the source surplus and destination deficit', async () => {
     const onSaveDraft = vi.fn().mockResolvedValue(true);
     render(<MutationRecommendationCard item={item} onSaveDraft={onSaveDraft} />);

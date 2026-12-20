@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import worker, { validateLivePayload } from '../worker.js';
+import worker, { getSkillLiveActions, validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
@@ -23,6 +23,39 @@ test('missing/unsupported manifest mode is rejected', () => {
   const payload = validManifest();
   delete payload.mode;
   assert.equal(validateLivePayload('getAgentKnowledge', payload).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+});
+
+test('context/overview/summary knowledge payloads are accepted with sourceReadAt', () => {
+  const sourceReadAt = '2026-12-15T13:30:00.000Z';
+  const context = {
+    success: true,
+    mode: 'context',
+    architecture: { masterStockSheets: ['Stock CV', 'Stock PT'] },
+    stockSummary: { aman: 10, waspada: 2, kritis: 1, topKritis: [] },
+    movement7Days: [],
+    poStatus: {},
+    sourceReadAt,
+  };
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', context), { ok: true, code: 'OK' });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', { ...context, mode: 'overview' }), { ok: true, code: 'OK' });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', { ...context, mode: 'summary' }), { ok: true, code: 'OK' });
+});
+
+test('mutation knowledge payload is accepted using the requested read-only mode and sourceReadAt', () => {
+  const payload = {
+    success: true,
+    readOnly: true,
+    count: 0,
+    recommendations: [],
+    sourceReadAt: '2026-12-15T13:30:00.000Z',
+  };
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', payload, { mode: 'mutasi' }), { ok: true, code: 'OK' });
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', { ...payload, mode: 'mutation' }), { ok: true, code: 'OK' });
+});
+
+test('codegs skill routes through getAgentKnowledge read-only modes', () => {
+  assert.deepEqual(getSkillLiveActions('codegs', 'Jelaskan dokumentasi fungsi Code.gs.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan rekomendasi mutasi stok.'), ['getAgentKnowledge']);
 });
 
 test('incorrect sheetCount is rejected', () => {

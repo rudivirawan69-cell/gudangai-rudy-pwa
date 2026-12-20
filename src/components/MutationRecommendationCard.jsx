@@ -39,6 +39,7 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
   const fromMinimum = numberOrZero(item?.fromMinimum ?? item?.fromMin ?? item?.sourceMinimum);
   const toMinimum = numberOrZero(item?.toMinimum ?? item?.toMin ?? item?.targetMinimum);
   const suggestedQty = Number(item?.suggestedQty ?? item?.qtyDisarankan ?? 0);
+  const readAtRaw = item?.stockReadAt || item?.sourceReadAt || '';
 
   useEffect(() => {
     if (!modalOpen) return undefined;
@@ -66,7 +67,7 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
       });
       return;
     }
-    if (!Number.isFinite(Date.parse(String(item?.stockReadAt || '')))) {
+    if (!Number.isFinite(Date.parse(String(readAtRaw)))) {
       setFeedback({ type: 'error', text: 'Pembacaan stok live tidak valid. Muat ulang rekomendasi sebelum menyimpan draft.' });
       return;
     }
@@ -82,12 +83,13 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
     const recommendation = {
       ...item,
       suggestedQty: qty,
+      stockReadAt: readAtRaw,
       ...(noteInput.trim() ? { reason: noteInput.trim(), alasan: noteInput.trim() } : {}),
     };
     try {
       const result = await onSaveDraft(recommendation);
-      if (result === false) {
-        setFeedback({ type: 'error', text: 'Draft belum tersimpan. Periksa pesan status dan coba lagi.' });
+      if (result === false || result?.ok === false) {
+        setFeedback({ type: 'error', text: result?.error || 'Draft belum tersimpan. Periksa pesan status dan coba lagi.' });
         return;
       }
       setFeedback({ type: 'ok', text: 'Draft tersimpan di Supabase. Belum ada transaksi atau perubahan stok.' });
@@ -108,7 +110,7 @@ export default function MutationRecommendationCard({ item, onSaveDraft, saving =
           <span className="mrc-badge">Rebalance</span>
         </div>
         <p className="mrc-reason">{item?.reason || item?.alasan || 'Rekomendasi berdasarkan pembacaan stok live.'}</p>
-        <p className="mrc-meta">Dibaca: {dateLabel(item?.stockReadAt)} · kecocokan nama, satuan, dan ukuran.</p>
+        <p className="mrc-meta">Dibaca: {dateLabel(readAtRaw)} · kecocokan nama, satuan, dan ukuran.</p>
         <div className="mrc-actions">
           <button type="button" onClick={() => { setQtyInput(String(suggestedQty)); setNoteInput(String(item?.reason || item?.alasan || '')); setFeedback(null); setModalOpen(true); }} disabled={disabled || saving} className="mrc-button mrc-button--primary">
             <ShoppingCart size={16} aria-hidden="true" /> Siapkan Mutasi
