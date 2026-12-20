@@ -93,3 +93,8 @@ html[data-theme="graphite_titanium"] {
 .gp-triangle-toolbar button { min-height:34px; border:1px solid var(--border); border-radius:10px; padding:5px 10px; background:var(--bg-elevated); color:var(--text-main); font-size:11px; font-weight:800; }
 html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graphite_titanium"] .gp-triangle-toolbar button { color:var(--gp-text-primary); background:var(--bg-elevated); border-color:var(--border); }
 @media (prefers-reduced-motion:reduce) { .gp-triangle-stage *, .gp-floating-3d-btn { animation:none!important; transition:none!important; } }
+
+/* Existing Rubee and Menu actions now use the shared draggable physics surface. */
+.gp-floating-3d-btn.rubee-mini-fab { right:auto; bottom:auto; display:grid; place-items:center; min-width:50px; min-height:50px; padding:0; }
+.gp-floating-3d-btn.curved-menu__launcher { right:auto; bottom:auto; }
+.gp-floating-3d-btn.curved-menu__launcher.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
