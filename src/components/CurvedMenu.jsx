@@ -69,9 +69,8 @@ export default function CurvedMenu({
     dragRef.current = {
       pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
       lastX: event.clientX, lastY: event.clientY, lastTime: now,
-      x: rect.left, y: rect.top, vx: 0, vy: 0,
+      x: rect.left, y: rect.top, vx: 0, vy: 0, captured: false,
     };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
     setDragging(true);
   };
 
@@ -83,6 +82,10 @@ export default function CurvedMenu({
     const dy = event.clientY - drag.lastY;
     if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) >= 8) movedRef.current = true;
     if (!movedRef.current) return;
+    if (!drag.captured) {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      drag.captured = true;
+    }
     const now = performance.now();
     const dt = Math.max(1, now - drag.lastTime);
     const viewport = window.visualViewport;
