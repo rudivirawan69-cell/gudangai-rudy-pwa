@@ -1,8 +1,8 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
-/** GudangAI RUDY — API layer V6.7.2 stable-chunk (BATCH=20) + queue serial fallback + tanggal YYYY-MM-DD */
-/** PRODUCTION-WRITE-RECOVERY-2026-10-05: canonical main build marker; preserve CV/PT write path and 20-item batching. */
+/** GudangAI RUDY — API layer; serial queue processing, chunk size 15, tanggal YYYY-MM-DD. */
+/** Paired-mutation 6.8.5 contract; preserve CV/PT write path and deterministic transaction identity. */
 const RETRY_COUNT = 2;
 const RETRY_BASE_MS = 400;
 const REQUEST_TIMEOUT_MS = 15000;
@@ -1020,7 +1020,8 @@ export async function verifyPendingItem(item) {
       data = await postJson({ action: 'getTransactionStatus', ...params, requestId: 'VERIFY-' + item.clientItemId }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
     }
     const readBackMatched = data?.readBack?.matched === true;
-    const applied = data?.success === true && data?.status === 'APPLIED' && readBackMatched;
+    const readBackStatus = String(data?.status || '').trim().toUpperCase();
+    const applied = data?.success === true && ['APPLIED', 'MATCHED'].includes(readBackStatus) && readBackMatched;
     return applied
       ? { ...data, success: true, status: 'APPLIED', clientItemId: item.clientItemId, sheet }
       : {
@@ -1106,8 +1107,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
   _syncLock = true;
   try {
-    // PENDING_VERIFY is never resent. Reconcile it first using read-only server
-    // status + exact spreadsheet-row verification; unresolved identities stay held.
+    // PENDING_VERIFY is never sent blindly. Reconcile first; retry only when
+    // exact server read-back confirms NOT_WRITTEN for the same transaction identity.
     const requestedIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
     const verificationCandidates = getPendingQueue().flatMap((entry) => (entry.items || [])
       .filter((item) => String(entry.status || '').toUpperCase() === 'PENDING_VERIFY'
@@ -1121,7 +1122,10 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     let verificationPending = 0;
     for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
-      const outcomes = await Promise.all(batch.map((item) => resolvePendingItem(item)));
+      // Retry each uncertain item through the same strict read-back gate used by
+      // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
+      // with the same TX/nonce; UNKNOWN remains held without a write.
+      const outcomes = await Promise.all(batch.map((item) => retryUnwrittenPendingItem(item)));
       outcomes.forEach((outcome) => {
         if (outcome?.success === true && outcome?.removed === true) readBackVerified += 1;
         else verificationPending += 1;
@@ -1528,8 +1532,48 @@ export async function retryUnwrittenPendingItem(item) {
   if (check.success === true && check.readBack?.matched === true) {
     return resolvePendingItem(item);
   }
+
+  // A write retry is allowed only after the server explicitly confirms absence
+  // for the exact deterministic transaction identity. UNKNOWN, OFFLINE,
+  // READBACK_FAILED, transport errors, and every ambiguous status stay queued.
+  const identity = queueItemIdentity(item);
+  const readBackStatus = String(check?.status || '').trim().toUpperCase();
+  const definitelyNotWritten = readBackStatus === 'NOT_WRITTEN'
+    && check?.confirmedNotWritten === true
+    && check?.readBack?.matched === false
+    && String(check?.transactionId || '') === identity.transactionId
+    && String(check?.nonce || '') === identity.nonce;
+  if (!definitelyNotWritten) {
+    return {
+      ...check,
+      success: false,
+      status: readBackStatus || 'UNKNOWN',
+      needsReconciliation: true,
+      writeSkipped: true,
+      error: check?.error || 'Status server belum memastikan transaksi belum tertulis. Item ditahan untuk rekonsiliasi; tidak ada write ulang.',
+    };
+  }
+
+  // A local APPLIED marker cannot override the server's explicit NOT_WRITTEN result.
+  // Clear it before submitOneItem so the same deterministic identity is actually resent.
+  unmarkAppliedMany([item.clientItemId]);
   const res = await submitOneItem(item.type || 'barangKeluar', item.entity, item, item.tanggal);
   if (!res.success) return res;
+  if (res.readBack?.matched !== true) {
+    return {
+      ...res, success: false, status: 'UNKNOWN', code: 'RETRY_READBACK_REQUIRED',
+      needsReconciliation: true,
+      error: 'Write retry belum memiliki read-back cocok. Item tetap di antrean.',
+    };
+  }
+  try {
+    await markPairedMutationSideApplied(item, res.readBack);
+  } catch (error) {
+    return {
+      ...res, success: false, code: 'MUTATION_LEDGER_UPDATE_FAILED',
+      error: error?.message || 'Execution ledger belum diperbarui; item tetap di antrean.',
+    };
+  }
   const isHold = res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
   saveToHistory({
     type: item.type,

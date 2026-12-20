@@ -74,6 +74,8 @@ function flattenQueue(queue) {
         tanggal,
         createdAt: it.createdAt || it.created_at || entry.createdAt || entry.created_at || entry.updatedAt || entry.updated_at || '',
         entryId,
+        pairedMutationId: it.pairedMutationId || entry.pairedMutationId || null,
+        mutationSide: it.mutationSide || entry.mutationSide || null,
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         mutationRecommendation: it.mutationRecommendation || null,
@@ -473,26 +475,37 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
     let successCount = 0;
     let failedCount = 0;
+    let completedCount = 0;
     const failedMessages = [];
 
     try {
-      await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (row, index) => {
-        const verification = await resolvePendingItem(row);
-        if (verification.success) {
-          successCount += 1;
-        } else {
-          failedCount += 1;
-          if (verification.error && failedMessages.length < 3) {
-            failedMessages.push(`${row.nama || row.kode}: ${verification.error}`);
+      await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (row) => {
+        try {
+          const verification = await resolvePendingItem(row);
+          if (verification.success) {
+            successCount += 1;
+          } else {
+            failedCount += 1;
+            if (verification.error && failedMessages.length < 3) {
+              failedMessages.push(`${row.nama || row.kode}: ${verification.error}`);
+            }
           }
+          return verification;
+        } catch (verificationError) {
+          failedCount += 1;
+          if (failedMessages.length < 3) {
+            failedMessages.push(`${row.nama || row.kode}: ${verificationError?.message || 'Verifikasi gagal.'}`);
+          }
+          return { success: false, error: verificationError?.message || 'Verifikasi gagal.' };
+        } finally {
+          completedCount += 1;
+          setBulkVerifyProgress({
+            done: completedCount,
+            total: candidates.length,
+            success: successCount,
+            failed: failedCount,
+          });
         }
-        setBulkVerifyProgress({
-          done: Math.min(index + 1, candidates.length),
-          total: candidates.length,
-          success: successCount,
-          failed: failedCount,
-        });
-        return verification;
       });
     } finally {
       setRows(flattenQueue(getPendingQueue()));

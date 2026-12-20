@@ -214,7 +214,10 @@ assert.match(bulkSource, /ledgerIdx\.byTx/);
 assert.match(bulkSource, /ledgerIdx\.byNonce/);
 assert.doesNotMatch(bulkSource, /findIdempotencyRecord_\(/,
   'Bulk path must use its preloaded ledger index rather than repeated sheet scans.');
-assert.match(bulkSource, /readBackTransactionByIdentity_\([\s\S]*?sheetName, prior\)/);
+assert.match(bulkSource, /readBackByRecord_\(prior\)/,
+  'Bulk idempotency must reconcile against the exact ledger-reserved row.');
+assert.match(bulkSource, /priorIdentityMatches = identityPayloadMatches_\(prior/,
+  'Bulk retry must reject a reused transaction identity with a different payload.');
 assert.match(bulkSource, /var duplicateKey = String\(tx\.transactionId/);
 assert.match(bulkSource, /BULK_MAX_ITEMS/);
 assert.match(bulkSource, /CHUNK_TOO_LARGE/);
@@ -236,10 +239,15 @@ assert.equal(classifyStockLevel(10), 'waspada');
 assert.equal(classifyStockLevel(19), 'waspada');
 assert.equal(classifyStockLevel(20), 'aman');
 
-assert.match(apiSource, /PENDING_VERIFY is never resent/);
+assert.match(apiSource, /PENDING_VERIFY is never sent blindly/);
 assert.match(apiSource, /const verificationCandidates = getPendingQueue\(\)\.flatMap/);
-assert.match(apiSource, /resolvePendingItem\(item\)/,
-  'Bulk queue sync must reconcile ambiguous writes through read-only read-back before considering new writes.');
+const syncQueueStart = apiSource.indexOf('export async function syncPendingQueue');
+const syncQueueEnd = apiSource.indexOf('const HISTORY_KEY', syncQueueStart);
+const syncQueueSource = apiSource.slice(syncQueueStart, syncQueueEnd);
+assert.match(syncQueueSource, /retryUnwrittenPendingItem\(item\)/,
+  'Send-all must retry only after the item-level exact read-back gate confirms NOT_WRITTEN.');
+assert.match(apiSource, /markPairedMutationSideApplied\(item, res\.readBack\)/,
+  'A retried paired mutation must update the Supabase execution side before queue removal.');
 assert.match(apiSource, /readBackVerified/);
 assert.match(apiSource, /verificationPending/);
 

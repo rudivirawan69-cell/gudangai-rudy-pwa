@@ -665,8 +665,8 @@ html[data-theme] .sq-page .sq-action:disabled {
 }
 
 /* Per-item cart: strong quantity hierarchy, legible fields and mode-matched states. */
-html[data-theme] main[data-ui-page="input"]:is(.app-content,.page-content) .input-page .input-cart-row,
-html[data-theme] :is(.app-content,.page-content) .input-cart-row {
+html[data-theme] main[data-ui-page="input"] .input-cart-row,
+html[data-theme] .input-cart-row {
   color: var(--text-main) !important;
   background: var(--bg-elevated) !important;
   border-color: var(--surface-line) !important;
@@ -839,7 +839,7 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content)
     .input-item-card,.sq-item,.settings-menu-list,
     [class*="rounded-"][class*="border"],
     [class*="rounded-"][class*="shadow"]
-  ):has(:where(
+  ):not(.input-cart-row):not(.sq-queue-item):has(:where(
     .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-panel,
     .dashboard-total-card,.dashboard-status-tile,.dashboard-quick-card,
     .dashboard-po-summary,.dashboard-po-details,.dashboard-3d-card,
@@ -893,4 +893,12 @@ html[data-theme] :is(.app-content,.page-content) :is(
     min-width: 0;
     max-width: 100%;
   }
+}
+
+/* Keep synchronization queue cards on the glass surface token after generic page-card normalization. */
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sq-page .sq-queue-item {
+  background: var(--surface-glass-strong) !important;
+  background-color: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
 }
