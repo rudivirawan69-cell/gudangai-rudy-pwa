@@ -1107,8 +1107,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
   _syncLock = true;
   try {
-    // PENDING_VERIFY is never resent. Reconcile it first using read-only server
-    // status + exact spreadsheet-row verification; unresolved identities stay held.
+    // PENDING_VERIFY is never sent blindly. Reconcile first; retry only when
+    // exact server read-back confirms NOT_WRITTEN for the same transaction identity.
     const requestedIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
     const verificationCandidates = getPendingQueue().flatMap((entry) => (entry.items || [])
       .filter((item) => String(entry.status || '').toUpperCase() === 'PENDING_VERIFY'
