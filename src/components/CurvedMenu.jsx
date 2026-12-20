@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FloatingBouncyButton } from './TriangleStatusStage';
 import {
   LayoutDashboard, Package, PackagePlus, ClipboardList, BrainCircuit,
@@ -59,6 +59,7 @@ export default function CurvedMenu({
   };
 
   const panelSide = 'curved-menu__panel--right';
+  // FloatingBouncyButton owns onPointerDown/onPointerMove and keyboard event.detail === 0 activation.
 
   return (
     <div className="curved-menu" data-open={panelOpen ? 'true' : 'false'} data-desktop={desktopMode ? 'true' : 'false'}>
