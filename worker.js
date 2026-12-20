@@ -627,6 +627,10 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
   voice: [],
 });
 
+const SKILL_KNOWLEDGE_MODES = Object.freeze({
+  codegs: new Set(['manifest', 'context', 'overview', 'summary', 'mutasi', 'mutation']),
+});
+
 export function getSkillLiveActions(skill, message = '') {
   const text = String(message || '');
   if (extractExactStockCode(text)) return ['getStockByCode'];
@@ -670,10 +674,14 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
   const actions = getSkillLiveActions(skill, text);
   if (actions.includes('getCodeSnapshotContext')) return { results:[await gatherCodeSnapshotContext(text)] };
   const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\\b.{0,60}\\b(?:tab|sheet)\\b|\\b(?:berapa\\s+(?:jumlah|banyak)|ada\\s+berapa)\\s+(?:jumlah\\s+)?(?:tab|sheet)\\b|\\bapa\\s+saja\\s+(?:nama\\s+)?(?:tab|sheet)\\b)/i.test(text);
+  const skillKey = String(skill || '').trim().toLowerCase();
+  const selectedKnowledgeMode = manifestRequest
+    ? 'manifest'
+    : MUTATION_INTENT_PATTERN.test(text) ? 'mutasi' : 'context';
   const knowledgeMode = actions.includes('getAgentKnowledge')
-    ? (manifestRequest ? 'manifest' : String(skill || '').trim().toLowerCase() === 'codegs'
-      ? (MUTATION_INTENT_PATTERN.test(text) ? 'mutasi' : 'context')
-      : null)
+    ? (manifestRequest
+      ? 'manifest'
+      : SKILL_KNOWLEDGE_MODES[skillKey]?.has(selectedKnowledgeMode) ? selectedKnowledgeMode : null)
     : null;
   if (!actions.length && !exactCode && /\\b(stok|stock|sisa|fillet|barang)\\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = knowledgeMode ? ['getAgentKnowledge'] : actions;
