@@ -52,10 +52,11 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
   if (typeof fetchImpl !== 'function') throw new Error('A fetch implementation is required.');
   if (allowed.size === 0) throw new Error('At least one NOTION_ALLOWED_PAGE_IDS entry is required.');
 
-  function notionError(code, status, message) {
+  function notionError(code, status, message, extra = {}) {
     const error = new Error(message);
     error.code = code;
     error.status = status;
+    Object.assign(error, extra);
     return error;
   }
 
@@ -80,9 +81,13 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
             'Halaman Notion tidak ditemukan atau belum dibagikan kepada integration.');
         }
         if (status === 429) {
-          const retryAfter = response.headers?.get?.('Retry-After');
+          const retryAfterHeader = response.headers?.get?.('Retry-After');
+          const retryAfter = retryAfterHeader !== null && retryAfterHeader !== undefined && retryAfterHeader !== ''
+            ? (Number.isFinite(Number(retryAfterHeader)) ? Number(retryAfterHeader) : retryAfterHeader)
+            : null;
           throw notionError('NOTION_RATE_LIMITED', 503,
-            `Notion membatasi laju permintaan${retryAfter ? `; coba lagi setelah ${retryAfter} detik` : ''}.`);
+            `Notion membatasi laju permintaan${retryAfter ? `; coba lagi setelah ${retryAfter} detik` : ''}.`,
+            { retryAfter });
         }
         if (status >= 500) {
           throw notionError('NOTION_PROVIDER_ERROR', 502, 'Notion sedang mengalami gangguan.');
@@ -147,7 +152,9 @@ export function createNotionReadOnlyAdapter({ token, allowedPageIds = [], fetchI
     async getPage(pageId) {
       const id = requireAllowedPage(pageId);
       const page = await request(`/pages/${id}`);
-      if (normalizePageId(page?.id) !== id) throw new Error('Notion returned a page outside the requested allowlist entry.');
+      if (normalizePageId(page?.id) !== id) {
+        throw notionError('NOTION_PAGE_NOT_ALLOWLISTED', 403, 'Notion mengembalikan halaman di luar entri allowlist yang diminta.');
+      }
       const budget = { remaining: Math.max(1, Math.min(500, Number(maxBlocks) || 100)) };
       const lines = await readBlockChildren(id, 0, budget);
       return { page: safePageSummary(page), content: lines.join('\n').slice(0, MAX_CONTENT_CHARS), truncated: budget.remaining <= 0 };

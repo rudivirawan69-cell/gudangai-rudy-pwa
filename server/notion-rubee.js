@@ -79,12 +79,23 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
     }
     const retrievedAt = new Date().toISOString();
     if (pages.length === 0) {
-      const firstFailure = failures[0];
+      const priority = {
+        NOTION_AUTH_INVALID: 1,
+        NOTION_CAPABILITY_MISSING: 2,
+        NOTION_PAGE_NOT_ACCESSIBLE: 3,
+        NOTION_RATE_LIMITED: 4,
+        NOTION_TIMEOUT: 5,
+        NOTION_PAGE_NOT_ALLOWLISTED: 6,
+        NOTION_PROVIDER_ERROR: 7,
+      };
+      const primary = [...failures].sort((a, b) =>
+        (priority[a.code] || 99) - (priority[b.code] || 99))[0] || {};
       return {
         ok: false,
-        status: firstFailure?.status || 502,
-        code: firstFailure?.code || 'NOTION_PROVIDER_ERROR',
-        error: firstFailure?.message || 'Tidak ada halaman Notion yang dapat dibaca.',
+        status: primary.status || 502,
+        code: primary.code || 'NOTION_PROVIDER_ERROR',
+        error: primary.message || 'Tidak ada halaman Notion yang dapat dibaca.',
+        retryAfter: primary.retryAfter ?? null,
         query,
         searchedCount: pageIds.length,
         failures,
@@ -92,13 +103,24 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
       };
     }
     const empty = pages.every((page) => page.empty);
-    if (empty && failures.length > 0) {
-      const firstFailure = failures[0];
+    if (empty) {
+      const priority = {
+        NOTION_AUTH_INVALID: 1,
+        NOTION_CAPABILITY_MISSING: 2,
+        NOTION_PAGE_NOT_ACCESSIBLE: 3,
+        NOTION_RATE_LIMITED: 4,
+        NOTION_TIMEOUT: 5,
+        NOTION_PAGE_NOT_ALLOWLISTED: 6,
+        NOTION_PROVIDER_ERROR: 7,
+      };
+      const primary = [...failures].sort((a, b) =>
+        (priority[a.code] || 99) - (priority[b.code] || 99))[0];
       return {
         ok: false,
-        status: firstFailure.status || 502,
-        code: firstFailure.code || 'NOTION_PROVIDER_ERROR',
-        error: firstFailure.message || 'Pembacaan halaman Notion gagal.',
+        status: primary?.status || 422,
+        code: primary?.code || 'NOTION_EMPTY_CONTENT',
+        error: primary?.message || 'Halaman Notion dapat diakses, tetapi tidak memiliki konten teks yang dapat dibaca.',
+        retryAfter: primary?.retryAfter ?? null,
         query,
         searchedCount: pageIds.length,
         failures,
@@ -117,6 +139,7 @@ export async function gatherNotionDocumentation(env, userId, message, fetchImpl 
     };
   } catch (error) {
     return { ok: false, status: error?.status || 502, code: error?.code || 'NOTION_PROVIDER_ERROR',
-      error: error?.message || 'Dokumentasi Notion belum dapat dibaca.' };
+      error: error?.message || 'Dokumentasi Notion belum dapat dibaca.',
+      retryAfter: error?.retryAfter ?? null };
   }
 }
