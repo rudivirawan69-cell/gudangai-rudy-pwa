@@ -1606,17 +1606,18 @@ test('implemented knowledge modes reach Sheets while unknown modes and blocked a
     return new Response('{}', { status: 500 });
   };
   try {
-    const blocked = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getMutationRecommendations', entitas:'ALL' } }), validEnv);
+    const env = { ...validEnv, GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec', GUDANGAI_SHEETS_API_SECRET:'server-secret' };
+    const blocked = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getMutationRecommendations', entitas:'ALL' } }), env);
     assert.equal(blocked.status, 501);
     assert.equal((await blocked.json()).code, 'AGENT_ACTION_NOT_IMPLEMENTED');
 
     for (const mode of ['context','mutasi']) {
-      const response = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode } }), validEnv);
+      const response = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode } }), env);
       assert.equal(response.status, 502);
       assert.equal((await response.json()).code, 'SHEETS_HTTP_ERROR');
     }
 
-    const unsupported = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode:'write' } }), validEnv);
+    const unsupported = await worker.fetch(makeRequest('/api/data', { method:'POST', body:{ action:'getAgentKnowledge', mode:'write' } }), env);
     assert.equal(unsupported.status, 501);
     assert.equal((await unsupported.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
 
