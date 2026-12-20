@@ -27,8 +27,9 @@ const request = (path, { method = 'POST', body = input(), token = 'valid-token' 
   });
 
 class MemoryD1 {
-  constructor() { this.rows = new Map(); }
+  constructor() { this.rows = new Map(); this.queries = []; }
   prepare(sql) {
+    this.queries.push(String(sql));
     return {
       bind: (...values) => ({
         first: async () => {
@@ -203,8 +204,12 @@ test('Shadow endpoint reads only getStockByCode and records shortage without inv
     assert.equal(payload.availableQty, 4);
     assert.equal(payload.shortageQty, 6);
     assert.equal(db.rows.size, 1);
+    assert.equal(network.calls.filter((call) => call.href === `${SUPABASE_URL}/auth/v1/user`).length, 1);
     assert.equal(network.calls.filter((call) => call.href === SHEETS_URL).length, 1);
     assert.equal(network.calls.some((call) => call.href.includes('/api/front') || call.href.includes('/api/back')), false);
+    assert.equal(db.queries.some((sql) => /^INSERT INTO transaction_shadow_events/i.test(sql)), true);
+    assert.equal(db.queries.every((sql) => /transaction_shadow_events/i.test(sql) && /^(SELECT|INSERT)\b/i.test(sql)), true);
+    assert.equal(db.queries.some((sql) => /\b(UPDATE|DELETE|REPLACE)\b/i.test(sql)), false);
   } finally { network.restore(); }
 });
 
