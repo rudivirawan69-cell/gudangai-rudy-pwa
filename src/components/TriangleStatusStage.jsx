@@ -154,7 +154,12 @@ export function TriangleStatusStage({
       onPointerDown={(event) => pointerDown(id, event)}
       onPointerMove={(event) => pointerMove(id, event)}
       onPointerUp={(event) => pointerUp(id, event)}
-      onPointerCancel={(event) => pointerUp(id, event)}
+      onPointerCancel={(event) => {
+        const drag = dragRefs.current[id];
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        drag.active = false;
+        cardRefs.current[id]?.classList.remove('dragging');
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -171,7 +176,7 @@ export function TriangleStatusStage({
 
   return (
     <section className="gp-triangle-stage" id="triangle-stage" ref={stageRef} aria-label="Ringkasan status operasional">
-      <svg className="gp-triangle-svg" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg className="gp-triangle-svg" aria-hidden="true">
         <defs>
           <linearGradient id="gpGoldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="var(--gp-gold-1)" />
@@ -267,6 +272,7 @@ export function FloatingBouncyButton({
     <button
       ref={buttonRef} id={id} type="button" aria-label={ariaLabel}
       className={`gp-floating-3d-btn ${className}`}
+      onClick={(event) => { if (event.detail === 0) onClick?.(); }}
       onPointerDown={(event) => {
         if (event.button !== undefined && event.button !== 0) return;
         const el = buttonRef.current;
