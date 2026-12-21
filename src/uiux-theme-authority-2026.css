@@ -1273,3 +1273,27 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) .settings
 html[data-theme] body #root .app-shell :is(.app-content,.page-content) .settings-page .settings-menu-list .settings-menu-row:last-child {
   border-bottom: 0 !important;
 }
+
+
+/* Dedicated PO recommendation row surface: not a legacy .card/.stock-card token. */
+html[data-theme] .app-content .po-recommendation-item-card {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+  box-shadow: var(--surface-shadow) !important;
+  color: var(--text-main) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .app-content .po-recommendation-item-card :is(input,button,label) {
+  flex-shrink: 0;
+}
+html[data-theme] .app-content .po-recommendation-item-card input[type="date"] {
+  max-width: 8.5rem;
+  flex: 0 0 auto;
+}
