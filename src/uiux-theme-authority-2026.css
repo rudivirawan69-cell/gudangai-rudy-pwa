@@ -1078,6 +1078,18 @@ html[data-theme] .app-content .po-page .po-item-list {
   min-width: 0;
   overflow: visible;
 }
+html[data-theme] [data-ui-page="po"] .po-item-card.stock-card,
+html[data-theme] [data-ui-page="po"] .po-recommendation-panel .po-item-card {
+  display: block;
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px !important;
+  border: 1px solid var(--surface-line) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  background: var(--surface-glass-strong) !important;
+  color: var(--text-main) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
 html[data-theme] .app-content .po-page .po-item-card {
   display: block;
   min-width: 0;
