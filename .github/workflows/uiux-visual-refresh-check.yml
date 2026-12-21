@@ -74,7 +74,7 @@ jobs:
         run: npm run test:e2e
 
       - name: Run authenticated multi-page visual smoke
-        if: hashFiles('playwright.config.*') != ''
+        if: always() && steps.production_build.outcome == 'success' && hashFiles('playwright.config.*') != ''
         env:
           CI: 'true'
           CLOUDFLARE_WORKERS: 'true'
