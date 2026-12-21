@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   getNotifications: vi.fn(() => []),
   markNotificationsRead: vi.fn(),
   unreadNotificationCount: vi.fn(() => 0),
-  callBackendAction: vi.fn(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' }),
+  callBackendAction: vi.fn(async (action, params = {}) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : action === 'preflightHoldMutationBatch' ? { success:true, maxChunk:50, bersih:(params.items || []).map((row, index) => ({ ...row, index })), holdMutasi:[], holdIndependen:[], rejected:[] } : { success:true, status:'APPLIED' }),
 }));
 const pdf = vi.hoisted(() => ({
   extractTextFromPdf: vi.fn(),
@@ -52,7 +52,7 @@ beforeEach(() => {
   api.fetchStock.mockResolvedValue([]);
   api.getPendingQueue.mockReturnValue([]);
   api.callBackendAction.mockReset();
-  api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' });
+  api.callBackendAction.mockImplementation(async (action, params = {}) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : action === 'preflightHoldMutationBatch' ? { success:true, maxChunk:50, bersih:(params.items || []).map((row, index) => ({ ...row, index })), holdMutasi:[], holdIndependen:[], rejected:[] } : { success:true, status:'APPLIED' });
   pdf.extractTextFromImage.mockReset();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
