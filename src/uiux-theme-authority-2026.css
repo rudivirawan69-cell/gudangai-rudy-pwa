@@ -1215,3 +1215,16 @@ html[data-theme] body .po-item-card {
   box-shadow: var(--surface-shadow) !important;
   color: var(--text-main) !important;
 }
+
+
+/* Higher-specificity exception to the authority's broad :where() card-flattening rule. */
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .po-item-card {
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+  background-image: none !important;
+  border: 1px solid var(--border) !important;
+  border-style: solid !important;
+  border-color: var(--border) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
