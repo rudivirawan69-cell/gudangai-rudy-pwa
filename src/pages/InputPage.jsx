@@ -872,9 +872,51 @@ export default function InputPage({ onNavigate }) {
     }, 5000);
     try {
       const queueType = txType === 'masuk' ? 'barangMasuk' : txType === 'rusak' ? 'barangRusak' : 'barangKeluar';
-      await stagePendingTransaction({ type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: true });
+      let cleanItems = items;
+      let holdMutasiCount = 0;
+      let holdIndependenCount = 0;
+      if (txType === 'keluar') {
+        const preflight = await callBackendAction('preflightHoldMutationBatch', {
+          items: items.map((item) => ({
+            kode: item.kode, nama: item.nama, qty: item.qty, satuan: item.satuan,
+            entitas: entity, sumber: 'INPUT', refId: '',
+          })),
+        });
+        if (!preflight || preflight.success !== true) {
+          throw new Error(preflight?.error || 'Preflight stok live gagal. Tidak ada item yang dimasukkan ke Sinkronisasi.');
+        }
+        if (Array.isArray(preflight.rejected) && preflight.rejected.length) {
+          const first = preflight.rejected[0];
+          throw new Error(first.reason || 'Ada item yang belum lolos validasi stok live. Keranjang dipertahankan.');
+        }
+        const holdRows = [
+          ...(Array.isArray(preflight.holdMutasi) ? preflight.holdMutasi : []),
+          ...(Array.isArray(preflight.holdIndependen) ? preflight.holdIndependen : []),
+        ];
+        holdMutasiCount = Array.isArray(preflight.holdMutasi) ? preflight.holdMutasi.length : 0;
+        holdIndependenCount = Array.isArray(preflight.holdIndependen) ? preflight.holdIndependen.length : 0;
+        for (const row of holdRows) {
+          const original = items[Number(row.index)];
+          if (!original) throw new Error('Pemetaan item HOLD tidak cocok dengan keranjang. Tidak ada item tambahan yang dikirim.');
+          const stagedHold = await callBackendAction('stageHoldFromPreflight', {
+            kode: original.kode, entitas: entity, qty: original.qty, tanggal,
+            clientItemId: original.clientItemId,
+            keterangan: original.keterangan || 'HOLD otomatis hasil preflight stok kurang',
+          });
+          if (!stagedHold || stagedHold.success !== true || stagedHold.status !== 'OPEN') {
+            throw new Error(stagedHold?.error || 'Pencatatan HOLD belum terverifikasi. Keranjang dipertahankan; retry memakai ID item yang sama.');
+          }
+        }
+        cleanItems = (Array.isArray(preflight.bersih) ? preflight.bersih : [])
+          .map((row) => items[Number(row.index)])
+          .filter(Boolean);
+      }
+      if (cleanItems.length) {
+        await stagePendingTransaction({ type: queueType, entity, tanggal, items: cleanItems, status: 'PENDING_REVIEW', autoSend: true });
+      }
       clearTimeout(handoffTimer);
-      const remainingCart = cart.filter((item) => !(Number(item.qty) > 0));
+      const submittedIds = new Set(items.map((item) => String(item.clientItemId || '')));
+      const remainingCart = cart.filter((item) => !submittedIds.has(String(item.clientItemId || '')) || !(Number(item.qty) > 0));
       const nextDraft = {
         ...(draftSnapshotRef.current || {}), version: 1, savedAt: Date.now(), entity, txType, tanggal,
         accuracy: null, cart: remainingCart, pdfReview: [], reviewSourceLabel: 'PDF',
@@ -885,8 +927,13 @@ export default function InputPage({ onNavigate }) {
       setAccuracy(null);
       setPdfReview([]);
       setReviewSourceLabel('PDF');
-      setStatusBanner(`${items.length} item diserahkan ke Sinkronisasi. Proses pengiriman berjalan otomatis; hasil terverifikasi diteruskan ke Beranda.`);
-      if (!handoffAfterTimeout) onNavigate?.('sync');
+      const holdCount = holdMutasiCount + holdIndependenCount;
+      setStatusBanner(
+        holdCount
+          ? `${cleanItems.length} item bersih masuk Sinkronisasi; ${holdMutasiCount} HOLD menunggu Mutasi dan ${holdIndependenCount} HOLD independen siap diperiksa pada halaman HOLD/Mutasi.`
+          : `${cleanItems.length} item diserahkan ke Sinkronisasi. Proses pengiriman berjalan otomatis; hasil terverifikasi diteruskan ke Beranda.`
+      );
+      if (!handoffAfterTimeout) onNavigate?.(holdCount ? 'mutasi' : 'sync');
     } catch (error) {
       clearTimeout(handoffTimer);
       const message = error?.message || 'Antrean tidak tersimpan. Item tetap ada di keranjang.';
