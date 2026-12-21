@@ -27,6 +27,8 @@ jobs:
     if: github.ref == 'refs/heads/uiux/system-wide-visual-refresh-2026-12-21'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      CLOUDFLARE_WORKERS: "true"
     steps:
       - name: Checkout isolated UIUX branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
