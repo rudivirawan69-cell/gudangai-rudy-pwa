@@ -112,4 +112,53 @@ describe('MutasiHoldRiwayatPanel retry safety', () => {
     expect(api.executePairedMutation).toHaveBeenCalledTimes(1);
   });
 
+  it('reads back a timed-out Release before retry and reuses its eventId', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const calls = [];
+    const api = renderPanel({
+      getHistory: vi.fn(async (query) => {
+        calls.push({ type: 'read', query });
+        return { items: [], total: 0 };
+      }),
+      releaseHold: vi.fn()
+        .mockImplementationOnce(async (payload) => {
+          calls.push({ type: 'release', payload });
+          throw Object.assign(new Error('Gateway timeout'), { code: 'FRONT_UPSTREAM_TIMEOUT', ambiguous: true });
+        })
+        .mockImplementationOnce(async (payload) => {
+          calls.push({ type: 'release', payload });
+          return { success: true, holdId: payload.holdId };
+        }),
+    });
+    await screen.findByText('HOLD-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() => expect(api.releaseHold).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() => expect(api.releaseHold).toHaveBeenCalledTimes(2));
+    expect(api.getHistory).toHaveBeenCalledWith(expect.objectContaining({ holdId: 'HOLD-1' }));
+    expect(api.releaseHold.mock.calls[0][0].eventId).toBe('HOLD-1:RELEASE');
+    expect(api.releaseHold.mock.calls[1][0].eventId).toBe('HOLD-1:RELEASE');
+    expect(calls.findIndex((entry) => entry.type === 'read')).toBeGreaterThan(calls.findIndex((entry) => entry.type === 'release'));
+    confirm.mockRestore();
+  });
+
+  it('reads back a timed-out Cancel before retry and reuses its eventId', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const api = renderPanel({
+      getHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      cancelHold: vi.fn()
+        .mockRejectedValueOnce(Object.assign(new Error('Lock timeout'), { code: 'LOCK_TIMEOUT', ambiguous: true }))
+        .mockResolvedValueOnce({ success: true, holdId: 'HOLD-1' }),
+    });
+    await screen.findByText('HOLD-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() => expect(api.cancelHold).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() => expect(api.cancelHold).toHaveBeenCalledTimes(2));
+    expect(api.getHistory).toHaveBeenCalledWith(expect.objectContaining({ holdId: 'HOLD-1' }));
+    expect(api.cancelHold.mock.calls[0][0].eventId).toBe('HOLD-1:CANCEL');
+    expect(api.cancelHold.mock.calls[1][0].eventId).toBe('HOLD-1:CANCEL');
+    confirm.mockRestore();
+  });
+
 });
