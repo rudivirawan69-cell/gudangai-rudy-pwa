@@ -475,7 +475,7 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
         </div>
       </div>}
 
-      <div hidden={!chatHistoryOpen} className="relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50/90 shadow-sm dark:border-slate-700 dark:bg-slate-950/70">
+      <div hidden={!chatHistoryOpen} className="ai-rubee-transcript relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50/90 shadow-sm dark:border-slate-700 dark:bg-slate-950/70">
         <div
           ref={scrollRef}
           onScroll={handleScroll}
