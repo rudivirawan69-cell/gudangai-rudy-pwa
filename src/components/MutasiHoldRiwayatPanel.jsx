@@ -78,6 +78,7 @@ export default function MutasiHoldRiwayatPanel({
   const [mutasiPairId, setMutasiPairId] = useState('');
   const [pairIdsByHoldId, setPairIdsByHoldId] = useState({});
   const [ambiguousPairIdsByHoldId, setAmbiguousPairIdsByHoldId] = useState({});
+  const [ambiguousHoldActions, setAmbiguousHoldActions] = useState({});
 
   const loadActive = useCallback(async (chunkIndex = 1) => {
     setLoading(true);
@@ -239,20 +240,71 @@ export default function MutasiHoldRiwayatPanel({
     }
   };
 
-  const handleRelease = async (item) => {
-    if (!window.confirm(`Release HOLD ${item.holdId || item.refId}? Tindakan ini menutup sisa HOLD dan tidak dapat dibatalkan.`)) return;
+  const handleHoldLifecycleAction = async (item, action) => {
+    const holdId = String(item.holdId || item.refId);
+    const isRelease = action === 'release';
+    const eventId = `${holdId}:${isRelease ? 'RELEASE' : 'CANCEL'}`;
+    const eventType = isRelease ? 'RELEASE_HOLD' : 'HOLD_CANCEL';
+    const terminalStatus = isRelease ? 'RELEASED' : 'CANCELLED';
+    const actionLabel = isRelease ? 'Release' : 'Batalkan';
+    if (!window.confirm(`${actionLabel} HOLD ${holdId}? Tindakan ini menutup sisa HOLD dan tidak dapat dibatalkan.`)) return;
+
     setBusyId(item.refId);
     setFeedback(null);
     try {
-      const res = await api.releaseHold({
-        holdId: item.holdId || item.refId,
+      if (ambiguousHoldActions[eventId]) {
+        let historyReadBack;
+        try {
+          historyReadBack = await api.getHistory({ holdId, page: 1, pageSize: 200 });
+        } catch (readBackError) {
+          setFeedback({
+            type: 'error',
+            message: `Belum dapat memverifikasi ${eventId}. Tidak ada pengiriman ulang. ${formatFriendlyError(readBackError)}`,
+          });
+          return;
+        }
+        const events = Array.isArray(historyReadBack?.items) ? historyReadBack.items : [];
+        const priorEvent = events.find((event) => event.eventId === eventId);
+        if (priorEvent) {
+          if (priorEvent.eventType === eventType && priorEvent.status === terminalStatus) {
+            setFeedback({ type: 'success', message: `HOLD ${holdId} sudah ${terminalStatus.toLowerCase()}. Tidak dikirim ulang.` });
+            setAmbiguousHoldActions((current) => {
+              const next = { ...current };
+              delete next[eventId];
+              return next;
+            });
+            await loadActive(queueChunk.index);
+            return;
+          }
+          setFeedback({ type: 'error', message: `eventId ${eventId} sudah dipakai oleh event lain. Tidak ada pengiriman ulang.` });
+          return;
+        }
+      }
+
+      const request = {
+        holdId,
+        reason: isRelease ? 'Release HOLD oleh operator' : 'Pembatalan HOLD oleh operator',
         qtyTarget: item.qtyTarget,
         operator,
-        eventId: `${item.holdId || item.refId}:RELEASE`,
+        eventId,
+      };
+      const res = isRelease ? await api.releaseHold(request) : await api.cancelHold(request);
+      setFeedback({
+        type: 'success',
+        message: isRelease
+          ? `HOLD ${res.holdId} berhasil di-release.`
+          : `HOLD ${res.holdId} berhasil dibatalkan.`,
       });
-      setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil di-release.` });
+      setAmbiguousHoldActions((current) => {
+        const next = { ...current };
+        delete next[eventId];
+        return next;
+      });
       await loadActive(queueChunk.index);
     } catch (err) {
+      if (err?.ambiguous || err?.code === 'LOCK_TIMEOUT') {
+        setAmbiguousHoldActions((current) => ({ ...current, [eventId]: true }));
+      }
       setFeedback({ type: 'error', message: formatFriendlyError(err) });
       if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
     } finally {
@@ -260,26 +312,8 @@ export default function MutasiHoldRiwayatPanel({
     }
   };
 
-  const handleCancel = async (item) => {
-    if (!window.confirm(`Batalkan HOLD ${item.holdId || item.refId}? Tindakan ini menutup sisa HOLD dan tidak dapat dibatalkan.`)) return;
-    setBusyId(item.refId);
-    setFeedback(null);
-    try {
-      const res = await api.cancelHold({
-        holdId: item.holdId || item.refId,
-        qtyTarget: item.qtyTarget,
-        operator,
-        eventId: `${item.holdId || item.refId}:CANCEL`,
-      });
-      setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil dibatalkan.` });
-      await loadActive(queueChunk.index);
-    } catch (err) {
-      setFeedback({ type: 'error', message: formatFriendlyError(err) });
-      if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
-    } finally {
-      setBusyId('');
-    }
-  };
+  const handleRelease = (item) => handleHoldLifecycleAction(item, 'release');
+  const handleCancel = (item) => handleHoldLifecycleAction(item, 'cancel');
 
   const historyTotalPages = Math.max(1, Math.ceil(historyTotal / HOLD_CHUNK_SIZE));
 
