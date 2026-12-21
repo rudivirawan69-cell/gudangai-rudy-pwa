@@ -23,7 +23,7 @@ html[data-theme="light"] {
   --po-datang: #047857;
   --po-sebagian: #A16207;
   --po-belum: #64748B;
-  --card-radius: 16px;
+  --card-radius: var(--ui-radius-card);
   --shadow-card: 0 4px 14px rgba(15, 23, 42, 0.07);
   --shadow-1: var(--shadow-card);
   --shadow-2: var(--shadow-card);
@@ -62,7 +62,7 @@ html[data-theme="dark"] {
   --po-datang: #34D399;
   --po-sebagian: #FBBF24;
   --po-belum: #94A3B8;
-  --card-radius: 16px;
+  --card-radius: var(--ui-radius-card);
   --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.24);
   --shadow-1: var(--shadow-card);
   --shadow-2: var(--shadow-card);
@@ -101,7 +101,7 @@ html[data-theme="warm_productive"] {
   --po-datang: #34D399;
   --po-sebagian: #FBBF24;
   --po-belum: #94A3B8;
-  --card-radius: 16px;
+  --card-radius: var(--ui-radius-card);
   --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.28);
   --shadow-1: var(--shadow-card);
   --shadow-2: var(--shadow-card);
