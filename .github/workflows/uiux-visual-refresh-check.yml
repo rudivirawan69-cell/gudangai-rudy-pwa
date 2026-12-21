@@ -49,6 +49,7 @@ jobs:
         run: npm test
 
       - name: Production build
+        id: production_build
         run: npm run build
 
       - name: Install Playwright Chromium
@@ -62,7 +63,7 @@ jobs:
         run: npm run test:e2e
 
       - name: Start local production preview
-        if: hashFiles('playwright.config.*') != ''
+        if: always() && steps.production_build.outcome == 'success' && hashFiles('playwright.config.*') != ''
         shell: bash
         run: |
           mkdir -p .visual-review
@@ -84,7 +85,7 @@ jobs:
           NODE
 
       - name: Capture theme and viewport baseline screenshots
-        if: hashFiles('playwright.config.*') != ''
+        if: always() && steps.production_build.outcome == 'success' && hashFiles('playwright.config.*') != ''
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from '@playwright/test';
