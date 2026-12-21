@@ -19,14 +19,13 @@
 @import "./ui-hybrid-glass-final.css";
 @import "./gudang69-prototype-theme.css";
 
-/* Canonical cascade: geometry -> theme authority -> opt-in surfaces -> page layers. */
+/* Canonical geometry and design tokens precede the opt-in surface vocabulary. */
 @import "./uiux-foundation-2026.css";
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
-@import "./uiux-theme-authority-2026.css";
 @import "./uiux-surfaces-2026.css";
 
-/* Page and interaction styles remain last so their layout intent is explicit. */
+/* Page and interaction styles remain ordered before the final shared guardrail. */
 @import "./uiux-page-system-2026.css";
 @import "./app-ui-v2.css";
 @import "./ui-enterprise-precision.css";
@@ -38,3 +37,6 @@
 @import "./uiux-agent-theme-fix-2026.css";
 @import "./theme-s-skeuomorphism.css";
 @import "./theme-n-arctic-replacement.css";
+
+/* Existing contract: canonical theme authority is the final shared guardrail. */
+@import "./uiux-theme-authority-2026.css";
