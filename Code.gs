@@ -633,7 +633,7 @@ function normalizeIncomingRequest_(input) {
 }
 
 
-const BULK_MAX_ITEMS = 15;
+const BULK_MAX_ITEMS = 50;
 let _ledgerSheet = null;
 
 
