@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p visual-review
-          (npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/uiux-vite-preview.log 2>&1 & echo $! > /tmp/uiux-vite-preview.pid)
+          (CLOUDFLARE_WORKERS=true npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/uiux-vite-preview.log 2>&1 & echo $! > /tmp/uiux-vite-preview.pid)
           node --input-type=module <<'NODE'
           const url = 'http://127.0.0.1:4173';
           let ready = false;
