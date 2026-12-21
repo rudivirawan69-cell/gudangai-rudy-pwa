@@ -64,7 +64,7 @@ describe('holdMutationApi HTTP and idempotency contract', () => {
     ]);
     expect(calls.slice(4).every((call) => call.method === 'POST')).toBe(true);
     expect(calls.slice(4).map((call) => call.body.action)).toEqual([
-      'setupHoldMutationHistorySheet', 'bulkTransaction', 'executePairedMutation', 'releaseHold', 'cancelHold',
+      'setupHoldMutationHistorySheet', 'bulkTransaction', 'executePairedMutation', 'releaseHold', 'releaseHold', 'cancelHold', 'cancelHold',
     ]);
     expect(calls[6].body.pairId).toBe('PAIR-STABLE');
     expect(calls[7].body.eventId).toBe('HOLD-1:RELEASE');
