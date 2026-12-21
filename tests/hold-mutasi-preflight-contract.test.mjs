@@ -102,6 +102,7 @@ test('active HOLD queue separates paired WK codes from independent MM codes', ()
   const fn = extractFunction(codeGs, 'getActiveHoldMutationQueue_');
   const sandbox = {
     HOLD_CHUNK_SIZE: 50,
+    HOLD_MUTASI_SHEET_NAME: 'Riwayat Mutasi HOLD',
     getSS: () => ({}),
     getLatestHoldMutationStates_: () => ({
       byRefId: {
