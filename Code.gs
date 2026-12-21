@@ -1374,8 +1374,18 @@ function addTransaction(body, internalOpts) {
  if (ledgerRecord) {
  const priorRead = readBackByRecord_(ledgerRecord);
  if (priorRead && priorRead.matched) {
+ let priorDetails = {};
+ try { priorDetails = JSON.parse(String(ledgerRecord.details || "{}")); } catch (_detailsErr) {}
  ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: priorRead.row, writeOccurred: true, errorCode: "" });
- return { success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId, transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode, qty: numericQty, originalQty: numericQty, readBack: priorRead, replayed: true };
+ return {
+   success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId,
+   transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode,
+   qty: numericQty, originalQty: numericQty, readBack: priorRead, replayed: true,
+   shortage: priorDetails.shortage === true,
+   availableQtyAtDecision: priorDetails.availableQtyAtDecision == null ? null : Number(priorDetails.availableQtyAtDecision),
+   holdQty: priorDetails.holdQty == null ? 0 : Number(priorDetails.holdQty),
+   keterangan: String(ledgerRecord.keterangan || "")
+ };
  }
  // Never write a second row over an APPLIED, partial, missing, or mismatched reservation.
  // Only a ledger-owned destination row that is verifiably empty can be resumed.
@@ -1486,7 +1496,7 @@ function addTransaction(body, internalOpts) {
 
  const execMs = Date.now() - t0;
  if (success) {
- ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: targetRow, writeOccurred: true, errorCode: "", nama: itemNama, satuan: itemSatuan, keterangan: keterangan, details: JSON.stringify({ shortage: shortageMode, attempts: attempts, execMs: execMs }) });
+ ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: targetRow, writeOccurred: true, errorCode: "", nama: itemNama, satuan: itemSatuan, keterangan: keterangan, details: JSON.stringify({ shortage: shortageMode, attempts: attempts, execMs: execMs, availableQtyAtDecision: availableQtyAtDecision, holdQty: shortageMode ? Math.max(0, Number(numericQty) - Math.max(0, Number(availableQtyAtDecision) || 0)) : 0 }) });
  writeAuditLogSecure("WRITE_TRANSACTION", "SUCCESS", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, deviceId: deviceId, sheet: sheetName, row: targetRow, entitas: entitas, kode: kode, qty: finalQty, originalQty: numericQty, shortage: shortageMode, retries: attempts - 1, execMs: execMs }, "", transactionId);
  if (shortageMode) {
    writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, entitas: entitas, kode: kode, orderQty: numericQty, availableQty: availableQtyAtDecision == null ? 0 : availableQtyAtDecision, holdQty: 0, keterangan: keterangan }, "", transactionId);
@@ -7163,7 +7173,16 @@ function stageHoldFromPreflight_(body) {
     if (!result || result.success !== true || result.status !== "APPLIED" || result.shortage !== true || !result.readBack || result.readBack.matched !== true) {
       return Object.assign({ transactionId: transactionId, writeOccurred: result && result.writeOccurred !== undefined ? result.writeOccurred : "unknown" }, result || { success: false, status: "UNKNOWN", code: "HOLD_STAGE_RESULT_MISSING", error: "Hasil pencatatan HOLD belum dapat diverifikasi." });
     }
-    const holdEvent = findHoldMutationEventById_(ss, transactionId + ":HOLD_OPEN");
+    let holdEvent = findHoldMutationEventById_(ss, transactionId + ":HOLD_OPEN");
+    if (!holdEvent && Number(result.holdQty) > 0) {
+      appendHoldMutationEvent_(ss, {
+        eventId: transactionId + ":HOLD_OPEN", refId: transactionId, holdId: transactionId,
+        eventType: "HOLD", status: "OPEN", direction: entitas + " " + kode,
+        qtyTarget: Number(result.holdQty), qtyRealized: 0, sisaQty: Number(result.holdQty),
+        note: String(result.keterangan || body.keterangan || "HOLD hasil preflight stok kurang")
+      });
+      holdEvent = findHoldMutationEventById_(ss, transactionId + ":HOLD_OPEN");
+    }
     if (!holdEvent || holdEvent.eventType !== "HOLD" || holdEvent.status !== "OPEN" || holdEvent.holdId !== transactionId) {
       return { success: false, status: "UNKNOWN", code: "HOLD_STAGE_EVENT_READBACK_FAILED", transactionId: transactionId, writeOccurred: true, readBack: result.readBack, error: "Baris transaksi tercatat, tetapi event HOLD:OPEN belum terbukti. Jangan retry dengan ID baru." };
     }
