@@ -284,9 +284,9 @@ test('Front gateway rejects HOLD actions sent with the wrong HTTP method before 
     const wrongWrite = await worker.fetch(makeRequest('/api/front?action=executePairedMutation', {
       method:'GET',
     }), env);
-    assert.equal(wrongRead.status, 405);
+    assert.equal(wrongRead.status, 405, JSON.stringify(await wrongRead.clone().json()));
     assert.equal((await wrongRead.json()).code, 'FRONT_ACTION_METHOD_NOT_ALLOWED');
-    assert.equal(wrongWrite.status, 405);
+    assert.equal(wrongWrite.status, 405, JSON.stringify(await wrongWrite.clone().json()));
     assert.equal((await wrongWrite.json()).code, 'FRONT_ACTION_METHOD_NOT_ALLOWED');
     assert.equal(upstreamCalls, 0);
   } finally { globalThis.fetch = originalFetch; }
