@@ -85,7 +85,8 @@ describe('GudangAI Metode C UI contract', () => {
     expect(page).toContain('className="sk-item-metrics"');
     expect(page).toContain('Sisa stok');
     expect(page).toContain('Stok aman');
-    expect(page).toContain('{ENTITAS.map((e) => (');
+    expect(page).toContain('{tabs.map((e) => (');
+    expect(page).toContain('TIDAK_TERKLASIFIKASI');
     expect(page).toContain('terfilter.slice(0, limit).map((it) => (');
     expect(page).not.toContain('className="sk-desktop-table-wrap"');
     expect(css).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
@@ -103,9 +104,13 @@ describe('GudangAI Metode C UI contract', () => {
     expect(nav).toContain("id: 'dashboard'");
     expect(nav).toContain("id: 'notifications'");
     expect(nav).toContain("id: 'settings'");
-    expect(nav).toContain('onPointerDown');
-    expect(nav).toContain('onPointerMove');
-    expect(nav).toContain('event.detail === 0');
+    expect(nav).toContain("import { FloatingBouncyButton } from './TriangleStatusStage';");
+    expect(nav).toContain('<FloatingBouncyButton');
+    expect(nav).toContain('onPositionChange={(x) => setLauncherX(x)}');
+    const physics = readFileSync(resolve(process.cwd(), 'src/components/TriangleStatusStage.jsx'), 'utf8');
+    expect(physics).toContain('onPointerDown={(event)');
+    expect(physics).toContain('--floating-safe-top');
+    expect(physics).toContain('onPositionChange?.(s.x, s.y)');
     expect(nav).toContain('onOpenChange?.(nextOpen)');
     expect(nav).toContain('open: controlledOpen');
     expect(navCss).toContain('.curved-menu__launcher');
@@ -138,7 +143,9 @@ describe('GudangAI Metode C UI contract', () => {
     const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
     const css = readFileSync(cssPath, 'utf8');
     expect(settings).toContain('className="settings-menu-list"');
-    expect(settings).toContain('settings-menu-logout');
+    expect(settings).toContain('title="Keluar" onClick={() => setShowLogout(true)} danger');
+    expect(settings.match(/className="settings-menu-list"/g)?.length).toBe(1);
+    expect(settings).toContain('settings-theme-options grid grid-cols-3');
     expect(settings).not.toContain('<div className="card overflow-hidden">');
     expect(css).toContain('.settings-menu-list .settings-menu-row + .settings-menu-row');
     expect(css).toContain('min-height:46px; padding-block:6px !important;');
@@ -304,8 +311,10 @@ describe('Independent card surface contract', () => {
   it('keeps collapsible Dashboard groups as layout wrappers when they contain independent cards', () => {
     const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
     const css = readFileSync(cssPath, 'utf8');
-    expect(dashboard).toContain('className="dashboard-greeting-layout group"');
-    expect(dashboard).toContain('className="dashboard-greeting-layout group scroll-mt-4"');
+    expect(dashboard).toContain('className="dashboard-status-detail dashboard-greeting-layout group"');
+    expect(dashboard).toContain('className="dashboard-status-detail dashboard-greeting-layout group scroll-mt-4"');
+    expect(dashboard).not.toContain("import HomeAgentAssistant from '../components/HomeAgentAssistant';");
+    expect(dashboard).not.toContain('<HomeAgentAssistant');
     expect(css).toContain('.dashboard-greeting-layout {');
   });
 
