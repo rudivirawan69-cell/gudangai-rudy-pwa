@@ -1417,6 +1417,11 @@ async function handleFrontApi(request, env, origin, url) {
   delete params.secret;
   delete params.authorization;
   delete params.token;
+  if ((FRONT_HOLD_READ_ACTIONS.has(action) && request.method !== 'GET') ||
+      (FRONT_HOLD_WRITE_ACTIONS.has(action) && request.method !== 'POST')) {
+    return json({ success:false, code:'FRONT_ACTION_METHOD_NOT_ALLOWED', error:'Aksi HOLD/Mutasi Gudang Depan menggunakan metode HTTP yang tidak sesuai.' }, 405, origin);
+  }
+
   if (BLOCKED_AGENT_ACTIONS.has(action) && !FRONT_HOLD_READ_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
@@ -1429,11 +1434,6 @@ async function handleFrontApi(request, env, origin, url) {
   if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
     return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
   }
-  if ((FRONT_HOLD_READ_ACTIONS.has(action) && request.method !== 'GET') ||
-      (FRONT_HOLD_WRITE_ACTIONS.has(action) && request.method !== 'POST')) {
-    return json({ success:false, code:'FRONT_ACTION_METHOD_NOT_ALLOWED', error:'Aksi HOLD/Mutasi Gudang Depan menggunakan metode HTTP yang tidak sesuai.' }, 405, origin);
-  }
-
   // A valid Supabase session authenticates identity, not write permission.
   // Default-deny all FRONT writes unless an operator ID is explicitly allowlisted.
   if (FRONT_WRITE_ACTIONS.has(action)) {
