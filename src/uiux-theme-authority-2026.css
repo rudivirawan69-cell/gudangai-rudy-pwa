@@ -972,3 +972,217 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sq-page 
   border-color: var(--surface-line) !important;
   box-shadow: var(--surface-shadow) !important;
 }
+
+
+/* Task 4/5 responsive and visual corrections — deliberately last in the theme authority. */
+html[data-theme] .app-shell:not(.back-app) {
+  max-width: 100%;
+  overflow-x: clip;
+}
+html[data-theme] .app-shell:not(.back-app) > main.page-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+html[data-theme] .app-shell:not(.back-app) > main.page-content > div {
+  min-width: 0;
+}
+
+/* The three draggable triangle summaries are the single home status overview.
+   Keep the detailed disclosures available as plain accordion rows, not duplicate cards. */
+html[data-theme] .app-content .dashboard-status-detail {
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+html[data-theme] .app-content .dashboard-status-detail > summary {
+  border-bottom: 1px solid var(--border);
+  color: var(--text-main) !important;
+  background: transparent !important;
+  padding-inline: 0;
+}
+html[data-theme] .app-content .dashboard-status-detail > summary :is(span,p) {
+  color: var(--text-main);
+}
+
+/* Equal theme-selector geometry in every visual mode, including Blue Pro Glass. */
+html[data-theme] .settings-page .settings-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+html[data-theme] .settings-page .settings-theme-options > .theme-picker-btn {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 88px;
+  height: 88px;
+  padding: 10px 8px !important;
+  border-width: 1px !important;
+  transform: none !important;
+}
+html[data-theme] .settings-page .settings-theme-options > .theme-picker-btn.is-active {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.12), 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent) !important;
+}
+html[data-theme] .settings-page .settings-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--surface-radius, 15px);
+  background: var(--surface-glass-strong) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .settings-page .settings-menu-list :is(.menu-row,.settings-menu-row) {
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
+}
+html[data-theme] .settings-page .settings-menu-list :is(.menu-row,.settings-menu-row):last-child {
+  border-bottom: 0 !important;
+}
+
+/* Floating controls share one physics component and reserve separate launch positions. */
+.gp-floating-3d-btn {
+  --floating-safe-top: env(safe-area-inset-top, 0px);
+  --floating-safe-right: env(safe-area-inset-right, 0px);
+  --floating-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --floating-safe-left: env(safe-area-inset-left, 0px);
+}
+html[data-theme] .app-content .input-tx-btn.tx-keluar.is-active .input-tx-icon {
+  color: var(--action-out, #b42332) !important;
+  background: var(--status-danger-bg, #fce8eb) !important;
+  border-color: var(--action-out, #b42332) !important;
+}
+html[data-theme] .app-content .input-tx-btn.tx-keluar.is-active .input-tx-icon svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+/* PO recommendation items remain individual readable surfaces and clear the floating controls. */
+html[data-theme] .app-content .po-page {
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+}
+html[data-theme] .app-content .po-page .po-item-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  overflow: visible;
+}
+html[data-theme] .app-content .po-page .po-item-card {
+  display: block;
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px !important;
+  border: 1px solid var(--surface-line) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  background: var(--surface-glass-strong) !important;
+  color: var(--text-main) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .app-content .po-page .po-item-card :is(input,button,label) {
+  flex-shrink: 0;
+}
+html[data-theme] .app-content .po-page .po-item-card input[type="date"] {
+  max-width: 8.5rem;
+  flex: 0 0 auto;
+}
+html[data-theme] .app-content .po-page :is(.po-item-card,.po-recommendation-metrics) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rubee: a viewport-bounded flex column with an independently scrollable conversation. */
+html[data-theme] .app-content .ai-rubee-page {
+  min-height: 0;
+  max-height: calc(100dvh - var(--app-chrome, 9.5rem) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  padding-top: max(.5rem, env(safe-area-inset-top, 0px));
+  padding-bottom: max(.75rem, env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+html[data-theme] .app-content .ai-rubee-page [role="log"] {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+html[data-theme] .app-content .ai-rubee-page .ai-rubee-composer {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding-top: .75rem;
+}
+html[data-theme] .app-content .ai-rubee-page textarea#rubee-message {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-height: 8rem;
+  padding-top: .75rem !important;
+  padding-bottom: .75rem !important;
+  line-height: 1.5rem !important;
+  overflow-y: auto;
+}
+
+/* Search-result rows and stock cards must not inherit clipping or collapsed visibility. */
+html[data-theme] .app-content [data-testid="input-search-results"] {
+  position: relative;
+  z-index: 2;
+  max-height: min(40dvh, 16rem);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  isolation: isolate;
+}
+html[data-theme] .app-content [data-testid="input-search-results"] > button {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  max-height: none;
+  opacity: 1;
+  visibility: visible;
+}
+html[data-theme] .app-content .sk-page .sk-item-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+}
+html[data-theme] .app-content .sk-page .sk-item {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 72px;
+  max-height: none;
+  opacity: 1;
+  visibility: visible;
+  overflow: visible;
+  background: var(--surface-glass-strong) !important;
+  border: 1px solid var(--surface-line) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] .app-content :is(.sk-page,.po-page,.input-page) :is(.sk-item,.po-item-card,.input-item-card,.metric-value,[data-numeric="true"]) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 430px) {
+  html[data-theme] .settings-page .settings-theme-options > .theme-picker-btn {
+    min-height: 84px;
+    height: 84px;
+    padding-inline: 5px !important;
+  }
+  html[data-theme] .app-content .po-page .po-item-card {
+    padding: 10px !important;
+  }
+}
