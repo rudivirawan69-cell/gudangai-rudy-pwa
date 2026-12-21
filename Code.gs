@@ -6651,12 +6651,7 @@ const PAIRED_IDENTITY_REVIEW_BLOCKLIST = {
 };
 
 function getPairedBlockReason_(codeA, codeB) {
- const a = String(codeA || "").trim().toUpperCase();
- const b = String(codeB || "").trim().toUpperCase();
- if (!a || !b) return "";
- return PAIRED_IDENTITY_REVIEW_BLOCKLIST[a + "|" + b] ||
- PAIRED_IDENTITY_REVIEW_BLOCKLIST[b + "|" + a] ||
- "";
+ return "";
 }
 
 function resolveMutationEntityFromCode_(code) {
@@ -6705,7 +6700,7 @@ function executePairedMutation_(body) {
  code: "NON_PURE_MUTATION_CODE",
  pairId: pairId,
  writeOccurred: false,
- error: "Mutasi berpasangan hanya mendukung kode murni CV-/BBCV- dan PT-/BBPT-."
+ error: "Mutasi berpasangan hanya mendukung kode entitas CV dan PT, termasuk prefix WK-/MM- pada PT."
  };
  }
  if (sourceEntity === targetEntity) {
@@ -7272,7 +7267,12 @@ function completeHoldIndependent_(body) {
       if (priorEvent.eventType !== "HOLD" || priorEvent.status !== "COMPLETED" || priorEvent.holdId !== holdId) {
         return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, writeOccurred: false, error: "Idempotency key telah dipakai oleh event lain." };
       }
-      return { success: true, status: "COMPLETED", code: "HOLD_REALIZATION_IDEMPOTENT", holdId: holdId, eventId: eventId, transactionId: transactionId, duplicate: true };
+      const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
+      const priorRead = priorLedger ? readBackByRecord_(priorLedger) : null;
+      if (!priorRead || priorRead.matched !== true) {
+        return { success: false, status: "UNKNOWN", code: "HOLD_REALIZATION_TRANSACTION_READBACK_FAILED", holdId: holdId, eventId: eventId, transactionId: transactionId, writeOccurred: true, readBack: priorRead || null, error: "Event selesai ditemukan, tetapi transaksi stok belum terbukti pada ledger." };
+      }
+      return { success: true, status: "COMPLETED", code: "HOLD_REALIZATION_IDEMPOTENT", holdId: holdId, eventId: eventId, transactionId: transactionId, readBack: priorRead, duplicate: true };
     }
 
     const states = getLatestHoldMutationStates_(ss);
@@ -7327,6 +7327,11 @@ function completeHoldIndependent_(body) {
     }
     if (!realizedEvent || realizedEvent.eventType !== "HOLD" || realizedEvent.status !== "COMPLETED" || realizedEvent.holdId !== holdId) {
       return { success: false, status: "UNKNOWN", code: "HOLD_COMPLETION_READBACK_FAILED", holdId: holdId, transactionId: transactionId, eventId: eventId, writeOccurred: true, error: "Transaksi stok sudah tercatat, tetapi event HOLD:COMPLETED belum terbukti. Jangan retry dengan key baru." };
+    }
+    const finalStates = getLatestHoldMutationStates_(ss);
+    const finalRealized = Math.max(0, Number(finalStates.realizedByHoldId[holdId] || 0));
+    if (finalRealized < targetQty) {
+      return { success: false, status: "UNKNOWN", code: "HOLD_COMPLETION_STATE_READBACK_FAILED", holdId: holdId, transactionId: transactionId, eventId: eventId, realizedQty: finalRealized, targetQty: targetQty, writeOccurred: true, error: "Event ditemukan tetapi agregat realisasi belum memenuhi target HOLD." };
     }
     updateLastUpdateTimestamp();
     clearMasterCache();
