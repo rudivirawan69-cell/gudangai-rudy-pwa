@@ -1372,6 +1372,7 @@ const FRONT_HOLD_READ_ACTIONS = new Set([
 const FRONT_HOLD_WRITE_ACTIONS = new Set([
   'executePairedMutation',
   'completeHoldIndependent',
+  'stageHoldFromPreflight',
   'releaseHold',
   'cancelHold',
   'setupHoldMutationHistorySheet',
@@ -1386,7 +1387,7 @@ const FRONT_READ_ACTIONS = new Set([
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
   'bulkSync','reconcileBatch','executePairedMutation','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
-  'setupHoldMutationHistorySheet','releaseHold','cancelHold','completeHoldIndependent',
+  'setupHoldMutationHistorySheet','releaseHold','cancelHold','completeHoldIndependent','stageHoldFromPreflight',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 
