@@ -1,0 +1,148 @@
+name: UIUX Visual Refresh Baseline
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - uiux/system-wide-visual-refresh-2026-12-21
+    paths:
+      - '.github/workflows/uiux-visual-refresh-check.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.*'
+      - 'e2e/**'
+      - 'src/**'
+      - 'index.html'
+      - 'vite.config.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uiux-visual-refresh-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    if: github.ref == 'refs/heads/uiux/system-wide-visual-refresh-2026-12-21'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout isolated UIUX branch
+        uses: actions/checkout@v4
+        with:
+          ref: uiux/system-wide-visual-refresh-2026-12-21
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and contract tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        if: hashFiles('playwright.config.*') != ''
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright suite when configured
+        if: hashFiles('playwright.config.*') != ''
+        env:
+          CI: 'true'
+        run: npm run test:e2e
+
+      - name: Start local production preview
+        if: hashFiles('playwright.config.*') != ''
+        shell: bash
+        run: |
+          mkdir -p .visual-review
+          (npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/uiux-vite-preview.log 2>&1 & echo $! > /tmp/uiux-vite-preview.pid)
+          node --input-type=module <<'NODE'
+          const url = 'http://127.0.0.1:4173';
+          let ready = false;
+          for (let attempt = 0; attempt < 60; attempt += 1) {
+            try {
+              const response = await fetch(url);
+              if (response.ok) { ready = true; break; }
+            } catch {}
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+          if (!ready) {
+            console.error(await (await import('node:fs/promises')).readFile('/tmp/uiux-vite-preview.log', 'utf8').catch(() => 'Preview log unavailable'));
+            process.exit(1);
+          }
+          NODE
+
+      - name: Capture theme and viewport baseline screenshots
+        if: hashFiles('playwright.config.*') != ''
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from '@playwright/test';
+          import { mkdir, writeFile } from 'node:fs/promises';
+
+          const themes = ['soft_light', 'deep_ocean', 'graphite_titanium'];
+          const viewports = [
+            { name: '375x812', width: 375, height: 812 },
+            { name: '768x1024', width: 768, height: 1024 },
+            { name: '1280x720', width: 1280, height: 720 },
+          ];
+          const output = '.visual-review';
+          await mkdir(output, { recursive: true });
+          const browser = await chromium.launch({ headless: true });
+          const rows = [];
+
+          try {
+            for (const theme of themes) {
+              for (const viewport of viewports) {
+                const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1 });
+                await context.addInitScript(({ themeId }) => {
+                  localStorage.setItem('gudangai_theme', themeId);
+                }, { themeId: theme });
+                const page = await context.newPage();
+                const errors = [];
+                page.on('pageerror', error => errors.push(error.message));
+                await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
+                await page.waitForTimeout(1200);
+                const filename = `${theme}--${viewport.name}.png`;
+                await page.screenshot({ path: `${output}/${filename}`, fullPage: true, animations: 'disabled' });
+                rows.push({ theme, viewport: viewport.name, filename, title: await page.title(), pageErrors: errors });
+                await context.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+
+          const tableRows = rows.map(row => `<tr><td>${row.theme}</td><td>${row.viewport}</td><td><a href="${row.filename}">${row.filename}</a></td><td>${row.pageErrors.length ? row.pageErrors.map(x => x.replaceAll('&', '&amp;').replaceAll('<', '&lt;')).join('<br>') : 'Tidak ada pageerror'}</td></tr>`).join('\n');
+          const html = `<!doctype html>
+          <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>GudangAI UIUX Visual Baseline</title>
+          <style>body{font:14px system-ui,sans-serif;margin:24px;color:#172033}h1{font-size:22px}table{border-collapse:collapse;width:100%}th,td{padding:10px;border:1px solid #d7deea;text-align:left}th{background:#eef2f8}img{display:block;max-width:100%;height:auto}</style></head>
+          <body><h1>GudangAI — UIUX Visual Baseline</h1><p>Branch: uiux/system-wide-visual-refresh-2026-12-21 · Production preview lokal · Screenshot 3 tema × 3 viewport</p>
+          <table><thead><tr><th>Tema</th><th>Viewport</th><th>Screenshot</th><th>Browser errors</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+          await writeFile(`${output}/index.html`, html);
+          await writeFile(`${output}/baseline-metadata.json`, JSON.stringify(rows, null, 2));
+          NODE
+
+      - name: Upload test and visual baseline artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uiux-visual-refresh-baseline-${{ github.run_number }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            .visual-review/
+            test-results/
+            playwright-report/
+            /tmp/v0-workspace/playwright-test-results/
+            /tmp/uiux-vite-preview.log
