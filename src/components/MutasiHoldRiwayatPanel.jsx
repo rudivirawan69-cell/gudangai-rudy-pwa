@@ -148,8 +148,8 @@ export default function MutasiHoldRiwayatPanel({
     }
     setMutasiPairId(pairId);
     setActiveMutasi(item);
-    setMutasiSource(dir.sourceCode);
-    setMutasiTarget(dir.targetCode);
+    setMutasiSource(item.holdLane === 'holdMutasi' ? String(item.partnerCode || '') : dir.sourceCode);
+    setMutasiTarget(item.holdLane === 'holdMutasi' ? String(item.kode || '') : (dir.targetCode || String(item.kode || '')));
     setMutasiQty(item.sisaQty > 0 ? String(item.sisaQty) : '');
     setMutasiNote(`Mutasi dari ${item.refId}`);
     setFeedback(null);
