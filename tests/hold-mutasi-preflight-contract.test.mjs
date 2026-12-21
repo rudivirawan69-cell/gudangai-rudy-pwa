@@ -98,6 +98,33 @@ test('preflight rejects null or missing live stock instead of creating a HOLD fr
   assert.equal(result.bersih.length, 0);
 });
 
+test('active HOLD queue separates paired WK codes from independent MM codes', () => {
+  const fn = extractFunction(codeGs, 'getActiveHoldMutationQueue_');
+  const sandbox = {
+    HOLD_CHUNK_SIZE: 50,
+    getSS: () => ({}),
+    getLatestHoldMutationStates_: () => ({
+      byRefId: {
+        'HOLD-PAIR': { refId: 'HOLD-PAIR', holdId: 'HOLD-PAIR', status: 'OPEN', direction: 'PT WK-PAIR', timestamp: '2026-12-21', sisaQty: 2 },
+        'HOLD-INDEPENDENT': { refId: 'HOLD-INDEPENDENT', holdId: 'HOLD-INDEPENDENT', status: 'OPEN', direction: 'PT MM-INDEPENDENT', timestamp: '2026-12-21', sisaQty: 3 },
+      },
+    }),
+    readPairedCodesFromCombinedSheet_: () => ({ success: true, partnerByCode: { 'WK-PAIR': 'CV-PAIR' } }),
+    resolveMutationEntityFromCode_: loadResolver().resolveEntity,
+    splitIntoChunks_: (items) => [items],
+  };
+  vm.runInNewContext(`${fn}; globalThis.getQueue = getActiveHoldMutationQueue_;`, sandbox);
+  const result = sandbox.getQueue({});
+  assert.equal(result.success, true);
+  const paired = result.items.find((item) => item.holdId === 'HOLD-PAIR');
+  const independent = result.items.find((item) => item.holdId === 'HOLD-INDEPENDENT');
+  assert.equal(paired.holdLane, 'holdMutasi');
+  assert.equal(paired.partnerCode, 'CV-PAIR');
+  assert.equal(paired.kode, 'WK-PAIR');
+  assert.equal(independent.holdLane, 'holdIndependen');
+  assert.equal(independent.kode, 'MM-INDEPENDENT');
+});
+
 test('preflight is a read-only contract and does not apply gramasi or prefix blocklists', () => {
   const fn = extractFunction(codeGs, 'preflightHoldMutationBatch_');
   assert.match(fn, /readPairedCodesFromCombinedSheet_/);
