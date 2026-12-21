@@ -7264,3 +7264,76 @@ function cancelHold_(body) {
     if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
   }
 }
+
+// ============================================================
+// PATCH OVERRIDE 6.8.9 (TEMPEL DI PALING BAWAH Code.gs)
+// - Tanpa blokir prefix WK-/MM- & tanpa blokir gramasi
+// - CV/BBCV = CV, PT/BBPT/WK/MM = PT
+// - Hitung realisasi HOLD:COMPLETED (:HOLD_REALIZED)
+// - Aman: TIDAK mendeklarasikan ulang const (bebas SyntaxError)
+// ============================================================
+
+function getPairedBlockReason_(codeA, codeB) {
+  return "";
+}
+
+function resolveMutationEntityFromCode_(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (/^(CV|BBCV)-/.test(c)) return "CV";
+  if (/^(PT|BBPT|WK|MM)-/.test(c)) return "PT";
+  return "";
+}
+
+function getLatestHoldMutationStates_(ss) {
+  const targetSS = ss || getSS();
+  const sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  const byRefId = Object.create(null);
+  const realizedByHoldId = Object.create(null);
+  const targetByHoldId = Object.create(null);
+  if (!sh || sh.getLastRow() < 2) {
+    return { byRefId: byRefId, realizedByHoldId: realizedByHoldId, targetByHoldId: targetByHoldId };
+  }
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, HOLD_MUTASI_HEADERS.length).getValues();
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const eventId = String(r[0] || "").trim();
+    const ts = r[1] instanceof Date ? r[1].toISOString() : String(r[1] || "");
+    const refId = String(r[2] || "").trim();
+    const holdId = String(r[3] || "").trim();
+    const eventType = String(r[4] || "").trim().toUpperCase();
+    const status = String(r[5] || "").trim().toUpperCase();
+    const direction = String(r[6] || "").trim();
+    const qtyTarget = Math.max(0, Number(r[7]) || 0);
+    const qtyRealized = Math.max(0, Number(r[8]) || 0);
+    const sisaQty = Math.max(0, Number(r[9]) || 0);
+    const note = String(r[10] || "").trim();
+
+    if (refId) {
+      byRefId[refId] = {
+        eventId: eventId,
+        timestamp: ts,
+        refId: refId,
+        holdId: holdId,
+        eventType: eventType,
+        status: status,
+        direction: direction,
+        qtyTarget: qtyTarget,
+        qtyRealized: qtyRealized,
+        sisaQty: sisaQty,
+        note: note
+      };
+    }
+    if (holdId) {
+      if (eventType === "HOLD" && qtyTarget > 0) {
+        targetByHoldId[holdId] = Math.max(targetByHoldId[holdId] || 0, qtyTarget);
+      }
+      if (eventType === "MUTASI_CV_PT" && status === "COMPLETED") {
+        realizedByHoldId[holdId] = (realizedByHoldId[holdId] || 0) + qtyRealized;
+      } else if (eventType === "HOLD" && status === "COMPLETED" && /:HOLD_REALIZED$/.test(eventId)) {
+        realizedByHoldId[holdId] = (realizedByHoldId[holdId] || 0) + qtyRealized;
+      }
+    }
+  }
+  return { byRefId: byRefId, realizedByHoldId: realizedByHoldId, targetByHoldId: targetByHoldId };
+}
+// === END PATCH OVERRIDE 6.8.9 ===
