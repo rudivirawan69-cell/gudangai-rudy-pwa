@@ -1,0 +1,23 @@
+name: Test agent skill runs telemetry migration
+
+on:
+  pull_request:
+    paths:
+      - "migrations/0003_agent_skill_runs_telemetry.sql"
+      - "scripts/test-agent-skill-runs-telemetry.py"
+      - ".github/workflows/test-agent-skill-runs-telemetry.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test migration against existing table contract
+        run: python3 scripts/test-agent-skill-runs-telemetry.py
