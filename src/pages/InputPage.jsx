@@ -863,13 +863,7 @@ export default function InputPage({ onNavigate }) {
     submittingRef.current = true;
     setSubmitting(true);
     let handoffAfterTimeout = false;
-    const handoffTimer = setTimeout(() => {
-      if (!submittingRef.current) return;
-      handoffAfterTimeout = true;
-      setSubmitting(false);
-      setStatusBanner('Input melepas proses setelah 5 detik. Sinkronisasi mengambil alih di latar belakang; antrean tetap dijaga.');
-      onNavigate?.('sync');
-    }, 5000);
+    let handoffTimer = null;
     try {
       const queueType = txType === 'masuk' ? 'barangMasuk' : txType === 'rusak' ? 'barangRusak' : 'barangKeluar';
       let cleanItems = items;
@@ -922,6 +916,15 @@ export default function InputPage({ onNavigate }) {
           .map((row) => items[Number(row.index)])
           .filter(Boolean);
       }
+      const holdCount = holdMutasiCount + holdIndependenCount;
+      const handoffTarget = holdCount ? 'mutasi' : 'sync';
+      handoffTimer = setTimeout(() => {
+        if (!submittingRef.current) return;
+        handoffAfterTimeout = true;
+        setSubmitting(false);
+        setStatusBanner('Input melepas proses setelah 5 detik. ' + (handoffTarget === 'mutasi' ? 'Halaman HOLD/Mutasi mengambil alih pemeriksaan.' : 'Sinkronisasi mengambil alih di latar belakang; antrean tetap dijaga.'));
+        onNavigate?.(handoffTarget);
+      }, 5000);
       if (cleanItems.length) {
         await stagePendingTransaction({ type: queueType, entity, tanggal, items: cleanItems, status: 'PENDING_REVIEW', autoSend: true });
       }
@@ -938,7 +941,6 @@ export default function InputPage({ onNavigate }) {
       setAccuracy(null);
       setPdfReview([]);
       setReviewSourceLabel('PDF');
-      const holdCount = holdMutasiCount + holdIndependenCount;
       setStatusBanner(
         holdCount
           ? `${cleanItems.length} item bersih masuk Sinkronisasi; ${holdMutasiCount} HOLD menunggu Mutasi dan ${holdIndependenCount} HOLD independen siap diperiksa pada halaman HOLD/Mutasi.`
