@@ -126,10 +126,11 @@ test('shared surface primitives are opt-in, theme-aware and isolated from Gudang
   assert.match(surfaces, /:not\(\.back-app\):not\(\.back-app \*\)/, 'Surface roots must exclude Gudang Belakang');
   assert.match(surfaces, /:not\(\.back-app \*\)/, 'Surface descendants must exclude Gudang Belakang');
   const foundationIndex = imports.indexOf('@import "./uiux-foundation-2026.css";');
-  const authorityIndex = imports.indexOf('@import "./uiux-theme-authority-2026.css";');
   const surfacesIndex = imports.indexOf('@import "./uiux-surfaces-2026.css";');
   const pagesIndex = imports.indexOf('@import "./uiux-page-system-2026.css";');
-  assert.ok(foundationIndex >= 0 && foundationIndex < authorityIndex, 'Foundation must precede theme authority');
-  assert.ok(authorityIndex < surfacesIndex, 'Theme authority must precede shared surfaces');
+  const authorityIndex = imports.indexOf('@import "./uiux-theme-authority-2026.css";');
+  assert.ok(foundationIndex >= 0 && foundationIndex < surfacesIndex, 'Foundation must precede shared surfaces');
   assert.ok(surfacesIndex < pagesIndex, 'Shared surfaces must precede page styles');
+  assert.ok(pagesIndex < authorityIndex, 'Final theme authority must remain after page styles');
+  assert.doesNotMatch(surfaces, /^:root\s*\{/m, 'Surface tokens must not leak globally through :root');
 });
