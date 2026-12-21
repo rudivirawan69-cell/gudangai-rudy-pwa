@@ -221,6 +221,101 @@ test('Front gateway denies authenticated users without explicit write permission
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('Front gateway exposes only explicit HOLD reads on GET and writes on POST', async () => {
+  const originalFetch = globalThis.fetch;
+  const forwarded = [];
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    const body = JSON.parse(options.body);
+    forwarded.push({ method: options.method, action: body.action });
+    assert.equal(body.secret, 'front-secret');
+    return new Response(JSON.stringify({ success:true, status:'OK', action:body.action }), { status:200 });
+  };
+  try {
+    const env = {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET:'front-secret',
+      FRONT_WRITE_USER_IDS:'front-operator-1',
+    };
+    const readActions = ['status','getActiveHoldMutationQueue','getHoldMutationHistory','getMutationRecommendations'];
+    for (const action of readActions) {
+      const response = await worker.fetch(makeRequest(`/api/front?action=${action}`, { method:'GET' }), env);
+      assert.equal(response.status, 200, action);
+      assert.equal((await response.json()).success, true, action);
+    }
+    const writeActions = ['executePairedMutation','releaseHold','cancelHold','setupHoldMutationHistorySheet','bulkTransaction'];
+    for (const action of writeActions) {
+      const response = await worker.fetch(makeRequest('/api/front', {
+        method:'POST', body:{ action, holdId:'HOLD-TEST', pairId:'PAIR-TEST-001', transactions:[] },
+      }), env);
+      assert.equal(response.status, 200, action);
+      assert.equal((await response.json()).success, true, action);
+    }
+    assert.deepEqual(forwarded, [
+      ...readActions.map((action) => ({ method:'POST', action })),
+      ...writeActions.map((action) => ({ method:'POST', action })),
+    ]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway rejects HOLD actions sent with the wrong HTTP method before Apps Script', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id: 'front-operator-1' }), { status: 200 });
+    }
+    upstreamCalls += 1;
+    throw new Error('Wrong-method HOLD action must not reach Apps Script');
+  };
+  try {
+    const env = {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET:'front-secret',
+      FRONT_WRITE_USER_IDS:'front-operator-1',
+    };
+    const wrongRead = await worker.fetch(makeRequest('/api/front', {
+      method:'POST', body:{ action:'getHoldMutationHistory' },
+    }), env);
+    const wrongWrite = await worker.fetch(makeRequest('/api/front?action=executePairedMutation', {
+      method:'GET',
+    }), env);
+    assert.equal(wrongRead.status, 405, JSON.stringify(await wrongRead.clone().json()));
+    assert.equal((await wrongRead.json()).code, 'FRONT_ACTION_METHOD_NOT_ALLOWED');
+    assert.equal(wrongWrite.status, 405, JSON.stringify(await wrongWrite.clone().json()));
+    assert.equal((await wrongWrite.json()).code, 'FRONT_ACTION_METHOD_NOT_ALLOWED');
+    assert.equal(upstreamCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Front gateway denies HOLD lifecycle writes without explicit writer permission', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
+      return new Response(JSON.stringify({ id:'front-operator-1' }), { status:200 });
+    }
+    upstreamCalls += 1;
+    throw new Error('Denied HOLD write must not reach Apps Script');
+  };
+  try {
+    const response = await worker.fetch(makeRequest('/api/front', {
+      method:'POST', body:{ action:'releaseHold', holdId:'HOLD-TEST' },
+    }), {
+      ...validEnv,
+      GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET:'front-secret',
+    });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'FRONT_WRITE_FORBIDDEN');
+    assert.equal(upstreamCalls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('Front gateway rejects unallowlisted actions before contacting Apps Script', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {

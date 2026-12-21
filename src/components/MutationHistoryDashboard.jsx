@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { ArrowLeft, ArrowLeftRight, CheckCheck, CheckCircle2, Clock3, Download, Loader2, RefreshCw, Search, XCircle } from 'lucide-react';
 import { computeMutationMetrics, exportMutationHistoryCsv, fetchMutationHistory, updateMutationStatus } from '../data/mutationHistoryApi';
+import { createHoldMutationApi } from '../data/holdMutationApi';
+import MutasiHoldRiwayatPanel from './MutasiHoldRiwayatPanel';
+import { readStoredSession, refreshSupabaseSession, restoreSupabaseSession } from '../data/supabaseAuth';
 
 const STATUSES = ['DRAFT', 'APPROVED', 'EXECUTED', 'REJECTED', 'EXPIRED'];
 const SOURCES = ['HOLD', 'REBALANCE', 'MANUAL', 'AGENT'];
@@ -35,6 +38,29 @@ export default function MutationHistoryDashboard({ onBack }) {
   const items = data?.items || [];
   const metrics = useMemo(() => computeMutationMetrics(items), [items]);
   const maxTrend = Math.max(1, ...metrics.trend7Days.map((day) => Math.max(day.cvToPt, day.ptToCv)));
+
+  const holdApi = useMemo(
+    () =>
+      createHoldMutationApi({
+        endpointUrl: '/api/front',
+        getAuthHeaders: async ({ forceRefresh = false } = {}) => {
+          let session = readStoredSession();
+          if (forceRefresh) {
+            session = session?.refresh_token
+              ? await refreshSupabaseSession(session.refresh_token)
+              : await restoreSupabaseSession();
+          } else if (!session?.access_token || Number(session.expires_at || 0) * 1000 <= Date.now() + 60_000) {
+            session = await restoreSupabaseSession();
+          }
+          if (!session?.access_token) {
+            throw Object.assign(new Error('Login Supabase diperlukan untuk antrean HOLD/Mutasi.'), { code: 'AUTH_REQUIRED' });
+          }
+          return { Authorization: `Bearer ${session.access_token}` };
+        },
+        defaultOperator: '',
+      }),
+    []
+  );
 
   async function changeStatus(row, nextStatus) {
     if (!row?.id || busyId) return;
@@ -126,6 +152,14 @@ export default function MutationHistoryDashboard({ onBack }) {
           })}
         </section>
       )}
+
+      <div className="mt-6 space-y-2">
+        <h2 className="px-1 text-sm font-extrabold text-slate-900">Antrean HOLD &amp; Mutasi (Sheets)</h2>
+        <p className="px-1 text-xs leading-relaxed text-slate-600">
+          Sumber kebenaran: tab RIWAYAT HOLD &amp; MUTASI · chunk 50 · qty bebas operator · idempoten via pairId/eventId.
+        </p>
+        <MutasiHoldRiwayatPanel api={holdApi} operator="" />
+      </div>
     </section>
   );
 }

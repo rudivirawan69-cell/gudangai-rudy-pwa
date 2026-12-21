@@ -1,0 +1,273 @@
+/*
+ * Token warna semantik Hold/Mutasi — kompatibel 3 mode produksi PWA:
+ * - soft_light  (terang)     ≈ sky-ice
+ * - graphite_titanium (gelap netral) ≈ mint-obsidian
+ * - deep_ocean  (gelap biru) ≈ royal-navy
+ *
+ * Alias legacy (sky-ice / mint-obsidian / royal-navy) tetap didukung.
+ */
+
+:root,
+html[data-theme="soft_light"],
+[data-theme="sky-ice"],
+.theme-sky-ice {
+  --hm-bg: #f4f9ff;
+  --hm-surface: #ffffff;
+  --hm-surface-alt: #eaf3fc;
+  --hm-border: #c9ddf2;
+  --hm-text: #0f172a;
+  --hm-text-muted: #475569;
+  --hm-accent: #0284c7;
+  --hm-accent-text: #ffffff;
+
+  --hm-open-bg: rgba(217, 119, 6, 0.12);
+  --hm-open-text: #92400e;
+  --hm-open-border: rgba(217, 119, 6, 0.35);
+
+  --hm-partial-bg: rgba(2, 132, 199, 0.12);
+  --hm-partial-text: #075985;
+  --hm-partial-border: rgba(2, 132, 199, 0.35);
+
+  --hm-danger-bg: rgba(220, 38, 38, 0.12);
+  --hm-danger-text: #991b1b;
+  --hm-danger-border: rgba(220, 38, 38, 0.35);
+
+  --hm-ok-bg: rgba(5, 150, 105, 0.12);
+  --hm-ok-text: #065f46;
+  --hm-ok-border: rgba(5, 150, 105, 0.35);
+
+  --hm-neutral-bg: rgba(71, 85, 105, 0.12);
+  --hm-neutral-text: #334155;
+  --hm-neutral-border: rgba(71, 85, 105, 0.3);
+}
+
+html[data-theme="graphite_titanium"],
+[data-theme="mint-obsidian"],
+.theme-mint-obsidian {
+  --hm-bg: #0b1211;
+  --hm-surface: #121c1a;
+  --hm-surface-alt: #182623;
+  --hm-border: #263d38;
+  --hm-text: #ecfdf5;
+  --hm-text-muted: #94b8ad;
+  --hm-accent: #10b981;
+  --hm-accent-text: #052e1e;
+
+  --hm-open-bg: rgba(245, 158, 11, 0.16);
+  --hm-open-text: #fcd34d;
+  --hm-open-border: rgba(245, 158, 11, 0.4);
+
+  --hm-partial-bg: rgba(45, 212, 191, 0.16);
+  --hm-partial-text: #5eead4;
+  --hm-partial-border: rgba(45, 212, 191, 0.4);
+
+  --hm-danger-bg: rgba(248, 113, 113, 0.16);
+  --hm-danger-text: #fca5a5;
+  --hm-danger-border: rgba(248, 113, 113, 0.45);
+
+  --hm-ok-bg: rgba(16, 185, 129, 0.16);
+  --hm-ok-text: #6ee7b7;
+  --hm-ok-border: rgba(16, 185, 129, 0.4);
+
+  --hm-neutral-bg: rgba(148, 163, 184, 0.16);
+  --hm-neutral-text: #cbd5e1;
+  --hm-neutral-border: rgba(148, 163, 184, 0.35);
+}
+
+html[data-theme="deep_ocean"],
+[data-theme="royal-navy"],
+.theme-royal-navy {
+  --hm-bg: #081226;
+  --hm-surface: #0f1d3a;
+  --hm-surface-alt: #162952;
+  --hm-border: #254078;
+  --hm-text: #eff6ff;
+  --hm-text-muted: #93b4e8;
+  --hm-accent: #3b82f6;
+  --hm-accent-text: #ffffff;
+
+  --hm-open-bg: rgba(251, 191, 36, 0.16);
+  --hm-open-text: #fde68a;
+  --hm-open-border: rgba(251, 191, 36, 0.42);
+
+  --hm-partial-bg: rgba(56, 189, 248, 0.16);
+  --hm-partial-text: #7dd3fc;
+  --hm-partial-border: rgba(56, 189, 248, 0.42);
+
+  --hm-danger-bg: rgba(248, 113, 113, 0.16);
+  --hm-danger-text: #fecaca;
+  --hm-danger-border: rgba(248, 113, 113, 0.45);
+
+  --hm-ok-bg: rgba(52, 211, 153, 0.16);
+  --hm-ok-text: #6ee7b7;
+  --hm-ok-border: rgba(52, 211, 153, 0.42);
+
+  --hm-neutral-bg: rgba(148, 163, 184, 0.18);
+  --hm-neutral-text: #e2e8f0;
+  --hm-neutral-border: rgba(148, 163, 184, 0.35);
+}
+
+.hm-panel {
+  background: var(--hm-surface);
+  color: var(--hm-text);
+  border: 1px solid var(--hm-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.hm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hm-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--hm-surface-alt);
+  border: 1px solid var(--hm-border);
+}
+
+.hm-tab {
+  border: none;
+  background: transparent;
+  color: var(--hm-text-muted);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-tab[data-active="true"] {
+  background: var(--hm-accent);
+  color: var(--hm-accent-text);
+}
+
+.hm-btn {
+  border: 1px solid var(--hm-border);
+  background: var(--hm-surface-alt);
+  color: var(--hm-text);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hm-btn-primary {
+  background: var(--hm-accent);
+  color: var(--hm-accent-text);
+  border-color: transparent;
+}
+
+.hm-btn-danger {
+  background: var(--hm-danger-bg);
+  color: var(--hm-danger-text);
+  border-color: var(--hm-danger-border);
+}
+
+.hm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.hm-badge[data-status="OPEN"] {
+  background: var(--hm-open-bg);
+  color: var(--hm-open-text);
+  border-color: var(--hm-open-border);
+}
+
+.hm-badge[data-status="PARTIAL_FULFILLED"] {
+  background: var(--hm-partial-bg);
+  color: var(--hm-partial-text);
+  border-color: var(--hm-partial-border);
+}
+
+.hm-badge[data-status="NEEDS_RECONCILIATION"],
+.hm-badge[data-status="CANCELLED"] {
+  background: var(--hm-danger-bg);
+  color: var(--hm-danger-text);
+  border-color: var(--hm-danger-border);
+}
+
+.hm-badge[data-status="COMPLETED"] {
+  background: var(--hm-ok-bg);
+  color: var(--hm-ok-text);
+  border-color: var(--hm-ok-border);
+}
+
+.hm-badge[data-status="RELEASED"] {
+  background: var(--hm-neutral-bg);
+  color: var(--hm-neutral-text);
+  border-color: var(--hm-neutral-border);
+}
+
+.hm-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  border: 1px solid var(--hm-border);
+}
+
+.hm-alert[data-type="error"] {
+  background: var(--hm-danger-bg);
+  color: var(--hm-danger-text);
+  border-color: var(--hm-danger-border);
+}
+
+.hm-alert[data-type="success"] {
+  background: var(--hm-ok-bg);
+  color: var(--hm-ok-text);
+  border-color: var(--hm-ok-border);
+}
+
+.hm-row {
+  border-top: 1px solid var(--hm-border);
+  padding: 10px 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hm-input,
+.hm-select {
+  background: var(--hm-bg);
+  color: var(--hm-text);
+  border: 1px solid var(--hm-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.hm-muted {
+  color: var(--hm-text-muted);
+  font-size: 12px;
+}
+
+.hm-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hm-border);
+}

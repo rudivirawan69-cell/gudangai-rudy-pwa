@@ -1,9 +1,9 @@
 /**
  * ============================================================
- * BACKEND GudangAI-69 V6.8.5 — Apps Script Unified Dashboard & Operations
+ * BACKEND GudangAI-69 V6.8.8 — Apps Script Unified Dashboard & Operations
  * ============================================================
  * Spreadsheet Target : COLD STORAGE (auto-detect bulan)
- * Versi : 6.8.5+PAIRED-MUTATION+RETRY-HARDENED (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
+ * Versi : 6.8.8+LOCKED-CHUNK50 (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
  * Tanggal : 24 September 2026
  *
  * GABUNGAN TERBAIK V6.0 + V6.1 + V6.2:
@@ -81,9 +81,16 @@ const COOLDOWN_EMAIL_MS = 10 * 60 * 1000; // 10 menit
 const AUDIT_LOG_ARCHIVE_THRESHOLD = 5000;
 const QUEUE_SUBJECT_TAG = "GUDANGAI_QUEUE";
 const CONFIG_SHEET_NAME = "Config";
-const APP_TITLE = "BACKEND GudangAI-69 V6.8.5 DEPLOY";
+const HOLD_MUTASI_SHEET_NAME = "RIWAYAT HOLD & MUTASI";
+const HOLD_MUTASI_HEADERS = [
+  "Event ID", "Timestamp", "Ref ID", "Hold ID Asal",
+  "Jenis Event", "Status", "Arah / Pasangan",
+  "Qty Target", "Qty Realisasi", "Sisa Qty", "Catatan / Operator"
+];
+const HOLD_CHUNK_SIZE = 50;
+const APP_TITLE = "BACKEND GudangAI-69 V6.8.8 DEPLOY";
 const BACKEND_VERSION = "6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE"; // JANGAN diubah: PWA memakai string ini sebagai gerbang tulis
-const BACKEND_BUILD = "6.8.5+PAIRED-MUTATION+RETRY-HARDENED"; // penanda build, dilaporkan di field terpisah "build"
+const BACKEND_BUILD = "6.8.8+LOCKED-CHUNK50"; // penanda build, dilaporkan di field terpisah "build"
 const PO_DATE_ROW = 4;
 const PO_HEADER_ROW = 5;
 const PO_DATA_START_ROW = 6;
@@ -490,6 +497,11 @@ function doPost(e) {
  case "getAgentKnowledge": return jsonResponse(getAgentKnowledge(body));
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "executePairedMutation": return jsonResponse(executePairedMutation_(body));
+ case "setupHoldMutationHistorySheet": return jsonResponse(setupHoldMutationHistorySheet_());
+ case "releaseHold": return jsonResponse(releaseHold_(body));
+ case "cancelHold": return jsonResponse(cancelHold_(body));
+ case "getHoldMutationHistory": return jsonResponse(withSourceReadAt_(getHoldMutationHistory_(body)));
+ case "getActiveHoldMutationQueue": return jsonResponse(withSourceReadAt_(getActiveHoldMutationQueue_(body)));
  case "getConfig": return jsonResponse(withSourceReadAt_(getConfigReadOnly_()));
  case "diagnoseStockFormulas": return jsonResponse(withSourceReadAt_(diagnoseStockFormulaPatterns_()));
  case "setupConfig": return jsonResponse(setupConfigSheet());
@@ -621,7 +633,7 @@ function normalizeIncomingRequest_(input) {
 }
 
 
-const BULK_MAX_ITEMS = 15;
+const BULK_MAX_ITEMS = 50;
 let _ledgerSheet = null;
 
 
@@ -1466,8 +1478,32 @@ function addTransaction(body, internalOpts) {
  if (success) {
  ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: targetRow, writeOccurred: true, errorCode: "", nama: itemNama, satuan: itemSatuan, keterangan: keterangan, details: JSON.stringify({ shortage: shortageMode, attempts: attempts, execMs: execMs }) });
  writeAuditLogSecure("WRITE_TRANSACTION", "SUCCESS", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, deviceId: deviceId, sheet: sheetName, row: targetRow, entitas: entitas, kode: kode, qty: finalQty, originalQty: numericQty, shortage: shortageMode, retries: attempts - 1, execMs: execMs }, "", transactionId);
- if (shortageMode) writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, entitas: entitas, kode: kode, orderQty: numericQty, availableQty: availableQtyAtDecision == null ? 0 : availableQtyAtDecision, holdQty: 0, keterangan: keterangan }, "", transactionId);
- else if (holdReference) writeAuditLogSecure("HOLD_REALIZATION", "REALIZED", { holdTransactionId: holdReference, realizationTransactionId: transactionId, entitas: entitas, kode: kode, qty: finalQty }, "", transactionId);
+ if (shortageMode) {
+   writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, entitas: entitas, kode: kode, orderQty: numericQty, availableQty: availableQtyAtDecision == null ? 0 : availableQtyAtDecision, holdQty: 0, keterangan: keterangan }, "", transactionId);
+   try {
+     const availableAtDecision = availableQtyAtDecision == null ? 0 : Number(availableQtyAtDecision);
+     const shortageQty = Math.max(0, Number(numericQty) - Math.max(0, availableAtDecision));
+     const holdQty = shortageQty > 0 ? shortageQty : Math.max(0, Number(numericQty) || 0);
+     appendHoldMutationEvent_(getSS(), {
+       eventId: transactionId + ":HOLD_OPEN", refId: transactionId, holdId: transactionId,
+       eventType: "HOLD", status: "OPEN",
+       direction: String(entitas || "").toUpperCase() + " " + String(kode || "").toUpperCase(),
+       qtyTarget: holdQty, qtyRealized: 0, sisaQty: holdQty,
+       note: String(keterangan || "HOLD kekurangan stok")
+     });
+   } catch (_holdOpenError) { console.error("appendHoldMutationEvent_ HOLD gagal: " + _holdOpenError.message); }
+ } else if (holdReference) {
+   writeAuditLogSecure("HOLD_REALIZATION", "REALIZED", { holdTransactionId: holdReference, realizationTransactionId: transactionId, entitas: entitas, kode: kode, qty: finalQty }, "", transactionId);
+   try {
+     appendHoldMutationEvent_(getSS(), {
+       eventId: transactionId + ":HOLD_REALIZED", refId: holdReference, holdId: holdReference,
+       eventType: "HOLD", status: "COMPLETED",
+       direction: String(entitas || "").toUpperCase() + " " + String(kode || "").toUpperCase(),
+       qtyTarget: Math.max(0, Number(finalQty) || 0), qtyRealized: Math.max(0, Number(finalQty) || 0),
+       sisaQty: 0, note: "Realisasi HOLD via " + transactionId
+     });
+   } catch (_holdRealizedError) { console.error("appendHoldMutationEvent_ REALIZED gagal: " + _holdRealizedError.message); }
+ }
  if (!deferPostWriteSync) {
  updateLastUpdateTimestamp();
  clearMasterCache();
@@ -6645,6 +6681,8 @@ function executePairedMutation_(body) {
  return { success: false, status: "REJECTED", code: "INVALID_BODY", error: "Body mutasi berpasangan tidak valid." };
  }
  const pairId = String(body.pairId || body.requestId || "").trim() || ("PAIR-" + Utilities.getUuid().substring(0, 12));
+  const linkedHoldId = String(body.holdId || body.holdTransactionId || "").trim();
+  const operatorName = String(body.operator || body.user || body.actor || "").trim();
  const sourceRaw = body.source;
  const targetRaw = body.target;
  if (!sourceRaw || typeof sourceRaw !== "object" || !targetRaw || typeof targetRaw !== "object") {
@@ -6813,6 +6851,16 @@ function executePairedMutation_(body) {
 
  targetResult = addTransaction(targetReq, { skipScriptLock: true, deferPostWriteSync: true });
  if (!targetResult || targetResult.success !== true) {
+  try {
+    appendHoldMutationEvent_(ss, {
+      eventId: pairId + ":RECON", refId: pairId, holdId: linkedHoldId,
+      eventType: "MUTASI_CV_PT", status: "NEEDS_RECONCILIATION",
+      direction: sourceCode + " -> " + targetCode,
+      qtyTarget: sourceQty, qtyRealized: 0, sisaQty: sourceQty,
+      note: "Sisi :OUT sukses (" + sourceTxId + "), sisi :IN gagal (" + targetTxId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
+    });
+  } catch (_holdReconError) { console.error("appendHoldMutationEvent_ RECON gagal: " + _holdReconError.message); }
+
  return {
  success: false,
  status: "NEEDS_RECONCILIATION",
@@ -6825,6 +6873,35 @@ function executePairedMutation_(body) {
  error: (targetResult && targetResult.error) || "Transaksi sumber berhasil tetapi transaksi tujuan gagal; perlu rekonsiliasi. Retry dengan pairId sama untuk forward recovery."
  };
  }
+  let holdLifecycle = null;
+  try {
+    appendHoldMutationEvent_(ss, {
+      eventId: pairId + ":COMPLETED", refId: pairId, holdId: linkedHoldId,
+      eventType: "MUTASI_CV_PT", status: "COMPLETED",
+      direction: sourceCode + " -> " + targetCode,
+      qtyTarget: sourceQty, qtyRealized: targetQty, sisaQty: 0,
+      note: (outKeterangan || "") + " | ref:" + sourceTxId + "," + targetTxId + (operatorName ? " | op:" + operatorName : "")
+    });
+    if (linkedHoldId) {
+      const holdStates = getLatestHoldMutationStates_(ss);
+      const holdTargetQty = Math.max(targetQty, Number(holdStates.targetByHoldId[linkedHoldId] || 0));
+      const holdRealizedQty = Math.max(0, Number(holdStates.realizedByHoldId[linkedHoldId] || 0));
+      const holdRemainingQty = Math.max(0, holdTargetQty - holdRealizedQty);
+      const holdNextStatus = holdRemainingQty <= 0 ? "COMPLETED" : "PARTIAL_FULFILLED";
+      appendHoldMutationEvent_(ss, {
+        eventId: pairId + ":HOLD_UPDATE", refId: linkedHoldId, holdId: linkedHoldId,
+        eventType: "HOLD", status: holdNextStatus,
+        direction: sourceCode + " -> " + targetCode,
+        qtyTarget: holdTargetQty, qtyRealized: holdRealizedQty, sisaQty: holdRemainingQty,
+        note: "Update dari mutasi " + pairId + (operatorName ? " | op:" + operatorName : "")
+      });
+      holdLifecycle = {
+        holdId: linkedHoldId, status: holdNextStatus,
+        qtyTarget: holdTargetQty, qtyRealized: holdRealizedQty, sisaQty: holdRemainingQty
+      };
+    }
+  } catch (_holdCompleteError) { console.error("appendHoldMutationEvent_ COMPLETED gagal: " + _holdCompleteError.message); }
+
  } finally {
  if (lock.hasLock()) lock.releaseLock();
  }
@@ -6849,4 +6926,341 @@ function executePairedMutation_(body) {
  target: targetResult,
  sourceReadAt: new Date().toISOString()
  };
+}
+
+// =====================================================================
+// 6.8.8 — RIWAYAT HOLD & MUTASI (APPEND-ONLY EVENT LOG + LIFECYCLE)
+// =====================================================================
+
+function ensureHoldMutationHistorySheet_(ss) {
+  const targetSS = ss || getSS();
+  let sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  if (!sh) {
+    sh = targetSS.insertSheet(HOLD_MUTASI_SHEET_NAME);
+    sh.getRange(1, 1, 1, HOLD_MUTASI_HEADERS.length).setValues([HOLD_MUTASI_HEADERS]);
+    if (typeof styleOperationalHeader_ === "function") {
+      try {
+        sh.getRange(1, 1, 1, HOLD_MUTASI_HEADERS.length)
+          .setBackground(UI_PRIMARY)
+          .setFontColor("#FFFFFF")
+          .setFontWeight("bold");
+        sh.setFrozenRows(1);
+      } catch (_fmtErr) {}
+    }
+  } else if (sh.getLastRow() < 1) {
+    sh.getRange(1, 1, 1, HOLD_MUTASI_HEADERS.length).setValues([HOLD_MUTASI_HEADERS]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function setupHoldMutationHistorySheet_() {
+  const sh = ensureHoldMutationHistorySheet_(getSS());
+  return {
+    success: true,
+    status: "READY",
+    sheetName: sh.getName(),
+    columns: HOLD_MUTASI_HEADERS,
+    rows: Math.max(0, sh.getLastRow() - 1)
+  };
+}
+
+function appendHoldMutationEvent_(ss, ev) {
+  if (!ev || typeof ev !== "object") return { appended: false, reason: "INVALID_EVENT" };
+  const sh = ensureHoldMutationHistorySheet_(ss);
+  const eventId = String(ev.eventId || "").trim() || ("EVT-" + Utilities.getUuid().substring(0, 12));
+  const lastRow = sh.getLastRow();
+  if (lastRow >= 2) {
+    const startRow = Math.max(2, lastRow - 2000 + 1);
+    const ids = sh.getRange(startRow, 1, lastRow - startRow + 1, 1).getValues();
+    for (let i = ids.length - 1; i >= 0; i--) {
+      if (String(ids[i][0] || "").trim() === eventId) {
+        return { appended: false, duplicate: true, eventId: eventId };
+      }
+    }
+  }
+  const ts = ev.timestamp || new Date().toISOString();
+  const row = [
+    eventId,
+    ts,
+    String(ev.refId || "").trim(),
+    String(ev.holdId || "").trim(),
+    String(ev.eventType || "").trim().toUpperCase(),
+    String(ev.status || "").trim().toUpperCase(),
+    String(ev.direction || "").trim(),
+    Math.max(0, Number(ev.qtyTarget) || 0),
+    Math.max(0, Number(ev.qtyRealized) || 0),
+    Math.max(0, Number(ev.sisaQty) || 0),
+    String(ev.note || "").trim()
+  ];
+  sh.appendRow(row);
+  return { appended: true, eventId: eventId, row: sh.getLastRow() };
+}
+
+function findHoldMutationEventById_(ss, eventId) {
+  const targetSS = ss || getSS();
+  const sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  const wantedId = String(eventId || "").trim();
+  if (!sh || !wantedId || sh.getLastRow() < 2) return null;
+  const lastRow = sh.getLastRow();
+  const startRow = Math.max(2, lastRow - 2000 + 1);
+  const values = sh.getRange(startRow, 1, lastRow - startRow + 1, HOLD_MUTASI_HEADERS.length).getValues();
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (String(values[i][0] || "").trim() !== wantedId) continue;
+    return {
+      eventId: wantedId,
+      refId: String(values[i][2] || "").trim(),
+      holdId: String(values[i][3] || "").trim(),
+      eventType: String(values[i][4] || "").trim().toUpperCase(),
+      status: String(values[i][5] || "").trim().toUpperCase()
+    };
+  }
+  return null;
+}
+
+function getLatestHoldMutationStates_(ss) {
+  const targetSS = ss || getSS();
+  const sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  const byRefId = Object.create(null);
+  const realizedByHoldId = Object.create(null);
+  const targetByHoldId = Object.create(null);
+  const countedRealizationEventIds = Object.create(null);
+  if (!sh || sh.getLastRow() < 2) return { byRefId, realizedByHoldId, targetByHoldId };
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, HOLD_MUTASI_HEADERS.length).getValues();
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    const eventId = String(r[0] || "").trim();
+    const ts = r[1] instanceof Date ? r[1].toISOString() : String(r[1] || "");
+    const refId = String(r[2] || "").trim();
+    const holdId = String(r[3] || "").trim();
+    const eventType = String(r[4] || "").trim().toUpperCase();
+    const status = String(r[5] || "").trim().toUpperCase();
+    const direction = String(r[6] || "").trim();
+    const qtyTarget = Math.max(0, Number(r[7]) || 0);
+    const qtyRealized = Math.max(0, Number(r[8]) || 0);
+    const sisaQty = Math.max(0, Number(r[9]) || 0);
+    const note = String(r[10] || "").trim();
+    if (refId) byRefId[refId] = { eventId, timestamp: ts, refId, holdId, eventType, status, direction, qtyTarget, qtyRealized, sisaQty, note };
+    if (holdId) {
+      if (eventType === "HOLD" && qtyTarget > 0) targetByHoldId[holdId] = Math.max(targetByHoldId[holdId] || 0, qtyTarget);
+      const isPairedCompletion = eventType === "MUTASI_CV_PT" && status === "COMPLETED";
+      const isOrdinaryHoldRealization = eventType === "HOLD" && status === "COMPLETED" && /:HOLD_REALIZED$/i.test(eventId);
+      if (isPairedCompletion || isOrdinaryHoldRealization) {
+        const eventKey = holdId + "|" + (eventId || ("row:" + i));
+        if (!countedRealizationEventIds[eventKey]) {
+          countedRealizationEventIds[eventKey] = true;
+          realizedByHoldId[holdId] = (realizedByHoldId[holdId] || 0) + qtyRealized;
+        }
+      }
+    }
+  }
+  return { byRefId, realizedByHoldId, targetByHoldId };
+}
+
+function getHoldMutationHistory_(params) {
+  params = params || {};
+  const ss = getSS();
+  const sh = ss.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) {
+    return { success: true, sheetName: HOLD_MUTASI_SHEET_NAME, total: 0, page: 1, pageSize: 50, items: [] };
+  }
+  const eventTypeFilter = String(params.eventType || params.jenisEvent || "").trim().toUpperCase();
+  const statusFilter = String(params.status || "").trim().toUpperCase();
+  const refFilter = String(params.refId || "").trim();
+  const holdFilter = String(params.holdId || "").trim();
+  const page = Math.max(1, Math.floor(Number(params.page) || 1));
+  const pageSize = Math.min(200, Math.max(1, Math.floor(Number(params.pageSize || params.limit) || 50)));
+
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, HOLD_MUTASI_HEADERS.length).getValues();
+  const matched = [];
+  for (let i = values.length - 1; i >= 0; i--) {
+    const r = values[i];
+    const item = {
+      eventId: String(r[0] || "").trim(),
+      timestamp: r[1] instanceof Date ? r[1].toISOString() : String(r[1] || ""),
+      refId: String(r[2] || "").trim(),
+      holdId: String(r[3] || "").trim(),
+      eventType: String(r[4] || "").trim().toUpperCase(),
+      status: String(r[5] || "").trim().toUpperCase(),
+      direction: String(r[6] || "").trim(),
+      qtyTarget: Math.max(0, Number(r[7]) || 0),
+      qtyRealized: Math.max(0, Number(r[8]) || 0),
+      sisaQty: Math.max(0, Number(r[9]) || 0),
+      note: String(r[10] || "").trim()
+    };
+    if (eventTypeFilter && item.eventType !== eventTypeFilter) continue;
+    if (statusFilter && item.status !== statusFilter) continue;
+    if (refFilter && item.refId !== refFilter) continue;
+    if (holdFilter && item.holdId !== holdFilter) continue;
+    matched.push(item);
+  }
+  const start = (page - 1) * pageSize;
+  return {
+    success: true,
+    sheetName: HOLD_MUTASI_SHEET_NAME,
+    total: matched.length,
+    page: page,
+    pageSize: pageSize,
+    items: matched.slice(start, start + pageSize)
+  };
+}
+
+function splitIntoChunks_(items, chunkSize) {
+  const list = Array.isArray(items) ? items : [];
+  const size = Math.max(1, Math.floor(Number(chunkSize) || HOLD_CHUNK_SIZE));
+  const chunks = [];
+  for (let i = 0; i < list.length; i += size) {
+    chunks.push(list.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function getActiveHoldMutationQueue_(params) {
+  params = params || {};
+  const ss = getSS();
+  const states = getLatestHoldMutationStates_(ss);
+  const activeStatuses = { OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true };
+  const items = [];
+  const keys = Object.keys(states.byRefId);
+  for (let i = 0; i < keys.length; i++) {
+    const st = states.byRefId[keys[i]];
+    if (!activeStatuses[st.status]) continue;
+    items.push(st);
+  }
+  items.sort(function(a, b) {
+    return String(b.timestamp || "").localeCompare(String(a.timestamp || ""));
+  });
+  const chunkSize = Math.min(HOLD_CHUNK_SIZE, Math.max(1, Math.floor(Number(params.chunkSize || params.pageSize || HOLD_CHUNK_SIZE))));
+  const chunks = splitIntoChunks_(items, chunkSize);
+  const chunkIndex = Math.max(1, Math.floor(Number(params.chunk || params.page || 1)));
+  const pageItems = chunks.length ? (chunks[chunkIndex - 1] || []) : [];
+  return {
+    success: true,
+    sheetName: HOLD_MUTASI_SHEET_NAME,
+    count: items.length,
+    chunk: { index: chunkIndex, size: chunkSize, totalChunks: chunks.length, returned: pageItems.length, max: HOLD_CHUNK_SIZE },
+    items: pageItems
+  };
+}
+
+function releaseHold_(body) {
+  body = body || {};
+  const holdId = String(body.holdId || body.holdTransactionId || "").trim();
+  if (!holdId) return { success: false, status: "REJECTED", code: "MISSING_HOLD_ID", error: "holdId wajib diisi." };
+  const reason = String(body.reason || body.alasan || body.keterangan || "Release HOLD oleh operator").trim();
+  const operator = String(body.operator || body.user || "").trim();
+  const eventId = String(body.eventId || body.requestId || (holdId + ":RELEASE")).trim();
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { success: false, status: "RETRY", code: "LOCK_TIMEOUT", holdId: holdId, error: "Server sedang memproses transaksi lain; silakan coba lagi." };
+  }
+  try {
+    const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, eventId);
+    if (priorEvent) {
+      if (priorEvent.eventType !== "RELEASE_HOLD" || priorEvent.holdId !== holdId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, error: "eventId sudah dipakai oleh event HOLD lain." };
+      }
+      return { success: true, status: "RELEASED", code: "HOLD_RELEASE_IDEMPOTENT", holdId: holdId, eventId: eventId, duplicate: true };
+    }
+    const states = getLatestHoldMutationStates_(ss);
+    const latest = states.byRefId[holdId];
+    if (latest && (latest.status === "COMPLETED" || latest.status === "RELEASED" || latest.status === "CANCELLED")) {
+      return {
+        success: false,
+        status: "REJECTED",
+        code: "HOLD_ALREADY_TERMINAL",
+        holdId: holdId,
+        currentStatus: latest.status,
+        error: "HOLD sudah berstatus final: " + latest.status
+      };
+    }
+    const targetQty = latest ? latest.qtyTarget : Math.max(0, Number(body.qtyTarget) || 0);
+    const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
+    const res = appendHoldMutationEvent_(ss, {
+      eventId: eventId,
+      refId: holdId,
+      holdId: holdId,
+      eventType: "RELEASE_HOLD",
+      status: "RELEASED",
+      direction: latest ? latest.direction : String(body.kode || "").trim().toUpperCase(),
+      qtyTarget: targetQty,
+      qtyRealized: realizedQty,
+      sisaQty: 0,
+      note: reason + (operator ? " | op:" + operator : "")
+    });
+    writeAuditLogSecure("RELEASE_HOLD", "RELEASED", { holdId: holdId, reason: reason, operator: operator, eventId: eventId }, "", holdId);
+    return {
+      success: true,
+      status: "RELEASED",
+      code: res.duplicate ? "HOLD_RELEASE_IDEMPOTENT" : "HOLD_RELEASED",
+      holdId: holdId,
+      eventId: res.eventId,
+      duplicate: res.duplicate === true
+    };
+  } finally {
+    if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
+  }
+}
+
+function cancelHold_(body) {
+  body = body || {};
+  const holdId = String(body.holdId || body.holdTransactionId || "").trim();
+  if (!holdId) return { success: false, status: "REJECTED", code: "MISSING_HOLD_ID", error: "holdId wajib diisi." };
+  const reason = String(body.reason || body.alasan || body.keterangan || "Pembatalan HOLD oleh operator").trim();
+  const operator = String(body.operator || body.user || "").trim();
+  const eventId = String(body.eventId || body.requestId || (holdId + ":CANCEL")).trim();
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { success: false, status: "RETRY", code: "LOCK_TIMEOUT", holdId: holdId, error: "Server sedang memproses transaksi lain; silakan coba lagi." };
+  }
+  try {
+    const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, eventId);
+    if (priorEvent) {
+      if (priorEvent.eventType !== "HOLD_CANCEL" || priorEvent.holdId !== holdId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, error: "eventId sudah dipakai oleh event HOLD lain." };
+      }
+      return { success: true, status: "CANCELLED", code: "HOLD_CANCEL_IDEMPOTENT", holdId: holdId, eventId: eventId, duplicate: true };
+    }
+    const states = getLatestHoldMutationStates_(ss);
+    const latest = states.byRefId[holdId];
+    if (latest && (latest.status === "COMPLETED" || latest.status === "RELEASED" || latest.status === "CANCELLED")) {
+      return {
+        success: false,
+        status: "REJECTED",
+        code: "HOLD_ALREADY_TERMINAL",
+        holdId: holdId,
+        currentStatus: latest.status,
+        error: "HOLD sudah berstatus final: " + latest.status
+      };
+    }
+    const targetQty = latest ? latest.qtyTarget : Math.max(0, Number(body.qtyTarget) || 0);
+    const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
+    const res = appendHoldMutationEvent_(ss, {
+      eventId: eventId,
+      refId: holdId,
+      holdId: holdId,
+      eventType: "HOLD_CANCEL",
+      status: "CANCELLED",
+      direction: latest ? latest.direction : String(body.kode || "").trim().toUpperCase(),
+      qtyTarget: targetQty,
+      qtyRealized: realizedQty,
+      sisaQty: 0,
+      note: reason + (operator ? " | op:" + operator : "")
+    });
+    writeAuditLogSecure("HOLD_CANCEL", "CANCELLED", { holdId: holdId, reason: reason, operator: operator, eventId: eventId }, "", holdId);
+    return {
+      success: true,
+      status: "CANCELLED",
+      code: res.duplicate ? "HOLD_CANCEL_IDEMPOTENT" : "HOLD_CANCELLED",
+      holdId: holdId,
+      eventId: res.eventId,
+      duplicate: res.duplicate === true
+    };
+  } finally {
+    if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
+  }
 }
