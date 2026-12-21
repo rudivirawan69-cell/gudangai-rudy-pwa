@@ -203,7 +203,7 @@ export function TriangleStatusStage({
 
 export function FloatingBouncyButton({
   id, className = '', initialRight = 16, initialBottom = 22,
-  onClick, ariaLabel, ariaExpanded, ariaControls, children,
+  onClick, onPositionChange, ariaLabel, ariaExpanded, ariaControls, children,
 }) {
   const buttonRef = useRef(null);
   const physicsRef = useRef({ x: 0, y: 0, vx: 0, vy: 0, dragging: false, moved: false, pointerId: null, raf: 0, lastX: 0, lastY: 0, lastTime: 0, startX: 0, startY: 0 });
@@ -215,7 +215,18 @@ export function FloatingBouncyButton({
     const height = viewport?.height ?? window.innerHeight;
     const topOffset = viewport?.offsetTop ?? 0;
     const leftOffset = viewport?.offsetLeft ?? 0;
-    return { minX: leftOffset + 8, minY: topOffset + 12, maxX: leftOffset + Math.max(8, width - (el?.offsetWidth || 0) - 8), maxY: topOffset + Math.max(12, height - (el?.offsetHeight || 0) - 12) };
+    const safe = el ? window.getComputedStyle(el) : null;
+    const inset = (name) => Math.max(0, Number.parseFloat(safe?.getPropertyValue(name)) || 0);
+    const safeTop = inset('--floating-safe-top');
+    const safeRight = inset('--floating-safe-right');
+    const safeBottom = inset('--floating-safe-bottom');
+    const safeLeft = inset('--floating-safe-left');
+    return {
+      minX: leftOffset + Math.max(8, safeLeft),
+      minY: topOffset + Math.max(12, safeTop),
+      maxX: leftOffset + Math.max(8, width - (el?.offsetWidth || 0) - Math.max(8, safeRight)),
+      maxY: topOffset + Math.max(12, height - (el?.offsetHeight || 0) - Math.max(12, safeBottom)),
+    };
   }, []);
 
   const setPosition = useCallback((x, y) => {
@@ -250,7 +261,7 @@ export function FloatingBouncyButton({
     el.style.left = `${s.x}px`;
     el.style.top = `${s.y}px`;
     if (Math.abs(s.vx) > .15 || Math.abs(s.vy) > .15) s.raf = requestAnimationFrame(animate);
-    else { s.vx = 0; s.vy = 0; s.raf = 0; }
+    else { s.vx = 0; s.vy = 0; s.raf = 0; onPositionChange?.(s.x, s.y); }
   }, [getBounds]);
 
   useEffect(() => {
@@ -309,6 +320,7 @@ export function FloatingBouncyButton({
         buttonRef.current?.classList.remove('is-dragging');
         s.dragging = false; s.pointerId = null;
         if (s.moved) {
+          onPositionChange?.(s.x, s.y);
           s.raf = requestAnimationFrame(animate);
           requestAnimationFrame(() => { s.moved = false; });
         }
