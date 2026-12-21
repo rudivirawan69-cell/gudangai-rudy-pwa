@@ -12,8 +12,10 @@ const READ_ACTIONS = new Set([
   'getHoldMutationHistory',
   'getMutationRecommendations',
 ]);
+const POST_READ_ACTIONS = new Set(['preflightHoldMutationBatch']);
 const WRITE_ACTIONS = new Set([
   'executePairedMutation',
+  'completeHoldIndependent',
   'releaseHold',
   'cancelHold',
   'setupHoldMutationHistorySheet',
@@ -90,7 +92,7 @@ export function createHoldMutationApi({
   if (!endpointUrl) throw new Error('endpointUrl wajib diisi untuk createHoldMutationApi');
 
   async function requestAction(action, method, params = {}) {
-    const allowed = method === 'GET' ? READ_ACTIONS : WRITE_ACTIONS;
+    const allowed = method === 'GET' ? READ_ACTIONS : (method === 'POST' && POST_READ_ACTIONS.has(action) ? POST_READ_ACTIONS : WRITE_ACTIONS);
     if (!allowed.has(action)) {
       throw Object.assign(new Error(`Aksi ${action} tidak diizinkan melalui ${method}.`), { code: 'HOLD_ACTION_NOT_ALLOWED' });
     }
@@ -133,6 +135,9 @@ export function createHoldMutationApi({
   return {
     getStatus() {
       return getAction('status', {});
+    },
+    preflightBatch(items) {
+      return postAction('preflightHoldMutationBatch', { items: Array.isArray(items) ? items : [] });
     },
     setupSheet() {
       return postAction('setupHoldMutationHistorySheet', {});
@@ -180,6 +185,10 @@ export function createHoldMutationApi({
         source: { sheet: 'Barang keluar', kodeBarang: sourceCode, qty: numericQty, tanggal, keterangan: sourceNote },
         target: { sheet: 'Barang masuk', kodeBarang: targetCode, qty: numericQty, tanggal, keterangan: targetNote },
       });
+    },
+    completeHoldIndependent({ holdId, kode, qty, entitas, tanggal, idempotencyKey, keterangan = '', operator = defaultOperator }) {
+      if (!holdId || !kode || !idempotencyKey) throw new Error('holdId, kode, dan idempotencyKey wajib diisi.');
+      return postAction('completeHoldIndependent', { holdId, kode, qty, entitas, tanggal, idempotencyKey, keterangan, operator });
     },
     releaseHold({ holdId, reason = 'Release HOLD oleh operator', qtyTarget, operator = defaultOperator, eventId }) {
       if (!holdId) throw new Error('holdId wajib diisi.');
