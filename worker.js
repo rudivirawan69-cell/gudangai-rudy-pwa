@@ -1361,14 +1361,17 @@ async function handleTransactionShadow(request, env, origin) {
     shortageQty:saved.event.shortage_qty, eventId:saved.event.id, actor:auth.userId,
   }, 200, origin);
 }
+const FRONT_HOLD_POST_READ_ACTIONS = new Set(['preflightHoldMutationBatch']);
 const FRONT_HOLD_READ_ACTIONS = new Set([
   'status',
   'getActiveHoldMutationQueue',
   'getHoldMutationHistory',
   'getMutationRecommendations',
+  ...FRONT_HOLD_POST_READ_ACTIONS,
 ]);
 const FRONT_HOLD_WRITE_ACTIONS = new Set([
   'executePairedMutation',
+  'completeHoldIndependent',
   'releaseHold',
   'cancelHold',
   'setupHoldMutationHistorySheet',
@@ -1383,7 +1386,7 @@ const FRONT_READ_ACTIONS = new Set([
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
   'bulkSync','reconcileBatch','executePairedMutation','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
-  'setupHoldMutationHistorySheet','releaseHold','cancelHold',
+  'setupHoldMutationHistorySheet','releaseHold','cancelHold','completeHoldIndependent',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 
@@ -1417,7 +1420,8 @@ async function handleFrontApi(request, env, origin, url) {
   delete params.secret;
   delete params.authorization;
   delete params.token;
-  if ((FRONT_HOLD_READ_ACTIONS.has(action) && request.method !== 'GET') ||
+  if ((FRONT_HOLD_READ_ACTIONS.has(action) && !FRONT_HOLD_POST_READ_ACTIONS.has(action) && request.method !== 'GET') ||
+      (FRONT_HOLD_POST_READ_ACTIONS.has(action) && request.method !== 'POST') ||
       (FRONT_HOLD_WRITE_ACTIONS.has(action) && request.method !== 'POST')) {
     return json({ success:false, code:'FRONT_ACTION_METHOD_NOT_ALLOWED', error:'Aksi HOLD/Mutasi Gudang Depan menggunakan metode HTTP yang tidak sesuai.' }, 405, origin);
   }
