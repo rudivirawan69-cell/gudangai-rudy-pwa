@@ -7,7 +7,7 @@
  * - Tanpa surplus / tanpa AI agent (qty bebas operator selama qtyKeluar === qtyMasuk > 0)
  * - Idempotensi wajib via eventId / pairId + penanganan LOCK_TIMEOUT & NEEDS_RECONCILIATION
  *
- * Gateway default: POST /api/back (Worker -> Apps Script). Tidak menyentuh binding Worker.
+ * Gateway default: POST /api/front (Worker -> Apps Script Gudang Depan). Worker menyuntikkan secret server-side.
  */
 
 export const HOLD_CHUNK_SIZE = 50;
@@ -88,7 +88,7 @@ export function splitCartForBulkValidation(cartItems, stockByCode = {}, chunkSiz
  * @param {string} [options.defaultOperator]
  */
 export function createHoldMutationApi({
-  endpointUrl = '/api/back',
+  endpointUrl = '/api/front',
   getAuthHeaders,
   defaultOperator = '',
 } = {}) {
