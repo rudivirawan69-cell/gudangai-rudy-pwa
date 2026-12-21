@@ -7,7 +7,7 @@ const api = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8')
 const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 
 test('Apps Script reports 6.8.8 build while preserving the PWA compatibility version', () => {
-  assert.match(code, /const BACKEND_BUILD = "6\.8\.5\+PAIRED-MUTATION\+RETRY-HARDENED"/);
+  assert.match(code, /const BACKEND_BUILD = "6\.8\.8\+LOCKED-CHUNK50"/);
   assert.match(code, /const BACKEND_VERSION = "6\.6\.6\+HOLD-SIMPLE\+AGENT-KNOWLEDGE"/);
   assert.match(code, /const BULK_MAX_ITEMS = 50/);
 });
