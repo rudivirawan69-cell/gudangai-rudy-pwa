@@ -7444,6 +7444,12 @@ function getActiveHoldMutationQueue_(params) {
       partnerEntity: partnerCode ? resolveMutationEntityFromCode_(partnerCode) : null
     }));
   }
+  const laneFilter = String(params.lane || "").trim().toLowerCase();
+  if (laneFilter === "holdmutasi" || laneFilter === "holdindependen") {
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (items[i].holdLane !== laneFilter) items.splice(i, 1);
+    }
+  }
   items.sort(function(a, b) {
     return String(b.timestamp || "").localeCompare(String(a.timestamp || ""));
   });
