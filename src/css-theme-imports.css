@@ -1,3 +1,4 @@
+/* Legacy foundation and compatibility layers — retained until page migration is reviewed. */
 @import "./theme-tokens.css";
 @import "./ui-polish-light.css";
 @import "./ui-contrast-3d.css";
@@ -16,9 +17,17 @@
 @import "./ui-theme-regression-fix.css";
 @import "./ui-consolidation-v9.css";
 @import "./ui-hybrid-glass-final.css";
+@import "./gudang69-prototype-theme.css";
 
+/* Canonical cascade: geometry -> theme authority -> opt-in surfaces -> page layers. */
+@import "./uiux-foundation-2026.css";
+@import "./uiux-design-system-2026.css";
+@import "./uiux-unified-3modes-2026.css";
+@import "./uiux-theme-authority-2026.css";
+@import "./uiux-surfaces-2026.css";
+
+/* Page and interaction styles remain last so their layout intent is explicit. */
 @import "./uiux-page-system-2026.css";
-/* Legacy page and interaction layers, kept in their existing cascade order. */
 @import "./app-ui-v2.css";
 @import "./ui-enterprise-precision.css";
 @import "./ui-human-operator-refinement.css";
@@ -29,15 +38,3 @@
 @import "./uiux-agent-theme-fix-2026.css";
 @import "./theme-s-skeuomorphism.css";
 @import "./theme-n-arctic-replacement.css";
-
-/* GUDANG69_PRODIS isolated three-mode prototype layer. */
-@import "./gudang69-prototype-theme.css";
-
-/* Canonical foundation and theme authority. Shared geometry is defined once. */
-@import "./uiux-foundation-2026.css";
-
-/* Canonical theme and shared component authority — must remain last. */
-@import "./uiux-design-system-2026.css";
-@import "./uiux-unified-3modes-2026.css";
-@import "./uiux-theme-authority-2026.css";
-
