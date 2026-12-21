@@ -13,6 +13,7 @@ const DESTINATIONS = [
   { id: 'ai', label: 'Agent Rubee AI', Icon: BrainCircuit },
   { id: 'riwayat', label: 'Riwayat', Icon: Clock3 },
   { id: 'mutasi', label: 'Mutasi', Icon: ArrowLeftRight },
+  { id: 'hold', label: 'HOLD', Icon: ClipboardList },
   { id: 'sync', label: 'Sinkronisasi', Icon: RefreshCw },
   { id: 'notifications', label: 'Notifikasi', Icon: Bell },
   { id: 'settings', label: 'Pengaturan', Icon: Settings },
