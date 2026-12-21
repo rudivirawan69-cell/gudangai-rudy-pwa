@@ -26,6 +26,9 @@ const TX = [
   { id: 'rusak', label: 'Rusak', icon: AlertOctagon },
 ];
 
+const formatDisplayName = (value) => String(value ?? "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
+const formatInputNumber = (value) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(Number(value) || 0);
+
 function todayStr() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
@@ -1082,8 +1085,8 @@ export default function InputPage({ onNavigate }) {
             <button key={h.kode} type="button" onClick={() => { addToCart(h, 1); setQuery(''); setHits([]); }}
               className="w-full text-left px-3 py-2.5 hover:bg-cyan-50 flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-slate-800">{h.nama}</p>
-                <p className="text-[11px] text-slate-500">{h.kode} · {h.satuan}{h.stok != null ? ` · stok ${h.stok}` : ''}</p>
+                <p className="text-sm font-semibold text-slate-800">{formatDisplayName(h.nama)}</p>
+                <p className="text-[11px] text-slate-500">{h.kode} · {h.satuan || 'Pack'}{h.stok != null ? ` · stok ${formatInputNumber(h.stok)}` : ''}</p>
               </div>
               <Plus className="w-4 h-4 text-cyan-600" />
             </button>
