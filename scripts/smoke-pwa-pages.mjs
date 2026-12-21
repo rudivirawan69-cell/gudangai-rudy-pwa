@@ -34,6 +34,7 @@ const items = [
   { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', entity: 'CV', stok: 25, stockAkhir: 25, stockAman: 20, satuan: 'Pack', divisi: 'CS' },
   { kode: 'PT-0001', nama: 'Bebek', entitas: 'PT', entity: 'PT', stok: 8, stockAkhir: 8, stockAman: 15, satuan: 'Pack', divisi: 'PRODUKSI' },
   { kode: 'BB-0001', nama: 'Tepung Bumbu', entitas: 'Bahan Baku', entity: 'Bahan Baku', stok: 18, stockAkhir: 18, stockAman: 24, satuan: 'Pail', divisi: 'BAHAN BAKU' },
+  { kode: 'UNK-0001', nama: 'Item Tanpa Entitas', stok: 7, stockAkhir: 7, stockAman: 12, satuan: 'Pack', divisi: 'LAINNYA' },
 ];
 
 const longPOItems = Array.from({ length: 500 }, (_, index) => {
@@ -366,7 +367,26 @@ try {
   };
   await waitForNavigationReady();
   await page.getByRole('button', { name: 'Buka Rubee Voice AI' }).waitFor({ state: 'visible', timeout: 10000 });
+  const floatingControls = await page.evaluate(() => {
+    const menu = document.querySelector('#curved-menu-launcher');
+    const rubee = document.querySelector('#rubee-mini-fab');
+    const menuBox = menu?.getBoundingClientRect();
+    const rubeeBox = rubee?.getBoundingClientRect();
+    return {
+      menuSharedPhysics: menu?.classList.contains('gp-floating-3d-btn'),
+      rubeeSharedPhysics: rubee?.classList.contains('gp-floating-3d-btn'),
+      menuBox: menuBox && { top: menuBox.top, bottom: menuBox.bottom },
+      rubeeBox: rubeeBox && { top: rubeeBox.top, bottom: rubeeBox.bottom },
+    };
+  });
+  assert.ok(floatingControls.menuSharedPhysics && floatingControls.rubeeSharedPhysics,
+    `MENU and Agent FAB must use the same drag/physics component: ${JSON.stringify(floatingControls)}`);
+  assert.ok(floatingControls.menuBox && floatingControls.rubeeBox &&
+    (floatingControls.menuBox.top > floatingControls.rubeeBox.bottom || floatingControls.rubeeBox.top > floatingControls.menuBox.bottom),
+    `MENU and Agent FAB initial positions must not overlap: ${JSON.stringify(floatingControls)}`);
   assert.equal((await page.locator('.app-header-card h1').innerText()).trim(), 'GUDANG69_PRODIS', 'Sticky header brand must match the approved product name.');
+  assert.equal(await page.locator('[data-ui-page="dashboard"] .home-agent-card').count(), 0,
+    'The legacy inline Home Agent access card must be removed; the floating Agent FAB remains.');
   const stockComparison = page.locator('main[data-ui-page="dashboard"] [data-testid="stock-comparison"]');
   await stockComparison.waitFor({ state: 'visible', timeout: 10000 });
   const originalViewport = page.viewportSize();
@@ -734,18 +754,29 @@ try {
     // outer-loop viewport (which may still be 1280/1440px from the prior pass).
     await assertNoHorizontalOverflow('Pengaturan', { width: 412, height: 915 });
     const settingsCards = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('.settings-page .settings-menu-list .settings-menu-row')];
+      const container = document.querySelector('.settings-page .settings-menu-list');
+      const rows = [...(container?.querySelectorAll('.settings-menu-row') || [])];
       const boxes = rows.map((node) => node.getBoundingClientRect());
       return {
         count: rows.length,
-        borders: rows.map((node) => getComputedStyle(node).borderTopWidth),
-        radii: rows.map((node) => getComputedStyle(node).borderTopLeftRadius),
+        containerBorder: container && getComputedStyle(container).borderTopWidth,
+        containerRadius: container && getComputedStyle(container).borderTopLeftRadius,
+        rowBottomBorders: rows.map((node) => getComputedStyle(node).borderBottomWidth),
         gaps: boxes.slice(1).map((box, index) => box.top - boxes[index].bottom),
       };
     });
-    assert.ok(settingsCards.count >= 4, `Settings menu should show at least four independent option cards: ${JSON.stringify(settingsCards)}`);
-    assert.ok(settingsCards.borders.every((value) => value !== '0px'), `Settings options are still grouped in one card: ${JSON.stringify(settingsCards)}`);
-    assert.ok(settingsCards.gaps.every((value) => value >= 7), `Settings card spacing is inconsistent: ${JSON.stringify(settingsCards)}`);
+    assert.equal(settingsCards.count, 5, `Settings menu must contain all five options in one group: ${JSON.stringify(settingsCards)}`);
+    assert.notEqual(settingsCards.containerBorder, '0px', `Settings menu must have one outer card surface: ${JSON.stringify(settingsCards)}`);
+    assert.ok(settingsCards.rowBottomBorders.slice(0, -1).every((value) => value !== '0px') && settingsCards.rowBottomBorders.at(-1) === '0px',
+      `Settings menu must use thin internal dividers only: ${JSON.stringify(settingsCards)}`);
+    assert.ok(settingsCards.gaps.every((value) => Math.abs(value) <= 1), `Settings menu rows must be contiguous inside one wrapper: ${JSON.stringify(settingsCards)}`);
+    const themeTiles = await page.locator('.settings-theme-options .theme-picker-btn').evaluateAll((nodes) => nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    }));
+    assert.equal(themeTiles.length, 3, 'All three theme tiles must be visible.');
+    assert.ok(themeTiles.every((tile) => Math.abs(tile.width - themeTiles[0].width) <= 1 && Math.abs(tile.height - themeTiles[0].height) <= 1),
+      `Theme tiles must have identical geometry: ${JSON.stringify(themeTiles)}`);
     await openMorePage('Sinkronisasi', 'Sinkronisasi');
     await assertNoHorizontalOverflow('Sinkronisasi', { width: 412, height: 915 });
   }
@@ -762,6 +793,8 @@ try {
   await page.getByRole('tab', { name: 'CV', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'CS' }).first().click();
   await page.getByText('Ayam Fillet Dada', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('tab', { name: 'Tidak terklasifikasi', exact: true }).click();
+  await page.getByText('Item Tanpa Entitas', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
   // Verify all three supported themes on mobile; catches clipped Agent empty states.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -800,9 +833,9 @@ try {
         assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
-          const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
-          assert.ok(!fabBackground.includes('16, 185, 129'), 'Graphite Input FAB must not retain the green legacy gradient.');
-          assert.notEqual(agentBorder, 'rgb(214, 154, 72)', 'Graphite Agent shortcut border must not remain amber.');
+          assert.ok(!fabBackground.includes('16, 185, 129'), 'Graphite MENU FAB must not retain the green legacy gradient.');
+          assert.equal(await page.locator('[data-ui-page="dashboard"] .home-agent-card').count(), 0,
+            'Graphite Beranda must not render the removed legacy Agent shortcut card.');
         }
       }
       if (label === 'Agent' && theme !== 'soft_light') {
