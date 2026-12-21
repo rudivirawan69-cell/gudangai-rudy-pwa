@@ -3,17 +3,33 @@
    surfaces, status, controls and elevation. No data/API behavior is changed. */
 
 :root {
-  --surface-radius: 18px;
-  --surface-radius-sm: 13px;
-  --motion-fast: 150ms;
-  --motion-standard: 220ms;
-  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  /* Shared geometry is sourced only from uiux-foundation-2026.css. */
+  --surface-radius: var(--ui-radius-panel);
+  --surface-radius-sm: var(--ui-radius-card);
+  --motion-fast: var(--ui-motion-fast);
+  --motion-standard: var(--ui-motion-standard);
+  --motion-ease: var(--ui-motion-ease);
   --elevation-1: var(--shadow-1);
   --elevation-2: var(--shadow-2);
   --elevation-3: 0 22px 48px rgba(16,39,68,.18),0 5px 12px rgba(16,39,68,.08),inset 0 1px 0 rgba(255,255,255,.92);
 }
 
 html[data-theme="soft_light"] {
+
+  /* Soft Light — soft clay with subtle neumorphism and selective frosted glass. */
+  --surface-material: soft-clay;
+  --surface-support: subtle-neumorphism-selective-glass;
+  --success: #146C43;
+  --warning: #805400;
+  --danger: #A32335;
+  --stok-aman: var(--success);
+  --stok-waspada: var(--warning);
+  --stok-kritis: var(--danger);
+  --po-datang: var(--success);
+  --po-sebagian: var(--warning);
+  --po-belum: var(--danger);
+  --nav-bg: rgba(250,252,255,.97);
+
   color-scheme: light;
   /* Restore canonical Blue Pro Glass tokens after the legacy unified stylesheet. */
   --bg-app: #E5EEFA;
@@ -68,6 +84,33 @@ html[data-theme="soft_light"] {
 }
 
 html[data-theme="deep_ocean"] {
+
+  /* Deep Ocean — layered 3D depth, restrained neon edge and selective glass. */
+  --bg-app: #07182E;
+  --bg-app-grad: linear-gradient(155deg,#07182E 0%,#0B2442 55%,#102D50 100%);
+  --bg-elevated: #102B4B;
+  --bg-muted: #17395D;
+  --field-bg: #0A203A;
+  --text-main: #F5F8FF;
+  --text-muted: #C5D5E8;
+  --text-on-accent: #06172B;
+  --border: rgba(174,205,237,.24);
+  --accent: #8CCBFF;
+  --accent-strong: #62B5F4;
+  --accent-soft: rgba(140,203,255,.17);
+  --nav-bg: rgba(9,29,52,.98);
+  --success: #65D6AE;
+  --warning: #FFD27A;
+  --danger: #FF8997;
+  --stok-aman: var(--success);
+  --stok-waspada: var(--warning);
+  --stok-kritis: var(--danger);
+  --po-datang: var(--success);
+  --po-sebagian: var(--warning);
+  --po-belum: var(--danger);
+  --surface-material: layered-3d-depth;
+  --surface-support: neon-edge-selective-glass;
+
   --surface-glass: rgba(16,43,75,.82);
   --surface-glass-strong: rgba(16,43,75,.96);
   --surface-line: rgba(174,205,237,.28);
@@ -90,6 +133,33 @@ html[data-theme="deep_ocean"] {
 }
 
 html[data-theme="graphite_titanium"] {
+
+  /* Graphite Titanium — restrained skeuomorphic metal, depth and firm contours. */
+  --bg-app: #0D0E11;
+  --bg-app-grad: linear-gradient(155deg,#0D0E11 0%,#17191F 58%,#20232A 100%);
+  --bg-elevated: #1B1D23;
+  --bg-muted: #292C34;
+  --field-bg: #15171C;
+  --text-main: #FAF6EC;
+  --text-muted: #D0C7B6;
+  --text-on-accent: #21180A;
+  --border: rgba(224,190,121,.24);
+  --accent: #D6A64C;
+  --accent-strong: #D6A64C;
+  --accent-soft: rgba(228,184,91,.17);
+  --nav-bg: rgba(24,26,32,.98);
+  --success: #6DD5A4;
+  --warning: #F5CD77;
+  --danger: #FF8997;
+  --stok-aman: var(--success);
+  --stok-waspada: var(--warning);
+  --stok-kritis: var(--danger);
+  --po-datang: var(--success);
+  --po-sebagian: var(--warning);
+  --po-belum: var(--danger);
+  --surface-material: skeuomorphic-metal;
+  --surface-support: layered-depth-firm-neumorphism;
+
   --surface-glass: rgba(27,29,35,.84);
   --surface-glass-strong: rgba(27,29,35,.97);
   --surface-line: rgba(224,190,121,.28);
