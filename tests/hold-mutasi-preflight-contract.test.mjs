@@ -9,6 +9,9 @@ const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
 const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
 const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+const nav = readFileSync(new URL('../src/components/CurvedMenu.jsx', import.meta.url), 'utf8');
+const mutationDashboard = readFileSync(new URL('../src/components/MutationHistoryDashboard.jsx', import.meta.url), 'utf8');
 
 function extractFunction(source, name) {
   const start = source.indexOf(`function ${name}(`);
@@ -173,6 +176,15 @@ test('Input stages only clean preflight rows to Sync and sends shortages to HOLD
   assert.match(inputPage, /items: cleanItems/);
   assert.match(inputPage, /holdMutasiCount/);
   assert.match(inputPage, /holdIndependenCount/);
+});
+
+test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
+  assert.match(app, /case 'mutasi': page = <MutationHistoryDashboard[^>]*view="mutasi"/);
+  assert.match(app, /case 'hold': page = <MutationHistoryDashboard[^>]*view="hold"/);
+  assert.match(nav, /\{ id: 'hold', label: 'HOLD'/);
+  assert.match(mutationDashboard, /view === 'hold'/);
+  assert.match(mutationDashboard, /laneFilter="holdIndependen"/);
+  assert.match(mutationDashboard, /laneFilter="holdMutasi"/);
 });
 
 test('independent HOLD action has stable idempotency and preserves ambiguous read-back before retry', () => {
