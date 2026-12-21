@@ -1446,7 +1446,8 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-tes
   html[data-theme] .app-content .ai-rubee-page:has(.ai-rubee-transcript:not([hidden])) .ai-rubee-composer textarea#rubee-message {
     min-height: 36px;
     max-height: 5rem;
-    padding-block: 4px !important;
+    padding-top: 10px !important;
+    padding-bottom: 4px !important;
     line-height: 1.2rem !important;
   }
   html[data-theme] .app-content .ai-rubee-page:has(.ai-rubee-transcript:not([hidden])) .ai-rubee-composer [role="group"] button {
