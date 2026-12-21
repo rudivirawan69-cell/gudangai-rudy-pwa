@@ -381,10 +381,10 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
 
   return (
     <section
-      className={`mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
+      className={`ai-rubee-page mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
-      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box', paddingBottom: '3rem' }}
+      style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))', minHeight: 0, boxSizing: 'border-box', paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       aria-label="Agent Rubee Intelligence"
     >
       <header className={`shrink-0 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-header--compact py-1' : 'py-2.5'}`}>
