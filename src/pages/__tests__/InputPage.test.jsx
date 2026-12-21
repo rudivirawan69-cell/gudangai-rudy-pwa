@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   fetchStock: vi.fn(async () => []),
   saveToHistory: vi.fn(),
   stagePendingTransaction: vi.fn(async ({ items }) => items.map((item) => item.clientItemId)),
+  setBackendBatchMaxItems: vi.fn(() => 50),
   getPendingQueue: vi.fn(() => []),
   updatePendingItemStates: vi.fn(async () => ({ success: true })),
   removePendingByClientIds: vi.fn(async () => ({ success: true })),
