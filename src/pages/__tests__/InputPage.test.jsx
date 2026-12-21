@@ -131,7 +131,7 @@ describe('InputPage PR 1', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Kirim 2 item/i }));
 
-    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('mutasi'));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('hold'));
     expect(api.callBackendAction).toHaveBeenCalledWith('stageHoldFromPreflight', expect.objectContaining({
       clientItemId: 'hold', kode: 'K-hold', entitas: 'CV', qty: 1,
     }));
