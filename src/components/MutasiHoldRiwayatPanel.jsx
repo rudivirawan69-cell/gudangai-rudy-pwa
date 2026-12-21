@@ -29,6 +29,11 @@ function formatTime(iso) {
   });
 }
 
+function createPairId() {
+  const randomId = globalThis.crypto?.randomUUID?.();
+  return `PAIR-${randomId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`}`;
+}
+
 function formatFriendlyError(err) {
   if (!err) return 'Terjadi kesalahan.';
   if (err.code === 'LOCK_TIMEOUT') {
@@ -70,6 +75,9 @@ export default function MutasiHoldRiwayatPanel({
   const [mutasiSource, setMutasiSource] = useState('');
   const [mutasiTarget, setMutasiTarget] = useState('');
   const [mutasiNote, setMutasiNote] = useState('');
+  const [mutasiPairId, setMutasiPairId] = useState('');
+  const [pairIdsByHoldId, setPairIdsByHoldId] = useState({});
+  const [ambiguousPairIdsByHoldId, setAmbiguousPairIdsByHoldId] = useState({});
 
   const loadActive = useCallback(async (chunkIndex = 1) => {
     setLoading(true);
@@ -119,6 +127,14 @@ export default function MutasiHoldRiwayatPanel({
 
   const openMutasiDialog = (item) => {
     const dir = parseDirection(item.direction);
+    const holdKey = String(item.holdId || item.refId);
+    const isRecon = item.status === 'NEEDS_RECONCILIATION';
+    const pairId = isRecon ? String(item.refId) : (pairIdsByHoldId[holdKey] || createPairId());
+    setPairIdsByHoldId((current) => ({ ...current, [holdKey]: pairId }));
+    if (isRecon || ambiguousPairIdsByHoldId[holdKey] === pairId) {
+      setAmbiguousPairIdsByHoldId((current) => ({ ...current, [holdKey]: pairId }));
+    }
+    setMutasiPairId(pairId);
     setActiveMutasi(item);
     setMutasiSource(dir.sourceCode);
     setMutasiTarget(dir.targetCode);
@@ -129,14 +145,64 @@ export default function MutasiHoldRiwayatPanel({
 
   const handleExecuteMutasi = async (e) => {
     e.preventDefault();
-    if (!activeMutasi) return;
+    if (!activeMutasi || !mutasiPairId) return;
+    const holdKey = String(activeMutasi.holdId || activeMutasi.refId);
+    const isAmbiguous = ambiguousPairIdsByHoldId[holdKey] === mutasiPairId;
     setBusyId(activeMutasi.refId);
     setFeedback(null);
     try {
+      if (isAmbiguous) {
+        let historyReadBack;
+        let queueReadBack;
+        try {
+          [historyReadBack, queueReadBack] = await Promise.all([
+            api.getHistory({ refId: mutasiPairId, page: 1, pageSize: 20 }),
+            api.getActiveQueue({ chunk: 1, chunkSize: HOLD_CHUNK_SIZE }),
+          ]);
+        } catch (readBackError) {
+          setFeedback({
+            type: 'error',
+            message: `Belum dapat memverifikasi hasil sebelumnya. Tidak ada pengiriman ulang. ${formatFriendlyError(readBackError)}`,
+          });
+          return;
+        }
+        const pairEvents = Array.isArray(historyReadBack?.items) ? historyReadBack.items : [];
+        const completed = pairEvents.some((event) =>
+          event.eventType === 'MUTASI_CV_PT' &&
+          event.status === 'COMPLETED' &&
+          (event.refId === mutasiPairId || String(event.eventId || '').startsWith(`${mutasiPairId}:`))
+        );
+        if (completed) {
+          setFeedback({ type: 'success', message: `Mutasi ${mutasiPairId} sudah tercatat selesai. Tidak dikirim ulang.` });
+          setActiveMutasi(null);
+          setAmbiguousPairIdsByHoldId((current) => {
+            const next = { ...current };
+            delete next[holdKey];
+            return next;
+          });
+          setPairIdsByHoldId((current) => {
+            const next = { ...current };
+            delete next[holdKey];
+            return next;
+          });
+          await loadActive(queueChunk.index);
+          return;
+        }
+        const reconciliationPending = pairEvents.some((event) =>
+          event.eventType === 'MUTASI_CV_PT' && event.status === 'NEEDS_RECONCILIATION'
+        ) || (Array.isArray(queueReadBack?.items) && queueReadBack.items.some((event) =>
+          event.refId === mutasiPairId && event.status === 'NEEDS_RECONCILIATION'
+        ));
+        if (reconciliationPending) {
+          setFeedback({ type: 'warning', message: `Rekonsiliasi ${mutasiPairId} masih tercatat. Melanjutkan forward-recovery dengan pairId yang sama.` });
+        } else {
+          setFeedback({ type: 'warning', message: `Read-back belum menemukan penyelesaian ${mutasiPairId}. Retry memakai pairId yang sama untuk menjaga idempotensi.` });
+        }
+      }
+
       const isRecon = activeMutasi.status === 'NEEDS_RECONCILIATION';
-      const pairId = isRecon ? activeMutasi.refId : `PAIR-${Date.now()}`;
       const res = await api.executePairedMutation({
-        pairId,
+        pairId: mutasiPairId,
         holdId: isRecon ? activeMutasi.holdId : activeMutasi.refId,
         sourceCode: mutasiSource.trim().toUpperCase(),
         targetCode: mutasiTarget.trim().toUpperCase(),
@@ -151,15 +217,30 @@ export default function MutasiHoldRiwayatPanel({
         message: `Mutasi selesai (${res.pairId}). ${res.holdLifecycle ? `Status HOLD: ${res.holdLifecycle.status}, sisa ${res.holdLifecycle.sisaQty}.` : ''}`,
       });
       setActiveMutasi(null);
+      setAmbiguousPairIdsByHoldId((current) => {
+        const next = { ...current };
+        delete next[holdKey];
+        return next;
+      });
+      setPairIdsByHoldId((current) => {
+        const next = { ...current };
+        delete next[holdKey];
+        return next;
+      });
       await loadActive(queueChunk.index);
     } catch (err) {
+      if (err?.ambiguous || err?.code === 'LOCK_TIMEOUT' || err?.status === 'NEEDS_RECONCILIATION') {
+        setAmbiguousPairIdsByHoldId((current) => ({ ...current, [holdKey]: mutasiPairId }));
+      }
       setFeedback({ type: 'error', message: formatFriendlyError(err) });
+      if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
     } finally {
       setBusyId('');
     }
   };
 
   const handleRelease = async (item) => {
+    if (!window.confirm(`Release HOLD ${item.holdId || item.refId}? Tindakan ini menutup sisa HOLD dan tidak dapat dibatalkan.`)) return;
     setBusyId(item.refId);
     setFeedback(null);
     try {
@@ -167,18 +248,20 @@ export default function MutasiHoldRiwayatPanel({
         holdId: item.holdId || item.refId,
         qtyTarget: item.qtyTarget,
         operator,
-        eventId: `${item.refId}:RELEASE`,
+        eventId: `${item.holdId || item.refId}:RELEASE`,
       });
       setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil di-release.` });
       await loadActive(queueChunk.index);
     } catch (err) {
       setFeedback({ type: 'error', message: formatFriendlyError(err) });
+      if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
     } finally {
       setBusyId('');
     }
   };
 
   const handleCancel = async (item) => {
+    if (!window.confirm(`Batalkan HOLD ${item.holdId || item.refId}? Tindakan ini menutup sisa HOLD dan tidak dapat dibatalkan.`)) return;
     setBusyId(item.refId);
     setFeedback(null);
     try {
@@ -186,12 +269,13 @@ export default function MutasiHoldRiwayatPanel({
         holdId: item.holdId || item.refId,
         qtyTarget: item.qtyTarget,
         operator,
-        eventId: `${item.refId}:CANCEL`,
+        eventId: `${item.holdId || item.refId}:CANCEL`,
       });
       setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil dibatalkan.` });
       await loadActive(queueChunk.index);
     } catch (err) {
       setFeedback({ type: 'error', message: formatFriendlyError(err) });
+      if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
     } finally {
       setBusyId('');
     }
@@ -256,10 +340,10 @@ export default function MutasiHoldRiwayatPanel({
               : `Mutasi Bebas Qty — ${activeMutasi.refId}`}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-            <input className="hm-input" placeholder="Kode Pengirim" value={mutasiSource} onChange={(e) => setMutasiSource(e.target.value)} required />
-            <input className="hm-input" placeholder="Kode Penerima" value={mutasiTarget} onChange={(e) => setMutasiTarget(e.target.value)} required />
-            <input className="hm-input" type="number" min="0.01" step="any" placeholder="Qty (bebas operator)" value={mutasiQty} onChange={(e) => setMutasiQty(e.target.value)} required />
-            <input className="hm-input" placeholder="Catatan" value={mutasiNote} onChange={(e) => setMutasiNote(e.target.value)} />
+            <input className="hm-input" placeholder="Kode Pengirim" value={mutasiSource} onChange={(e) => setMutasiSource(e.target.value)} disabled={ambiguousPairIdsByHoldId[String(activeMutasi.holdId || activeMutasi.refId)] === mutasiPairId} required />
+            <input className="hm-input" placeholder="Kode Penerima" value={mutasiTarget} onChange={(e) => setMutasiTarget(e.target.value)} disabled={ambiguousPairIdsByHoldId[String(activeMutasi.holdId || activeMutasi.refId)] === mutasiPairId} required />
+            <input className="hm-input" type="number" min="0.01" step="any" placeholder="Qty (bebas operator)" value={mutasiQty} onChange={(e) => setMutasiQty(e.target.value)} disabled={ambiguousPairIdsByHoldId[String(activeMutasi.holdId || activeMutasi.refId)] === mutasiPairId} required />
+            <input className="hm-input" placeholder="Catatan" value={mutasiNote} onChange={(e) => setMutasiNote(e.target.value)} disabled={ambiguousPairIdsByHoldId[String(activeMutasi.holdId || activeMutasi.refId)] === mutasiPairId} />
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="submit" className="hm-btn hm-btn-primary" disabled={busyId === activeMutasi.refId}>
