@@ -61,3 +61,32 @@ test('deduplicates repeated event IDs and never counts NEEDS_RECONCILIATION or H
   const result = readStates(fakeSpreadsheet(rows));
   assert.equal(result.realizedByHoldId['HOLD-1'], 7);
 });
+
+test('findHoldMutationEventById_ returns the existing lifecycle event for idempotent release/cancel retry', () => {
+  const start = codeGs.indexOf('function findHoldMutationEventById_(ss, eventId) {');
+  const end = codeGs.indexOf('\nfunction getLatestHoldMutationStates_', start);
+  assert.notEqual(start, -1, 'Code.gs must provide event ID read-back');
+  const sandbox = {
+    HOLD_MUTASI_SHEET_NAME: 'RIWAYAT HOLD & MUTASI',
+    HOLD_MUTASI_HEADERS: Array(11).fill(''),
+  };
+  vm.runInNewContext(`${codeGs.slice(start, end)}; globalThis.findEvent = findHoldMutationEventById_;`, sandbox);
+  const rows = [
+    ['HOLD-1:RELEASE', '2026-12-21T00:00:00.000Z', 'HOLD-1', 'HOLD-1', 'RELEASE_HOLD', 'RELEASED', 'CV-1', 5, 0, 0, 'test'],
+  ];
+  const found = sandbox.findEvent(fakeSpreadsheet(rows), 'HOLD-1:RELEASE');
+  assert.equal(found.eventType, 'RELEASE_HOLD');
+  assert.equal(found.status, 'RELEASED');
+  assert.equal(found.holdId, 'HOLD-1');
+  assert.equal(sandbox.findEvent(fakeSpreadsheet(rows), 'HOLD-1:CANCEL'), null);
+});
+
+test('release and cancel check the same eventId before rejecting a terminal HOLD', () => {
+  const releaseStart = codeGs.indexOf('function releaseHold_(body) {');
+  const cancelStart = codeGs.indexOf('function cancelHold_(body) {');
+  const release = codeGs.slice(releaseStart, cancelStart);
+  const cancelEnd = codeGs.indexOf('\n}', cancelStart);
+  const cancel = codeGs.slice(cancelStart, cancelEnd < 0 ? codeGs.length : cancelEnd + 2);
+  assert.ok(release.indexOf('findHoldMutationEventById_(ss, eventId)') < release.indexOf('HOLD_ALREADY_TERMINAL'));
+  assert.ok(cancel.indexOf('findHoldMutationEventById_(ss, eventId)') < cancel.indexOf('HOLD_ALREADY_TERMINAL'));
+});
