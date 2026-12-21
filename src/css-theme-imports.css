@@ -33,6 +33,9 @@
 /* GUDANG69_PRODIS isolated three-mode prototype layer. */
 @import "./gudang69-prototype-theme.css";
 
+/* Canonical foundation and theme authority. Shared geometry is defined once. */
+@import "./uiux-foundation-2026.css";
+
 /* Canonical theme and shared component authority — must remain last. */
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
