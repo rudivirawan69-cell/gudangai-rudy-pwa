@@ -48,6 +48,7 @@ test('preflight classifies exact stock and official H:I pairs into three lanes',
     'CV|CV-CLEAN': 10,
     'PT|WK-PAIR': 2,
     'PT|MM-INDEPENDENT': 1,
+    'CV|CV-EXISTING': 100,
   };
   const sandbox = {
     BULK_MAX_ITEMS: 50,
@@ -56,7 +57,7 @@ test('preflight classifies exact stock and official H:I pairs into three lanes',
       success: true,
       partnerByCode: { 'WK-PAIR': 'CV-PAIR', 'CV-PAIR': 'WK-PAIR' },
     }),
-    getLatestHoldMutationStates_: () => ({ byRefId: {} }),
+    getLatestHoldMutationStates_: () => ({ byRefId: { 'HOLD-EXISTING': { holdId: 'HOLD-EXISTING', refId: 'HOLD-EXISTING', status: 'OPEN', sisaQty: 2 } } }),
     resolveMutationEntityFromCode_: loadResolver().resolveEntity,
     getStockByCode: (kode, entitas) => ({
       success: true, stockAkhir: stocks[`${entitas}|${kode}`], nama: kode, satuan: 'Pack',
@@ -67,13 +68,15 @@ test('preflight classifies exact stock and official H:I pairs into three lanes',
     { kode: 'CV-CLEAN', qty: 5, entitas: 'CV' },
     { kode: 'WK-PAIR', qty: 5, entitas: 'PT' },
     { kode: 'MM-INDEPENDENT', qty: 4, entitas: 'PT' },
+    { kode: 'CV-EXISTING', qty: 2, entitas: 'CV', refId: 'HOLD-EXISTING' },
   ] });
   assert.equal(result.success, true);
   assert.equal(result.maxChunk, 50);
   assert.deepEqual(Array.from(result.bersih, (x) => x.kode), ['CV-CLEAN']);
   assert.deepEqual(Array.from(result.holdMutasi, (x) => x.partnerCode), ['CV-PAIR']);
   assert.equal(result.holdMutasi[0].partnerEntity, 'CV');
-  assert.deepEqual(Array.from(result.holdIndependen, (x) => x.kode), ['MM-INDEPENDENT']);
+  assert.deepEqual(Array.from(result.holdIndependen, (x) => x.kode), ['MM-INDEPENDENT', 'CV-EXISTING']);
+  assert.equal(result.holdIndependen[1].holdId, 'HOLD-EXISTING');
   assert.equal(result.counts.rejected, 0);
 });
 
