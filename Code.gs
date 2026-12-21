@@ -7224,20 +7224,7 @@ function preflightHoldMutationBatch_(body) {
       entitas: entitas, sumber: String(item.sumber || ""), refId: String(item.refId || ""),
       availableQty: available, shortageQty: Math.max(0, qty - available)
     };
-    if (available >= qty) {
-      row.lane = "bersih";
-      result.bersih.push(row);
-      return;
-    }
     const partnerCode = paired.partnerByCode[kode] || "";
-    if (partnerCode) {
-      row.lane = "holdMutasi";
-      row.partnerCode = partnerCode;
-      row.partnerEntity = resolveMutationEntityFromCode_(partnerCode) || "";
-      result.holdMutasi.push(row);
-      return;
-    }
-    row.lane = "holdIndependen";
     if (row.refId) {
       const latest = states.byRefId[row.refId];
       if (!latest || !active[latest.status]) {
@@ -7247,7 +7234,34 @@ function preflightHoldMutationBatch_(body) {
       row.holdId = latest.holdId || latest.refId;
       row.holdStatus = latest.status;
       row.remainingQty = Math.max(0, Number(latest.sisaQty) || 0);
+      if (row.remainingQty <= 0) {
+        result.rejected.push({ index: index, item: item, code: "HOLD_NO_REMAINING", reason: "Referensi HOLD tidak memiliki sisa qty untuk diproses." });
+        return;
+      }
+      if (partnerCode) {
+        row.lane = "holdMutasi";
+        row.partnerCode = partnerCode;
+        row.partnerEntity = resolveMutationEntityFromCode_(partnerCode) || "";
+        result.holdMutasi.push(row);
+      } else {
+        row.lane = "holdIndependen";
+        result.holdIndependen.push(row);
+      }
+      return;
     }
+    if (available >= qty) {
+      row.lane = "bersih";
+      result.bersih.push(row);
+      return;
+    }
+    if (partnerCode) {
+      row.lane = "holdMutasi";
+      row.partnerCode = partnerCode;
+      row.partnerEntity = resolveMutationEntityFromCode_(partnerCode) || "";
+      result.holdMutasi.push(row);
+      return;
+    }
+    row.lane = "holdIndependen";
     result.holdIndependen.push(row);
   });
   result.counts = {
