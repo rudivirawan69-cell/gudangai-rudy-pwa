@@ -1200,3 +1200,18 @@ html[data-theme] .app-content :is(.sk-page,.po-page,.input-page) :is(.sk-item,.p
     padding: 10px !important;
   }
 }
+
+
+/* PO item cards intentionally opt out of the legacy .stock-card flattening selector. */
+html[data-theme] body .po-item-card {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  background-color: var(--bg-elevated) !important;
+  box-shadow: var(--surface-shadow) !important;
+  color: var(--text-main) !important;
+}
