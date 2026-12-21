@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowLeftRight, CheckCheck, CheckCircle2, Clock3, Download, 
 import { computeMutationMetrics, exportMutationHistoryCsv, fetchMutationHistory, updateMutationStatus } from '../data/mutationHistoryApi';
 import { createHoldMutationApi } from '../data/holdMutationApi';
 import MutasiHoldRiwayatPanel from './MutasiHoldRiwayatPanel';
-import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
+import { readStoredSession, refreshSupabaseSession, restoreSupabaseSession } from '../data/supabaseAuth';
 
 const STATUSES = ['DRAFT', 'APPROVED', 'EXECUTED', 'REJECTED', 'EXPIRED'];
 const SOURCES = ['HOLD', 'REBALANCE', 'MANUAL', 'AGENT'];
@@ -43,9 +43,13 @@ export default function MutationHistoryDashboard({ onBack }) {
     () =>
       createHoldMutationApi({
         endpointUrl: '/api/front',
-        getAuthHeaders: async () => {
+        getAuthHeaders: async ({ forceRefresh = false } = {}) => {
           let session = readStoredSession();
-          if (!session?.access_token) session = await restoreSupabaseSession();
+          if (forceRefresh && session?.refresh_token) {
+            session = await refreshSupabaseSession(session.refresh_token);
+          } else if (!session?.access_token || Number(session.expires_at || 0) * 1000 <= Date.now() + 60_000) {
+            session = await restoreSupabaseSession();
+          }
           if (!session?.access_token) {
             throw Object.assign(new Error('Login Supabase diperlukan untuk antrean HOLD/Mutasi.'), { code: 'AUTH_REQUIRED' });
           }
