@@ -637,7 +637,7 @@ try {
         height: node.getBoundingClientRect().height,
       })),
     }));
-    assert.deepEqual(navAudit.labels.map((node) => node.text), ['Beranda', 'Stok', 'Input', 'PO', 'Agent Rubee AI', 'Riwayat', 'Mutasi', 'Sinkronisasi', 'Notifikasi', 'Pengaturan']);
+    assert.deepEqual(navAudit.labels.map((node) => node.text), ['Beranda', 'Stok', 'Input', 'PO', 'Agent Rubee AI', 'Riwayat', 'Mutasi', 'HOLD', 'Sinkronisasi', 'Notifikasi', 'Pengaturan']);
     assert.ok(navAudit.width <= viewport.width && navAudit.labels.every((node) => node.visible && node.width >= 44 && node.height >= 44),
       `Curved navigation items are clipped or too small: ${JSON.stringify(navAudit)}`);
     await openCurvedPage('Beranda', 'Status per Divisi');
