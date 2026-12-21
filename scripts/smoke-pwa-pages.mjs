@@ -496,6 +496,7 @@ try {
     ['Agent', 'Agent Rubee Intelligence'],
     ['Riwayat', 'Riwayat Transaksi'],
     ['Mutasi', 'Riwayat Mutasi'],
+    ['HOLD', 'Antrean HOLD Independen'],
     ['Sinkronisasi', 'Sinkronisasi'],
     ['Notifikasi', 'Notifikasi'],
     ['Pengaturan', 'Pengaturan'],
