@@ -7285,13 +7285,25 @@ function getActiveHoldMutationQueue_(params) {
   params = params || {};
   const ss = getSS();
   const states = getLatestHoldMutationStates_(ss);
+  const paired = readPairedCodesFromCombinedSheet_(ss);
+  if (!paired || paired.success !== true) return paired || { success: false, code: "PAIRED_MAP_UNAVAILABLE", error: "Peta pasangan kode tidak tersedia." };
   const activeStatuses = { OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true };
   const items = [];
   const keys = Object.keys(states.byRefId);
   for (let i = 0; i < keys.length; i++) {
     const st = states.byRefId[keys[i]];
     if (!activeStatuses[st.status]) continue;
-    items.push(st);
+    const direction = String(st.direction || "").trim().toUpperCase();
+    const match = direction.match(/^(CV|PT)\\s+(.+)$/);
+    const kode = match ? String(match[2] || "").trim() : "";
+    const partnerCode = kode ? (paired.partnerByCode[kode] || "") : "";
+    items.push(Object.assign({}, st, {
+      kode: kode,
+      entitas: match ? match[1] : resolveMutationEntityFromCode_(kode),
+      holdLane: partnerCode ? "holdMutasi" : "holdIndependen",
+      partnerCode: partnerCode || null,
+      partnerEntity: partnerCode ? resolveMutationEntityFromCode_(partnerCode) : null
+    }));
   }
   items.sort(function(a, b) {
     return String(b.timestamp || "").localeCompare(String(a.timestamp || ""));
