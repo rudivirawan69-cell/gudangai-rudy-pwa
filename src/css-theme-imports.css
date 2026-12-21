@@ -24,6 +24,7 @@
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
 @import "./uiux-surfaces-2026.css";
+@import "./uiux-pages-2026.css";
 
 /* Page and interaction styles remain ordered before the final shared guardrail. */
 @import "./uiux-page-system-2026.css";
