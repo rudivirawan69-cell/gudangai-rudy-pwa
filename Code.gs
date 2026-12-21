@@ -7305,12 +7305,15 @@ function completeHoldIndependent_(body) {
 
     const states = getLatestHoldMutationStates_(ss);
     const latest = states.byRefId[holdId];
-    const activeStatuses = { OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true };
+    const activeStatuses = { OPEN: true };
     if (!latest || !activeStatuses[latest.status]) {
       return { success: false, status: "REJECTED", code: "HOLD_NOT_ACTIVE", holdId: holdId, currentStatus: latest ? latest.status : "NOT_FOUND", writeOccurred: false, error: "HOLD tidak aktif atau tidak ditemukan." };
     }
     const targetQty = Math.max(0, Number(states.targetByHoldId[holdId] || latest.qtyTarget) || 0);
     const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
+    if (realizedQty > 0) {
+      return { success: false, status: "REJECTED", code: "HOLD_REQUIRES_RECONCILIATION", holdId: holdId, realizedQty: realizedQty, writeOccurred: false, error: "HOLD yang pernah terealisasi sebagian harus direkonsiliasi, bukan dieksekusi ulang." };
+    }
     const remainingQty = Math.max(0, targetQty - realizedQty);
     if (remainingQty <= 0 || Math.abs(qty - remainingQty) > 0.0000001) {
       return { success: false, status: "REJECTED", code: "HOLD_QTY_MUST_MATCH_REMAINING", holdId: holdId, remainingQty: remainingQty, requestedQty: qty, writeOccurred: false, error: "Realisasi harus sama dengan sisa HOLD agar status final dan ledger tetap konsisten." };
