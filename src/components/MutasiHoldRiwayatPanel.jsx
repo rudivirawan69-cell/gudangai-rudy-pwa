@@ -473,8 +473,8 @@ export default function MutasiHoldRiwayatPanel({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   {item.holdLane === 'holdIndependen' ? (
-                    <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId || !(Number(item.sisaQty) > 0)} onClick={() => handleCompleteIndependentHold(item)}>
-                      {busyId === item.refId ? 'Memproses...' : 'Realisasi HOLD'}
+                    <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId || item.status !== 'OPEN' || !(Number(item.sisaQty) > 0)} onClick={() => handleCompleteIndependentHold(item)}>
+                      {busyId === item.refId ? 'Memproses...' : item.status === 'OPEN' ? 'Realisasi HOLD' : 'Perlu Rekonsiliasi'}
                     </button>
                   ) : (
                     <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId} onClick={() => openMutasiDialog(item)}>
