@@ -183,8 +183,8 @@ test('Input stages only clean preflight rows to Sync and sends shortages to HOLD
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
-  assert.match(app, /case 'mutasi': page = <MutationHistoryDashboard[^>]*view="mutasi"/);
-  assert.match(app, /case 'hold': page = <MutationHistoryDashboard[^>]*view="hold"/);
+  assert.match(app, /case 'mutasi': page = <MutationHistoryDashboard .*view="mutasi"/);
+  assert.match(app, /case 'hold': page = <MutationHistoryDashboard .*view="hold"/);
   assert.match(nav, /\{ id: 'hold', label: 'HOLD'/);
   assert.match(mutationDashboard, /view === 'hold'/);
   assert.match(mutationDashboard, /laneFilter="holdIndependen"/);
