@@ -1365,10 +1365,12 @@ const FRONT_READ_ACTIONS = new Set([
   ...READ_ONLY_ACTIONS,
   'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
   'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk',
+  'getMutationRecommendations','getHoldMutationHistory','getActiveHoldMutationQueue',
 ]);
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
   'bulkSync','reconcileBatch','executePairedMutation','submitPO','writePurchaseOrder','sendPO','recordPOArrival',
+  'setupHoldMutationHistorySheet','releaseHold','cancelHold',
 ]);
 const FRONT_ACTIONS = new Set([...FRONT_READ_ACTIONS, ...FRONT_WRITE_ACTIONS]);
 
