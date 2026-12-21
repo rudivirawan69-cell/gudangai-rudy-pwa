@@ -1080,7 +1080,7 @@ export default function InputPage({ onNavigate }) {
       </div>
 
       {hits.length > 0 && (
-        <div data-testid="input-search-results" className="rounded-xl border border-slate-200 bg-white shadow-sm max-h-64 overflow-y-auto divide-y divide-slate-100">
+        <div data-testid="input-search-results" data-density={dense ? "compact" : "comfortable"} className={`input-search-results ${dense ? "is-compact" : "is-comfortable"} rounded-xl border border-slate-200 bg-white shadow-sm max-h-64 overflow-y-auto divide-y divide-slate-100`}>
           {hits.map((h) => (
             <button key={h.kode} type="button" onClick={() => { addToCart(h, 1); setQuery(''); setHits([]); }}
               className="w-full text-left px-3 py-2.5 hover:bg-cyan-50 flex items-center justify-between gap-2">
