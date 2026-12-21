@@ -134,3 +134,21 @@ test('shared surface primitives are opt-in, theme-aware and isolated from Gudang
   assert.ok(pagesIndex < authorityIndex, 'Final theme authority must remain after page styles');
   assert.doesNotMatch(surfaces, /^:root\s*\{/m, 'Surface tokens must not leak globally through :root');
 });
+
+
+test('Task 4 responsive page foundation is scoped, content-driven, and imported before theme authority', () => {
+  const responsive = readFileSync(new URL('../src/uiux-pages-2026.css', import.meta.url), 'utf8');
+  const imports = readFileSync(new URL('../src/css-theme-imports.css', import.meta.url), 'utf8');
+  assert.match(responsive, /\.app-shell:not\(\.back-app\) \.page-content/);
+  assert.match(responsive, /height:\s*auto/);
+  assert.match(responsive, /min-width:\s*0/);
+  assert.match(responsive, /overflow-x:\s*auto/);
+  for (const breakpoint of ['430px', '431px', '767px', '768px', '1023px', '1024px']) {
+    assert.ok(responsive.includes(breakpoint), `Missing responsive breakpoint ${breakpoint}`);
+  }
+  assert.doesNotMatch(responsive, /(^|\n)\s*(html|body|#root|\.app-top-header|\.nav-bar)\s*[{,]/);
+  assert.doesNotMatch(responsive, /!important/i);
+  const responsiveIndex = imports.indexOf('@import "./uiux-pages-2026.css";');
+  const authorityIndex = imports.indexOf('@import "./uiux-theme-authority-2026.css";');
+  assert.ok(responsiveIndex >= 0 && responsiveIndex < authorityIndex, 'Responsive page foundation must load before final theme authority');
+});
