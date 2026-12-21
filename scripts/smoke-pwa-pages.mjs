@@ -653,7 +653,11 @@ try {
       }
       const boundaryErrors = await page.getByText('Halaman gagal dimuat', { exact: false }).count();
       assert.equal(boundaryErrors, 0, `Error boundary shown on ${label}`);
-      if (label !== 'Beranda') {
+      if (label === 'HOLD') {
+        const holdTitle = page.locator('main[data-ui-page] #hold-queue-title');
+        assert.equal(await holdTitle.count(), 1, `HOLD page title missing at ${viewport.width}px`);
+        assert.ok(await holdTitle.isVisible(), `HOLD page title is not visible at ${viewport.width}px`);
+      } else if (label !== 'Beranda') {
         assert.ok(await page.locator('main[data-ui-page] .page-title-icon').count() > 0, `Page title icon missing on ${label} at ${viewport.width}px`);
       }
       if (label === 'Stok') {
