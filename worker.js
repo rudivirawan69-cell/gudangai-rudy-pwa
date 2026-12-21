@@ -623,6 +623,7 @@ export function getSkillLiveActions(skill, message = '') {
   if (extractExactStockCode(text)) return ['getStockByCode'];
   if (LAST_UPDATE_INTENT_PATTERN.test(text)) return ['getLastUpdate'];
   if (/(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text)) return ['getAgentKnowledge'];
+  if (skill === 'codegs' && /\b(?:cari|temukan|search|pencarian|baca isi|lihat isi|tampilkan isi|buka isi|halaman|registry|registri|daftar kemampuan|mode knowledge|action tersedia)\b/i.test(text)) return ['getAgentKnowledge'];
   const detectedActions = detectLiveActions(text);
   if (detectedActions.length) return detectedActions.slice(0, MAX_LIVE_ACTIONS);
   const configuredActions = SKILL_LIVE_ACTIONS[skill];
@@ -655,13 +656,32 @@ function extractStockQuery(message) {
   const stop = /\b(berapa|tolong|cek|lihat|tampilkan|stock|stok|akhir|sisa|saat ini|sekarang|untuk|yang|ada|mohon|info|informasi|entitas|cv|pt|wk|divisi)\b/gi;
   return String(message||'').replace(stop,' ').replace(/[^\w\s\-./]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
+export function resolveAgentKnowledgeRequest(message, skill = 'general') {
+  const text = String(message || '').trim();
+  const manifest = /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
+  if (manifest) return { mode:'manifest' };
+  if (skill === 'codegs' && MUTATION_INTENT_PATTERN.test(text)) return { mode:'mutasi' };
+  if (skill !== 'codegs') return { mode:'context' };
+  if (/\b(?:registry|registri|daftar kemampuan|mode knowledge|action tersedia)\b/i.test(text)) return { mode:'registry' };
+  const sheetMatch = text.match(/\b(?:tab|sheet)\s+["“]?([^"”'?,.;\n]{2,80})["”]?/i);
+  if (sheetMatch && /\b(?:baca isi|lihat isi|tampilkan isi|buka isi|halaman)\b/i.test(text)) {
+    return { mode:'page', sheetName:sheetMatch[1].trim().replace(/\s+/g, ' '), limit:25 };
+  }
+  if (/\b(?:cari|temukan|search|pencarian)\b/i.test(text)) {
+    const query = text.replace(/^.*?\b(?:cari|temukan|search|pencarian)\b\s*/i, '').trim().slice(0, 240);
+    return { mode:'search', query:query.length >= 2 ? query : text.slice(0, 240), limit:24 };
+  }
+  return { mode:'context' };
+}
+
 async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT') {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
   if (actions.includes('getCodeSnapshotContext')) return { results:[await gatherCodeSnapshotContext(text)] };
-  const manifestRequest = actions.includes('getAgentKnowledge') && /(?:\b(?:tampilkan|sebutkan|daftarkan|daftar|list)\b.{0,60}\b(?:tab|sheet)\b|\b(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|\bapa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i.test(text);
-  const knowledgeMode = manifestRequest ? 'manifest' : (skill === 'codegs' && MUTATION_INTENT_PATTERN.test(text) ? 'mutasi' : 'context');
+  const knowledgeRequest = actions.includes('getAgentKnowledge') ? resolveAgentKnowledgeRequest(text, skill) : null;
+  const manifestRequest = knowledgeRequest?.mode === 'manifest';
+  const knowledgeMode = knowledgeRequest?.mode || 'context';
   if (!actions.length && !exactCode && /\b(stok|stock|sisa|fillet|barang)\b/i.test(text)) actions.push('getAllStock');
   const plannedActions = manifestRequest ? ['getAgentKnowledge'] : actions;
   const query = exactCode ? '' : extractStockQuery(text);
@@ -680,7 +700,12 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     if (action === 'getAllStock') params.entitas = 'ALL';
     if (action === 'getStockoutRisk') { params.windowDays = 30; params.thresholdDays = 3; }
     if (action === 'getStockDelta') params.sinceTimestamp = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    if (action === 'getAgentKnowledge') params.mode = knowledgeMode;
+    if (action === 'getAgentKnowledge') {
+      params.mode = knowledgeMode;
+      if (knowledgeRequest?.sheetName) params.sheetName = knowledgeRequest.sheetName;
+      if (knowledgeRequest?.query) params.query = knowledgeRequest.query;
+      if (knowledgeRequest?.limit) params.limit = knowledgeRequest.limit;
+    }
     if (action === 'getMutationRecommendations') params.entitas = 'ALL';
     if (action === 'validateImportedItems') {
       params.entitas = 'ALL';
@@ -1183,16 +1208,17 @@ async function handleReadOnlyData(request, env, origin) {
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
-    // The checked-in Apps Script backend currently implements manifest only.
-    // Reject future modes before the upstream call rather than accepting a
-    // manifest response as page/search/registry data.
-    if (params.mode !== 'manifest') {
+    // Keep this contract aligned with Code.gs:getAgentKnowledge_.
+    // "mutation" is accepted as a client alias; Apps Script canonical mode is "mutasi".
+    if (params.mode === 'mutation') params.mode = 'mutasi';
+    const supportedModes = ['manifest','context','page','search','registry','mutasi'];
+    if (!supportedModes.includes(params.mode)) {
       audit(action, false, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
       return json({
         success:false,
         code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED',
-        error:'Backend Apps Script saat ini hanya mendukung mode manifest.',
-        supportedModes:['manifest'],
+        error:'Mode getAgentKnowledge tidak didukung oleh backend.',
+        supportedModes,
         actor:auth.userId,
         permissions:'read_only',
         correlationId,
@@ -1379,8 +1405,10 @@ async function handleFrontApi(request, env, origin, url) {
   if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
-    if (!['manifest','page','search','registry'].includes(params.mode)) {
-      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge harus manifest, page, search, atau registry.' }, 501, origin);
+    if (params.mode === 'mutation') params.mode = 'mutasi';
+    const supportedModes = ['manifest','context','page','search','registry','mutasi'];
+    if (!supportedModes.includes(params.mode)) {
+      return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED', error:'Mode getAgentKnowledge tidak didukung oleh backend.', supportedModes }, 501, origin);
     }
   }
   if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
@@ -1416,6 +1444,19 @@ async function handleFrontApi(request, env, origin, url) {
       return json({ success:false, code:'FRONT_UPSTREAM_HTTP_ERROR', error:`Apps Script Gudang Depan merespons HTTP ${upstream.status}.` }, 502, origin);
     }
     const safePayload = redactBackSecrets(payload, secret);
+    if (action === 'getAgentKnowledge') {
+      const validation = validateLivePayload(action, safePayload, { mode:params.mode });
+      if (!validation.ok) {
+        return json({ success:false, code:validation.code || 'LIVE_DATA_UNVERIFIED',
+          error:validation.error || 'Payload Agent Knowledge tidak lolos validasi.',
+          actor:auth.userId, permissions:'read_only' }, 502, origin);
+      }
+      if (String(safePayload.mode || '').trim().toLowerCase() !== params.mode) {
+        return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_MISMATCH',
+          error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.',
+          actor:auth.userId, permissions:'read_only' }, 502, origin);
+      }
+    }
     return json({ ...(safePayload && typeof safePayload === 'object' && !Array.isArray(safePayload) ? safePayload : { data:safePayload }), actor:auth.userId }, 200, origin);
   } catch (error) {
     return json({ success:false, code:error?.name === 'AbortError' ? 'FRONT_UPSTREAM_TIMEOUT' : 'FRONT_UPSTREAM_FAILED', error:error?.name === 'AbortError' ? 'Apps Script Gudang Depan melewati batas waktu.' : 'Apps Script Gudang Depan tidak dapat dijangkau.' }, 502, origin);

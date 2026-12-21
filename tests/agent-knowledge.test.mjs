@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import worker, { getSkillLiveActions, validateLivePayload } from '../worker.js';
+import worker, { getSkillLiveActions, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
@@ -56,6 +56,21 @@ test('mutation knowledge payload is accepted using the requested read-only mode 
 test('codegs skill routes through getAgentKnowledge read-only modes', () => {
   assert.deepEqual(getSkillLiveActions('codegs', 'Jelaskan dokumentasi fungsi Code.gs.'), ['getAgentKnowledge']);
   assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan rekomendasi mutasi stok.'), ['getAgentKnowledge']);
+});
+
+test('Code.gs knowledge intent selects manifest, context, page, search, registry and mutation modes', () => {
+  assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan semua tab spreadsheet', 'codegs'), { mode:'manifest' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Jelaskan struktur operasional spreadsheet', 'codegs'), { mode:'context' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Baca isi sheet Stock CV', 'codegs'), { mode:'page', sheetName:'Stock CV', limit:25 });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Cari fungsi getAllStock di Code.gs', 'codegs'), { mode:'search', query:'fungsi getAllStock di Code.gs', limit:24 });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Tampilkan registry Agent Knowledge', 'codegs'), { mode:'registry' });
+  assert.deepEqual(resolveAgentKnowledgeRequest('Siapkan rekomendasi mutasi CV ke PT', 'codegs'), { mode:'mutasi' });
+});
+
+test('Code.gs search/page/registry intents are routed to knowledge, not stock name search', () => {
+  assert.deepEqual(getSkillLiveActions('codegs', 'Cari fungsi doPost di Code.gs.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Baca isi sheet Stock CV.'), ['getAgentKnowledge']);
+  assert.deepEqual(getSkillLiveActions('codegs', 'Tampilkan registry Agent Knowledge.'), ['getAgentKnowledge']);
 });
 
 test('incorrect sheetCount is rejected', () => {
@@ -121,50 +136,103 @@ test('malformed mode schemas and non-canonical sourceReadAt are rejected', () =>
   })).code, 'SOURCE_TIMESTAMP_INVALID');
 });
 
-test('read-only gateway validates manifest and rejects unsupported knowledge modes before upstream', async () => {
+test('read-only gateway proxies every implemented Apps Script knowledge mode and rejects unknown modes before upstream', async () => {
   const originalFetch = globalThis.fetch;
   const forwardedModes = [];
+  const sourceReadAt = '2026-12-15T13:30:00.000Z';
+  const payloadFor = (mode) => {
+    if (mode === 'manifest') return validManifest();
+    if (mode === 'context') return {
+      success:true, mode:'context', architecture:{ masterStockSheets:['Stock CV','Stock PT'] },
+      stockSummary:{ aman:10, waspada:2, kritis:1, topKritis:[] },
+      movement7Days:[], poStatus:{}, sourceReadAt,
+    };
+    if (mode === 'page') return { success:true, mode:'page', sheetName:'Stock CV', rows:[], sourceReadAt };
+    if (mode === 'search') return { success:true, mode:'search', spreadsheetTitle:'Cold Storage', results:[], sourceReadAt };
+    if (mode === 'registry') return { success:true, mode:'registry', knowledgeModes:['manifest','context','page','search','registry','mutasi'], readActions:[], writeActions:[], sourceReadAt };
+    if (mode === 'mutasi') return { success:true, mode:'mutasi', readOnly:true, count:0, recommendations:[], sourceReadAt };
+    throw new Error('Unexpected mode: ' + mode);
+  };
   globalThis.fetch = async (url, options) => {
     if (String(url) === 'https://project.supabase.co/auth/v1/user') {
       return new Response(JSON.stringify({ id: 'test-user' }), { status: 200 });
     }
-    forwardedModes.push(JSON.parse(options.body).mode);
-    return new Response(JSON.stringify(validManifest()), { status: 200 });
+    const body = JSON.parse(options.body);
+    forwardedModes.push(body.mode);
+    return new Response(JSON.stringify(payloadFor(body.mode)), { status: 200 });
   };
   try {
-    const manifestResponse = await worker.fetch(new Request('https://worker.example/api/data', {
-      method: 'POST',
-      headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'getAgentKnowledge' }),
-    }), {
+    const env = {
       SUPABASE_URL: 'https://project.supabase.co',
       SUPABASE_ANON_KEY: 'test-key',
       GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
       GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-    });
-    assert.equal(manifestResponse.status, 200);
-    const manifestBody = await manifestResponse.json();
-    assert.equal(manifestBody.mode, 'manifest');
-    assert.ok(manifestBody.correlationId);
-
-    for (const mode of ['page', 'search', 'registry']) {
+    };
+    for (const mode of ['manifest','context','page','search','registry','mutasi','mutation']) {
       const response = await worker.fetch(new Request('https://worker.example/api/data', {
         method: 'POST',
         headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'getAgentKnowledge', mode }),
-      }), {
-        SUPABASE_URL: 'https://project.supabase.co',
-        SUPABASE_ANON_KEY: 'test-key',
-        GUDANGAI_SHEETS_API_URL: 'https://sheets.example/exec',
-        GUDANGAI_SHEETS_API_SECRET: 'server-secret',
-      });
-      assert.equal(response.status, 501);
-      assert.equal((await response.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+      }), env);
+      assert.equal(response.status, 200, mode);
+      const body = await response.json();
+      assert.equal(body.success, true, mode);
+      assert.equal(body.mode, mode === 'mutation' ? 'mutasi' : mode, mode);
+      assert.equal(body.permissions, 'read_only');
+      assert.ok(body.correlationId);
+    }
+    const unsupported = await worker.fetch(new Request('https://worker.example/api/data', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'getAgentKnowledge', mode:'write' }),
+    }), env);
+    assert.equal(unsupported.status, 501);
+    assert.equal((await unsupported.json()).code, 'AGENT_KNOWLEDGE_MODE_NOT_IMPLEMENTED');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(forwardedModes, ['manifest','context','page','search','registry','mutasi','mutasi']);
+});
+
+test('Front proxy accepts and validates context and mutation knowledge modes as read-only', async () => {
+  const originalFetch = globalThis.fetch;
+  const forwarded = [];
+  const sourceReadAt = '2026-12-15T13:30:00.000Z';
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === 'https://project.supabase.co/auth/v1/user') {
+      return new Response(JSON.stringify({ id:'front-test-user' }), { status:200 });
+    }
+    const request = JSON.parse(options.body);
+    forwarded.push(request.mode);
+    const payload = request.mode === 'context'
+      ? { success:true, mode:'context', architecture:{ masterStockSheets:['Stock CV'] },
+          stockSummary:{ aman:1, waspada:0, kritis:0, topKritis:[] }, movement7Days:[], poStatus:{}, sourceReadAt }
+      : { success:true, mode:'mutasi', readOnly:true, count:0, recommendations:[], sourceReadAt };
+    return new Response(JSON.stringify(payload), { status:200 });
+  };
+  try {
+    const env = {
+      SUPABASE_URL:'https://project.supabase.co',
+      SUPABASE_ANON_KEY:'test-key',
+      GUDANGAI_SHEETS_API_URL:'https://sheets.example/exec',
+      GUDANGAI_SHEETS_API_SECRET:'server-secret',
+    };
+    for (const mode of ['context','mutation']) {
+      const response = await worker.fetch(new Request('https://worker.example/api/front', {
+        method:'POST',
+        headers:{ authorization:'Bearer test-token', 'content-type':'application/json' },
+        body:JSON.stringify({ action:'getAgentKnowledge', mode }),
+      }), env);
+      assert.equal(response.status, 200, mode);
+      const body = await response.json();
+      assert.equal(body.success, true);
+      assert.equal(body.mode, mode === 'mutation' ? 'mutasi' : mode);
+      assert.equal(body.actor, 'front-test-user');
     }
   } finally {
     globalThis.fetch = originalFetch;
   }
-  assert.deepEqual(forwardedModes, ['manifest']);
+  assert.deepEqual(forwarded, ['context','mutasi']);
 });
 
 test('action logs use an allowlist and never serialize payload fields', () => {
