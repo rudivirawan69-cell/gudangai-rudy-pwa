@@ -80,6 +80,24 @@ test('preflight classifies exact stock and official H:I pairs into three lanes',
   assert.equal(result.counts.rejected, 0);
 });
 
+test('preflight rejects null or missing live stock instead of creating a HOLD from an unverifiable snapshot', () => {
+  const fn = extractFunction(codeGs, 'preflightHoldMutationBatch_');
+  const sandbox = {
+    BULK_MAX_ITEMS: 50,
+    getSS: () => ({}),
+    readPairedCodesFromCombinedSheet_: () => ({ success: true, partnerByCode: {} }),
+    getLatestHoldMutationStates_: () => ({ byRefId: {} }),
+    resolveMutationEntityFromCode_: loadResolver().resolveEntity,
+    getStockByCode: () => ({ success: true, stockAkhir: null }),
+  };
+  vm.runInNewContext(`${fn}; globalThis.preflight = preflightHoldMutationBatch_;`, sandbox);
+  const result = sandbox.preflight({ items: [{ kode: 'CV-NULL', qty: 1, entitas: 'CV' }] });
+  assert.equal(result.success, true);
+  assert.equal(result.rejected[0].code, 'LIVE_STOCK_INVALID');
+  assert.equal(result.holdIndependen.length, 0);
+  assert.equal(result.bersih.length, 0);
+});
+
 test('preflight is a read-only contract and does not apply gramasi or prefix blocklists', () => {
   const fn = extractFunction(codeGs, 'preflightHoldMutationBatch_');
   assert.match(fn, /readPairedCodesFromCombinedSheet_/);
