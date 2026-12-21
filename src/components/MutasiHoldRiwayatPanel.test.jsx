@@ -90,4 +90,26 @@ describe('MutasiHoldRiwayatPanel retry safety', () => {
     expect(confirm).toHaveBeenCalledTimes(3);
     expect(api.cancelHold).not.toHaveBeenCalled();
   });
+  it('does not resubmit when read-back already shows the same pairId completed', async () => {
+    const api = renderPanel({
+      getHistory: vi.fn(async ({ refId }) => ({
+        items: [{ eventId: `${refId}:COMPLETED`, refId, eventType: 'MUTASI_CV_PT', status: 'COMPLETED' }],
+        total: 1,
+      })),
+      executePairedMutation: vi.fn().mockRejectedValueOnce(
+        Object.assign(new Error('Upstream timeout'), { code: 'FRONT_UPSTREAM_TIMEOUT', ambiguous: true })
+      ),
+    });
+    await screen.findByText('HOLD-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Mutasi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim Mutasi' }));
+    await waitFor(() => expect(api.executePairedMutation).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim Mutasi' }));
+    await screen.findByText(/sudah tercatat selesai/i);
+    expect(api.getHistory).toHaveBeenCalledWith(expect.objectContaining({
+      refId: api.executePairedMutation.mock.calls[0][0].pairId,
+    }));
+    expect(api.executePairedMutation).toHaveBeenCalledTimes(1);
+  });
+
 });
