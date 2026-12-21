@@ -1448,7 +1448,7 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-tes
     max-height: 5rem;
     padding-top: 10px !important;
     padding-bottom: 4px !important;
-    line-height: 1.3rem !important;
+    line-height: 1.4rem !important;
   }
   html[data-theme] .app-content .ai-rubee-page:has(.ai-rubee-transcript:not([hidden])) .ai-rubee-composer [role="group"] button {
     min-width: 26px;
