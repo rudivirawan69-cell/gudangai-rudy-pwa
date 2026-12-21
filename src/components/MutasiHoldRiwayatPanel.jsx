@@ -64,6 +64,7 @@ export default function MutasiHoldRiwayatPanel({
   operator = '',
   activeDate = '',
   themeMode = '',
+  laneFilter = '',
 }) {
   const [tab, setTab] = useState('active');
   const [queue, setQueue] = useState([]);
@@ -94,7 +95,7 @@ export default function MutasiHoldRiwayatPanel({
   const loadActive = useCallback(async (chunkIndex = 1) => {
     setLoading(true);
     try {
-      const res = await api.getActiveQueue({ chunk: chunkIndex, chunkSize: HOLD_CHUNK_SIZE });
+      const res = await api.getActiveQueue({ chunk: chunkIndex, chunkSize: HOLD_CHUNK_SIZE, lane: laneFilter });
       setQueue(Array.isArray(res.items) ? res.items : []);
       setQueueTotal(Number(res.count) || 0);
       setQueueChunk(
@@ -111,7 +112,7 @@ export default function MutasiHoldRiwayatPanel({
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, laneFilter]);
 
   const loadHistory = useCallback(async (page = 1) => {
     setLoading(true);
