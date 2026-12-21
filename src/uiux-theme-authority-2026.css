@@ -1339,3 +1339,75 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-tes
     line-height: 1.15 !important;
   }
 }
+
+
+@media (max-width: 430px) {
+  html[data-theme] .app-content .ai-rubee-page {
+    max-height: calc(100dvh - var(--app-chrome, 9.5rem) + 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  html[data-theme] .app-content .ai-rubee-page > header {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px !important;
+    min-height: 52px;
+    padding-block: 2px !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page > header > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  html[data-theme] .app-content .ai-rubee-page > header > div:last-child {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    gap: 3px !important;
+    max-width: 62%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-theme] .app-content .ai-rubee-page > header > div:last-child button {
+    flex: 0 0 28px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page > header > div:last-child button svg {
+    width: 14px;
+    height: 14px;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero[data-mode="compact"] .ai-rubee-hero__avatar {
+    width: 112px !important;
+    height: 112px !important;
+    min-width: 112px;
+    min-height: 112px;
+    flex-basis: 112px;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero[data-mode="compact"] .ai-rubee-hero__controls button {
+    min-width: 28px !important;
+    width: 28px;
+    min-height: 28px !important;
+    height: 28px;
+    padding: 3px !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-composer {
+    padding-top: .4rem !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-composer textarea#rubee-message {
+    min-height: 40px;
+    max-height: 6rem;
+    padding-block: .5rem !important;
+    line-height: 1.25rem !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-composer [role="group"] button {
+    min-width: 30px;
+    min-height: 30px !important;
+    height: 30px;
+    padding: 4px !important;
+  }
+}
