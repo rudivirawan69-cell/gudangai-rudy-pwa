@@ -11,6 +11,7 @@ on:
       - 'package-lock.json'
       - 'playwright.config.*'
       - 'e2e/**'
+      - 'tests/**'
       - 'src/**'
       - 'index.html'
       - 'vite.config.*'
