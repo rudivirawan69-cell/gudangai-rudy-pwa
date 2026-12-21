@@ -497,6 +497,8 @@ function doPost(e) {
  case "getAgentKnowledge": return jsonResponse(getAgentKnowledge(body));
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "executePairedMutation": return jsonResponse(executePairedMutation_(body));
+ case "preflightHoldMutationBatch": return jsonResponse(withSourceReadAt_(preflightHoldMutationBatch_(body)));
+ case "completeHoldIndependent": return jsonResponse(completeHoldIndependent_(body));
  case "setupHoldMutationHistorySheet": return jsonResponse(setupHoldMutationHistorySheet_());
  case "releaseHold": return jsonResponse(releaseHold_(body));
  case "cancelHold": return jsonResponse(cancelHold_(body));
@@ -6657,7 +6659,7 @@ function getPairedBlockReason_(codeA, codeB) {
 function resolveMutationEntityFromCode_(code) {
  const c = String(code || "").trim().toUpperCase();
  if (/^(CV|BBCV)-/.test(c)) return "CV";
- if (/^(PT|BBPT)-/.test(c)) return "PT";
+ if (/^(PT|BBPT|WK|MM)-/.test(c)) return "PT";
  return "";
 }
 
@@ -7113,6 +7115,170 @@ function splitIntoChunks_(items, chunkSize) {
     chunks.push(list.slice(i, i + size));
   }
   return chunks;
+}
+
+
+/**
+ * Read-only three-lane classification. Only "bersih" items may enter Sync.
+ * Identity comes exclusively from the official H:I paired-code map.
+ */
+function preflightHoldMutationBatch_(body) {
+  body = body || {};
+  const input = Array.isArray(body.items) ? body.items : [];
+  if (!input.length) return { success: false, code: "PREFLIGHT_ITEMS_REQUIRED", error: "items wajib berisi minimal satu barang." };
+  if (input.length > BULK_MAX_ITEMS) return { success: false, code: "PREFLIGHT_CHUNK_TOO_LARGE", maxChunk: BULK_MAX_ITEMS, error: "Jumlah item melebihi batas batch." };
+  const ss = getSS();
+  const paired = readPairedCodesFromCombinedSheet_(ss);
+  if (!paired || paired.success !== true) return paired || { success: false, code: "PAIRED_MAP_UNAVAILABLE", error: "Peta pasangan kode tidak tersedia." };
+  const states = getLatestHoldMutationStates_(ss);
+  const active = { OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true };
+  const result = { success: true, maxChunk: BULK_MAX_ITEMS, bersih: [], holdMutasi: [], holdIndependen: [], rejected: [] };
+  input.forEach(function(raw, index) {
+    const item = raw && typeof raw === "object" ? raw : {};
+    const kode = String(item.kode || "").trim().toUpperCase();
+    const qty = Number(item.qty);
+    const entitas = resolveMutationEntityFromCode_(kode) || String(item.entitas || "").trim().toUpperCase();
+    if (!kode || !isFinite(qty) || qty <= 0 || (entitas !== "CV" && entitas !== "PT")) {
+      result.rejected.push({ index: index, item: item, code: "INVALID_PREFLIGHT_ITEM", reason: "Kode, qty, atau entitas tidak valid." });
+      return;
+    }
+    const stock = getStockByCode(kode, entitas);
+    if (!stock || stock.success !== true) {
+      result.rejected.push({ index: index, item: item, code: "LIVE_STOCK_UNAVAILABLE", reason: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." });
+      return;
+    }
+    const available = Math.max(0, Number(stock.stockAkhir) || 0);
+    const row = {
+      index: index, kode: kode, nama: String(item.nama || stock.nama || ""),
+      qty: qty, satuan: String(item.satuan || stock.satuan || ""),
+      entitas: entitas, sumber: String(item.sumber || ""), refId: String(item.refId || ""),
+      availableQty: available, shortageQty: Math.max(0, qty - available)
+    };
+    if (available >= qty) {
+      row.lane = "bersih";
+      result.bersih.push(row);
+      return;
+    }
+    const partnerCode = paired.partnerByCode[kode] || "";
+    if (partnerCode) {
+      row.lane = "holdMutasi";
+      row.partnerCode = partnerCode;
+      row.partnerEntity = resolveMutationEntityFromCode_(partnerCode) || "";
+      result.holdMutasi.push(row);
+      return;
+    }
+    row.lane = "holdIndependen";
+    if (row.refId) {
+      const latest = states.byRefId[row.refId];
+      if (!latest || !active[latest.status]) {
+        result.rejected.push({ index: index, item: item, code: "HOLD_NOT_ACTIVE", reason: "Referensi HOLD tidak ditemukan atau sudah final." });
+        return;
+      }
+      row.holdId = latest.holdId || latest.refId;
+      row.holdStatus = latest.status;
+      row.remainingQty = Math.max(0, Number(latest.sisaQty) || 0);
+    }
+    result.holdIndependen.push(row);
+  });
+  result.counts = {
+    total: input.length, bersih: result.bersih.length,
+    holdMutasi: result.holdMutasi.length, holdIndependen: result.holdIndependen.length,
+    rejected: result.rejected.length
+  };
+  return result;
+}
+
+/**
+ * Executes a single independent HOLD realization under one ScriptLock.
+ * Reuses addTransaction's ledger, transaction-row verification and HOLD audit.
+ * It never converts RELEASED into COMPLETED.
+ */
+function completeHoldIndependent_(body) {
+  body = body || {};
+  const holdId = String(body.holdId || body.refId || "").trim();
+  const kode = String(body.kode || body.kodeBarang || "").trim().toUpperCase();
+  const qty = Number(body.qty);
+  const entitas = resolveMutationEntityFromCode_(kode) || String(body.entitas || "").trim().toUpperCase();
+  const tanggal = String(body.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT));
+  const idempotencyKey = String(body.idempotencyKey || body.requestId || "").trim();
+  if (!holdId || !kode || !isFinite(qty) || qty <= 0 || !idempotencyKey || !/^[A-Za-z0-9._:-]{8,64}$/.test(idempotencyKey)) {
+    return { success: false, status: "REJECTED", code: "INVALID_HOLD_REALIZATION_PAYLOAD", writeOccurred: false, error: "holdId, kode, qty, dan idempotencyKey valid wajib diisi." };
+  }
+  if (entitas !== "CV" && entitas !== "PT") return { success: false, status: "REJECTED", code: "INVALID_ENTITY", writeOccurred: false, error: "Entitas kode tidak valid." };
+  const transactionId = "HRI-" + idempotencyKey;
+  const eventId = transactionId + ":HOLD_REALIZED";
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { success: false, status: "RETRY", code: "LOCK_TIMEOUT", holdId: holdId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; baca ulang status sebelum retry." };
+  try {
+    const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, eventId);
+    if (priorEvent) {
+      if (priorEvent.eventType !== "HOLD" || priorEvent.status !== "COMPLETED" || priorEvent.holdId !== holdId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, writeOccurred: false, error: "Idempotency key telah dipakai oleh event lain." };
+      }
+      return { success: true, status: "COMPLETED", code: "HOLD_REALIZATION_IDEMPOTENT", holdId: holdId, eventId: eventId, transactionId: transactionId, duplicate: true };
+    }
+
+    const states = getLatestHoldMutationStates_(ss);
+    const latest = states.byRefId[holdId];
+    if (!latest || !({ OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true })[latest.status]) {
+      return { success: false, status: "REJECTED", code: "HOLD_NOT_ACTIVE", holdId: holdId, currentStatus: latest ? latest.status : "NOT_FOUND", writeOccurred: false, error: "HOLD tidak aktif atau tidak ditemukan." };
+    }
+    const targetQty = Math.max(0, Number(states.targetByHoldId[holdId] || latest.qtyTarget) || 0);
+    const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
+    const remainingQty = Math.max(0, targetQty - realizedQty);
+    if (remainingQty <= 0 || Math.abs(qty - remainingQty) > 0.0000001) {
+      return { success: false, status: "REJECTED", code: "HOLD_QTY_MUST_MATCH_REMAINING", holdId: holdId, remainingQty: remainingQty, requestedQty: qty, writeOccurred: false, error: "Realisasi harus sama dengan sisa HOLD agar status final dan ledger tetap konsisten." };
+    }
+    const direction = String(latest.direction || "").trim().toUpperCase();
+    const directionParts = direction.split(/\s+/);
+    const expectedCode = directionParts.length > 1 ? directionParts.slice(1).join(" ") : "";
+    if (expectedCode && expectedCode !== kode) return { success: false, status: "REJECTED", code: "HOLD_CODE_MISMATCH", holdId: holdId, expectedCode: expectedCode, writeOccurred: false, error: "Kode barang tidak sama dengan kode pada HOLD." };
+    const stock = getStockByCode(kode, entitas);
+    if (!stock || stock.success !== true) return { success: false, status: "REJECTED", code: "LIVE_STOCK_UNAVAILABLE", holdId: holdId, writeOccurred: false, error: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." };
+    const available = Math.max(0, Number(stock.stockAkhir) || 0);
+    if (available < qty) return { success: false, status: "REJECTED", code: "INSUFFICIENT_STOCK", holdId: holdId, availableQty: available, requestedQty: qty, writeOccurred: false, error: "Stok live belum mencukupi; HOLD tetap aktif." };
+
+    // Retry after a transaction commit but before HOLD event append: read ledger first.
+    const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
+    let txResult = null;
+    if (priorLedger) {
+      const priorRead = readBackByRecord_(priorLedger);
+      if (!priorRead || priorRead.matched !== true) {
+        return { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_READBACK_AMBIGUOUS", holdId: holdId, transactionId: transactionId, writeOccurred: priorLedger.writeOccurred, readBack: priorRead || null, error: "Transaksi pernah dimulai tetapi hasilnya belum dapat dipastikan; tidak dilakukan write ulang." };
+      }
+      txResult = { success: true, status: "APPLIED", transactionId: transactionId, row: priorRead.row, readBack: priorRead, replayed: true };
+    } else {
+      txResult = addTransaction({
+        action: "addTransaction", requestId: transactionId, transactionId: transactionId, nonce: transactionId,
+        sheet: "Barang keluar", entitas: entitas, kodeBarang: kode, qty: qty, tanggal: tanggal,
+        holdTransactionId: holdId,
+        keterangan: String(body.keterangan || ("Realisasi HOLD " + holdId)).trim()
+      }, { skipScriptLock: true, deferPostWriteSync: true });
+      if (!txResult || txResult.success !== true || txResult.status !== "APPLIED" || !txResult.readBack || txResult.readBack.matched !== true) {
+        return Object.assign({ holdId: holdId, transactionId: transactionId }, txResult || { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_RESULT_MISSING", writeOccurred: "unknown", error: "Hasil transaksi tidak dapat diverifikasi." });
+      }
+    }
+
+    let realizedEvent = findHoldMutationEventById_(ss, eventId);
+    if (!realizedEvent) {
+      appendHoldMutationEvent_(ss, {
+        eventId: eventId, refId: holdId, holdId: holdId, eventType: "HOLD", status: "COMPLETED",
+        direction: entitas + " " + kode, qtyTarget: qty, qtyRealized: qty, sisaQty: 0,
+        note: "Realisasi HOLD terverifikasi via transaksi " + transactionId
+      });
+      realizedEvent = findHoldMutationEventById_(ss, eventId);
+    }
+    if (!realizedEvent || realizedEvent.eventType !== "HOLD" || realizedEvent.status !== "COMPLETED" || realizedEvent.holdId !== holdId) {
+      return { success: false, status: "UNKNOWN", code: "HOLD_COMPLETION_READBACK_FAILED", holdId: holdId, transactionId: transactionId, eventId: eventId, writeOccurred: true, error: "Transaksi stok sudah tercatat, tetapi event HOLD:COMPLETED belum terbukti. Jangan retry dengan key baru." };
+    }
+    updateLastUpdateTimestamp();
+    clearMasterCache();
+    try { syncDivisionStockLightweight_(); } catch (syncErr) { console.error("syncDivisionStockLightweight_ gagal setelah HOLD: " + syncErr.message); }
+    return { success: true, status: "COMPLETED", code: "HOLD_REALIZED", holdId: holdId, transactionId: transactionId, eventId: eventId, row: txResult.row || null, readBack: txResult.readBack, duplicate: txResult.replayed === true };
+  } finally {
+    if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
+  }
 }
 
 function getActiveHoldMutationQueue_(params) {
