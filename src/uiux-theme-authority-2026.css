@@ -1135,7 +1135,7 @@ html[data-theme] .app-content .ai-rubee-page textarea#rubee-message {
 html[data-theme] .app-content [data-testid="input-search-results"] {
   position: relative;
   z-index: 2;
-  max-height: min(40dvh, 16rem);
+  max-height: min(48dvh, 28rem);
   min-height: 0;
   overflow-y: auto;
   overflow-x: clip;
@@ -1167,6 +1167,8 @@ html[data-theme] .app-content .sk-page .sk-item {
   opacity: 1;
   visibility: visible;
   overflow: visible;
+  content-visibility: visible;
+  contain: none;
   background: var(--surface-glass-strong) !important;
   border: 1px solid var(--surface-line) !important;
   border-radius: var(--surface-radius, 14px) !important;
