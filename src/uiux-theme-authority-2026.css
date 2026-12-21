@@ -1308,3 +1308,34 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-tes
   border-radius: var(--surface-radius, 14px) !important;
   box-shadow: var(--surface-shadow) !important;
 }
+
+
+@media (max-width: 430px) {
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero {
+    padding-block: 6px !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero__identity {
+    gap: 6px !important;
+    padding-block: 0 !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero__avatar {
+    width: 148px !important;
+    height: 148px !important;
+    min-width: 148px;
+    min-height: 148px;
+    flex: 0 0 148px;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero__avatar :is(svg,canvas) {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero__controls {
+    margin-top: 6px !important;
+    gap: 6px !important;
+  }
+  html[data-theme] .app-content .ai-rubee-page .ai-rubee-hero__controls button {
+    min-height: 38px !important;
+    padding-block: 5px !important;
+    line-height: 1.15 !important;
+  }
+}
