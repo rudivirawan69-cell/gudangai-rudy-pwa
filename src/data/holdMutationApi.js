@@ -146,10 +146,10 @@ export function createHoldMutationApi({
     setupSheet() {
       return postAction('setupHoldMutationHistorySheet', {});
     },
-    getActiveQueue({ chunk = 1, chunkSize = HOLD_CHUNK_SIZE } = {}) {
+    getActiveQueue({ chunk = 1, chunkSize = HOLD_CHUNK_SIZE, lane = '' } = {}) {
       const safeSize = Math.min(HOLD_CHUNK_SIZE, Math.max(1, Math.floor(Number(chunkSize) || HOLD_CHUNK_SIZE)));
       const safeIndex = Math.max(1, Math.floor(Number(chunk) || 1));
-      return getAction('getActiveHoldMutationQueue', { chunk: safeIndex, chunkSize: safeSize });
+      return getAction('getActiveHoldMutationQueue', { chunk: safeIndex, chunkSize: safeSize, lane });
     },
     getHistory({ eventType = '', status = '', refId = '', holdId = '', page = 1, pageSize = HOLD_CHUNK_SIZE } = {}) {
       return getAction('getHoldMutationHistory', {
