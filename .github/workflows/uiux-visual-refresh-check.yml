@@ -52,7 +52,13 @@ jobs:
         id: production_build
         env:
           CLOUDFLARE_WORKERS: 'true'
-        run: npm run build
+        run: |
+          npm run prebuild
+          npm run assemble-api
+          npm run write-icons
+          node scripts/write-sw-version.mjs
+          npx vite build --base=/
+          node -e "require('node:fs').rmSync('dist/_redirects',{force:true})"
 
       - name: Install Playwright Chromium
         if: hashFiles('playwright.config.*') != ''
@@ -149,6 +155,24 @@ jobs:
           screenshot_count=$(find visual-review -maxdepth 1 -type f -name '*.png' | wc -l)
           echo "Captured screenshots: $screenshot_count"
           test "$screenshot_count" -eq 9
+          node --input-type=module <<'NODE'
+          import { readdir, stat, readFile } from 'node:fs/promises';
+          const expected = new Map([
+            ['soft_light--375x812.png', [375, 812]], ['soft_light--768x1024.png', [768, 1024]], ['soft_light--1280x720.png', [1280, 720]],
+            ['deep_ocean--375x812.png', [375, 812]], ['deep_ocean--768x1024.png', [768, 1024]], ['deep_ocean--1280x720.png', [1280, 720]],
+            ['graphite_titanium--375x812.png', [375, 812]], ['graphite_titanium--768x1024.png', [768, 1024]], ['graphite_titanium--1280x720.png', [1280, 720]],
+          ]);
+          const files = (await readdir('visual-review')).filter(name => name.endsWith('.png'));
+          if (files.length !== expected.size) throw new Error(`Expected 9 PNGs, found ${files.length}`);
+          for (const [name, [width, minHeight]] of expected) {
+            const path = `visual-review/${name}`;
+            const [buffer, info] = await Promise.all([readFile(path), stat(path)]);
+            if (info.size < 10_000) throw new Error(`${name} is suspiciously small: ${info.size} bytes`);
+            if (buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error(`${name} is not a valid PNG`);
+            if (buffer.readUInt32BE(16) !== width || buffer.readUInt32BE(20) < minHeight) throw new Error(`${name} has unexpected dimensions ${buffer.readUInt32BE(16)}x${buffer.readUInt32BE(20)}`);
+          }
+          console.log('Validated 9 PNG screenshots: signature, file size, and viewport dimensions are valid.');
+          NODE
 
       - name: Upload test and visual baseline artifacts
         if: always()
