@@ -7330,6 +7330,12 @@ function completeHoldIndependent_(body) {
     if (!latest || !activeStatuses[latest.status]) {
       return { success: false, status: "REJECTED", code: "HOLD_NOT_ACTIVE", holdId: holdId, currentStatus: latest ? latest.status : "NOT_FOUND", writeOccurred: false, error: "HOLD tidak aktif atau tidak ditemukan." };
     }
+    const pairedNow = readPairedCodesFromCombinedSheet_(ss);
+    if (!pairedNow || pairedNow.success !== true) return pairedNow || { success: false, status: "REJECTED", code: "PAIRED_MAP_UNAVAILABLE", holdId: holdId, writeOccurred: false, error: "Peta pasangan kode tidak tersedia." };
+    const currentPartnerCode = pairedNow.partnerByCode[kode] || "";
+    if (currentPartnerCode) {
+      return { success: false, status: "REJECTED", code: "HOLD_NOW_PAIRED", holdId: holdId, partnerCode: currentPartnerCode, partnerEntity: resolveMutationEntityFromCode_(currentPartnerCode), writeOccurred: false, error: "Kode HOLD kini memiliki pasangan resmi; lanjutkan melalui halaman Mutasi." };
+    }
     const targetQty = Math.max(0, Number(states.targetByHoldId[holdId] || latest.qtyTarget) || 0);
     const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
     if (realizedQty > 0) {
