@@ -904,7 +904,7 @@ try {
       for (const [label, markerText, slug] of visualPages) {
         await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
         if (label === 'PO') {
-          const poCards = page.locator('main[data-ui-page="po"] .po-item-card');
+          const poCards = page.locator('main[data-ui-page="po"] .po-recommendation-item-card');
           if (await poCards.count()) {
             const cardStyle = await poCards.first().evaluate((node) => {
               const style = getComputedStyle(node);
