@@ -962,6 +962,10 @@ try {
           assert.equal(resultVisibility.visibility, 'visible', `Input search result must be visible: ${JSON.stringify(resultVisibility)}`);
           assert.equal(resultVisibility.opacity, '1', `Input search result must not be transparent: ${JSON.stringify(resultVisibility)}`);
           assert.ok(resultVisibility.height >= 40, `Input search result row must retain a visible hit area: ${JSON.stringify(resultVisibility)}`);
+          await page.getByRole('button', { name: 'Grid longgar' }).click();
+          assert.equal(await results.getAttribute('data-density'), 'compact', 'Grid longgar toggle must activate compact result rows.');
+          await page.getByRole('button', { name: 'Grid padat' }).click();
+          assert.equal(await results.getAttribute('data-density'), 'comfortable', 'Grid padat toggle must restore comfortable result rows.');
           await search.fill('');
           const cart = page.locator('main[data-ui-page="input"] .input-cart-row').first();
           await cart.waitFor({ state: 'visible', timeout: 10000 });
