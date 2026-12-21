@@ -10,7 +10,7 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, callBackendAction, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification,
+  fetchStock, callBackendAction, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification, setBackendBatchMaxItems,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -876,25 +876,36 @@ export default function InputPage({ onNavigate }) {
       let holdMutasiCount = 0;
       let holdIndependenCount = 0;
       if (txType === 'keluar') {
-        const preflight = await callBackendAction('preflightHoldMutationBatch', {
-          items: items.map((item) => ({
-            kode: item.kode, nama: item.nama, qty: item.qty, satuan: item.satuan,
-            entitas: entity, sumber: 'INPUT', refId: '',
-          })),
-        });
-        if (!preflight || preflight.success !== true) {
-          throw new Error(preflight?.error || 'Preflight stok live gagal. Tidak ada item yang dimasukkan ke Sinkronisasi.');
+        const preflight = { bersih: [], holdMutasi: [], holdIndependen: [], rejected: [], maxChunk: 15 };
+        let preflightChunkSize = 15;
+        for (let offset = 0; offset < items.length;) {
+          const chunk = items.slice(offset, offset + preflightChunkSize);
+          const response = await callBackendAction('preflightHoldMutationBatch', {
+            items: chunk.map((item) => ({
+              kode: item.kode, nama: item.nama, qty: item.qty, satuan: item.satuan,
+              entitas: entity, sumber: 'INPUT', refId: '',
+            })),
+          });
+          if (!response || response.success !== true) {
+            throw new Error(response?.error || 'Preflight stok live gagal. Tidak ada item yang dimasukkan ke Sinkronisasi.');
+          }
+          const nextMax = Number(response.maxChunk);
+          preflightChunkSize = Number.isFinite(nextMax) && nextMax > 0 ? Math.min(50, Math.floor(nextMax)) : 15;
+          preflight.maxChunk = preflightChunkSize;
+          for (const key of ['bersih', 'holdMutasi', 'holdIndependen', 'rejected']) {
+            const rows = Array.isArray(response[key]) ? response[key] : [];
+            preflight[key].push(...rows.map((row) => ({ ...row, index: Number(row.index) + offset })));
+          }
+          offset += chunk.length;
         }
-        if (Array.isArray(preflight.rejected) && preflight.rejected.length) {
+        setBackendBatchMaxItems(preflight.maxChunk || 15);
+        if (preflight.rejected.length) {
           const first = preflight.rejected[0];
           throw new Error(first.reason || 'Ada item yang belum lolos validasi stok live. Keranjang dipertahankan.');
         }
-        const holdRows = [
-          ...(Array.isArray(preflight.holdMutasi) ? preflight.holdMutasi : []),
-          ...(Array.isArray(preflight.holdIndependen) ? preflight.holdIndependen : []),
-        ];
-        holdMutasiCount = Array.isArray(preflight.holdMutasi) ? preflight.holdMutasi.length : 0;
-        holdIndependenCount = Array.isArray(preflight.holdIndependen) ? preflight.holdIndependen.length : 0;
+        const holdRows = [...preflight.holdMutasi, ...preflight.holdIndependen];
+        holdMutasiCount = preflight.holdMutasi.length;
+        holdIndependenCount = preflight.holdIndependen.length;
         for (const row of holdRows) {
           const original = items[Number(row.index)];
           if (!original) throw new Error('Pemetaan item HOLD tidak cocok dengan keranjang. Tidak ada item tambahan yang dikirim.');
