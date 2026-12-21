@@ -154,8 +154,11 @@ describe('GudangAI Metode C UI contract', () => {
   it('keeps PO recommendation cards flat, caption-light, and theme-aware', () => {
     const po = readFileSync(resolve(process.cwd(), 'src/pages/POPage.jsx'), 'utf8');
     const css = readFileSync(resolve(process.cwd(), 'src/ui-human-operator-refinement.css'), 'utf8');
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     const status = readFileSync(resolve(process.cwd(), 'src/components/StatusPOHub.jsx'), 'utf8');
     expect(po).toContain('po-recommendation-panel');
+    expect(po).toContain('po-recommendation-item-card');
+    expect(authority).toContain('.po-recommendation-item-card');
     expect(po).toContain('po-generator-tab-cs');
     expect(po).toContain('po-generator-tab-produksi');
     expect(po).not.toContain('hub-sub');
