@@ -175,7 +175,7 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
   }, [item, onRemove]);
 
   return (
-    <div className="stock-card po-item-card relative bg-white rounded-xl px-2.5 py-2 border border-slate-200 shadow-sm">
+    <div className="po-item-card relative bg-white rounded-xl px-2.5 py-2 border border-slate-200 shadow-sm">
       <div className="flex items-start justify-between gap-1.5 relative z-[1]">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 mb-0.5">
