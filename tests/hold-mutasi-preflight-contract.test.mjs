@@ -156,6 +156,7 @@ test('HOLD stage and independent completion use lock, idempotency, stock revalid
   assert.match(complete, /HOLD_REALIZED/);
   assert.match(complete, /findHoldMutationEventById_/);
   assert.match(complete, /getLatestHoldMutationStates_/);
+  assert.match(complete, /pairedNow\.partnerByCode\[kode\]/);
   assert.doesNotMatch(complete, /releaseHold_\(/);
 });
 
