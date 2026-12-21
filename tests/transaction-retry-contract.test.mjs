@@ -10,6 +10,7 @@ test('Apps Script reports 6.8.8 build while preserving the PWA compatibility ver
   assert.match(code, /const BACKEND_BUILD = "6\.8\.8\+LOCKED-CHUNK50"/);
   assert.match(code, /const BACKEND_VERSION = "6\.6\.6\+HOLD-SIMPLE\+AGENT-KNOWLEDGE"/);
   assert.match(code, /const BULK_MAX_ITEMS = 50/);
+  assert.match(code, /const HOLD_CHUNK_SIZE = 50/);
 });
 
 test('read-back exposes NOT_WRITTEN only for a locked, ledger-owned empty row', () => {
