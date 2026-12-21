@@ -1,9 +1,9 @@
 /**
  * ============================================================
- * BACKEND GudangAI-69 V6.6.5 — Apps Script Unified Dashboard & Operations
+ * BACKEND GudangAI-69 V6.8.5 — Apps Script Unified Dashboard & Operations
  * ============================================================
  * Spreadsheet Target : COLD STORAGE (auto-detect bulan)
- * Versi : 6.6.5+DEPLOY-READY — realtime divisi + timestamp + dashboard charts + PO date simple
+ * Versi : 6.8.5+PAIRED-MUTATION+RETRY-HARDENED (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
  * Tanggal : 24 September 2026
  *
  * GABUNGAN TERBAIK V6.0 + V6.1 + V6.2:
@@ -81,15 +81,16 @@ const COOLDOWN_EMAIL_MS = 10 * 60 * 1000; // 10 menit
 const AUDIT_LOG_ARCHIVE_THRESHOLD = 5000;
 const QUEUE_SUBJECT_TAG = "GUDANGAI_QUEUE";
 const CONFIG_SHEET_NAME = "Config";
-const APP_TITLE = "BACKEND GudangAI-69 V6.6.5 DEPLOY";
-const BACKEND_VERSION = "6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE"; // JANGAN diubah: PWA memakai string ini sebagai gerbang tulis
-const BACKEND_BUILD = "6.8.8+LOCKED-CHUNK50"; // penanda build, dilaporkan di field terpisah "build"
 const HOLD_MUTASI_SHEET_NAME = "RIWAYAT HOLD & MUTASI";
 const HOLD_MUTASI_HEADERS = [
   "Event ID", "Timestamp", "Ref ID", "Hold ID Asal",
   "Jenis Event", "Status", "Arah / Pasangan",
   "Qty Target", "Qty Realisasi", "Sisa Qty", "Catatan / Operator"
 ];
+const HOLD_CHUNK_SIZE = 50;
+const APP_TITLE = "BACKEND GudangAI-69 V6.8.8 DEPLOY";
+const BACKEND_VERSION = "6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE"; // JANGAN diubah: PWA memakai string ini sebagai gerbang tulis
+const BACKEND_BUILD = "6.8.8+LOCKED-CHUNK50"; // penanda build, dilaporkan di field terpisah "build"
 const PO_DATE_ROW = 4;
 const PO_HEADER_ROW = 5;
 const PO_DATA_START_ROW = 6;
@@ -217,6 +218,32 @@ function readConfig_() {
  if (key) config[key] = row[1];
  });
  return config;
+}
+
+
+function getConfigReadOnly_() {
+ const sheet = getSS().getSheetByName(CONFIG_SHEET_NAME);
+ if (!sheet) return { success:false, code:"CONFIG_SHEET_NOT_FOUND", error:"Tab Config tidak ditemukan; endpoint read-only tidak akan membuat tab." };
+ const config = {};
+ const lastRow = sheet.getLastRow();
+ if (lastRow >= 4) {
+ sheet.getRange(4, 1, lastRow - 3, 2).getValues().forEach(function(row) {
+ const key = String(row[0] || "").trim();
+ if (key) config[key] = row[1];
+ });
+ }
+ const inferred = getActiveMonthFromName_();
+ const activeMonth = inferred.nama !== "UNKNOWN" ? inferred : parseActivePeriod_(config.PERIODE_AKTIF);
+ return { success:true, config:config, activeMonth:activeMonth, title:APP_TITLE, version:BACKEND_VERSION, build:BACKEND_BUILD };
+}
+
+
+function getAgentKnowledge(params) {
+ const ss = getSS();
+ const sheets = ss.getSheets();
+ const result = getAgentKnowledge_(params || {});
+ if (!result || result.success !== true) return result;
+ return Object.assign({}, result, {sheetCount:sheets.length, sourceReadAt:new Date().toISOString()});
 }
 
 
@@ -467,7 +494,7 @@ function doPost(e) {
  case "maintenanceCleanup": return jsonResponse(maintenanceCleanup(true));
 
 
- case "getAgentKnowledge": return jsonResponse(withSourceReadAt_(getAgentKnowledge_(body)));
+ case "getAgentKnowledge": return jsonResponse(getAgentKnowledge(body));
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "executePairedMutation": return jsonResponse(executePairedMutation_(body));
  case "setupHoldMutationHistorySheet": return jsonResponse(setupHoldMutationHistorySheet_());
@@ -475,7 +502,7 @@ function doPost(e) {
  case "cancelHold": return jsonResponse(cancelHold_(body));
  case "getHoldMutationHistory": return jsonResponse(withSourceReadAt_(getHoldMutationHistory_(body)));
  case "getActiveHoldMutationQueue": return jsonResponse(withSourceReadAt_(getActiveHoldMutationQueue_(body)));
- case "getConfig": return jsonResponse(withSourceReadAt_({ success: true, config: readConfig_(), activeMonth: getActiveMonth(), title: APP_TITLE, version: BACKEND_VERSION, build: BACKEND_BUILD }));
+ case "getConfig": return jsonResponse(withSourceReadAt_(getConfigReadOnly_()));
  case "diagnoseStockFormulas": return jsonResponse(withSourceReadAt_(diagnoseStockFormulaPatterns_()));
  case "setupConfig": return jsonResponse(setupConfigSheet());
  case "setActivePeriod": return jsonResponse(setActivePeriod(body.period || body.periode || body.activePeriod));
@@ -524,7 +551,7 @@ function doGet(e) {
  case "status":
  case "healthCheck":
  case "ping": return jsonResponse(withSourceReadAt_(getHealthStatus_({ requestId: e.parameter.requestId })));
- case "getConfig": return jsonResponse(withSourceReadAt_({ success: true, config: readConfig_(), activeMonth: getActiveMonth(), title: APP_TITLE, version: BACKEND_VERSION, build: BACKEND_BUILD }));
+ case "getConfig": return jsonResponse(withSourceReadAt_(getConfigReadOnly_()));
  case "runPOAnalysis":
  case "getPOAnalysis": return jsonResponse(withSourceReadAt_(analyzePORecommendations_()));
  case "diagnoseStockFormulas": return jsonResponse(withSourceReadAt_(diagnoseStockFormulaPatterns_()));
@@ -555,8 +582,6 @@ function doGet(e) {
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "getStockoutRisk": return jsonResponse(withSourceReadAt_(getStockoutRisk(e.parameter || {})));
  case "getMutationRecommendations": return jsonResponse(withSourceReadAt_(getMutationRecommendations_(e.parameter || {})));
- case "getHoldMutationHistory": return jsonResponse(withSourceReadAt_(getHoldMutationHistory_(e.parameter || {})));
- case "getActiveHoldMutationQueue": return jsonResponse(withSourceReadAt_(getActiveHoldMutationQueue_(e.parameter || {})));
  case "getMovement7Days": return jsonResponse(withSourceReadAt_({ success: true, readOnly: true, movement7Days: getMovement7Days_(getSS()) }));
  default: return jsonResponse({ success: false, status: "REJECTED", code: "UNKNOWN_ACTION", error: "Action tidak dikenali: " + action });
  }
@@ -608,8 +633,7 @@ function normalizeIncomingRequest_(input) {
 }
 
 
-const BULK_MAX_ITEMS = 50;
-const HOLD_CHUNK_SIZE = 50;
+const BULK_MAX_ITEMS = 15;
 let _ledgerSheet = null;
 
 
@@ -797,6 +821,19 @@ function readBackTransactionByIdentity_(identity, preferredSheet, preloadedRecor
 function readBackByRecord_(rec) {
  const cfg = SHEET_CONFIG[rec.sheet];
  const row = Number(rec.dataRow);
+
+ // bulkTransaction writes only after every item has a persisted row reservation.
+ // Therefore a fresh bulk claim with no dataRow cannot have touched the transaction
+ // sheet; it is safe to resume through addTransaction using the same TX/nonce.
+ const unreservedBulkClaim = !!rec
+   && rec.operation === "bulkTransaction"
+   && rec.status !== "APPLIED"
+   && !rec.dataRow
+   && /^Batch claim\b/.test(String(rec.details || ""));
+ if (unreservedBulkClaim) {
+   return { matched: false, rowEmpty: true, row: null, unreserved: true };
+ }
+
  if (!cfg || !Number.isInteger(row) || row <= cfg.headerRow) return { matched: false, rowEmpty: false };
  const sh = getSS().getSheetByName(rec.sheet);
  if (!sh || row > sh.getMaxRows()) return { matched: false, rowEmpty: false };
@@ -1052,17 +1089,87 @@ function getTransactionStatus(body) {
  const transactionId = String(body && (body.transactionId || (body.offlineContext && body.offlineContext.transactionId)) || "").trim();
  const nonce = String(body && (body.nonce || (body.offlineContext && body.offlineContext.nonce)) || "").trim();
  if (!transactionId && !nonce) return { success: false, status: "REJECTED", code: "IDENTITY_REQUIRED", error: "transactionId atau nonce wajib diisi." };
- const rec = findIdempotencyRecord_(transactionId, nonce);
- const readBack = readBackTransactionByIdentity_({ transactionId: transactionId, nonce: nonce }, body.sheet);
- if (rec) {
- if (readBack.matched && rec.status !== "APPLIED") {
- const updated = updateIdempotencyRecord_(rec, { status: "APPLIED", dataRow: readBack.row, writeOccurred: true, errorCode: "" });
- return { success: true, status: "APPLIED", code: "READBACK_CONFIRMED", transactionId: transactionId || rec.transactionId, nonce: nonce || rec.nonce, record: updated, readBack: readBack };
+
+ // Serialize reconciliation with writers. Without the same ScriptLock, a status
+ // request could observe the reserved row between ledger claim and sheet write,
+ // incorrectly report NOT_WRITTEN, and race the original request.
+ const lock = LockService.getScriptLock();
+ if (!lock.tryLock(15000)) {
+   return {
+     success: false, status: "UNKNOWN", code: "READBACK_LOCK_TIMEOUT",
+     transactionId: transactionId || null, nonce: nonce || null,
+     writeOccurred: "unknown", retryable: false,
+     error: "Backend masih memproses transaksi. Item tetap antre; ulangi verifikasi."
+   };
  }
- return { success: rec.status === "APPLIED", status: rec.status, code: rec.errorCode || "LEDGER_FOUND", transactionId: transactionId || rec.transactionId, nonce: nonce || rec.nonce, writeOccurred: rec.writeOccurred, retryable: rec.status === "FAILED" && rec.writeOccurred === "false", record: rec, readBack: readBack };
+ try {
+   const rec = findIdempotencyRecord_(transactionId, nonce);
+   if (!rec) {
+     return {
+       success: false, status: "NOT_FOUND", code: "IDENTITY_NOT_FOUND",
+       transactionId: transactionId || null, nonce: nonce || null,
+       writeOccurred: false, retryable: false,
+       readBack: { matched: false, rowEmpty: false, error: "LEDGER_IDENTITY_NOT_FOUND" }
+     };
+   }
+
+   // When both identity fields are supplied, they must resolve to the same ledger row.
+   // A mixed TX/nonce pair must never verify or recover another transaction.
+   if ((transactionId && rec.transactionId && rec.transactionId !== transactionId)
+       || (nonce && rec.nonce && rec.nonce !== nonce)) {
+     return {
+       success: false, status: "CONFLICT", code: "IDENTITY_PAIR_MISMATCH",
+       transactionId: transactionId || null, nonce: nonce || null,
+       writeOccurred: false, retryable: false,
+       error: "transactionId dan nonce tidak menunjuk ke satu record ledger yang sama."
+     };
+   }
+
+   const readBack = readBackByRecord_(rec);
+   if (readBack.matched) {
+     const updated = rec.status === "APPLIED" ? rec : updateIdempotencyRecord_(rec, {
+       status: "APPLIED", dataRow: readBack.row, writeOccurred: true, errorCode: ""
+     });
+     return {
+       success: true, status: "APPLIED", code: "READBACK_CONFIRMED",
+       transactionId: transactionId || rec.transactionId,
+       nonce: nonce || rec.nonce, writeOccurred: true,
+       record: updated, readBack: readBack
+     };
+   }
+
+   // Only a reserved, verifiably empty destination row is safe to retry.
+   // A missing ledger, partial row, payload mismatch, or APPLIED-but-empty row
+   // is ambiguous and must never trigger a second write.
+   const safeEmptyReservation = readBack.rowEmpty === true
+     && rec.status !== "APPLIED"
+     && String(rec.writeOccurred || "").toLowerCase() !== "true";
+   if (safeEmptyReservation) {
+     const updated = updateIdempotencyRecord_(rec, {
+       status: "FAILED", writeOccurred: false,
+       errorCode: "READBACK_CONFIRMED_NOT_WRITTEN",
+       details: "Read-back confirmed reserved destination row is empty; safe retry may reuse the same transactionId and nonce."
+     });
+     return {
+       success: false, status: "NOT_WRITTEN", code: "READBACK_CONFIRMED_NOT_WRITTEN",
+       confirmedNotWritten: true,
+       transactionId: transactionId || rec.transactionId,
+       nonce: nonce || rec.nonce, writeOccurred: false, retryable: true,
+       record: updated,
+       readBack: { matched: false, rowEmpty: true, row: readBack.row }
+     };
+   }
+
+   return {
+     success: false, status: "UNKNOWN", code: readBack.error || rec.errorCode || "READBACK_AMBIGUOUS",
+     transactionId: transactionId || rec.transactionId,
+     nonce: nonce || rec.nonce, writeOccurred: rec.writeOccurred,
+     retryable: false, record: rec,
+     readBack: { matched: false, rowEmpty: readBack.rowEmpty === true, row: readBack.row || null, error: readBack.error || "ROW_NOT_CONFIRMED_EMPTY" }
+   };
+ } finally {
+   lock.releaseLock();
  }
- if (readBack.matched) return { success: true, status: "APPLIED", code: "READBACK_FOUND", transactionId: transactionId || null, nonce: nonce || null, writeOccurred: true, readBack: readBack };
- return { success: false, status: "NOT_FOUND", code: "IDENTITY_NOT_FOUND", transactionId: transactionId || null, nonce: nonce || null, writeOccurred: false, readBack: readBack };
 }
 
 
@@ -1260,15 +1367,27 @@ function addTransaction(body, internalOpts) {
  return { success: false, status: "CONFLICT", code: "IDENTITY_REUSE_CONFLICT", requestId: request.requestId, transactionId: transactionId, nonce: nonce, writeOccurred: false, error: "Identity sudah pernah dipakai untuk payload berbeda." };
  }
  if (ledgerRecord) {
- const priorRead = readBackTransactionByIdentity_({ transactionId: transactionId, nonce: nonce }, sheetName, ledgerRecord);
+ const priorRead = readBackByRecord_(ledgerRecord);
  if (priorRead && priorRead.matched) {
  ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "APPLIED", dataRow: priorRead.row, writeOccurred: true, errorCode: "" });
- return { success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId, transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode, qty: priorRead.qty, originalQty: numericQty, readBack: priorRead, replayed: true };
+ return { success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY", requestId: request.requestId, transactionId: transactionId, nonce: nonce, sheet: sheetName, row: priorRead.row, kode: kode, qty: numericQty, originalQty: numericQty, readBack: priorRead, replayed: true };
  }
- // AUTO-RECOVERY [6.8.5]: Jika read-back memastikan baris BELUM tertulis di sheet utama,
- // reset status UNKNOWN/FAILED/stale IN_PROGRESS dan izinkan tulis ulang ke baris kosong baru.
+ // Never write a second row over an APPLIED, partial, missing, or mismatched reservation.
+ // Only a ledger-owned destination row that is verifiably empty can be resumed.
+ const safeEmptyReservation = priorRead && priorRead.rowEmpty === true
+   && ledgerRecord.status !== "APPLIED"
+   && String(ledgerRecord.writeOccurred || "").toLowerCase() !== "true";
+ if (!safeEmptyReservation) {
+   return {
+     success: false, status: "UNKNOWN", code: "READBACK_AMBIGUOUS",
+     requestId: request.requestId, transactionId: transactionId, nonce: nonce,
+     sheet: sheetName, writeOccurred: ledgerRecord.writeOccurred,
+     retryable: false, readBack: priorRead || { matched: false, rowEmpty: false },
+     error: "Baris reservasi tidak terbukti kosong atau payload tidak cocok. Transaksi ditahan agar tidak membuat duplikasi."
+   };
+ }
  const priorRecoveredFrom = (ledgerRecord.status === "UNKNOWN" || ledgerRecord.writeOccurred === "unknown") ? "UNKNOWN_RECOVERED_TO_RETRY" : "";
- ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "IN_PROGRESS", requestId: request.requestId, deviceId: deviceId, errorCode: "", writeOccurred: false, details: priorRecoveredFrom || "Retry after read-back miss" });
+ ledgerRecord = updateIdempotencyRecord_(ledgerRecord, { status: "IN_PROGRESS", requestId: request.requestId, deviceId: deviceId, errorCode: "", writeOccurred: false, details: priorRecoveredFrom || "Retry after confirmed empty read-back" });
  if (priorRecoveredFrom) flags.push("AUTO_RECOVERED_FROM_UNKNOWN");
  } else {
  ledgerRecord = appendIdempotencyRecord_({ transactionId: transactionId, nonce: nonce, requestId: request.requestId, deviceId: deviceId, operation: operation, sheet: sheetName, entitas: entitas, kodeBarang: kode, qty: numericQty, tanggal: expectedDateKey, status: "IN_PROGRESS", writeOccurred: false, details: "Claimed before write" });
@@ -1311,13 +1430,25 @@ function addTransaction(body, internalOpts) {
  try {
  targetRow = findSafeEmptyRowAdaptively(sheet, config);
  if (!verifyRowStillEmptyPath2(sheet, targetRow)) {
- // Baris terisi proses lain sebelum setValues -> writeTouched masih false -> retry langsung ke baris baru
+ // Baris terisi proses lain sebelum setValues -> belum ada write yang dicoba; cari baris lain.
  flags.push("ROW_COLLISION_RETRIED");
  throw new Error("Baris target " + targetRow + " terisi proses paralel.");
  }
+
+ // Persist the exact destination row before touching the transaction sheet.
+ // If setValues throws after a server-side commit, read-back can still inspect this row.
+ ledgerRecord = updateIdempotencyRecord_(ledgerRecord, {
+   dataRow: targetRow, status: "IN_PROGRESS", writeOccurred: false,
+   details: "Reserved target row before first sheet write"
+ });
+ if (!ledgerRecord || Number(ledgerRecord.dataRow) !== targetRow) {
+   throw new Error("IDEMPOTENCY_ROW_RESERVATION_FAILED: " + transactionId);
+ }
+
  // Hanya kolom writable: B:C dan F:G. Kolom D:E tetap terlindungi.
- sheet.getRange(targetRow, 2, 1, 2).setValues([[formattedDate, kode]]);
+ // Set the ambiguity flag BEFORE the network-backed Spreadsheet call.
  writeTouched = true;
+ sheet.getRange(targetRow, 2, 1, 2).setValues([[formattedDate, kode]]);
  sheet.getRange(targetRow, 6, 1, 2).setValues([[finalQty, keterangan]]);
  // HARD RULE: transaksi API tidak pernah menulis/mengubah Stock CV/Stock PT.
  // Stock CV/PT adalah MASTER/SOURCE OF TRUTH dan hanya dibaca untuk validasi stok.
@@ -1350,37 +1481,28 @@ function addTransaction(body, internalOpts) {
  if (shortageMode) {
    writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", { requestId: request.requestId, transactionId: transactionId, nonce: nonce, entitas: entitas, kode: kode, orderQty: numericQty, availableQty: availableQtyAtDecision == null ? 0 : availableQtyAtDecision, holdQty: 0, keterangan: keterangan }, "", transactionId);
    try {
-     var _availAdd = availableQtyAtDecision == null ? 0 : Number(availableQtyAtDecision);
-     var _shortAdd = Math.max(0, Number(numericQty) - Math.max(0, _availAdd));
+     const availableAtDecision = availableQtyAtDecision == null ? 0 : Number(availableQtyAtDecision);
+     const shortageQty = Math.max(0, Number(numericQty) - Math.max(0, availableAtDecision));
+     const holdQty = shortageQty > 0 ? shortageQty : Math.max(0, Number(numericQty) || 0);
      appendHoldMutationEvent_(getSS(), {
-       eventId: transactionId + ":HOLD_OPEN",
-       refId: transactionId,
-       holdId: transactionId,
-       eventType: "HOLD",
-       status: "OPEN",
+       eventId: transactionId + ":HOLD_OPEN", refId: transactionId, holdId: transactionId,
+       eventType: "HOLD", status: "OPEN",
        direction: String(entitas || "").toUpperCase() + " " + String(kode || "").toUpperCase(),
-       qtyTarget: _shortAdd > 0 ? _shortAdd : Math.max(0, Number(numericQty) || 0),
-       qtyRealized: 0,
-       sisaQty: _shortAdd > 0 ? _shortAdd : Math.max(0, Number(numericQty) || 0),
+       qtyTarget: holdQty, qtyRealized: 0, sisaQty: holdQty,
        note: String(keterangan || "HOLD kekurangan stok")
      });
-   } catch (_hmErr1) { console.error("appendHoldMutationEvent_ HOLD gagal: " + _hmErr1.message); }
+   } catch (_holdOpenError) { console.error("appendHoldMutationEvent_ HOLD gagal: " + _holdOpenError.message); }
  } else if (holdReference) {
    writeAuditLogSecure("HOLD_REALIZATION", "REALIZED", { holdTransactionId: holdReference, realizationTransactionId: transactionId, entitas: entitas, kode: kode, qty: finalQty }, "", transactionId);
    try {
      appendHoldMutationEvent_(getSS(), {
-       eventId: transactionId + ":HOLD_REALIZED",
-       refId: holdReference,
-       holdId: holdReference,
-       eventType: "HOLD",
-       status: "COMPLETED",
+       eventId: transactionId + ":HOLD_REALIZED", refId: holdReference, holdId: holdReference,
+       eventType: "HOLD", status: "COMPLETED",
        direction: String(entitas || "").toUpperCase() + " " + String(kode || "").toUpperCase(),
-       qtyTarget: Math.max(0, Number(finalQty) || 0),
-       qtyRealized: Math.max(0, Number(finalQty) || 0),
-       sisaQty: 0,
-       note: "Realisasi HOLD via " + transactionId
+       qtyTarget: Math.max(0, Number(finalQty) || 0), qtyRealized: Math.max(0, Number(finalQty) || 0),
+       sisaQty: 0, note: "Realisasi HOLD via " + transactionId
      });
-   } catch (_hmErr2) { console.error("appendHoldMutationEvent_ REALIZED gagal: " + _hmErr2.message); }
+   } catch (_holdRealizedError) { console.error("appendHoldMutationEvent_ REALIZED gagal: " + _holdRealizedError.message); }
  }
  if (!deferPostWriteSync) {
  updateLastUpdateTimestamp();
@@ -1497,8 +1619,16 @@ function bulkTransaction(body) {
  }
 
 
- // Load stok 1x (untuk shortage HOLD pada keluar)
+ // Stok harus dibaca SETELAH ScriptLock didapat agar keputusan shortage
+ // tidak memakai snapshot yang kedaluwarsa saat transaksi lain sedang menulis.
  var stockMap = {};
+ var isKeluar = sheetName === "Barang keluar";
+ var lock = LockService.getScriptLock();
+ if (!lock.tryLock(30000)) {
+ return { success: false, status: "UNKNOWN", code: "LOCK_TIMEOUT", batchId: batchId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; lakukan read-back sebelum retry." };
+ }
+
+ // Load stok 1x di dalam critical section, sebelum memproses seluruh item batch.
  try {
  var allStock = getAllStock(entitas);
  if (allStock && allStock.success && allStock.items) {
@@ -1506,6 +1636,7 @@ function bulkTransaction(body) {
  stockMap[String(it.kode || "").trim()] = {
  stockAkhir: clampStockToZero_(it.stockAkhir),
  nama: it.nama || "",
+ satuan: it.satuan || it.unit || "",
  entitas: it.entitas || entitas
  };
  });
@@ -1513,14 +1644,6 @@ function bulkTransaction(body) {
  } catch (eStock) {
  console.error("bulkTransaction stock load: " + eStock.message);
  }
-
-
- var isKeluar = sheetName === "Barang keluar";
- var lock = LockService.getScriptLock();
- if (!lock.tryLock(30000)) {
- return { success: false, status: "UNKNOWN", code: "LOCK_TIMEOUT", batchId: batchId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; lakukan read-back sebelum retry." };
- }
-
 
  var results = [];
  var successCount = 0;
@@ -1535,33 +1658,55 @@ function bulkTransaction(body) {
  for (var p = 0; p < prepared.length; p++) {
  var item = prepared[p];
  var prior = ledgerIdx.byTx[String(item.transactionId || "").trim()] || ledgerIdx.byNonce[String(item.nonce || "").trim()] || null;
- // Reconcile before every re-write. IN_PROGRESS/UNKNOWN may mean the previous
- // request actually committed but the client timed out before receiving the response.
- if (prior && prior.status !== "APPLIED") {
- try {
- var priorReadBack = readBackTransactionByIdentity_({ transactionId: item.transactionId, nonce: item.nonce }, sheetName, prior);
- if (priorReadBack && priorReadBack.matched) {
- recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "APPLIED", dataRow: priorReadBack.row, writeOccurred: true, errorCode: "" }) || prior;
- results.push({ success: true, status: "APPLIED", code: "READBACK_CONFIRMED", batchId: batchId, batchIndex: p + 1, transactionId: item.transactionId, nonce: item.nonce, requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "", sheet: sheetName, row: priorReadBack.row, kode: priorReadBack.kodeBarang, qty: priorReadBack.qty, replayed: true, writeOccurred: true });
- successCount++;
- continue;
- }
- } catch (reconcileErr) {
- console.error("bulkTransaction reconciliation gagal: " + reconcileErr.message);
- }
- }
- if (prior && prior.status === "APPLIED") {
- results.push({
- success: true, status: "APPLIED", code: "IDEMPOTENT_REPLAY",
- batchId: batchId, batchIndex: p + 1,
- transactionId: item.transactionId, nonce: item.nonce,
- requestId: item.requestId || "",
- clientItemId: item.clientItemId || item.requestId || "",
- sheet: sheetName, kode: item.kodeBarang,
- qty: prior.qty != null ? prior.qty : item.qty, replayed: true
- });
- successCount++;
- continue;
+ // Reconcile every prior identity, including APPLIED. Never infer success or retry
+ // from the ledger status alone: the exact reserved spreadsheet row is authoritative.
+ if (prior) {
+   var priorReadBack = null;
+   var priorIdentityMatches = identityPayloadMatches_(prior, {
+     sheet: sheetName,
+     entitas: entitas,
+     kodeBarang: item.kodeBarang,
+     qty: Number(item.qty) || 0,
+     tanggal: normalizeTransactionDateKey_(item.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT))
+   });
+   if (!priorIdentityMatches) {
+     results.push({
+       success: false, status: "CONFLICT", code: "IDENTITY_REUSE_CONFLICT",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       retryable: false,
+       error: "transactionId/nonce sudah terikat pada payload berbeda. Item ditahan agar tidak menulis transaksi lain."
+     });
+     failCount++;
+     continue;
+   }
+   try {
+     priorReadBack = readBackByRecord_(prior);
+   } catch (reconcileErr) {
+     console.error("bulkTransaction reconciliation gagal: " + reconcileErr.message);
+   }
+   if (priorReadBack && priorReadBack.matched) {
+     recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "APPLIED", dataRow: priorReadBack.row, writeOccurred: true, errorCode: "" }) || prior;
+     results.push({ success: true, status: "APPLIED", code: "READBACK_CONFIRMED", batchId: batchId, batchIndex: p + 1, transactionId: item.transactionId, nonce: item.nonce, requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "", sheet: sheetName, row: priorReadBack.row, kode: item.kodeBarang, qty: prior.qty != null ? prior.qty : item.qty, replayed: true, writeOccurred: true });
+     successCount++;
+     continue;
+   }
+   var safeEmptyReservation = priorReadBack && priorReadBack.rowEmpty === true
+     && prior.status !== "APPLIED"
+     && String(prior.writeOccurred || "").toLowerCase() !== "true";
+   if (!safeEmptyReservation) {
+     results.push({
+       success: false, status: "UNKNOWN", code: "READBACK_AMBIGUOUS",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       writeOccurred: prior.writeOccurred, retryable: false,
+       error: "Baris reservasi tidak terbukti kosong atau payload tidak cocok. Item ditahan agar tidak membuat duplikasi."
+     });
+     failCount++;
+     continue;
+   }
  }
 
 
@@ -1696,8 +1841,10 @@ function bulkTransaction(body) {
  }
 
 
- sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues(bcValues);
+ // Mark the write as ambiguous before the first remote setValues call.
+ // The reserved row range lets getTransactionStatus distinguish empty from partial commits.
  writeTouched = true;
+ sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues(bcValues);
  sheet.getRange(startRow, 6, rowsToWrite.length, 2).setValues(fgValues);
  SpreadsheetApp.flush();
 
@@ -1741,19 +1888,6 @@ function bulkTransaction(body) {
  batchId: batchId, transactionId: rw.txId, entitas: entitas, kode: rw.kode,
  orderQty: rw.originalQty, availableQty: rw.availableQty, holdQty: 0
  }, "", rw.txId);
- var _shortBulk = Math.max(0, (Number(rw.originalQty) || 0) - Math.max(0, Number(rw.availableQty) || 0));
- appendHoldMutationEvent_(ss, {
-   eventId: rw.txId + ":HOLD_OPEN",
-   refId: rw.txId,
-   holdId: rw.txId,
-   eventType: "HOLD",
-   status: "OPEN",
-   direction: String(entitas || "").toUpperCase() + " " + String(rw.kode || "").toUpperCase(),
-   qtyTarget: _shortBulk > 0 ? _shortBulk : Math.max(0, Number(rw.originalQty) || 0),
-   qtyRealized: 0,
-   sisaQty: _shortBulk > 0 ? _shortBulk : Math.max(0, Number(rw.originalQty) || 0),
-   note: String(rw.ket || "HOLD kekurangan stok (bulk)")
- });
  } catch (aErr) {}
  }
  } else {
@@ -2509,7 +2643,9 @@ function getTransactionHistory(params) {
  return { values: row, rowNumber: config.headerRow + 1 + index };
  }).filter(function(entry) {
  if (!days) return true;
- const dateKey = normalizeTransactionDateKey_(entry.values[1]);
+ const row = entry.values;
+ const parsedDate = parseTransactionDate_(row[1]);
+ const dateKey = parsedDate ? Utilities.formatDate(parsedDate, TIMEZONE, "yyyy-MM-dd") : String(row[1] == null ? "" : row[1]).trim();
  // Baris legacy tanpa tanggal tetap dipertahankan, seperti baseline.
  return !dateKey || dateKey >= cutoffKey;
  });
@@ -2546,13 +2682,10 @@ function getTransactionHistory(params) {
 
  return {
  success: true,
- sheet: sheetName,
- count: result.length,
- totalCount: eligible.length,
- data: result,
- hasMore: hasMore,
- nextBeforeRow: nextBeforeRow,
- sourceReadAt: new Date().toISOString()
+ sheet:sheetName,
+ count: result.length, totalCount: eligible.length, data: result,
+ hasMore: hasMore, nextBeforeRow: nextBeforeRow,
+ sourceReadAt:new Date().toISOString()
  };
 }
 
@@ -5053,16 +5186,19 @@ function getPOPeriodBounds_(poDate) {
  if (!(poDate instanceof Date) || isNaN(poDate.getTime())) return null;
  const poKey = Utilities.formatDate(poDate, TIMEZONE, "yyyy-MM-dd");
  const p = poKey.split("-").map(Number);
- const startUtc = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
- const endInclusiveUtc = new Date(startUtc.getTime());
- endInclusiveUtc.setUTCDate(endInclusiveUtc.getUTCDate() + 6);
- const endExclusiveUtc = new Date(startUtc.getTime());
- endExclusiveUtc.setUTCDate(endExclusiveUtc.getUTCDate() + 7);
+ const dateUtc = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+ const day = dateUtc.getUTCDay() || 7;
+ const monday = new Date(dateUtc.getTime());
+ monday.setUTCDate(monday.getUTCDate() - day + 1);
+ const nextMonday = new Date(monday.getTime());
+ nextMonday.setUTCDate(nextMonday.getUTCDate() + 7);
+ const sunday = new Date(nextMonday.getTime());
+ sunday.setUTCDate(sunday.getUTCDate() - 1);
  return {
  poStart: poKey,
- periodStart: poKey,
- periodEnd: Utilities.formatDate(endInclusiveUtc, "UTC", "yyyy-MM-dd"),
- periodEndExclusive: Utilities.formatDate(endExclusiveUtc, "UTC", "yyyy-MM-dd"),
+ periodStart: Utilities.formatDate(monday, "UTC", "yyyy-MM-dd"),
+ periodEnd: Utilities.formatDate(sunday, "UTC", "yyyy-MM-dd"),
+ periodEndExclusive: Utilities.formatDate(nextMonday, "UTC", "yyyy-MM-dd"),
  weekKey: getWeekKey_(poDate)
  };
 }
@@ -5236,7 +5372,7 @@ function isNonSupplierArrival_(keterangan) {
  return false;
 }
 
-function getStatusPO(body) {
+function getStatusPO_currentSnapshot_(body) {
  body = body || {};
  const ss = getSS();
  const po = ss.getSheetByName("purchase order");
@@ -5256,7 +5392,7 @@ function getStatusPO(body) {
  const poKey = info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd") : null;
  const effectiveEndExclusive = info.periodEndExclusive || null;
 
- // Peta kedatangan PO berbasis tanggal + nama barang (kecualikan mutasi / retur / returt / tambahan)
+ // Peta kedatangan PO berbasis tanggal + nama barang (kecualikan mutasi / retur / tambahan)
  const arrivalsByCanonList = Object.create(null);
  const ignoredTransfers = [];
 
@@ -5394,6 +5530,176 @@ function getStatusPO(body) {
  items: items,
  sourceReadAt: new Date().toISOString()
  };
+}
+
+
+function isExcludedPOArrivalDescription_(description) {
+ const ket = String(description == null ? "" : description).toUpperCase().replace(/\s+/g, " ").trim();
+ if (!ket) return false;
+ if (ket.indexOf("RETUR") >= 0) return true;
+ return /DARI\s+STOCK\s+GUDANG\s+BELAKANG|DARI\s+CV\b|DARI\s+PT\b/.test(ket);
+}
+
+
+function resolvePOArrivalEntity_(kodeBarang, candidates) {
+ const code = String(kodeBarang == null ? "" : kodeBarang).trim().toUpperCase();
+ const prefix = code.match(/^(CV|PT)[-_]/);
+ if (prefix) return prefix[1];
+ const entities = {};
+ (candidates || []).forEach(function(item) {
+ if (Number(item.poCV || 0) > Number(item.arrivalCV || 0)) entities.CV = true;
+ if (Number(item.poPT || 0) > Number(item.arrivalPT || 0)) entities.PT = true;
+ });
+ const available = Object.keys(entities);
+ return available.length === 1 ? available[0] : "";
+}
+
+
+function allocatePOArrivalUnassignedQty_(item, quantity) {
+ const current = Math.max(0, Number(item.arrivalUnassigned) || 0);
+ const total = Math.max(0, Number(item.totalPO) || 0);
+ const assigned = Math.max(0, Number(item.arrivalCV) || 0) + Math.max(0, Number(item.arrivalPT) || 0);
+ const room = Math.max(0, total - assigned - current);
+ const applied = Math.min(room, Math.max(0, Number(quantity) || 0));
+ item.arrivalUnassigned = current + applied;
+ return Math.max(0, Number(quantity || 0) - applied);
+}
+
+
+function allocatePOArrivalQty_(item, entity, quantity) {
+ const key = entity === "CV" ? "arrivalCV" : (entity === "PT" ? "arrivalPT" : "");
+ const targetKey = entity === "CV" ? "poCV" : (entity === "PT" ? "poPT" : "");
+ if (!key || !targetKey) return Math.max(0, Number(quantity) || 0);
+ const current = Math.max(0, Number(item[key]) || 0);
+ const target = Math.max(0, Number(item[targetKey]) || 0);
+ const room = Math.max(0, target - current);
+ const applied = Math.min(room, Math.max(0, Number(quantity) || 0));
+ item[key] = current + applied;
+ return Math.max(0, Number(quantity || 0) - applied);
+}
+
+
+function buildPOItemArrivalPattern_(noPO) {
+ const value = String(noPO || "").trim();
+ if (!value) return null;
+ const escaped = value.split("").map(function(ch) {
+ return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+ }).join("");
+ return new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "\\s*\\[\\s*ITEM\\s*:\\s*([0-9]+)\\s*\\]", "i");
+}
+
+
+function hasPOIdentity_(description, noPO) {
+ const value = String(noPO || "").trim();
+ if (!value) return false;
+ const escaped = value.split("").map(function(ch) {
+ return "\\.^$*+?()[]{}|".indexOf(ch) >= 0 ? "\\" + ch : ch;
+ }).join("");
+ const pattern = new RegExp("(?:No\\s*:?\\s*|DATANG\\s+PO\\s+)" + escaped + "(?![A-Za-z0-9])", "i");
+ return pattern.test(String(description || ""));
+}
+
+
+function getStatusPO(body) {
+ body = body || {};
+ const ss = getSS();
+ const po = ss.getSheetByName("purchase order");
+ const masuk = ss.getSheetByName("Barang masuk");
+ if (!po) return { success: false, status: "ERROR", code: "PO_SHEET_NOT_FOUND", error: "Sheet 'purchase order' tidak ditemukan" };
+ if (!masuk) return { success: false, status: "ERROR", code: "INBOUND_SHEET_NOT_FOUND", error: "Sheet 'Barang masuk' tidak ditemukan" };
+ const info = getPOInfoFromHeader_(po);
+ const noPO = info.noPO;
+ const last = po.getLastRow();
+ const rows = last >= PO_DATA_START_ROW ? po.getRange(PO_DATA_START_ROW, PO_DATA_START_COL, last - PO_DATA_START_ROW + 1, PO_DATA_NUM_COLS).getDisplayValues() : [];
+ const items = [];
+ const itemsByName = {};
+ const allStockForPO_ = getAllStock("ALL").items || [];
+ rows.forEach(function(r, idx) {
+ if (!String(r.join("")).trim()) return;
+ const no = Number(r[0]) || idx + 1;
+ const nama = String(r[1] || "").trim();
+ const poCV = Math.max(0, toNumber_(r[4]));
+ const poPT = Math.max(0, toNumber_(r[5]));
+ const total = Math.max(0, toNumber_(r[6]) || poCV + poPT);
+ const key = normalizePONameKey_(nama);
+ if (!nama || !key || total <= 0) return;
+ const cvCandidates = allStockForPO_.filter(function(stockItem) { return stockItem.entitas === "CV" && normalizePONameKey_(stockItem.nama) === key; });
+ const ptCandidates = allStockForPO_.filter(function(stockItem) { return stockItem.entitas === "PT" && normalizePONameKey_(stockItem.nama) === key; });
+ const tglKedatanganDate = parseTransactionDate_(r[7]);
+ const item = { no:no, itemNo:no, nama:nama, totalPO:total, qtyPO:total, poCV:poCV, poPT:poPT,
+ kodeCV:cvCandidates.length === 1 ? cvCandidates[0].kode : null,
+ kodePT:ptCandidates.length === 1 ? ptCandidates[0].kode : null,
+ tglKedatangan:tglKedatanganDate ? Utilities.formatDate(tglKedatanganDate, TIMEZONE, "yyyy-MM-dd") : null,
+ arrivalCV:0, arrivalPT:0, arrivalUnassigned:0 };
+ items.push(item);
+ if (!itemsByName[key]) itemsByName[key] = [];
+ itemsByName[key].push(item);
+ });
+ if (masuk.getLastRow() >= 4 && info.tanggal && info.periodEndExclusive) {
+ const transactions = masuk.getRange(4, 2, masuk.getLastRow() - 3, 6).getDisplayValues();
+ const poKey = Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd");
+ transactions.forEach(function(r) {
+ const tanggalMasuk = parseTransactionDate_(r[0]);
+ const kodeBarang = String(r[1] || "").trim();
+ const namaMasuk = String(r[2] || "").trim();
+ const qty = Math.max(0, toNumber_(r[4]));
+ const ket = String(r[5] || "");
+ if (qty <= 0 || !namaMasuk) return;
+ if (isExcludedPOArrivalDescription_(ket)) return;
+ if (!tanggalMasuk || isNaN(tanggalMasuk.getTime())) return;
+ const masukKey = Utilities.formatDate(tanggalMasuk, TIMEZONE, "yyyy-MM-dd");
+ if (masukKey < poKey || masukKey >= info.periodEndExclusive) return;
+ const key = normalizePONameKey_(namaMasuk);
+ const candidates = itemsByName[key] || [];
+ if (!candidates.length) return;
+ const entity = resolvePOArrivalEntity_(kodeBarang, candidates);
+ let remaining = qty;
+ for (let i = 0; i < candidates.length && remaining > 0; i++) {
+ remaining = entity ? allocatePOArrivalQty_(candidates[i], entity, remaining) : allocatePOArrivalUnassignedQty_(candidates[i], remaining);
+ }
+ });
+ }
+ let totalAktif = 0, totalKonfirmasi = 0, itemMenunggu = 0, itemSebagian = 0, itemSelesai = 0;
+ let totalKonfirmasiQty = 0, totalPOQty = 0;
+ items.forEach(function(item) {
+ const datangCV = Math.min(item.poCV, item.arrivalCV);
+ const datangPT = Math.min(item.poPT, item.arrivalPT);
+ const datangTidakTerpetakan = Math.min(Math.max(0, item.totalPO - datangCV - datangPT), Math.max(0, item.arrivalUnassigned));
+ const datang = Math.min(item.totalPO, datangCV + datangPT + datangTidakTerpetakan);
+ const belumDatang = Math.max(0, item.totalPO - datang);
+ const status = datang <= 0 ? "MENUNGGU" : (datang < item.totalPO ? "SEBAGIAN" : "SELESAI");
+ totalPOQty += item.totalPO;
+ totalKonfirmasiQty += datang;
+ if (status === "SELESAI") { itemSelesai++; totalKonfirmasi++; }
+ else if (status === "SEBAGIAN") { itemSebagian++; totalAktif++; }
+ else { itemMenunggu++; totalAktif++; }
+ item.qtyDatangCV = datangCV;
+ item.qtyDatangPT = datangPT;
+ item.qtyDatangTidakTerpetakan = datangTidakTerpetakan;
+ item.qtyBelumDatangCV = Math.max(0, item.poCV - datangCV);
+ item.qtyBelumDatangPT = Math.max(0, item.poPT - datangPT);
+ item.qtyDatang = datang;
+ item.qtyBelumDatang = belumDatang;
+ item.status = status;
+ item.tanggalPO = info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, "yyyy-MM-dd") : null;
+ item.kodeUnik = noPO ? ("No : " + noPO + "[ ITEM : " + String(item.no).padStart(2, "0") + " ]") : null;
+ item.progressPct = item.totalPO ? Math.min(100, Math.round(datang / item.totalPO * 1000) / 10) : 0;
+ delete item.arrivalCV;
+ delete item.arrivalPT;
+ delete item.arrivalUnassigned;
+ });
+ const todayKey = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd");
+ const periodStatus = !info.periodStart || !info.periodEndExclusive ? "TANGGAL_PO_TIDAK_VALID" :
+ (todayKey < info.periodStart ? "BELUM_MULAI" : (todayKey >= info.periodEndExclusive ? "TERTUNDA" : "AKTIF"));
+ const previousSnapshot = getPreviousPOStatus_();
+ const previousWeek = previousSnapshot && previousSnapshot.weekKey && previousSnapshot.weekKey !== info.weekKey ? previousSnapshot : null;
+ return { success:true, status:"OK", timestamp:new Date().toISOString(), noPO:noPO,
+ tanggalPO:info.tanggal ? Utilities.formatDate(info.tanggal, TIMEZONE, DATE_FORMAT) : (info.tanggalText || null),
+ weekKey:info.weekKey, periodStart:info.periodStart, periodEnd:info.periodEnd, periodEndExclusive:info.periodEndExclusive,
+ periodStatus: periodStatus, isActivePeriod: periodStatus === "AKTIF", previousWeek:previousWeek,
+ summary:{ totalAktif:totalAktif, totalKonfirmasi:totalKonfirmasi, itemMenunggu:itemMenunggu, itemSebagian:itemSebagian,
+ itemSelesai:itemSelesai, totalItem:items.length, totalPOQty:totalPOQty, totalKonfirmasiQty:totalKonfirmasiQty,
+ totalSisaQty:Math.max(0, totalPOQty - totalKonfirmasiQty) }, items:items, sourceReadAt: new Date().toISOString() };
 }
 
 
@@ -5925,8 +6231,6 @@ function getRecentHoldItems_(ss, lookbackDays) {
  const cutoffMs = now.getTime() - days * 86400000;
  const seenKey = Object.create(null);
  const holdItems = [];
- let hmStates = { byRefId: Object.create(null), realizedByHoldId: Object.create(null), targetByHoldId: Object.create(null) };
- try { hmStates = getLatestHoldMutationStates_(targetSS); } catch (_hsErr) {}
 
  // A. Sumber utama: System Log (SHORTAGE_HOLD / HOLD_CREATED)
  const sysLog = targetSS.getSheetByName("System Log");
@@ -5950,30 +6254,18 @@ function getRecentHoldItems_(ss, lookbackDays) {
  const dedupKey = txId || (entitas + "|" + kode + "|" + (isNaN(ts.getTime()) ? i : Utilities.formatDate(ts, TIMEZONE, "yyyy-MM-dd")));
  if (seenKey[dedupKey]) continue;
  seenKey[dedupKey] = true;
- const _hmLatest = txId ? hmStates.byRefId[txId] : null;
- const _hmStatus = _hmLatest ? String(_hmLatest.status || "").toUpperCase() : "OPEN";
- if (_hmStatus === "COMPLETED" || _hmStatus === "RELEASED" || _hmStatus === "CANCELLED") continue;
- const _orderQty = Math.max(0, Number(payload.orderQty) || 0);
- const _availQty = Math.max(0, Number(payload.availableQty) || 0);
- const _rawShort = Math.max(0, _orderQty - _availQty);
- const _realized = txId ? Math.max(0, Number(hmStates.realizedByHoldId[txId] || 0)) : 0;
- const _remaining = Math.max(0, (_hmLatest && _hmLatest.qtyTarget > 0 ? _hmLatest.qtyTarget : _rawShort) - _realized);
  holdItems.push({
  source: "SYSTEM_LOG_SHORTAGE_HOLD",
  timestamp: isNaN(ts.getTime()) ? null : ts.toISOString(),
  transactionId: txId || null,
- holdId: txId || null,
- holdStatus: _hmStatus,
- realizedQty: _realized,
- remainingQty: _remaining,
  batchId: payload.batchId || null,
  entitas: entitas || null,
  kode: kode,
- orderQty: _orderQty,
- availableQty: _availQty,
- kekuranganQty: _remaining > 0 ? _remaining : _rawShort,
+ orderQty: Math.max(0, Number(payload.orderQty) || 0),
+ availableQty: Math.max(0, Number(payload.availableQty) || 0),
+ kekuranganQty: Math.max(0, (Number(payload.orderQty) || 0) - (Number(payload.availableQty) || 0)),
  keterangan: String(payload.keterangan || "HOLD kekurangan stok"),
- syncState: _hmStatus === "PARTIAL_FULFILLED" ? "HOLD_PARTIAL_FULFILLED" : "HOLD_MOVED_TO_MUTATION",
+ syncState: "HOLD_MOVED_TO_MUTATION",
  isError: false
  });
  }
@@ -6105,8 +6397,9 @@ function getMutationRecommendations_(params) {
  const donorStok = donorItem ? (Number(donorItem.stockAkhir) || 0) : 0;
  const donorMin = donorItem ? Number(donorItem.stockAman) : NaN;
  const hasDonorMin = isFinite(donorMin) && donorMin > 0;
+ const donorSurplus = hasDonorMin ? Math.max(0, donorStok - donorMin) : 0;
  const qtyNeed = Math.max(1, Number(h.kekuranganQty) || Number(h.orderQty) || 1);
- const qtyDisarankan = null; // Tanpa surplus: qty bebas ditentukan operator (wajib qtyKeluar === qtyMasuk > 0)
+ const qtyDisarankan = (donorItem && hasDonorMin) ? Math.min(qtyNeed, donorSurplus) : 0;
 
  let statusMutasiHold;
  let blockedReasonHold = null;
@@ -6121,9 +6414,14 @@ function getMutationRecommendations_(params) {
  alasanHold = "DITAHAN (Prefix Non-Murni): " + rawDonorCode + " — " + alasanHold;
  } else if (!donorItem) {
  statusMutasiHold = "TIDAK_ADA_PASANGAN_RESMI";
- } else {
+ } else if (!hasDonorMin) {
+ statusMutasiHold = "MINIMUM_PENGIRIM_BELUM_DIISI";
+ } else if (qtyDisarankan >= qtyNeed) {
  statusMutasiHold = "SIAP_MUTASI_DARI_PASANGAN";
- alasanHold = "Siap mutasi (qty bebas operator) — stok pengirim: " + donorStok + ", penerima: " + targetStok;
+ } else if (qtyDisarankan > 0) {
+ statusMutasiHold = "MUTASI_PARSIAL_PLUS_PO";
+ } else {
+ statusMutasiHold = "STOK_PASANGAN_TIDAK_SURPLUS";
  }
 
  holdRecommendations.push({
@@ -6142,7 +6440,6 @@ function getMutationRecommendations_(params) {
  stokPenerima: targetStok,
  orderQtyHold: h.orderQty,
  qtyDisarankan: qtyDisarankan,
- requiresOperatorQty: true,
  statusMutasi: statusMutasiHold,
  blockedReason: blockedReasonHold,
  alasan: alasanHold
@@ -6168,20 +6465,34 @@ function getMutationRecommendations_(params) {
  return;
  }
 
- const stokA = Number(itemA.stockAkhir) || 0;
- const stokB = Number(itemB.stockAkhir) || 0;
  const minA = Number(itemA.stockAman);
  const minB = Number(itemB.stockAman);
- // Tanpa surplus: arah default dari stok lebih tinggi -> lebih rendah (operator tetap bebas memilih qty & arah)
- let fromItem = itemA, toItem = itemB, fromStok = stokA, toStok = stokB, fromMin = isFinite(minA) && minA > 0 ? minA : null, toMin = isFinite(minB) && minB > 0 ? minB : null;
- if (stokB > stokA) {
- fromItem = itemB; toItem = itemA; fromStok = stokB; toStok = stokA;
- fromMin = isFinite(minB) && minB > 0 ? minB : null;
- toMin = isFinite(minA) && minA > 0 ? minA : null;
+ const validMinA = isFinite(minA) && minA > 0;
+ const validMinB = isFinite(minB) && minB > 0;
+ if (!validMinA || !validMinB) {
+ skippedNoMinimum.push({ kodeCV: pair.kodeCV, kodePT: pair.kodePT, nama: pair.namaGabungan, minCV: validMinA ? minA : null, minPT: validMinB ? minB : null });
+ return;
  }
 
+ const stokA = Number(itemA.stockAkhir) || 0;
+ const stokB = Number(itemB.stockAkhir) || 0;
+ let fromItem = null, toItem = null, fromStok = 0, toStok = 0, fromMin = 0, toMin = 0;
+
+ if (stokA < minA && stokB > minB) {
+ fromItem = itemB; toItem = itemA; fromStok = stokB; toStok = stokA; fromMin = minB; toMin = minA;
+ } else if (stokB < minB && stokA > minA) {
+ fromItem = itemA; toItem = itemB; fromStok = stokA; toStok = stokB; fromMin = minA; toMin = minB;
+ } else {
+ return;
+ }
+
+ const defisitTujuan = toMin - toStok;
+ const surplusAsal = fromStok - fromMin;
+ const qtyMutasi = Math.min(defisitTujuan, surplusAsal);
+ if (qtyMutasi <= 0) return;
+
  recommendations.push({
- prioritas: "PAIR_READY",
+ prioritas: "REBALANCE",
  source: "PAIRED_SHEET_STOK_GABUNGAN",
  matchSource: "Stok Gabungan Per Divisi!H:I",
  nama: pair.namaGabungan || toItem.nama || fromItem.nama,
@@ -6193,13 +6504,14 @@ function getMutationRecommendations_(params) {
  keEntitas: toItem.entitas,
  stokPengirim: fromStok,
  minPengirim: fromMin,
+ surplusAsal: surplusAsal,
  stokPenerima: toStok,
  minPenerima: toMin,
- qtyDisarankan: null,
- requiresOperatorQty: true,
+ defisitTujuan: defisitTujuan,
+ qtyDisarankan: qtyMutasi,
  statusMutasi: "SIAP_MUTASI_DARI_PASANGAN",
  tanggal: todayStr,
- alasan: "Pasangan resmi (tanpa surplus) — stok " + fromItem.kode + ": " + fromStok + ", " + toItem.kode + ": " + toStok
+ alasan: fromItem.kode + " surplus " + surplusAsal + " di atas min " + fromMin + "; " + toItem.kode + " defisit " + defisitTujuan + " di bawah min " + toMin
  });
  });
 
@@ -6369,8 +6681,8 @@ function executePairedMutation_(body) {
  return { success: false, status: "REJECTED", code: "INVALID_BODY", error: "Body mutasi berpasangan tidak valid." };
  }
  const pairId = String(body.pairId || body.requestId || "").trim() || ("PAIR-" + Utilities.getUuid().substring(0, 12));
- const linkedHoldId = String(body.holdId || body.holdTransactionId || "").trim();
- const operatorName = String(body.operator || body.user || body.actor || "").trim();
+  const linkedHoldId = String(body.holdId || body.holdTransactionId || "").trim();
+  const operatorName = String(body.operator || body.user || body.actor || "").trim();
  const sourceRaw = body.source;
  const targetRaw = body.target;
  if (!sourceRaw || typeof sourceRaw !== "object" || !targetRaw || typeof targetRaw !== "object") {
@@ -6539,20 +6851,16 @@ function executePairedMutation_(body) {
 
  targetResult = addTransaction(targetReq, { skipScriptLock: true, deferPostWriteSync: true });
  if (!targetResult || targetResult.success !== true) {
- try {
-   appendHoldMutationEvent_(ss, {
-     eventId: pairId + ":RECON",
-     refId: pairId,
-     holdId: linkedHoldId,
-     eventType: "MUTASI_CV_PT",
-     status: "NEEDS_RECONCILIATION",
-     direction: sourceCode + " -> " + targetCode,
-     qtyTarget: sourceQty,
-     qtyRealized: 0,
-     sisaQty: sourceQty,
-     note: "Sisi :OUT sukses (" + sourceTxId + "), sisi :IN gagal (" + targetTxId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
-   });
- } catch (_hmRecErr) { console.error("appendHoldMutationEvent_ RECON gagal: " + _hmRecErr.message); }
+  try {
+    appendHoldMutationEvent_(ss, {
+      eventId: pairId + ":RECON", refId: pairId, holdId: linkedHoldId,
+      eventType: "MUTASI_CV_PT", status: "NEEDS_RECONCILIATION",
+      direction: sourceCode + " -> " + targetCode,
+      qtyTarget: sourceQty, qtyRealized: 0, sisaQty: sourceQty,
+      note: "Sisi :OUT sukses (" + sourceTxId + "), sisi :IN gagal (" + targetTxId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
+    });
+  } catch (_holdReconError) { console.error("appendHoldMutationEvent_ RECON gagal: " + _holdReconError.message); }
+
  return {
  success: false,
  status: "NEEDS_RECONCILIATION",
@@ -6565,48 +6873,35 @@ function executePairedMutation_(body) {
  error: (targetResult && targetResult.error) || "Transaksi sumber berhasil tetapi transaksi tujuan gagal; perlu rekonsiliasi. Retry dengan pairId sama untuk forward recovery."
  };
  }
- // Catat event selesai + update status HOLD asal (jika ada holdId) — tetap di dalam ScriptLock
- let holdLifecycle = null;
- try {
-   appendHoldMutationEvent_(ss, {
-     eventId: pairId + ":COMPLETED",
-     refId: pairId,
-     holdId: linkedHoldId,
-     eventType: "MUTASI_CV_PT",
-     status: "COMPLETED",
-     direction: sourceCode + " -> " + targetCode,
-     qtyTarget: sourceQty,
-     qtyRealized: targetQty,
-     sisaQty: 0,
-     note: (outKeterangan || "") + " | ref:" + sourceTxId + "," + targetTxId + (operatorName ? " | op:" + operatorName : "")
-   });
-   if (linkedHoldId) {
-     const _st = getLatestHoldMutationStates_(ss);
-     const _targetHold = Math.max(targetQty, Number(_st.targetByHoldId[linkedHoldId] || 0));
-     const _realizedHold = Math.max(0, Number(_st.realizedByHoldId[linkedHoldId] || 0));
-     const _sisaHold = Math.max(0, _targetHold - _realizedHold);
-     const _nextHoldStatus = _sisaHold <= 0 ? "COMPLETED" : "PARTIAL_FULFILLED";
-     appendHoldMutationEvent_(ss, {
-       eventId: pairId + ":HOLD_UPDATE",
-       refId: linkedHoldId,
-       holdId: linkedHoldId,
-       eventType: "HOLD",
-       status: _nextHoldStatus,
-       direction: sourceCode + " -> " + targetCode,
-       qtyTarget: _targetHold,
-       qtyRealized: _realizedHold,
-       sisaQty: _sisaHold,
-       note: "Update dari mutasi " + pairId + (operatorName ? " | op:" + operatorName : "")
-     });
-     holdLifecycle = {
-       holdId: linkedHoldId,
-       status: _nextHoldStatus,
-       qtyTarget: _targetHold,
-       qtyRealized: _realizedHold,
-       sisaQty: _sisaHold
-     };
-   }
- } catch (_hmDoneErr) { console.error("appendHoldMutationEvent_ COMPLETED gagal: " + _hmDoneErr.message); }
+  let holdLifecycle = null;
+  try {
+    appendHoldMutationEvent_(ss, {
+      eventId: pairId + ":COMPLETED", refId: pairId, holdId: linkedHoldId,
+      eventType: "MUTASI_CV_PT", status: "COMPLETED",
+      direction: sourceCode + " -> " + targetCode,
+      qtyTarget: sourceQty, qtyRealized: targetQty, sisaQty: 0,
+      note: (outKeterangan || "") + " | ref:" + sourceTxId + "," + targetTxId + (operatorName ? " | op:" + operatorName : "")
+    });
+    if (linkedHoldId) {
+      const holdStates = getLatestHoldMutationStates_(ss);
+      const holdTargetQty = Math.max(targetQty, Number(holdStates.targetByHoldId[linkedHoldId] || 0));
+      const holdRealizedQty = Math.max(0, Number(holdStates.realizedByHoldId[linkedHoldId] || 0));
+      const holdRemainingQty = Math.max(0, holdTargetQty - holdRealizedQty);
+      const holdNextStatus = holdRemainingQty <= 0 ? "COMPLETED" : "PARTIAL_FULFILLED";
+      appendHoldMutationEvent_(ss, {
+        eventId: pairId + ":HOLD_UPDATE", refId: linkedHoldId, holdId: linkedHoldId,
+        eventType: "HOLD", status: holdNextStatus,
+        direction: sourceCode + " -> " + targetCode,
+        qtyTarget: holdTargetQty, qtyRealized: holdRealizedQty, sisaQty: holdRemainingQty,
+        note: "Update dari mutasi " + pairId + (operatorName ? " | op:" + operatorName : "")
+      });
+      holdLifecycle = {
+        holdId: linkedHoldId, status: holdNextStatus,
+        qtyTarget: holdTargetQty, qtyRealized: holdRealizedQty, sisaQty: holdRemainingQty
+      };
+    }
+  } catch (_holdCompleteError) { console.error("appendHoldMutationEvent_ COMPLETED gagal: " + _holdCompleteError.message); }
+
  } finally {
  if (lock.hasLock()) lock.releaseLock();
  }
@@ -6621,8 +6916,6 @@ function executePairedMutation_(body) {
  status: "COMPLETED",
  code: "PAIRED_MUTATION_APPLIED",
  pairId: pairId,
- holdId: linkedHoldId || null,
- holdLifecycle: holdLifecycle,
  needsReconciliation: false,
  writeOccurred: true,
  summary: {
@@ -6635,10 +6928,10 @@ function executePairedMutation_(body) {
  };
 }
 
+// =====================================================================
+// 6.8.8 — RIWAYAT HOLD & MUTASI (APPEND-ONLY EVENT LOG + LIFECYCLE)
+// =====================================================================
 
-// =====================================================================
-// 6.8.6 — RIWAYAT HOLD & MUTASI (APPEND-ONLY EVENT LOG + LIFECYCLE)
-// =====================================================================
 function ensureHoldMutationHistorySheet_(ss) {
   const targetSS = ss || getSS();
   let sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
@@ -6711,9 +7004,7 @@ function getLatestHoldMutationStates_(ss) {
   const realizedByHoldId = Object.create(null);
   const targetByHoldId = Object.create(null);
   const countedRealizationEventIds = Object.create(null);
-  if (!sh || sh.getLastRow() < 2) {
-    return { byRefId: byRefId, realizedByHoldId: realizedByHoldId, targetByHoldId: targetByHoldId };
-  }
+  if (!sh || sh.getLastRow() < 2) return { byRefId, realizedByHoldId, targetByHoldId };
   const values = sh.getRange(2, 1, sh.getLastRow() - 1, HOLD_MUTASI_HEADERS.length).getValues();
   for (let i = 0; i < values.length; i++) {
     const r = values[i];
@@ -6728,33 +7019,11 @@ function getLatestHoldMutationStates_(ss) {
     const qtyRealized = Math.max(0, Number(r[8]) || 0);
     const sisaQty = Math.max(0, Number(r[9]) || 0);
     const note = String(r[10] || "").trim();
-
-    if (refId) {
-      byRefId[refId] = {
-        eventId: eventId,
-        timestamp: ts,
-        refId: refId,
-        holdId: holdId,
-        eventType: eventType,
-        status: status,
-        direction: direction,
-        qtyTarget: qtyTarget,
-        qtyRealized: qtyRealized,
-        sisaQty: sisaQty,
-        note: note
-      };
-    }
+    if (refId) byRefId[refId] = { eventId, timestamp: ts, refId, holdId, eventType, status, direction, qtyTarget, qtyRealized, sisaQty, note };
     if (holdId) {
-      if (eventType === "HOLD" && qtyTarget > 0) {
-        targetByHoldId[holdId] = Math.max(targetByHoldId[holdId] || 0, qtyTarget);
-      }
-
-      // Paired mutation completion is the canonical realization for executePairedMutation_.
-      // HOLD_UPDATE mirrors that total for queue state and must never be added a second time.
+      if (eventType === "HOLD" && qtyTarget > 0) targetByHoldId[holdId] = Math.max(targetByHoldId[holdId] || 0, qtyTarget);
       const isPairedCompletion = eventType === "MUTASI_CV_PT" && status === "COMPLETED";
-      // Ordinary addTransaction HOLD fulfillment emits a dedicated :HOLD_REALIZED event.
-      const isOrdinaryHoldRealization = eventType === "HOLD" &&
-        status === "COMPLETED" && /:HOLD_REALIZED$/i.test(eventId);
+      const isOrdinaryHoldRealization = eventType === "HOLD" && status === "COMPLETED" && /:HOLD_REALIZED$/i.test(eventId);
       if (isPairedCompletion || isOrdinaryHoldRealization) {
         const eventKey = holdId + "|" + (eventId || ("row:" + i));
         if (!countedRealizationEventIds[eventKey]) {
@@ -6764,8 +7033,9 @@ function getLatestHoldMutationStates_(ss) {
       }
     }
   }
-  return { byRefId: byRefId, realizedByHoldId: realizedByHoldId, targetByHoldId: targetByHoldId };
+  return { byRefId, realizedByHoldId, targetByHoldId };
 }
+
 function getHoldMutationHistory_(params) {
   params = params || {};
   const ss = getSS();
