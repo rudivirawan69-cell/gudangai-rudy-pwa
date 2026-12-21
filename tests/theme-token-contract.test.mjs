@@ -110,3 +110,26 @@ test('all themes provide readable body text on their primary surfaces', () => {
     }
   }
 });
+
+
+test('shared surface primitives are opt-in, theme-aware and isolated from Gudang Belakang', () => {
+  const surfaces = readFileSync(new URL('../src/uiux-surfaces-2026.css', import.meta.url), 'utf8');
+  const imports = readFileSync(new URL('../src/css-theme-imports.css', import.meta.url), 'utf8');
+  for (const primitive of [
+    '.ui-surface-open', '.ui-surface-bento', '.ui-surface-capsule',
+    '.ui-surface-ledger', '.ui-surface-tray', '.ui-surface-glass', '.ui-surface-stage',
+  ]) {
+    assert.ok(surfaces.includes(primitive), `Missing shared surface primitive ${primitive}`);
+  }
+  assert.doesNotMatch(surfaces, /!important/i, 'New shared surface rules must not use !important');
+  assert.match(surfaces, /@supports\s*\(\(backdrop-filter:/, 'Glass surface needs a feature-query fallback');
+  assert.match(surfaces, /:not\(\.back-app\):not\(\.back-app \*\)/, 'Surface roots must exclude Gudang Belakang');
+  assert.match(surfaces, /:not\(\.back-app \*\)/, 'Surface descendants must exclude Gudang Belakang');
+  const foundationIndex = imports.indexOf('@import "./uiux-foundation-2026.css";');
+  const authorityIndex = imports.indexOf('@import "./uiux-theme-authority-2026.css";');
+  const surfacesIndex = imports.indexOf('@import "./uiux-surfaces-2026.css";');
+  const pagesIndex = imports.indexOf('@import "./uiux-page-system-2026.css";');
+  assert.ok(foundationIndex >= 0 && foundationIndex < authorityIndex, 'Foundation must precede theme authority');
+  assert.ok(authorityIndex < surfacesIndex, 'Theme authority must precede shared surfaces');
+  assert.ok(surfacesIndex < pagesIndex, 'Shared surfaces must precede page styles');
+});
