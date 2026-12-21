@@ -1,9 +1,9 @@
 /**
  * ============================================================
- * BACKEND GudangAI-69 V6.8.5 — Apps Script Unified Dashboard & Operations
+ * BACKEND GudangAI-69 V6.8.8 — Apps Script Unified Dashboard & Operations
  * ============================================================
  * Spreadsheet Target : COLD STORAGE (auto-detect bulan)
- * Versi : 6.8.5+PAIRED-MUTATION+RETRY-HARDENED (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
+ * Versi : 6.8.8+LOCKED-CHUNK50 (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
  * Tanggal : 24 September 2026
  *
  * GABUNGAN TERBAIK V6.0 + V6.1 + V6.2:
