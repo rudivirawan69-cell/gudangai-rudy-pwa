@@ -127,6 +127,10 @@ test('active HOLD queue separates paired WK codes from independent MM codes', ()
   assert.equal(paired.kode, 'WK-PAIR');
   assert.equal(independent.holdLane, 'holdIndependen');
   assert.equal(independent.kode, 'MM-INDEPENDENT');
+  const pairedOnly = sandbox.getQueue({ lane: 'holdMutasi' });
+  const independentOnly = sandbox.getQueue({ lane: 'holdIndependen' });
+  assert.deepEqual(Array.from(pairedOnly.items, (item) => item.holdId), ['HOLD-PAIR']);
+  assert.deepEqual(Array.from(independentOnly.items, (item) => item.holdId), ['HOLD-INDEPENDENT']);
 });
 
 test('preflight is a read-only contract and does not apply gramasi or prefix blocklists', () => {
