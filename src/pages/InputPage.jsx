@@ -917,7 +917,7 @@ export default function InputPage({ onNavigate }) {
           .filter(Boolean);
       }
       const holdCount = holdMutasiCount + holdIndependenCount;
-      const handoffTarget = holdCount ? 'mutasi' : 'sync';
+      const handoffTarget = holdIndependenCount > 0 && holdMutasiCount === 0 ? 'hold' : holdCount ? 'mutasi' : 'sync';
       handoffTimer = setTimeout(() => {
         if (!submittingRef.current) return;
         handoffAfterTimeout = true;
@@ -946,7 +946,7 @@ export default function InputPage({ onNavigate }) {
           ? `${cleanItems.length} item bersih masuk Sinkronisasi; ${holdMutasiCount} HOLD menunggu Mutasi dan ${holdIndependenCount} HOLD independen siap diperiksa pada halaman HOLD/Mutasi.`
           : `${cleanItems.length} item diserahkan ke Sinkronisasi. Proses pengiriman berjalan otomatis; hasil terverifikasi diteruskan ke Beranda.`
       );
-      if (!handoffAfterTimeout) onNavigate?.(holdCount ? 'mutasi' : 'sync');
+      if (!handoffAfterTimeout) onNavigate?.(holdIndependenCount > 0 && holdMutasiCount === 0 ? 'hold' : holdCount ? 'mutasi' : 'sync');
     } catch (error) {
       clearTimeout(handoffTimer);
       const message = error?.message || 'Antrean tidak tersimpan. Item tetap ada di keranjang.';
