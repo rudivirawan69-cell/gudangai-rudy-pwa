@@ -981,8 +981,8 @@ html[data-theme] .app-shell:not(.back-app) {
 }
 html[data-theme] .app-shell:not(.back-app) > main.page-content {
   box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
+  width: min(100%, 90rem);
+  max-width: 90rem;
   min-width: 0;
   overflow-x: clip;
 }
