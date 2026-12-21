@@ -297,7 +297,8 @@ function AppShell({ onSwitchWarehouse }) {
     case 'settings': page = <SettingsPage onNavigate={goTab} />; break;
     case 'notifications': page = <NotificationsPage />; break;
     case 'sync': page = <SyncQueuePage onBack={() => goTab('settings')} onNavigate={goTab} />; break;
-    case 'mutasi': page = <MutationHistoryDashboard onBack={() => goTab('dashboard')} />; break;
+    case 'mutasi': page = <MutationHistoryDashboard onBack={() => goTab('dashboard')} view="mutasi" />; break;
+    case 'hold': page = <MutationHistoryDashboard onBack={() => goTab('dashboard')} view="hold" />; break;
     default: page = (
       <DashboardPage
         onNavigate={goTab}

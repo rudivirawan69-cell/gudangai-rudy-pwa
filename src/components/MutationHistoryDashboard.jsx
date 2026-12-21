@@ -24,7 +24,7 @@ function formatWIB(value) {
   return `${new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(date)} WIB`;
 }
 
-export default function MutationHistoryDashboard({ onBack }) {
+export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
   const [status, setStatus] = useState('ALL');
   const [source, setSource] = useState('ALL');
   const [direction, setDirection] = useState('ALL');
@@ -80,6 +80,21 @@ export default function MutationHistoryDashboard({ onBack }) {
     } finally {
       setBusyId('');
     }
+  }
+
+  if (view === 'hold') {
+    return (
+      <section className="mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
+        <header className="flex items-center gap-3">
+          {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
+          <div className="min-w-0 flex-1">
+            <h1 id="hold-queue-title" className="text-base font-extrabold text-slate-900">Antrean HOLD Independen</h1>
+            <p className="text-xs leading-relaxed text-slate-600">HOLD tanpa pasangan resmi pada kolom H:I. Realisasi hanya berjalan jika stok live cukup dan read-back transaksi terverifikasi.</p>
+          </div>
+        </header>
+        <MutasiHoldRiwayatPanel api={holdApi} operator="" laneFilter="holdIndependen" />
+      </section>
+    );
   }
 
   return (
@@ -158,7 +173,7 @@ export default function MutationHistoryDashboard({ onBack }) {
         <p className="px-1 text-xs leading-relaxed text-slate-600">
           Sumber kebenaran: tab RIWAYAT HOLD &amp; MUTASI · chunk 50 · qty bebas operator · idempoten via pairId/eventId.
         </p>
-        <MutasiHoldRiwayatPanel api={holdApi} operator="" />
+        <MutasiHoldRiwayatPanel api={holdApi} operator="" laneFilter="holdMutasi" />
       </div>
     </section>
   );

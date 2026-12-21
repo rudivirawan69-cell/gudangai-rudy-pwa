@@ -6,8 +6,13 @@ import { updateAgentMutationExecutionSide } from './mutationDrafts';
 const RETRY_COUNT = 2;
 const RETRY_BASE_MS = 400;
 const REQUEST_TIMEOUT_MS = 15000;
-/** Chunk 15 item — selaras Code.gs 6.8.5 (BULK_MAX_ITEMS = 15). */
-const BATCH_CHUNK_SIZE = 15;
+/** Safe fallback is 15; verified backend capability may raise this to 50. */
+let BATCH_CHUNK_SIZE = 15;
+export function setBackendBatchMaxItems(value) {
+  const n = Number(value);
+  BATCH_CHUNK_SIZE = Number.isFinite(n) && n >= 1 ? Math.min(50, Math.max(1, Math.floor(n))) : 15;
+  return BATCH_CHUNK_SIZE;
+}
 const BATCH_TIMEOUT_MS = 120000;
 const SINGLE_TIMEOUT_MS = 60000;
 const SCHEMA_VERSION = '1.0';

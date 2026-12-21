@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   fetchStock: vi.fn(async () => []),
   saveToHistory: vi.fn(),
   stagePendingTransaction: vi.fn(async ({ items }) => items.map((item) => item.clientItemId)),
+  setBackendBatchMaxItems: vi.fn(() => 50),
   getPendingQueue: vi.fn(() => []),
   updatePendingItemStates: vi.fn(async () => ({ success: true })),
   removePendingByClientIds: vi.fn(async () => ({ success: true })),
@@ -18,7 +19,7 @@ const api = vi.hoisted(() => ({
   getNotifications: vi.fn(() => []),
   markNotificationsRead: vi.fn(),
   unreadNotificationCount: vi.fn(() => 0),
-  callBackendAction: vi.fn(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' }),
+  callBackendAction: vi.fn(async (action, params = {}) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : action === 'preflightHoldMutationBatch' ? { success:true, maxChunk:50, bersih:(params.items || []).map((row, index) => ({ ...row, index })), holdMutasi:[], holdIndependen:[], rejected:[] } : { success:true, status:'APPLIED' }),
 }));
 const pdf = vi.hoisted(() => ({
   extractTextFromPdf: vi.fn(),
@@ -52,7 +53,7 @@ beforeEach(() => {
   api.fetchStock.mockResolvedValue([]);
   api.getPendingQueue.mockReturnValue([]);
   api.callBackendAction.mockReset();
-  api.callBackendAction.mockImplementation(async (action) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : { success:true, status:'APPLIED' });
+  api.callBackendAction.mockImplementation(async (action, params = {}) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : action === 'preflightHoldMutationBatch' ? { success:true, maxChunk:50, bersih:(params.items || []).map((row, index) => ({ ...row, index })), holdMutasi:[], holdIndependen:[], rejected:[] } : { success:true, status:'APPLIED' });
   pdf.extractTextFromImage.mockReset();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
@@ -108,6 +109,37 @@ describe('InputPage PR 1', () => {
     expect(api.pushNotification).not.toHaveBeenCalled();
     expect(screen.getByText('Barang zero')).toBeInTheDocument();
     expect(screen.queryByText('Barang one')).not.toBeInTheDocument();
+  });
+
+  it('memisahkan HOLD independen dari Sync dan hanya mengantrekan item bersih', async () => {
+    seedCart([item('clean'), item('hold')]);
+    api.callBackendAction.mockImplementation(async (action, params = {}) => {
+      if (action === 'preflightHoldMutationBatch') {
+        return {
+          success: true, maxChunk: 50,
+          bersih: [{ index: 0, kode: 'K-clean', qty: 1 }],
+          holdMutasi: [],
+          holdIndependen: [{ index: 1, kode: 'K-hold', qty: 1 }],
+          rejected: [],
+        };
+      }
+      if (action === 'stageHoldFromPreflight') return { success: true, status: 'OPEN', holdId: 'HOLD-CI-hold' };
+      return { success: true, status: 'APPLIED' };
+    });
+    const onNavigate = vi.fn();
+    render(<InputPage onNavigate={onNavigate} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Kirim 2 item/i }));
+
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('hold'));
+    expect(api.callBackendAction).toHaveBeenCalledWith('stageHoldFromPreflight', expect.objectContaining({
+      clientItemId: 'hold', kode: 'K-hold', entitas: 'CV', qty: 1,
+    }));
+    expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
+      items: [expect.objectContaining({ clientItemId: 'clean' })],
+    }));
+    const staged = api.stagePendingTransaction.mock.calls[0][0].items;
+    expect(staged.some((row) => row.clientItemId === 'hold')).toBe(false);
   });
 
   it('mengalihkan tanggung jawab ke Sinkronisasi setelah lima detik bila staging lokal tertahan', async () => {

@@ -29,7 +29,8 @@ test('read-back exposes NOT_WRITTEN only for a locked, ledger-owned empty row', 
 
 test('single and bulk retries refuse partial, conflicting, and APPLIED-but-missing rows', () => {
   assert.match(code, /Only a ledger-owned destination row that is verifiably empty can be resumed/);
-  assert.match(code, /const safeEmptyReservation = priorRead && priorRead\.rowEmpty === true/);
+  assert.match(code, /const safeUnreservedClaim = !ledgerRecord\.dataRow/);
+  assert.match(code, /const safeEmptyReservation = \(priorRead && priorRead\.rowEmpty === true \|\| safeUnreservedClaim\)/);
   assert.match(code, /Reconcile every prior identity, including APPLIED/);
   assert.match(code, /priorReadBack && priorReadBack\.rowEmpty === true/);
   assert.match(code, /code: "READBACK_AMBIGUOUS"/);
