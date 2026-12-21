@@ -149,6 +149,7 @@ function buildSheetTSV(items) {
 }
 
 const formatPOQuantity = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+const formatPODisplayName = (value) => String(value ?? '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim();
 
 const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) {
   const qty = item.qty ?? item.kurang ?? 0;
@@ -179,7 +180,7 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 mb-0.5">
             <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${item.entity === 'CV' ? 'bg-blue-100 text-blue-700' : 'bg-violet-100 text-violet-700'}`}>{item.entity}</span>
-            <p className="min-w-0 text-[13px] font-bold text-slate-900 leading-snug whitespace-normal break-words [overflow-wrap:anywhere]">{item.nama}</p>
+            <p className="min-w-0 text-[13px] font-bold text-slate-900 leading-snug whitespace-normal break-words [overflow-wrap:anywhere]" >{formatPODisplayName(item.nama)}</p>
           </div>
         </div>
         {editable && (
