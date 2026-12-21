@@ -253,7 +253,7 @@ export default function SettingsPage({ onNavigate }) {
             <p className="text-[11px] text-slate-400 truncate">Aktif: {meta?.label || 'Blue Pro Glass'}</p>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="settings-theme-options grid grid-cols-3 gap-2">
           {themes.map((t) => {
             const Icon = THEME_ICONS[t.id] || Sun;
             const active = theme === t.id;
@@ -287,6 +287,7 @@ export default function SettingsPage({ onNavigate }) {
           right={connStatus === 'ok' ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : connStatus === 'fail' ? <XCircle className="w-5 h-5 text-red-500" /> : <ChevronRight className="w-4 h-4 text-slate-300" />} />
         <MenuRow icon={KeyRound} iconBg="bg-amber-50 text-amber-700" title="PIN Perangkat (Lokal)"  onClick={() => setPanel(panel === 'pin' ? null : 'pin')} />
         <MenuRow icon={SettingsIcon} iconBg="bg-slate-100 text-slate-600" title="Tentang Aplikasi"  onClick={() => setPanel(panel === 'about' ? null : 'about')} />
+        <MenuRow icon={LogOut} iconBg="bg-red-50 text-red-600" title="Keluar" onClick={() => setShowLogout(true)} danger />
       </div>
 
       {panel === 'profile' && (
@@ -363,10 +364,6 @@ export default function SettingsPage({ onNavigate }) {
           </div>
         </div>
       )}
-
-      <div className="settings-menu-list settings-menu-logout">
-        <MenuRow icon={LogOut} iconBg="bg-red-50 text-red-600" title="Keluar"  onClick={() => setShowLogout(true)} danger />
-      </div>
 
       {showLogout && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
