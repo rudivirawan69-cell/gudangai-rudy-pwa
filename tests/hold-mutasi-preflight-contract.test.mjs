@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const root = new URL('../', import.meta.url);
+const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
+const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
+const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
+
+function extractFunction(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `missing function ${name}`);
+  const end = source.indexOf('\nfunction ', start + 10);
+  return source.slice(start, end < 0 ? source.length : end);
+}
+
+function loadResolver() {
+  const sandbox = {};
+  vm.runInNewContext(
+    `${extractFunction(codeGs, 'resolveMutationEntityFromCode_')};
+     ${extractFunction(codeGs, 'isPureMutationPairCode_')};
+     globalThis.resolveEntity = resolveMutationEntityFromCode_;
+     globalThis.isPurePair = isPureMutationPairCode_;`,
+    sandbox
+  );
+  return sandbox;
+}
+
+test('entity resolver accepts CV/BBCV and PT/BBPT/WK/MM prefixes', () => {
+  const resolver = loadResolver();
+  assert.equal(resolver.resolveEntity('CV-1'), 'CV');
+  assert.equal(resolver.resolveEntity('BBCV-1'), 'CV');
+  assert.equal(resolver.resolveEntity('PT-1'), 'PT');
+  assert.equal(resolver.resolveEntity('BBPT-1'), 'PT');
+  assert.equal(resolver.resolveEntity('WK-1'), 'PT');
+  assert.equal(resolver.resolveEntity('MM-1'), 'PT');
+  assert.equal(resolver.resolveEntity('UNKNOWN-1'), '');
+  assert.equal(resolver.isPurePair('CV-1', 'WK-1'), true);
+  assert.equal(resolver.isPurePair('MM-1', 'PT-2'), false);
+});
+
+test('preflight classifies exact stock and official H:I pairs into three lanes', () => {
+  const fn = extractFunction(codeGs, 'preflightHoldMutationBatch_');
+  const stocks = {
+    'CV|CV-CLEAN': 10,
+    'PT|WK-PAIR': 2,
+    'PT|MM-INDEPENDENT': 1,
+  };
+  const sandbox = {
+    BULK_MAX_ITEMS: 50,
+    getSS: () => ({}),
+    readPairedCodesFromCombinedSheet_: () => ({
+      success: true,
+      partnerByCode: { 'WK-PAIR': 'CV-PAIR', 'CV-PAIR': 'WK-PAIR' },
+    }),
+    getLatestHoldMutationStates_: () => ({ byRefId: {} }),
+    resolveMutationEntityFromCode_: loadResolver().resolveEntity,
+    getStockByCode: (kode, entitas) => ({
+      success: true, stockAkhir: stocks[`${entitas}|${kode}`], nama: kode, satuan: 'Pack',
+    }),
+  };
+  vm.runInNewContext(`${fn}; globalThis.preflight = preflightHoldMutationBatch_;`, sandbox);
+  const result = sandbox.preflight({ items: [
+    { kode: 'CV-CLEAN', qty: 5, entitas: 'CV' },
+    { kode: 'WK-PAIR', qty: 5, entitas: 'PT' },
+    { kode: 'MM-INDEPENDENT', qty: 4, entitas: 'PT' },
+  ] });
+  assert.equal(result.success, true);
+  assert.equal(result.maxChunk, 50);
+  assert.deepEqual(Array.from(result.bersih, (x) => x.kode), ['CV-CLEAN']);
+  assert.deepEqual(Array.from(result.holdMutasi, (x) => x.partnerCode), ['CV-PAIR']);
+  assert.equal(result.holdMutasi[0].partnerEntity, 'CV');
+  assert.deepEqual(Array.from(result.holdIndependen, (x) => x.kode), ['MM-INDEPENDENT']);
+  assert.equal(result.counts.rejected, 0);
+});
+
+test('preflight is a read-only contract and does not apply gramasi or prefix blocklists', () => {
+  const fn = extractFunction(codeGs, 'preflightHoldMutationBatch_');
+  assert.match(fn, /readPairedCodesFromCombinedSheet_/);
+  assert.match(fn, /getStockByCode\(kode, entitas\)/);
+  assert.doesNotMatch(fn, /setValues|appendRow|insertSheet|deleteRow|setValue/);
+  assert.doesNotMatch(fn, /getPairedBlockReason_|gramasi|surplus|stockAman/);
+  assert.match(extractFunction(codeGs, 'getPairedBlockReason_'), /return ""/);
+});
+
+test('HOLD stage and independent completion use lock, idempotency, stock revalidation and read-back', () => {
+  const stage = extractFunction(codeGs, 'stageHoldFromPreflight_');
+  const complete = extractFunction(codeGs, 'completeHoldIndependent_');
+  assert.match(stage, /LockService\.getScriptLock\(\)/);
+  assert.match(stage, /forceHoldOnly: true/);
+  assert.match(stage, /HOLD_OPEN/);
+  assert.match(stage, /readBack\.matched/);
+  assert.match(complete, /LockService\.getScriptLock\(\)/);
+  assert.match(complete, /findIdempotencyRecord_/);
+  assert.match(complete, /getStockByCode\(kode, entitas\)/);
+  assert.match(complete, /addTransaction\(/);
+  assert.match(complete, /HOLD_REALIZED/);
+  assert.match(complete, /findHoldMutationEventById_/);
+  assert.match(complete, /getLatestHoldMutationStates_/);
+  assert.doesNotMatch(complete, /releaseHold_\(/);
+});
+
+test('front Worker allows POST read-only preflight and guards both HOLD writes by writer allowlist', () => {
+  assert.match(worker, /FRONT_HOLD_POST_READ_ACTIONS = new Set\(\['preflightHoldMutationBatch'\]\)/);
+  assert.match(worker, /completeHoldIndependent/);
+  assert.match(worker, /stageHoldFromPreflight/);
+  assert.match(worker, /FRONT_WRITE_ACTIONS\.has\(action\)/);
+  assert.match(worker, /allowedWriterIds/);
+  const backStart = worker.indexOf('async function handleBackApi');
+  const backEnd = worker.indexOf('\n}', backStart);
+  const backHandler = backStart >= 0 ? worker.slice(backStart, backEnd < 0 ? worker.length : backEnd) : '';
+  assert.doesNotMatch(backHandler, /preflightHoldMutationBatch|stageHoldFromPreflight|completeHoldIndependent/);
+});
+
+test('Input stages only clean preflight rows to Sync and sends shortages to HOLD staging', () => {
+  const preflightAt = inputPage.indexOf("callBackendAction('preflightHoldMutationBatch'");
+  const holdStageAt = inputPage.indexOf("callBackendAction('stageHoldFromPreflight'");
+  const syncStageAt = inputPage.indexOf('stagePendingTransaction({ type: queueType');
+  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt && syncStageAt > holdStageAt);
+  assert.match(inputPage, /cleanItems = \(Array\.isArray\(preflight\.bersih\)/);
+  assert.match(inputPage, /items: cleanItems/);
+  assert.match(inputPage, /holdMutasiCount/);
+  assert.match(inputPage, /holdIndependenCount/);
+});
+
+test('independent HOLD action has stable idempotency and preserves ambiguous read-back before retry', () => {
+  assert.match(holdPanel, /stableHoldIdempotencyKey\(holdId\)/);
+  assert.match(holdPanel, /api\.getHistory\(\{ holdId, page: 1, pageSize: 200 \}\)/);
+  assert.match(holdPanel, /api\.completeHoldIndependent\(/);
+  assert.match(holdPanel, /window\.confirm\(/);
+  assert.match(holdApi, /preflightHoldMutationBatch/);
+  assert.match(holdApi, /completeHoldIndependent/);
+  assert.match(holdApi, /data\.ok === false/);
+});
