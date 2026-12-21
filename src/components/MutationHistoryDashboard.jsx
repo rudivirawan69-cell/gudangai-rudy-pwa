@@ -45,8 +45,10 @@ export default function MutationHistoryDashboard({ onBack }) {
         endpointUrl: '/api/front',
         getAuthHeaders: async ({ forceRefresh = false } = {}) => {
           let session = readStoredSession();
-          if (forceRefresh && session?.refresh_token) {
-            session = await refreshSupabaseSession(session.refresh_token);
+          if (forceRefresh) {
+            session = session?.refresh_token
+              ? await refreshSupabaseSession(session.refresh_token)
+              : await restoreSupabaseSession();
           } else if (!session?.access_token || Number(session.expires_at || 0) * 1000 <= Date.now() + 60_000) {
             session = await restoreSupabaseSession();
           }
