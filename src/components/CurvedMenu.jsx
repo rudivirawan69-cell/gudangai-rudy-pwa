@@ -100,7 +100,7 @@ export default function CurvedMenu({
         id="curved-menu-launcher"
         className={`curved-menu__launcher gp-menu-physics${open ? ' is-open' : ''}`}
         initialRight={16}
-        initialBottom={18}
+        initialBottom={8}
         ariaExpanded={panelOpen}
         ariaControls="curved-menu-panel"
         ariaLabel={open ? 'Tutup navigasi' : 'Buka navigasi'}
