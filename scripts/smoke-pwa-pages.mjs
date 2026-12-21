@@ -1212,7 +1212,7 @@ try {
           };
         });
         assert.equal(selectorAudit.wrapperBorder, '0px', `Stock entity selector still has a shared outer border: ${JSON.stringify(selectorAudit)}`);
-        assert.equal(selectorAudit.buttonCount, 3, 'Stock must expose three separate entity cards.');
+        assert.equal(selectorAudit.buttonCount, 4, 'Stock must expose CV, PT, Bahan Baku and unclassified entity cards.');
         assert.ok(selectorAudit.buttonBorders.every((value) => value !== '0px'), `Stock entity buttons are not standalone cards: ${JSON.stringify(selectorAudit)}`);
         assert.ok(selectorAudit.gaps.every((value) => value >= 7), `Stock entity cards do not have stable spacing: ${JSON.stringify(selectorAudit)}`);
         const itemCount = await page.locator('.sk-item-card').count();
