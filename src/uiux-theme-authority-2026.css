@@ -1472,3 +1472,13 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-tes
     min-width: 0;
   }
 }
+
+
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-testid="input-search-results"][data-density="compact"] > button {
+  min-height: 42px;
+  padding-block: 6px !important;
+}
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-testid="input-search-results"][data-density="comfortable"] > button {
+  min-height: 52px;
+  padding-block: 10px !important;
+}
