@@ -1297,3 +1297,14 @@ html[data-theme] .app-content .po-recommendation-item-card input[type="date"] {
   max-width: 8.5rem;
   flex: 0 0 auto;
 }
+
+
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-testid="input-search-results"] {
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border) !important;
+  border-style: solid !important;
+  border-color: var(--border) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
