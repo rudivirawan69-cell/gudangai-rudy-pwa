@@ -10,7 +10,6 @@ import {
 import { readStoredSession } from '../data/supabaseAuth';
 import { classifyStockLevel } from '../data/stockStatus';
 import { formatStockComparisonValue } from './dashboardHelpersA';
-import HomeAgentAssistant from '../components/HomeAgentAssistant';
 import { TriangleStatusStage } from '../components/TriangleStatusStage';
 import OperationalConnectionManager from '../components/OperationalConnectionManager';
 import {
@@ -1273,8 +1272,6 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   return (
     <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
       <StockComparison cv={stats.cv} pt={stats.pt} />
-      <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
-
       <div className="gp-shell rounded-2xl px-3 py-3 sm:px-4">
         <div className="gp-triangle-toolbar">
           <h2>Ringkasan Status Operasional</h2>
@@ -1326,7 +1323,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
           <Movement7Days history={history} />
         </div>
         <div className="xl:col-span-2">
-          <details id="system-status-detail" className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <details id="system-status-detail" className="dashboard-status-detail dashboard-greeting-card group">
             <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
@@ -1345,7 +1342,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </section>
 
-      <details id="division-status-detail" className="dashboard-greeting-layout group">
+      <details id="division-status-detail" className="dashboard-status-detail dashboard-greeting-layout group">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
@@ -1370,7 +1367,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
       </details>
 
-      <details id="po-status-detail" className="dashboard-greeting-layout group scroll-mt-4">
+      <details id="po-status-detail" className="dashboard-status-detail dashboard-greeting-layout group scroll-mt-4">
         <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <span className="dashboard-icon-badge dashboard-icon-orange h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
