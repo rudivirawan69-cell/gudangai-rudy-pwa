@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+afterEach(() => vi.unstubAllGlobals());
 import {
   HOLD_CHUNK_SIZE,
   BULK_MAX_ITEMS,
@@ -53,6 +54,8 @@ describe('holdMutationApi HTTP and idempotency contract', () => {
     await api.submitBulkChunked({ transactions: [{ kode: 'CV-1', qty: 1 }] });
     await api.executePairedMutation({ pairId: 'PAIR-STABLE', sourceCode: 'CV-1', targetCode: 'PT-1', qty: 1 });
     await api.releaseHold({ holdId: 'HOLD-1' });
+    await api.releaseHold({ holdId: 'HOLD-1' });
+    await api.cancelHold({ holdId: 'HOLD-2' });
     await api.cancelHold({ holdId: 'HOLD-2' });
 
     expect(calls.slice(0, 4).every((call) => call.method === 'GET')).toBe(true);
@@ -65,7 +68,9 @@ describe('holdMutationApi HTTP and idempotency contract', () => {
     ]);
     expect(calls[6].body.pairId).toBe('PAIR-STABLE');
     expect(calls[7].body.eventId).toBe('HOLD-1:RELEASE');
-    expect(calls[8].body.eventId).toBe('HOLD-2:CANCEL');
+    expect(calls[8].body.eventId).toBe('HOLD-1:RELEASE');
+    expect(calls[9].body.eventId).toBe('HOLD-2:CANCEL');
+    expect(calls[10].body.eventId).toBe('HOLD-2:CANCEL');
     vi.unstubAllGlobals();
   });
 
@@ -124,6 +129,20 @@ describe('holdMutationApi HTTP and idempotency contract', () => {
     expect(calls[1].authorization).toBe('Bearer refreshed');
     expect(calls[0].body).toEqual(calls[1].body);
     vi.unstubAllGlobals();
+  });
+
+
+  it('surfaces HTTP upstream errors as ambiguous without silently retrying', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ success: false, code: 'FRONT_UPSTREAM_TIMEOUT', error: 'Apps Script timeout.' }), { status: 502 });
+    }));
+    const api = createHoldMutationApi();
+    await expect(api.executePairedMutation({
+      pairId: 'PAIR-HTTP-502', sourceCode: 'CV-1', targetCode: 'PT-1', qty: 1,
+    })).rejects.toMatchObject({ code: 'FRONT_UPSTREAM_TIMEOUT', ambiguous: true, retryable: true });
+    expect(calls).toBe(1);
   });
 
   it('does not retry a writer authorization denial', async () => {
