@@ -50,6 +50,8 @@ jobs:
 
       - name: Production build
         id: production_build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
         run: npm run build
 
       - name: Install Playwright Chromium
@@ -113,10 +115,14 @@ jobs:
                 const errors = [];
                 page.on('pageerror', error => errors.push(error.message));
                 await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
+                const pathname = new URL(page.url()).pathname;
+                if (pathname !== '/' && pathname !== '/index.html') {
+                  throw new Error(`Visual baseline reached non-app route: ${pathname}`);
+                }
                 await page.waitForTimeout(1200);
                 const filename = `${theme}--${viewport.name}.png`;
                 await page.screenshot({ path: `${output}/${filename}`, fullPage: true, animations: 'disabled' });
-                rows.push({ theme, viewport: viewport.name, filename, title: await page.title(), pageErrors: errors });
+                rows.push({ theme, viewport: viewport.name, filename, pathname, title: await page.title(), pageErrors: errors });
                 await context.close();
               }
             }
