@@ -262,7 +262,7 @@ export function FloatingBouncyButton({
     el.style.top = `${s.y}px`;
     if (Math.abs(s.vx) > .15 || Math.abs(s.vy) > .15) s.raf = requestAnimationFrame(animate);
     else { s.vx = 0; s.vy = 0; s.raf = 0; onPositionChange?.(s.x, s.y); }
-  }, [getBounds]);
+  }, [getBounds, onPositionChange]);
 
   useEffect(() => {
     const el = buttonRef.current;
