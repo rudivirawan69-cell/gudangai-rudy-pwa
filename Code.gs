@@ -1379,7 +1379,10 @@ function addTransaction(body, internalOpts) {
  }
  // Never write a second row over an APPLIED, partial, missing, or mismatched reservation.
  // Only a ledger-owned destination row that is verifiably empty can be resumed.
- const safeEmptyReservation = priorRead && priorRead.rowEmpty === true
+ const safeUnreservedClaim = !ledgerRecord.dataRow
+   && ledgerRecord.status !== "APPLIED"
+   && String(ledgerRecord.writeOccurred || "").toLowerCase() === "false";
+ const safeEmptyReservation = (priorRead && priorRead.rowEmpty === true || safeUnreservedClaim)
    && ledgerRecord.status !== "APPLIED"
    && String(ledgerRecord.writeOccurred || "").toLowerCase() !== "true";
  if (!safeEmptyReservation) {
@@ -7270,57 +7273,29 @@ function completeHoldIndependent_(body) {
         return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, writeOccurred: false, error: "Idempotency key telah dipakai oleh event lain." };
       }
       const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
-      const priorRead = priorLedger ? readBackByRecord_(priorLedger) : null;
-      const priorSheet = ss.getSheetByName("Barang keluar");
-      const priorQty = priorSheet && priorRead && Number.isInteger(Number(priorRead.row))
-        ? Number(priorSheet.getRange(Number(priorRead.row), 6).getValue()) : NaN;
-      if (!priorRead || priorRead.matched !== true || !priorLedger ||
-          priorLedger.sheet !== "Barang keluar" || priorLedger.kodeBarang !== kode ||
-          Number(priorLedger.qty) !== qty || priorQty !== qty) {
-        return { success: false, status: "UNKNOWN", code: "HOLD_REALIZATION_TRANSACTION_READBACK_FAILED", holdId: holdId, eventId: eventId, transactionId: transactionId, writeOccurred: true, readBack: priorRead || null, writtenQty: priorQty, error: "Event selesai ditemukan, tetapi transaksi stok dengan qty penuh belum terbukti pada ledger." };
-      }
-      return { success: true, status: "COMPLETED", code: "HOLD_REALIZATION_IDEMPOTENT", holdId: holdId, eventId: eventId, transactionId: transactionId, readBack: priorRead, duplicate: true };
-    }
-
-    const states = getLatestHoldMutationStates_(ss);
-    const latest = states.byRefId[holdId];
-    if (!latest || !({ OPEN: true, PARTIAL_FULFILLED: true, NEEDS_RECONCILIATION: true })[latest.status]) {
-      return { success: false, status: "REJECTED", code: "HOLD_NOT_ACTIVE", holdId: holdId, currentStatus: latest ? latest.status : "NOT_FOUND", writeOccurred: false, error: "HOLD tidak aktif atau tidak ditemukan." };
-    }
-    const targetQty = Math.max(0, Number(states.targetByHoldId[holdId] || latest.qtyTarget) || 0);
-    const realizedQty = Math.max(0, Number(states.realizedByHoldId[holdId] || 0));
-    const remainingQty = Math.max(0, targetQty - realizedQty);
-    if (remainingQty <= 0 || Math.abs(qty - remainingQty) > 0.0000001) {
-      return { success: false, status: "REJECTED", code: "HOLD_QTY_MUST_MATCH_REMAINING", holdId: holdId, remainingQty: remainingQty, requestedQty: qty, writeOccurred: false, error: "Realisasi harus sama dengan sisa HOLD agar status final dan ledger tetap konsisten." };
-    }
-    const direction = String(latest.direction || "").trim().toUpperCase();
-    const directionParts = direction.split(/\s+/);
-    const expectedCode = directionParts.length > 1 ? directionParts.slice(1).join(" ") : "";
-    if (expectedCode && expectedCode !== kode) return { success: false, status: "REJECTED", code: "HOLD_CODE_MISMATCH", holdId: holdId, expectedCode: expectedCode, writeOccurred: false, error: "Kode barang tidak sama dengan kode pada HOLD." };
-    const stock = getStockByCode(kode, entitas);
-    if (!stock || stock.success !== true) return { success: false, status: "REJECTED", code: "LIVE_STOCK_UNAVAILABLE", holdId: holdId, writeOccurred: false, error: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." };
-    const available = Math.max(0, Number(stock.stockAkhir) || 0);
-    if (available < qty) return { success: false, status: "REJECTED", code: "INSUFFICIENT_STOCK", holdId: holdId, availableQty: available, requestedQty: qty, writeOccurred: false, error: "Stok live belum mencukupi; HOLD tetap aktif." };
-
-    // Retry after a transaction commit but before HOLD event append: read ledger first.
-    const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
+    const transactionBody = {
+      action: "addTransaction", requestId: transactionId, transactionId: transactionId, nonce: transactionId,
+      sheet: "Barang keluar", entitas: entitas, kodeBarang: kode, qty: qty, tanggal: tanggal,
+      holdTransactionId: holdId,
+      keterangan: String(body.keterangan || ("Realisasi HOLD " + holdId)).trim()
+    };
     let txResult = null;
     if (priorLedger) {
       const priorRead = readBackByRecord_(priorLedger);
-      if (!priorRead || priorRead.matched !== true) {
-        return { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_READBACK_AMBIGUOUS", holdId: holdId, transactionId: transactionId, writeOccurred: priorLedger.writeOccurred, readBack: priorRead || null, error: "Transaksi pernah dimulai tetapi hasilnya belum dapat dipastikan; tidak dilakukan write ulang." };
+      if (priorRead && priorRead.matched === true) {
+        txResult = { success: true, status: "APPLIED", transactionId: transactionId, row: priorRead.row, readBack: priorRead, replayed: true };
+      } else if (!priorLedger.dataRow && priorLedger.status !== "APPLIED" &&
+          String(priorLedger.writeOccurred || "").toLowerCase() === "false") {
+        // No destination row was reserved and no write was touched; safe retry with the same identity.
+        txResult = addTransaction(transactionBody, { skipScriptLock: true, deferPostWriteSync: true, requireFullQty: true });
+      } else {
+        return { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_READBACK_AMBIGUOUS", holdId: holdId, transactionId: transactionId, writeOccurred: priorLedger.writeOccurred, readBack: priorRead || null, error: "Transaksi pernah dimulai dan tidak terbukti belum menulis; tidak dilakukan write ulang." };
       }
-      txResult = { success: true, status: "APPLIED", transactionId: transactionId, row: priorRead.row, readBack: priorRead, replayed: true };
     } else {
-      txResult = addTransaction({
-        action: "addTransaction", requestId: transactionId, transactionId: transactionId, nonce: transactionId,
-        sheet: "Barang keluar", entitas: entitas, kodeBarang: kode, qty: qty, tanggal: tanggal,
-        holdTransactionId: holdId,
-        keterangan: String(body.keterangan || ("Realisasi HOLD " + holdId)).trim()
-      }, { skipScriptLock: true, deferPostWriteSync: true, requireFullQty: true });
-      if (!txResult || txResult.success !== true || txResult.status !== "APPLIED" || !txResult.readBack || txResult.readBack.matched !== true) {
-        return Object.assign({ holdId: holdId, transactionId: transactionId }, txResult || { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_RESULT_MISSING", writeOccurred: "unknown", error: "Hasil transaksi tidak dapat diverifikasi." });
-      }
+      txResult = addTransaction(transactionBody, { skipScriptLock: true, deferPostWriteSync: true, requireFullQty: true });
+    }
+    if (!txResult || txResult.success !== true || txResult.status !== "APPLIED" || !txResult.readBack || txResult.readBack.matched !== true) {
+      return Object.assign({ holdId: holdId, transactionId: transactionId }, txResult || { success: false, status: "UNKNOWN", code: "HOLD_TRANSACTION_RESULT_MISSING", writeOccurred: "unknown", error: "Hasil transaksi tidak dapat diverifikasi." });
     }
 
     const txRow = Number(txResult.row || (txResult.readBack && txResult.readBack.row) || 0);
