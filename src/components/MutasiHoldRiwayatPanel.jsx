@@ -29,6 +29,16 @@ function formatTime(iso) {
   });
 }
 
+function stableHoldIdempotencyKey(holdId) {
+  const value = String(holdId || '');
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `HOLD-${(hash >>> 0).toString(16)}-${value.length.toString(16)}`;
+}
+
 function createPairId() {
   const randomId = globalThis.crypto?.randomUUID?.();
   return `PAIR-${randomId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`}`;
@@ -79,6 +89,7 @@ export default function MutasiHoldRiwayatPanel({
   const [pairIdsByHoldId, setPairIdsByHoldId] = useState({});
   const [ambiguousPairIdsByHoldId, setAmbiguousPairIdsByHoldId] = useState({});
   const [ambiguousHoldActions, setAmbiguousHoldActions] = useState({});
+  const [ambiguousHoldRealizations, setAmbiguousHoldRealizations] = useState({});
 
   const loadActive = useCallback(async (chunkIndex = 1) => {
     setLoading(true);
@@ -235,6 +246,61 @@ export default function MutasiHoldRiwayatPanel({
       }
       setFeedback({ type: 'error', message: formatFriendlyError(err) });
       if (err?.code === 'HOLD_ALREADY_TERMINAL') await loadActive(queueChunk.index);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleCompleteIndependentHold = async (item) => {
+    const holdId = String(item.holdId || item.refId || '');
+    const kode = String(item.kode || '').trim().toUpperCase();
+    const entitas = String(item.entitas || '').trim().toUpperCase();
+    const qty = Number(item.sisaQty);
+    if (!holdId || !kode || !['CV', 'PT'].includes(entitas) || !(qty > 0)) {
+      setFeedback({ type: 'error', message: 'Data HOLD tidak lengkap. Tidak ada transaksi yang dikirim.' });
+      return;
+    }
+    if (!window.confirm(`Realisasikan HOLD ${holdId} sebanyak ${qty} ${item.satuan || ''} dari stok ${entitas}? Stok live akan divalidasi ulang sebelum transaksi.`)) return;
+    const idempotencyKey = stableHoldIdempotencyKey(holdId);
+    const eventId = `HRI-${idempotencyKey}:HOLD_REALIZED`;
+    setBusyId(item.refId);
+    setFeedback(null);
+    try {
+      if (ambiguousHoldRealizations[holdId]) {
+        let historyReadBack;
+        try {
+          historyReadBack = await api.getHistory({ holdId, page: 1, pageSize: 200 });
+        } catch (readBackError) {
+          setFeedback({ type: 'error', message: `Belum dapat memverifikasi hasil realisasi. Tidak ada pengiriman ulang. ${formatFriendlyError(readBackError)}` });
+          return;
+        }
+        const events = Array.isArray(historyReadBack?.items) ? historyReadBack.items : [];
+        const prior = events.find((event) => event.eventId === eventId);
+        if (prior) {
+          if (prior.eventType === 'HOLD' && prior.status === 'COMPLETED' && prior.holdId === holdId) {
+            setFeedback({ type: 'success', message: `HOLD ${holdId} sudah terealisasi dan terbukti pada riwayat. Tidak dikirim ulang.` });
+            setAmbiguousHoldRealizations((current) => { const next = { ...current }; delete next[holdId]; return next; });
+            await loadActive(queueChunk.index);
+            return;
+          }
+          setFeedback({ type: 'error', message: 'Idempotency key realisasi sudah dipakai event lain. Tidak ada pengiriman ulang.' });
+          return;
+        }
+      }
+      const result = await api.completeHoldIndependent({
+        holdId, kode, qty, entitas, tanggal: activeDate || undefined,
+        idempotencyKey, operator,
+        keterangan: `Realisasi HOLD independen oleh ${operator || 'operator'}`,
+      });
+      setFeedback({ type: 'success', message: `HOLD ${holdId} selesai direalisasikan. Transaksi ${result.transactionId || ''} telah diverifikasi.` });
+      setAmbiguousHoldRealizations((current) => { const next = { ...current }; delete next[holdId]; return next; });
+      await loadActive(queueChunk.index);
+    } catch (err) {
+      if (err?.ambiguous || err?.code === 'LOCK_TIMEOUT' || err?.status === 'UNKNOWN') {
+        setAmbiguousHoldRealizations((current) => ({ ...current, [holdId]: true }));
+      }
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+      if (err?.code === 'HOLD_NOT_ACTIVE') await loadActive(queueChunk.index);
     } finally {
       setBusyId('');
     }
@@ -406,9 +472,15 @@ export default function MutasiHoldRiwayatPanel({
                   <div className="hm-muted">{formatTime(item.timestamp)} {item.note ? `· ${item.note}` : ''}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId} onClick={() => openMutasiDialog(item)}>
-                    {item.status === 'NEEDS_RECONCILIATION' ? 'Retry Rekonsiliasi' : 'Mutasi'}
-                  </button>
+                  {item.holdLane === 'holdIndependen' ? (
+                    <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId || !(Number(item.sisaQty) > 0)} onClick={() => handleCompleteIndependentHold(item)}>
+                      {busyId === item.refId ? 'Memproses...' : 'Realisasi HOLD'}
+                    </button>
+                  ) : (
+                    <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId} onClick={() => openMutasiDialog(item)}>
+                      {item.status === 'NEEDS_RECONCILIATION' ? 'Retry Rekonsiliasi' : 'Mutasi'}
+                    </button>
+                  )}
                   {item.status !== 'NEEDS_RECONCILIATION' && (
                     <>
                       <button type="button" className="hm-btn" disabled={busyId === item.refId} onClick={() => handleRelease(item)}>Release</button>
