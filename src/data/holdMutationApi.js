@@ -139,6 +139,10 @@ export function createHoldMutationApi({
     preflightBatch(items) {
       return postAction('preflightHoldMutationBatch', { items: Array.isArray(items) ? items : [] });
     },
+    stageHoldFromPreflight({ kode, entitas, qty, tanggal, clientItemId, keterangan = '' }) {
+      if (!kode || !clientItemId) throw new Error('Kode dan clientItemId wajib diisi untuk membuat HOLD.');
+      return postAction('stageHoldFromPreflight', { kode, entitas, qty, tanggal, clientItemId, keterangan });
+    },
     setupSheet() {
       return postAction('setupHoldMutationHistorySheet', {});
     },
