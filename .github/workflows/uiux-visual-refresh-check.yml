@@ -73,6 +73,13 @@ jobs:
           CI: 'true'
         run: npm run test:e2e
 
+      - name: Run authenticated multi-page visual smoke
+        if: hashFiles('playwright.config.*') != ''
+        env:
+          CI: 'true'
+          CLOUDFLARE_WORKERS: 'true'
+        run: node scripts/smoke-pwa-pages.mjs
+
       - name: Start local production preview
         if: always() && steps.production_build.outcome == 'success' && hashFiles('playwright.config.*') != ''
         shell: bash
@@ -188,5 +195,6 @@ jobs:
             visual-review/
             test-results/
             playwright-report/
+            artifacts/visual-phase3/
             /tmp/v0-workspace/playwright-test-results/
             /tmp/uiux-vite-preview.log
