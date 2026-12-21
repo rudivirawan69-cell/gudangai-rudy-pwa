@@ -42,7 +42,7 @@ export default function MutationHistoryDashboard({ onBack }) {
   const holdApi = useMemo(
     () =>
       createHoldMutationApi({
-        endpointUrl: '/api/back',
+        endpointUrl: '/api/front',
         getAuthHeaders: async () => {
           let session = readStoredSession();
           if (!session?.access_token) session = await restoreSupabaseSession();
