@@ -6997,6 +6997,27 @@ function appendHoldMutationEvent_(ss, ev) {
   return { appended: true, eventId: eventId, row: sh.getLastRow() };
 }
 
+function findHoldMutationEventById_(ss, eventId) {
+  const targetSS = ss || getSS();
+  const sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
+  const wantedId = String(eventId || "").trim();
+  if (!sh || !wantedId || sh.getLastRow() < 2) return null;
+  const lastRow = sh.getLastRow();
+  const startRow = Math.max(2, lastRow - 2000 + 1);
+  const values = sh.getRange(startRow, 1, lastRow - startRow + 1, HOLD_MUTASI_HEADERS.length).getValues();
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (String(values[i][0] || "").trim() !== wantedId) continue;
+    return {
+      eventId: wantedId,
+      refId: String(values[i][2] || "").trim(),
+      holdId: String(values[i][3] || "").trim(),
+      eventType: String(values[i][4] || "").trim().toUpperCase(),
+      status: String(values[i][5] || "").trim().toUpperCase()
+    };
+  }
+  return null;
+}
+
 function getLatestHoldMutationStates_(ss) {
   const targetSS = ss || getSS();
   const sh = targetSS.getSheetByName(HOLD_MUTASI_SHEET_NAME);
@@ -7136,6 +7157,13 @@ function releaseHold_(body) {
   }
   try {
     const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, eventId);
+    if (priorEvent) {
+      if (priorEvent.eventType !== "RELEASE_HOLD" || priorEvent.holdId !== holdId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, error: "eventId sudah dipakai oleh event HOLD lain." };
+      }
+      return { success: true, status: "RELEASED", code: "HOLD_RELEASE_IDEMPOTENT", holdId: holdId, eventId: eventId, duplicate: true };
+    }
     const states = getLatestHoldMutationStates_(ss);
     const latest = states.byRefId[holdId];
     if (latest && (latest.status === "COMPLETED" || latest.status === "RELEASED" || latest.status === "CANCELLED")) {
@@ -7190,6 +7218,13 @@ function cancelHold_(body) {
   }
   try {
     const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, eventId);
+    if (priorEvent) {
+      if (priorEvent.eventType !== "HOLD_CANCEL" || priorEvent.holdId !== holdId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_EVENT_ID_REUSE_CONFLICT", holdId: holdId, eventId: eventId, error: "eventId sudah dipakai oleh event HOLD lain." };
+      }
+      return { success: true, status: "CANCELLED", code: "HOLD_CANCEL_IDEMPOTENT", holdId: holdId, eventId: eventId, duplicate: true };
+    }
     const states = getLatestHoldMutationStates_(ss);
     const latest = states.byRefId[holdId];
     if (latest && (latest.status === "COMPLETED" || latest.status === "RELEASED" || latest.status === "CANCELLED")) {
