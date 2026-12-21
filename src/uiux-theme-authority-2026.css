@@ -1228,3 +1228,48 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) .po-item-
   border-radius: var(--surface-radius, 14px) !important;
   box-shadow: var(--surface-shadow) !important;
 }
+
+
+/* High-specificity exceptions for page cards that must remain visible above the broad :where() flattening pass. */
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sk-page .sk-item,
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .input-item-card {
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+  background-image: none !important;
+  border: 1px solid var(--border) !important;
+  border-style: solid !important;
+  border-color: var(--border) !important;
+  border-radius: var(--surface-radius, 14px) !important;
+  box-shadow: var(--surface-shadow) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) [data-testid="input-search-results"] > button {
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border) !important;
+  border-style: solid !important;
+  border-color: var(--border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--surface-shadow) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .settings-page .settings-menu-list {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border) !important;
+  border-style: solid !important;
+  border-color: var(--border) !important;
+  border-radius: var(--surface-radius, 15px) !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .settings-page .settings-menu-list .settings-menu-row {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme] body #root .app-shell :is(.app-content,.page-content) .settings-page .settings-menu-list .settings-menu-row:last-child {
+  border-bottom: 0 !important;
+}
