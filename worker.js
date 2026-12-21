@@ -1361,11 +1361,24 @@ async function handleTransactionShadow(request, env, origin) {
     shortageQty:saved.event.shortage_qty, eventId:saved.event.id, actor:auth.userId,
   }, 200, origin);
 }
+const FRONT_HOLD_READ_ACTIONS = new Set([
+  'status',
+  'getActiveHoldMutationQueue',
+  'getHoldMutationHistory',
+  'getMutationRecommendations',
+]);
+const FRONT_HOLD_WRITE_ACTIONS = new Set([
+  'executePairedMutation',
+  'releaseHold',
+  'cancelHold',
+  'setupHoldMutationHistorySheet',
+  'bulkTransaction',
+]);
 const FRONT_READ_ACTIONS = new Set([
   ...READ_ONLY_ACTIONS,
   'healthCheck','getDashboardLegacy','getStock','getRequestStatus','getTransactionStatus',
   'getPORequestStatus','validateTransaction','validateImportedItems','getStockoutRisk',
-  'getMutationRecommendations','getHoldMutationHistory','getActiveHoldMutationQueue',
+  ...FRONT_HOLD_READ_ACTIONS,
 ]);
 const FRONT_WRITE_ACTIONS = new Set([
   'addTransaction','addTransactionBatch','bulkTransaction','syncTransaction','syncBatch',
@@ -1404,7 +1417,7 @@ async function handleFrontApi(request, env, origin, url) {
   delete params.secret;
   delete params.authorization;
   delete params.token;
-  if (BLOCKED_AGENT_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
+  if (BLOCKED_AGENT_ACTIONS.has(action) && !FRONT_HOLD_READ_ACTIONS.has(action)) return json({ success:false, code:'AGENT_ACTION_NOT_IMPLEMENTED', error:'Action Agent belum memiliki handler dan kontrak penyimpanan yang terverifikasi.' }, 501, origin);
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
     if (params.mode === 'mutation') params.mode = 'mutasi';
@@ -1415,6 +1428,10 @@ async function handleFrontApi(request, env, origin, url) {
   }
   if (!FRONT_ACTIONS.has(action) || (request.method === 'GET' && !FRONT_READ_ACTIONS.has(action))) {
     return json({ success:false, code:'FRONT_ACTION_NOT_ALLOWED', error:'Aksi Gudang Depan tidak diizinkan.' }, 400, origin);
+  }
+  if ((FRONT_HOLD_READ_ACTIONS.has(action) && request.method !== 'GET') ||
+      (FRONT_HOLD_WRITE_ACTIONS.has(action) && request.method !== 'POST')) {
+    return json({ success:false, code:'FRONT_ACTION_METHOD_NOT_ALLOWED', error:'Aksi HOLD/Mutasi Gudang Depan menggunakan metode HTTP yang tidak sesuai.' }, 405, origin);
   }
 
   // A valid Supabase session authenticates identity, not write permission.
