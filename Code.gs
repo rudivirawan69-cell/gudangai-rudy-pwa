@@ -7340,7 +7340,7 @@ function completeHoldIndependent_(body) {
       return { success: false, status: "REJECTED", code: "HOLD_QTY_MUST_MATCH_REMAINING", holdId: holdId, remainingQty: remainingQty, requestedQty: qty, writeOccurred: false, error: "Realisasi harus sama dengan sisa HOLD agar status final dan ledger tetap konsisten." };
     }
     const direction = String(latest.direction || "").trim().toUpperCase();
-    const directionMatch = direction.match(/^(CV|PT)\\s+(.+)$/);
+    const directionMatch = direction.match(/^(CV|PT)\s+(.+)$/);
     const expectedCode = directionMatch ? String(directionMatch[2] || "").trim() : "";
     if (expectedCode && expectedCode !== kode) {
       return { success: false, status: "REJECTED", code: "HOLD_CODE_MISMATCH", holdId: holdId, expectedCode: expectedCode, writeOccurred: false, error: "Kode barang tidak sama dengan kode pada HOLD." };
@@ -7433,7 +7433,7 @@ function getActiveHoldMutationQueue_(params) {
     const st = states.byRefId[keys[i]];
     if (!activeStatuses[st.status]) continue;
     const direction = String(st.direction || "").trim().toUpperCase();
-    const match = direction.match(/^(CV|PT)\\s+(.+)$/);
+    const match = direction.match(/^(CV|PT)\s+(.+)$/);
     const kode = match ? String(match[2] || "").trim() : "";
     const partnerCode = kode ? (paired.partnerByCode[kode] || "") : "";
     items.push(Object.assign({}, st, {
