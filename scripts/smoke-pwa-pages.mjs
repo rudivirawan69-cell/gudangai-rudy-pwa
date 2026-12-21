@@ -903,12 +903,66 @@ try {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const [label, markerText, slug] of visualPages) {
         await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, markerText);
+        if (label === 'PO') {
+          const poCards = page.locator('main[data-ui-page="po"] .po-item-card');
+          if (await poCards.count()) {
+            const cardStyle = await poCards.first().evaluate((node) => {
+              const style = getComputedStyle(node);
+              const box = node.getBoundingClientRect();
+              return { background: style.backgroundColor, border: style.borderTopWidth, width: box.width, overflow: style.overflow };
+            });
+            assert.notEqual(cardStyle.background, 'rgba(0, 0, 0, 0)', `PO item cards must have a distinct surface in ${theme}: ${JSON.stringify(cardStyle)}`);
+            assert.notEqual(cardStyle.border, '0px', `PO item cards must retain a visible border in ${theme}: ${JSON.stringify(cardStyle)}`);
+            assert.ok(cardStyle.width > 0, `PO item card must remain visible in ${theme}: ${JSON.stringify(cardStyle)}`);
+          }
+        }
         if (label === 'Agent') {
           const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
           if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
         }
         await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+        if (label === 'Agent') {
+          const layout = await page.locator('[data-ui-page="ai"] .ai-rubee-page').evaluate((root) => {
+            const rect = (selector) => {
+              const node = root.querySelector(selector);
+              const box = node?.getBoundingClientRect();
+              return box && { top: box.top, bottom: box.bottom, height: box.height };
+            };
+            const composer = root.querySelector('[data-testid="rubee-composer"]');
+            const composerBox = composer?.getBoundingClientRect();
+            const textarea = root.querySelector('#rubee-message');
+            const textareaStyle = textarea ? getComputedStyle(textarea) : null;
+            return {
+              page: (() => { const box = root.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, height: box.height }; })(),
+              header: rect('header'),
+              hero: rect('[data-testid="rubee-hero"]'),
+              composer: composerBox && { top: composerBox.top, bottom: composerBox.bottom, height: composerBox.height },
+              composerPaddingTop: textareaStyle?.paddingTop,
+              composerLineHeight: textareaStyle?.lineHeight,
+              logMinHeight: root.querySelector('[role="log"]') ? getComputedStyle(root.querySelector('[role="log"]')).minHeight : null,
+            };
+          });
+          assert.ok(layout.composer && layout.composer.bottom <= layout.page.bottom + 1,
+            `Rubee composer must remain inside the viewport-bounded page in ${theme}: ${JSON.stringify(layout)}`);
+          assert.ok(layout.composerPaddingTop && parseFloat(layout.composerPaddingTop) >= 10,
+            `Rubee prompt needs sufficient top padding in ${theme}: ${JSON.stringify(layout)}`);
+          assert.ok(layout.composerLineHeight && parseFloat(layout.composerLineHeight) >= 22,
+            `Rubee prompt line-height must prevent clipped text in ${theme}: ${JSON.stringify(layout)}`);
+        }
         if (label === 'Input') {
+          const search = page.locator('main[data-ui-page="input"] input[placeholder="Cari nama atau kode barang"]').first();
+          await search.fill('Ayam');
+          const results = page.locator('main[data-ui-page="input"] [data-testid="input-search-results"]');
+          await results.waitFor({ state: 'visible', timeout: 10000 });
+          const resultVisibility = await results.locator('button').first().evaluate((node) => {
+            const style = getComputedStyle(node);
+            const box = node.getBoundingClientRect();
+            return { opacity: style.opacity, visibility: style.visibility, height: box.height, background: style.backgroundColor };
+          });
+          assert.equal(resultVisibility.visibility, 'visible', `Input search result must be visible: ${JSON.stringify(resultVisibility)}`);
+          assert.equal(resultVisibility.opacity, '1', `Input search result must not be transparent: ${JSON.stringify(resultVisibility)}`);
+          assert.ok(resultVisibility.height >= 40, `Input search result row must retain a visible hit area: ${JSON.stringify(resultVisibility)}`);
+          await search.fill('');
           const cart = page.locator('main[data-ui-page="input"] .input-cart-row').first();
           await cart.waitFor({ state: 'visible', timeout: 10000 });
           const cartVisual = await cart.evaluate((root) => {
