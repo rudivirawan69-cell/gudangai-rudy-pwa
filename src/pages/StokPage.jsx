@@ -17,6 +17,7 @@ const BATCH = 60;
 const fmt = (n) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
 const fmtCount = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(n);
+const formatDisplayName = (value) => String(value ?? "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
 
 function ringkas(list) {
   const c = { total: list.length, kritis: 0, waspada: 0, aman: 0 };
@@ -40,7 +41,7 @@ const ItemRow = memo(function ItemRow({ it, onOpen }) {
     <button type="button" className={`sk-item sk-item-card sk-card-${it.status}`} onClick={() => onOpen(it)}>
       <div className="sk-item-top">
         <div className="sk-item-main">
-          <span className="sk-item-nama">{it.nama}</span>
+          <span className="sk-item-nama">{formatDisplayName(it.nama)}</span>
           <span className="sk-item-kode">{it.kode || "Tanpa kode"}</span>
         </div>
         <span className={`sk-item-status sk-${it.status}`}>{LABEL[it.status]}</span>
@@ -244,7 +245,7 @@ export default function StokPage() {
 
       <section className="sk-filter-block sk-entity-block" aria-label="Pilih entitas">
         <div className="sk-seg" role="tablist" aria-label="Entitas">
-        {ENTITAS.map((e) => (
+        {tabs.map((e) => (
           <button key={e} type="button" role="tab" aria-selected={entitas === e} className={entitas === e ? "on" : ""} onClick={() => setEntitas(e)}>
             {e === "BB" ? "Bahan Baku" : e}
 
