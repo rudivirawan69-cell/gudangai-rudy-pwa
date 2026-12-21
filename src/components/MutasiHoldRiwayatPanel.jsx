@@ -1,0 +1,357 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { HOLD_CHUNK_SIZE } from '../data/holdMutationApi';
+import './MutasiHoldRiwayatPanel.css';
+
+const EVENT_LABELS = {
+  HOLD: 'HOLD',
+  RELEASE_HOLD: 'Release Hold',
+  HOLD_CANCEL: 'Batal Hold',
+  MUTASI_CV_PT: 'Mutasi CV ↔ PT',
+};
+
+function parseDirection(direction = '') {
+  const parts = String(direction).split(/\s*(?:->|→)\s*/);
+  if (parts.length === 2) {
+    return { sourceCode: parts[0].trim(), targetCode: parts[1].trim() };
+  }
+  return { sourceCode: '', targetCode: String(direction).trim() };
+}
+
+function formatTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatFriendlyError(err) {
+  if (!err) return 'Terjadi kesalahan.';
+  if (err.code === 'LOCK_TIMEOUT') {
+    return 'Server sedang memproses transaksi lain (ScriptLock sibuk). Tunggu beberapa detik lalu ulangi dengan tombol yang sama.';
+  }
+  if (err.code === 'HOLD_ALREADY_TERMINAL') {
+    return 'HOLD ini sudah berstatus final (COMPLETED/RELEASED/CANCELLED). Muat ulang antrean aktif.';
+  }
+  return err.message || 'Permintaan gagal diproses.';
+}
+
+/**
+ * Panel Antrean Aktif & Riwayat Hold/Mutasi (Code.gs 6.8.8+LOCKED-CHUNK50).
+ * Otomatis menyesuaikan 3 mode visual PWA lewat CSS variables (soft_light / deep_ocean / graphite_titanium).
+ */
+export default function MutasiHoldRiwayatPanel({
+  api,
+  operator = '',
+  activeDate = '',
+  themeMode = '',
+}) {
+  const [tab, setTab] = useState('active');
+  const [queue, setQueue] = useState([]);
+  const [queueChunk, setQueueChunk] = useState({ index: 1, size: HOLD_CHUNK_SIZE, totalChunks: 1, returned: 0, max: HOLD_CHUNK_SIZE });
+  const [queueTotal, setQueueTotal] = useState(0);
+
+  const [history, setHistory] = useState([]);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [eventFilter, setEventFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [feedback, setFeedback] = useState(null);
+
+  const [activeMutasi, setActiveMutasi] = useState(null);
+  const [mutasiQty, setMutasiQty] = useState('');
+  const [mutasiSource, setMutasiSource] = useState('');
+  const [mutasiTarget, setMutasiTarget] = useState('');
+  const [mutasiNote, setMutasiNote] = useState('');
+
+  const loadActive = useCallback(async (chunkIndex = 1) => {
+    setLoading(true);
+    try {
+      const res = await api.getActiveQueue({ chunk: chunkIndex, chunkSize: HOLD_CHUNK_SIZE });
+      setQueue(Array.isArray(res.items) ? res.items : []);
+      setQueueTotal(Number(res.count) || 0);
+      setQueueChunk(
+        res.chunk || {
+          index: chunkIndex,
+          size: HOLD_CHUNK_SIZE,
+          totalChunks: Math.max(1, Math.ceil((Number(res.count) || 0) / HOLD_CHUNK_SIZE)),
+          returned: Array.isArray(res.items) ? res.items.length : 0,
+          max: HOLD_CHUNK_SIZE,
+        }
+      );
+    } catch (err) {
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  const loadHistory = useCallback(async (page = 1) => {
+    setLoading(true);
+    try {
+      const res = await api.getHistory({
+        eventType: eventFilter,
+        status: statusFilter,
+        page,
+        pageSize: HOLD_CHUNK_SIZE,
+      });
+      setHistory(Array.isArray(res.items) ? res.items : []);
+      setHistoryTotal(Number(res.total) || 0);
+      setHistoryPage(page);
+    } catch (err) {
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, [api, eventFilter, statusFilter]);
+
+  useEffect(() => {
+    if (tab === 'active') loadActive(1);
+    else loadHistory(1);
+  }, [tab, loadActive, loadHistory]);
+
+  const openMutasiDialog = (item) => {
+    const dir = parseDirection(item.direction);
+    setActiveMutasi(item);
+    setMutasiSource(dir.sourceCode);
+    setMutasiTarget(dir.targetCode);
+    setMutasiQty(item.sisaQty > 0 ? String(item.sisaQty) : '');
+    setMutasiNote(`Mutasi dari ${item.refId}`);
+    setFeedback(null);
+  };
+
+  const handleExecuteMutasi = async (e) => {
+    e.preventDefault();
+    if (!activeMutasi) return;
+    setBusyId(activeMutasi.refId);
+    setFeedback(null);
+    try {
+      const isRecon = activeMutasi.status === 'NEEDS_RECONCILIATION';
+      const pairId = isRecon ? activeMutasi.refId : `PAIR-${Date.now()}`;
+      const res = await api.executePairedMutation({
+        pairId,
+        holdId: isRecon ? activeMutasi.holdId : activeMutasi.refId,
+        sourceCode: mutasiSource.trim().toUpperCase(),
+        targetCode: mutasiTarget.trim().toUpperCase(),
+        qty: Number(mutasiQty),
+        tanggal: activeDate || undefined,
+        sourceNote: mutasiNote,
+        targetNote: mutasiNote,
+        operator,
+      });
+      setFeedback({
+        type: 'success',
+        message: `Mutasi selesai (${res.pairId}). ${res.holdLifecycle ? `Status HOLD: ${res.holdLifecycle.status}, sisa ${res.holdLifecycle.sisaQty}.` : ''}`,
+      });
+      setActiveMutasi(null);
+      await loadActive(queueChunk.index);
+    } catch (err) {
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleRelease = async (item) => {
+    setBusyId(item.refId);
+    setFeedback(null);
+    try {
+      const res = await api.releaseHold({
+        holdId: item.holdId || item.refId,
+        qtyTarget: item.qtyTarget,
+        operator,
+        eventId: `${item.refId}:RELEASE`,
+      });
+      setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil di-release.` });
+      await loadActive(queueChunk.index);
+    } catch (err) {
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleCancel = async (item) => {
+    setBusyId(item.refId);
+    setFeedback(null);
+    try {
+      const res = await api.cancelHold({
+        holdId: item.holdId || item.refId,
+        qtyTarget: item.qtyTarget,
+        operator,
+        eventId: `${item.refId}:CANCEL`,
+      });
+      setFeedback({ type: 'success', message: `HOLD ${res.holdId} berhasil dibatalkan.` });
+      await loadActive(queueChunk.index);
+    } catch (err) {
+      setFeedback({ type: 'error', message: formatFriendlyError(err) });
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const historyTotalPages = Math.max(1, Math.ceil(historyTotal / HOLD_CHUNK_SIZE));
+
+  return (
+    <section className="hm-panel" data-theme={themeMode || undefined}>
+      <div className="hm-toolbar">
+        <div className="hm-tabs" role="tablist" aria-label="Tampilan Hold dan Mutasi">
+          <button type="button" className="hm-tab" data-active={tab === 'active'} onClick={() => setTab('active')}>
+            Antrean Aktif ({queueTotal})
+          </button>
+          <button type="button" className="hm-tab" data-active={tab === 'history'} onClick={() => setTab('history')}>
+            Riwayat ({historyTotal})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="hm-btn"
+          disabled={loading}
+          onClick={() => (tab === 'active' ? loadActive(queueChunk.index) : loadHistory(historyPage))}
+        >
+          {loading ? 'Memuat...' : 'Muat Ulang'}
+        </button>
+      </div>
+
+      {feedback && (
+        <div className="hm-alert" data-type={feedback.type} role="status">
+          {feedback.message}
+        </div>
+      )}
+
+      {tab === 'history' && (
+        <div className="hm-toolbar">
+          <select className="hm-select" value={eventFilter} onChange={(e) => setEventFilter(e.target.value)}>
+            <option value="">Semua Jenis Event</option>
+            <option value="HOLD">HOLD</option>
+            <option value="MUTASI_CV_PT">Mutasi CV ↔ PT</option>
+            <option value="RELEASE_HOLD">Release Hold</option>
+            <option value="HOLD_CANCEL">Batal Hold</option>
+          </select>
+          <select className="hm-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">Semua Status</option>
+            <option value="OPEN">OPEN</option>
+            <option value="PARTIAL_FULFILLED">PARTIAL_FULFILLED</option>
+            <option value="NEEDS_RECONCILIATION">NEEDS_RECONCILIATION</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="RELEASED">RELEASED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+      )}
+
+      {activeMutasi && (
+        <form className="hm-alert" onSubmit={handleExecuteMutasi}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>
+            {activeMutasi.status === 'NEEDS_RECONCILIATION'
+              ? `Retry Rekonsiliasi ${activeMutasi.refId}`
+              : `Mutasi Bebas Qty — ${activeMutasi.refId}`}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <input className="hm-input" placeholder="Kode Pengirim" value={mutasiSource} onChange={(e) => setMutasiSource(e.target.value)} required />
+            <input className="hm-input" placeholder="Kode Penerima" value={mutasiTarget} onChange={(e) => setMutasiTarget(e.target.value)} required />
+            <input className="hm-input" type="number" min="0.01" step="any" placeholder="Qty (bebas operator)" value={mutasiQty} onChange={(e) => setMutasiQty(e.target.value)} required />
+            <input className="hm-input" placeholder="Catatan" value={mutasiNote} onChange={(e) => setMutasiNote(e.target.value)} />
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="submit" className="hm-btn hm-btn-primary" disabled={busyId === activeMutasi.refId}>
+              {busyId === activeMutasi.refId ? 'Memproses...' : 'Kirim Mutasi'}
+            </button>
+            <button type="button" className="hm-btn" onClick={() => setActiveMutasi(null)}>Tutup</button>
+          </div>
+        </form>
+      )}
+
+      {tab === 'active' ? (
+        <>
+          {queue.length === 0 ? (
+            <div className="hm-muted">{loading ? 'Memuat antrean aktif...' : 'Tidak ada antrean HOLD/mutasi aktif.'}</div>
+          ) : (
+            queue.map((item) => (
+              <div key={item.refId} className="hm-row">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <strong>{item.refId}</strong>
+                    <span className="hm-badge" data-status={item.status}>{item.status}</span>
+                  </div>
+                  <div className="hm-muted">
+                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Target {item.qtyTarget} · Realisasi {item.qtyRealized} · Sisa <strong>{item.sisaQty}</strong>
+                  </div>
+                  <div className="hm-muted">{formatTime(item.timestamp)} {item.note ? `· ${item.note}` : ''}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button type="button" className="hm-btn hm-btn-primary" disabled={busyId === item.refId} onClick={() => openMutasiDialog(item)}>
+                    {item.status === 'NEEDS_RECONCILIATION' ? 'Retry Rekonsiliasi' : 'Mutasi'}
+                  </button>
+                  {item.status !== 'NEEDS_RECONCILIATION' && (
+                    <>
+                      <button type="button" className="hm-btn" disabled={busyId === item.refId} onClick={() => handleRelease(item)}>Release</button>
+                      <button type="button" className="hm-btn hm-btn-danger" disabled={busyId === item.refId} onClick={() => handleCancel(item)}>Batal</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+
+          <div className="hm-pagination">
+            <span className="hm-muted">
+              Chunk {queueChunk.index}/{Math.max(1, queueChunk.totalChunks)} (maks {HOLD_CHUNK_SIZE}/chunk) · {queueChunk.returned} dari {queueTotal} item
+            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="hm-btn" disabled={loading || queueChunk.index <= 1} onClick={() => loadActive(queueChunk.index - 1)}>
+                Sebelumnya
+              </button>
+              <button type="button" className="hm-btn" disabled={loading || queueChunk.index >= queueChunk.totalChunks} onClick={() => loadActive(queueChunk.index + 1)}>
+                Berikutnya
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {history.length === 0 ? (
+            <div className="hm-muted">{loading ? 'Memuat riwayat...' : 'Belum ada riwayat sesuai filter.'}</div>
+          ) : (
+            history.map((item) => (
+              <div key={item.eventId} className="hm-row">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <strong>{item.refId || item.eventId}</strong>
+                    <span className="hm-badge" data-status={item.status}>{item.status}</span>
+                  </div>
+                  <div className="hm-muted">
+                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Qty {item.qtyRealized}/{item.qtyTarget} (Sisa {item.sisaQty})
+                  </div>
+                  <div className="hm-muted">{formatTime(item.timestamp)} {item.note ? `· ${item.note}` : ''}</div>
+                </div>
+              </div>
+            ))
+          )}
+
+          <div className="hm-pagination">
+            <span className="hm-muted">
+              Halaman {historyPage}/{historyTotalPages} · Total {historyTotal} event
+            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="hm-btn" disabled={loading || historyPage <= 1} onClick={() => loadHistory(historyPage - 1)}>
+                Sebelumnya
+              </button>
+              <button type="button" className="hm-btn" disabled={loading || historyPage >= historyTotalPages} onClick={() => loadHistory(historyPage + 1)}>
+                Berikutnya
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
