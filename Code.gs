@@ -7164,7 +7164,7 @@ function stageHoldFromPreflight_(body) {
     const stock = getStockByCode(kode, entitas);
     if (!stock || stock.success !== true) return { success: false, status: "REJECTED", code: "LIVE_STOCK_UNAVAILABLE", writeOccurred: false, error: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." };
     const rawAvailable = Number(stock.stockAkhir);
-    if (!isFinite(rawAvailable)) return { success: false, status: "REJECTED", code: "LIVE_STOCK_INVALID", writeOccurred: false, error: "Nilai Stock Akhir tidak valid; HOLD tidak dibuat." };
+    if (stock.stockAkhir === null || stock.stockAkhir === undefined || String(stock.stockAkhir).trim() === "" || !isFinite(rawAvailable)) return { success: false, status: "REJECTED", code: "LIVE_STOCK_INVALID", writeOccurred: false, error: "Nilai Stock Akhir tidak valid; HOLD tidak dibuat." };
     const available = Math.max(0, rawAvailable);
     if (available >= qty) return { success: false, status: "REJECTED", code: "STOCK_BECAME_AVAILABLE", availableQty: available, requestedQty: qty, writeOccurred: false, error: "Stok sudah mencukupi. Jalankan preflight ulang agar item masuk jalur bersih." };
     const result = addTransaction({
@@ -7220,7 +7220,7 @@ function preflightHoldMutationBatch_(body) {
       return;
     }
     const rawAvailable = Number(stock.stockAkhir);
-    if (!isFinite(rawAvailable)) {
+    if (stock.stockAkhir === null || stock.stockAkhir === undefined || String(stock.stockAkhir).trim() === "" || !isFinite(rawAvailable)) {
       result.rejected.push({ index: index, item: item, code: "LIVE_STOCK_INVALID", reason: "Nilai Stock Akhir tidak valid." });
       return;
     }
@@ -7350,7 +7350,7 @@ function completeHoldIndependent_(body) {
       return { success: false, status: "REJECTED", code: "LIVE_STOCK_UNAVAILABLE", holdId: holdId, writeOccurred: false, error: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." };
     }
     const rawAvailable = Number(stock.stockAkhir);
-    if (!isFinite(rawAvailable)) return { success: false, status: "REJECTED", code: "LIVE_STOCK_INVALID", holdId: holdId, writeOccurred: false, error: "Nilai Stock Akhir tidak valid; HOLD tetap aktif." };
+    if (stock.stockAkhir === null || stock.stockAkhir === undefined || String(stock.stockAkhir).trim() === "" || !isFinite(rawAvailable)) return { success: false, status: "REJECTED", code: "LIVE_STOCK_INVALID", holdId: holdId, writeOccurred: false, error: "Nilai Stock Akhir tidak valid; HOLD tetap aktif." };
     const available = Math.max(0, rawAvailable);
     if (available < qty) {
       return { success: false, status: "REJECTED", code: "INSUFFICIENT_STOCK", holdId: holdId, availableQty: available, requestedQty: qty, writeOccurred: false, error: "Stok live belum mencukupi; HOLD tetap aktif." };
