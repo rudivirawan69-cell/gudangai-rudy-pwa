@@ -498,6 +498,7 @@ function doPost(e) {
  case "getAgentRegistry": return jsonResponse(withSourceReadAt_(getAgentRegistry_(getSS())));
  case "executePairedMutation": return jsonResponse(executePairedMutation_(body));
  case "preflightHoldMutationBatch": return jsonResponse(withSourceReadAt_(preflightHoldMutationBatch_(body)));
+ case "stageHoldFromPreflight": return jsonResponse(stageHoldFromPreflight_(body));
  case "completeHoldIndependent": return jsonResponse(completeHoldIndependent_(body));
  case "setupHoldMutationHistorySheet": return jsonResponse(setupHoldMutationHistorySheet_());
  case "releaseHold": return jsonResponse(releaseHold_(body));
@@ -1343,6 +1344,7 @@ function addTransaction(body, internalOpts) {
  const operation = request._syncMode ? "syncTransaction" : "addTransaction";
  const skipScriptLock = internalOpts.skipScriptLock === true;
  const deferPostWriteSync = internalOpts.deferPostWriteSync === true;
+ const forceHoldOnly = internalOpts.forceHoldOnly === true;
  const allowNegativeStock = internalOpts.allowNegativeStock === true || (internalOpts.autoResume === true && internalOpts.allowNegativeOnResume === true);
  const lock = skipScriptLock ? null : LockService.getScriptLock();
  let ledgerRecord = null;
@@ -1404,6 +1406,7 @@ function addTransaction(body, internalOpts) {
  const sisa = Math.max(0, Number(stockInfo.stockAkhir) || 0);
  availableQtyAtDecision = sisa;
  const kekurangan = Math.max(0, numericQty - sisa);
+ if (forceHoldOnly && kekurangan <= 0) throw new Error("STOCK_BECAME_AVAILABLE: Stok sudah mencukupi; item harus masuk jalur transaksi bersih.");
  if (kekurangan > 0) {
  if (allowNegativeStock) {
  shortageMode = false;
@@ -7122,6 +7125,59 @@ function splitIntoChunks_(items, chunkSize) {
  * Read-only three-lane classification. Only "bersih" items may enter Sync.
  * Identity comes exclusively from the official H:I paired-code map.
  */
+
+/**
+ * Persists a preflight shortage as a HOLD without putting it in the Sync cart.
+ * The lock spans the shortage check and the existing addTransaction HOLD writer.
+ */
+function stageHoldFromPreflight_(body) {
+  body = body || {};
+  const kode = String(body.kode || "").trim().toUpperCase();
+  const entitas = resolveMutationEntityFromCode_(kode) || String(body.entitas || "").trim().toUpperCase();
+  const qty = Number(body.qty);
+  const tanggal = String(body.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT));
+  const clientItemId = String(body.clientItemId || body.idempotencyKey || "").trim();
+  if (!kode || !["CV", "PT"].includes(entitas) || !isFinite(qty) || qty <= 0 ||
+      !/^[A-Za-z0-9._:-]{8,64}$/.test(clientItemId)) {
+    return { success: false, status: "REJECTED", code: "INVALID_HOLD_STAGE_PAYLOAD", writeOccurred: false, error: "Kode, entitas, qty, dan clientItemId wajib valid." };
+  }
+  const transactionId = "HOLD-" + clientItemId;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { success: false, status: "RETRY", code: "LOCK_TIMEOUT", transactionId: transactionId, writeOccurred: "unknown", error: "Lock backend sibuk; periksa status HOLD sebelum retry." };
+  try {
+    const ss = getSS();
+    const priorEvent = findHoldMutationEventById_(ss, transactionId + ":HOLD_OPEN");
+    if (priorEvent) {
+      if (priorEvent.eventType !== "HOLD" || priorEvent.status !== "OPEN" || priorEvent.holdId !== transactionId) {
+        return { success: false, status: "CONFLICT", code: "HOLD_STAGE_IDEMPOTENCY_CONFLICT", transactionId: transactionId, writeOccurred: false, error: "ID item sudah digunakan oleh event lain." };
+      }
+      const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
+      const priorRead = priorLedger ? readBackByRecord_(priorLedger) : null;
+      if (!priorRead || priorRead.matched !== true) return { success: false, status: "UNKNOWN", code: "HOLD_STAGE_READBACK_AMBIGUOUS", transactionId: transactionId, writeOccurred: true, error: "Event HOLD ada tetapi transaksi asal belum terbukti pada ledger." };
+      return { success: true, status: "OPEN", code: "HOLD_STAGE_IDEMPOTENT", holdId: transactionId, transactionId: transactionId, readBack: priorRead, duplicate: true };
+    }
+    const stock = getStockByCode(kode, entitas);
+    if (!stock || stock.success !== true) return { success: false, status: "REJECTED", code: "LIVE_STOCK_UNAVAILABLE", writeOccurred: false, error: stock && stock.error ? stock.error : "Stok live tidak dapat dibaca." };
+    const available = Math.max(0, Number(stock.stockAkhir) || 0);
+    if (available >= qty) return { success: false, status: "REJECTED", code: "STOCK_BECAME_AVAILABLE", availableQty: available, requestedQty: qty, writeOccurred: false, error: "Stok sudah mencukupi. Jalankan preflight ulang agar item masuk jalur bersih." };
+    const result = addTransaction({
+      action: "addTransaction", requestId: transactionId, transactionId: transactionId, nonce: transactionId,
+      sheet: "Barang keluar", entitas: entitas, kodeBarang: kode, qty: qty, tanggal: tanggal,
+      keterangan: String(body.keterangan || "HOLD hasil preflight stok kurang").trim()
+    }, { skipScriptLock: true, deferPostWriteSync: true, forceHoldOnly: true });
+    if (!result || result.success !== true || result.status !== "APPLIED" || result.shortage !== true || !result.readBack || result.readBack.matched !== true) {
+      return Object.assign({ transactionId: transactionId, writeOccurred: result && result.writeOccurred !== undefined ? result.writeOccurred : "unknown" }, result || { success: false, status: "UNKNOWN", code: "HOLD_STAGE_RESULT_MISSING", error: "Hasil pencatatan HOLD belum dapat diverifikasi." });
+    }
+    const holdEvent = findHoldMutationEventById_(ss, transactionId + ":HOLD_OPEN");
+    if (!holdEvent || holdEvent.eventType !== "HOLD" || holdEvent.status !== "OPEN" || holdEvent.holdId !== transactionId) {
+      return { success: false, status: "UNKNOWN", code: "HOLD_STAGE_EVENT_READBACK_FAILED", transactionId: transactionId, writeOccurred: true, readBack: result.readBack, error: "Baris transaksi tercatat, tetapi event HOLD:OPEN belum terbukti. Jangan retry dengan ID baru." };
+    }
+    return { success: true, status: "OPEN", code: "HOLD_STAGED", holdId: transactionId, transactionId: transactionId, readBack: result.readBack, shortage: result.shortage, duplicate: false };
+  } finally {
+    if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
+  }
+}
+
 function preflightHoldMutationBatch_(body) {
   body = body || {};
   const input = Array.isArray(body.items) ? body.items : [];
