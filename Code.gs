@@ -7271,8 +7271,13 @@ function completeHoldIndependent_(body) {
       }
       const priorLedger = findIdempotencyRecord_(transactionId, transactionId);
       const priorRead = priorLedger ? readBackByRecord_(priorLedger) : null;
-      if (!priorRead || priorRead.matched !== true) {
-        return { success: false, status: "UNKNOWN", code: "HOLD_REALIZATION_TRANSACTION_READBACK_FAILED", holdId: holdId, eventId: eventId, transactionId: transactionId, writeOccurred: true, readBack: priorRead || null, error: "Event selesai ditemukan, tetapi transaksi stok belum terbukti pada ledger." };
+      const priorSheet = ss.getSheetByName("Barang keluar");
+      const priorQty = priorSheet && priorRead && Number.isInteger(Number(priorRead.row))
+        ? Number(priorSheet.getRange(Number(priorRead.row), 6).getValue()) : NaN;
+      if (!priorRead || priorRead.matched !== true || !priorLedger ||
+          priorLedger.sheet !== "Barang keluar" || priorLedger.kodeBarang !== kode ||
+          Number(priorLedger.qty) !== qty || priorQty !== qty) {
+        return { success: false, status: "UNKNOWN", code: "HOLD_REALIZATION_TRANSACTION_READBACK_FAILED", holdId: holdId, eventId: eventId, transactionId: transactionId, writeOccurred: true, readBack: priorRead || null, writtenQty: priorQty, error: "Event selesai ditemukan, tetapi transaksi stok dengan qty penuh belum terbukti pada ledger." };
       }
       return { success: true, status: "COMPLETED", code: "HOLD_REALIZATION_IDEMPOTENT", holdId: holdId, eventId: eventId, transactionId: transactionId, readBack: priorRead, duplicate: true };
     }
