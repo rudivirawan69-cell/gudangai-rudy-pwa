@@ -1407,10 +1407,13 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           const hasOwnedFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)));
           const hasPreflightFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)) && preflightPendingIds.has(String(item.clientItemId)));
           const failureStatus = hasPreflightFailure ? 'NEEDS_ATTENTION' : 'PENDING_VERIFY';
+          const nextStatus = hasOwnedFailure && entry.status !== 'PROCESSING'
+            ? failureStatus
+            : entry.status === 'HOLD_STAGING' ? 'PENDING_REVIEW' : entry.status;
           next.push({
             ...entry,
-            status: hasOwnedFailure && entry.status !== 'PROCESSING' ? failureStatus : entry.status,
-            updatedAt: hasOwnedFailure && entry.status !== 'PROCESSING' ? new Date().toISOString() : entry.updatedAt,
+            status: nextStatus,
+            updatedAt: nextStatus !== entry.status ? new Date().toISOString() : entry.updatedAt,
             items: remainingItems,
           });
         }
