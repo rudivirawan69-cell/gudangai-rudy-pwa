@@ -92,4 +92,36 @@ describe('preflightAndStageHolds', () => {
     expect(requestAction).toHaveBeenCalledTimes(2);
     expect(result.cleanItems.map((row) => row.clientItemId)).toEqual(['a', 'b', 'c']);
   });
+  it('recovers a previously staged HOLD by stable clientItemId without reclassifying it', async () => {
+    const requestAction = vi.fn(async (action, payload) => {
+      if (action === 'stageHoldFromPreflight') return {
+        success: true, status: 'OPEN', holdId: 'HOLD-' + payload.clientItemId,
+        readBack: { matched: true },
+      };
+      throw new Error('Preflight must not rerun while recovering an existing HOLD stage');
+    });
+    const result = await preflightAndStageHolds({
+      items: [{ ...item('hold-recovery'), holdStagePending: true, holdLane: 'holdMutasi' }],
+      entity: 'CV', tanggal: '2026-12-22', requestAction,
+    });
+    expect(result.holdItems).toHaveLength(1);
+    expect(result.holdItems[0]).toMatchObject({ clientItemId: 'hold-recovery', holdLane: 'holdMutasi' });
+    expect(requestAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-runs live preflight when a pending HOLD stage reports stock became available', async () => {
+    const onHoldStagePending = vi.fn();
+    const requestAction = vi.fn(async (action) => action === 'stageHoldFromPreflight'
+      ? { success: false, code: 'STOCK_BECAME_AVAILABLE' }
+      : { success: true, maxChunk: 50, bersih: [{ index: 0 }], holdMutasi: [], holdIndependen: [], rejected: [] });
+    const result = await preflightAndStageHolds({
+      items: [{ ...item('hold-recheck'), holdStagePending: true, holdLane: 'holdIndependen' }],
+      entity: 'PT', tanggal: '2026-12-22', requestAction, onHoldStagePending,
+    });
+    expect(result.cleanItems.map((row) => row.clientItemId)).toEqual(['hold-recheck']);
+    expect(result.holdItems).toEqual([]);
+    expect(result.blockedItems).toEqual([]);
+    expect(onHoldStagePending).toHaveBeenCalledWith(expect.objectContaining({ clientItemId: 'hold-recheck' }), null);
+  });
+
 });
