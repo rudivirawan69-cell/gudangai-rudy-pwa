@@ -198,13 +198,13 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.ok(syncStart >= 0 && syncEnd > syncStart);
   assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
   assert.ok(cleanRouteAt > holdStageAt && submitAt > cleanRouteAt);
-  assert.match(sync, /classifications\.size !== itemsForRouting\.length/);
+  assert.match(holdSyncPreflight, /PREFLIGHT_CLASSIFICATION_INCOMPLETE/);
   assert.match(sync, /Status transaksi belum pasti/);
   assert.doesNotMatch(sync, /unmarkAppliedMany\(\[id\]\)/);
   assert.match(sync, /confirmedHoldIds\.add\(id\)/);
   assert.match(sync, /preflightPendingIds\.add\(id\)/);
   assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'NEEDS_ATTENTION' : 'PENDING_VERIFY'/);
-  assert.match(holdSyncPreflight, /staged\?\.readBack\?\.matched === true/);
+  assert.match(holdSyncPreflight, /result\?\.readBack\?\.matched === true/);
   assert.match(holdSyncPreflight, /onHoldStagePending/);
   assert.match(sync, /if \(!routingItems\.length\) continue/);
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
