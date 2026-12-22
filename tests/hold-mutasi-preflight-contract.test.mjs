@@ -172,15 +172,16 @@ test('front Worker allows POST read-only preflight and guards both HOLD writes b
   assert.doesNotMatch(backHandler, /preflightHoldMutationBatch|stageHoldFromPreflight|completeHoldIndependent/);
 });
 
-test('Input stages only clean preflight rows to Sync and sends shortages to HOLD staging', () => {
-  const preflightAt = inputPage.indexOf("callBackendAction('preflightHoldMutationBatch'");
-  const holdStageAt = inputPage.indexOf("callBackendAction('stageHoldFromPreflight'");
-  const syncStageAt = inputPage.indexOf('stagePendingTransaction({ type: queueType');
-  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt && syncStageAt > holdStageAt);
-  assert.match(inputPage, /cleanItems = \(Array\.isArray\(preflight\.bersih\)/);
-  assert.match(inputPage, /items: cleanItems/);
-  assert.match(inputPage, /holdMutasiCount/);
-  assert.match(inputPage, /holdIndependenCount/);
+test('Input hands off the complete batch and Sync owns live preflight, HOLD staging and bulk writes', () => {
+  assert.doesNotMatch(inputPage, /callBackendAction\('preflightHoldMutationBatch'/);
+  assert.doesNotMatch(inputPage, /callBackendAction\('stageHoldFromPreflight'/);
+  assert.match(inputPage, /await stagePendingTransaction\(\{[\s\S]*?items,[\s\S]*?autoSend: true/);
+  assert.match(inputPage, /onNavigate\?\.\('sync'\)/);
+  assert.match(api, /preflightAndStageHolds/);
+  assert.match(api, /action === 'stageHoldFromPreflight'/);
+  assert.match(api, /submitItems\(group\.type, group\.entity, items, group\.tanggal, \{ fromQueue: true \}\)/);
+  assert.match(api, /action: 'bulkTransaction'/);
+  assert.match(api, /preflightBlocked: true/);
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
