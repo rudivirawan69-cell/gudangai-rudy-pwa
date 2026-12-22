@@ -246,8 +246,15 @@ const syncQueueEnd = apiSource.indexOf('const HISTORY_KEY', syncQueueStart);
 const syncQueueSource = apiSource.slice(syncQueueStart, syncQueueEnd);
 assert.match(syncQueueSource, /retryUnwrittenPendingItem\(item\)/,
   'Send-all must retry only after the item-level exact read-back gate confirms NOT_WRITTEN.');
-assert.match(apiSource, /markPairedMutationSideApplied\(currentItem, res\.readBack\)/,
-  'A retried paired mutation must update the Supabase execution side before queue removal.');
+const pairedSyncStart = apiSource.indexOf('export async function syncPendingQueue');
+const pairedSyncEnd = apiSource.indexOf('const HISTORY_KEY', pairedSyncStart);
+const pairedSyncSource = apiSource.slice(pairedSyncStart, pairedSyncEnd);
+assert.match(pairedSyncSource, /markPairedMutationSideApplied\(\s*\{[\s\S]*?pairedMutationId: pairedEntry\.pairedMutationId \|\| item\?\.pairedMutationId[\s\S]*?\},\s*result\.readBack \|\| \{\}\s*\)/,
+  'A paired sync result must update the Supabase execution side using its read-back before confirmation.');
+const pairedLedgerUpdateIndex = pairedSyncSource.indexOf('markPairedMutationSideApplied({');
+const pairedConfirmationIndex = pairedSyncSource.indexOf('confirmedIds.add(result.clientItemId)', pairedLedgerUpdateIndex);
+assert.ok(pairedLedgerUpdateIndex >= 0 && pairedConfirmationIndex > pairedLedgerUpdateIndex,
+  'A paired queue item must not be confirmed before its Supabase execution side is updated.');
 assert.match(apiSource, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);\nassert.match(apiSource, /readBackVerified/);
 assert.match(apiSource, /verificationPending/);
 
