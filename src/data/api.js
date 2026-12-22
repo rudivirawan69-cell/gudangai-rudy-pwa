@@ -1262,6 +1262,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         } else {
           // An APPLIED marker with an inconclusive read-back is ambiguous.
           // Keep it in PENDING_VERIFY; never reclassify it or risk a duplicate HOLD/write.
+          preflightPendingIds.add(id);
           failureDetails.set(id, check.error || 'Status transaksi belum pasti. Verifikasi ulang diperlukan sebelum preflight atau penulisan.');
         }
       }
@@ -1508,7 +1509,10 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     }
 
     }
-    for (const id of conflictingIds) failureDetails.set(String(id), 'ID transaksi digunakan untuk payload yang berbeda. Perlu pemeriksaan manual.');
+    for (const id of conflictingIds) {
+      preflightPendingIds.add(String(id));
+      failureDetails.set(String(id), 'ID transaksi digunakan untuk payload yang berbeda. Perlu pemeriksaan manual.');
+    }
 
     let synced = 0, failed = 0;
     const appliedAfterSync = getAppliedMap();
@@ -1544,7 +1548,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         for (const item of entry.items || []) {
           const id = String(item.clientItemId || '');
           const owned = eligibleIds.has(id);
-          if (owned && classifyOnly && !preflightPendingIds.has(id)) {
+          if (owned && classifyOnly && !preflightPendingIds.has(id) && !confirmedIds.has(id) && !appliedAfterSync[id]) {
             remainingItems.push({ ...item, queueStatus: 'READY_TO_SEND', lastError: '' });
             continue;
           }
