@@ -152,7 +152,6 @@ function DeltaToast() {
 function AppShell({ onSwitchWarehouse }) {
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
   const [unreadNotifications, setUnreadNotifications] = useState(() => unreadNotificationCount());
-  const autoSyncRunningRef = useRef(false);
 
   useEffect(() => {
     const refreshUnreadNotifications = () => setUnreadNotifications(unreadNotificationCount());
