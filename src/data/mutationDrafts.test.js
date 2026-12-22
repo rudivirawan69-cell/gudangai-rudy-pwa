@@ -238,7 +238,7 @@ describe('Supabase mutation draft repository', () => {
 });
 
 describe('operator-selected mutation quantity', () => {
-  const updatedAt = '2026-12-22T03:00:00.000Z';
+  const updatedAt = '2026-12-22T03:00:00.123456+00:00';
 
   it('updates only a pending draft with an optimistic version check and verifies the saved quantity', async () => {
     const updated = { id: draftId, status: 'PENDING_APPROVAL', quantity: 50, updated_at: '2026-12-22T03:01:00.000Z' };
