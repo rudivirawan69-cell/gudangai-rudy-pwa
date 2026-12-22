@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCount } from '../utils/formatNumber.js';
+import { formatNumber, formatCount } from '../utils/formatNumber.js';
 import { useState, useMemo, useEffect, useRef, useCallback, memo, startTransition } from 'react';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { useStock } from '../hooks/useStock';
@@ -135,7 +135,7 @@ function formatTglHeader() {
 function buildReadablePO(items, title) {
   const lines = items.filter((i) => Number(i.qty) > 0).map((i, idx) => {
     const tgl = i.tglKedatangan ? formatTglKedatangan(i.tglKedatangan) : formatTglKedatangan();
-    return `${idx + 1}. ${i.nama} (${i.entity}) — ${i.qty} ${i.satuan || 'Pack'} | ${tgl}`;
+    return `${idx + 1}. ${i.nama} (${i.entity}) — ${formatNumber(i.qty)} ${i.satuan || 'Pack'} | ${tgl}`;
   });
   return [`PO ${title}`, `Tanggal: ${formatTglHeader()}`, '', ...lines].join('\n');
 }
@@ -149,7 +149,7 @@ function buildSheetTSV(items) {
   return rows.join('\n');
 }
 
-const formatPOQuantity = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+const formatPOQuantity = formatNumber
 const formatPODisplayName = (value) => String(value ?? '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim();
 
 const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) {
