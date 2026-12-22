@@ -3584,18 +3584,6 @@ function attachHoldRoutingFields_(res, keterangan, options) {
  requiresOperatorQty: true,
  recommendedBy: "RULE_STOK_GABUNGAN_H_I"
  };
- } else if (!isPureMutationPairCode_(targetCode, donorCode)) {
- res.mutationRecommendation = {
- available: false,
- status: "BLOCKED_NON_PURE_PREFIX",
- kodePenerima: targetCode,
- keEntitas: targetEntity,
- kodePengirim: donorCode,
- dariEntitas: donorEntity,
- kekuranganQty: kekuranganQty,
- requiresOperatorQty: true,
- recommendedBy: "RULE_STOK_GABUNGAN_H_I"
- };
  } else {
  let donorStok = null;
  if (options.stockByCode && options.stockByCode[donorCode]) {
@@ -6409,39 +6397,27 @@ function getMutationRecommendations_(params) {
  const targetItem = stockByCode[targetCode];
  if (!targetItem) return;
  const rawDonorCode = paired.partnerByCode[targetCode] || null;
- const blockReasonHold = rawDonorCode ? getPairedBlockReason_(targetCode, rawDonorCode) : "";
- const isPureHold = rawDonorCode ? isPureMutationPairCode_(targetCode, rawDonorCode) : false;
- const donorCode = (rawDonorCode && !blockReasonHold && isPureHold) ? rawDonorCode : null;
+ const donorCode = rawDonorCode;
  const donorItem = donorCode ? stockByCode[donorCode] : null;
  const targetStok = Number(targetItem.stockAkhir) || 0;
- const donorStok = donorItem ? (Number(donorItem.stockAkhir) || 0) : 0;
- const donorMin = donorItem ? Number(donorItem.stockAman) : NaN;
- const hasDonorMin = isFinite(donorMin) && donorMin > 0;
- const donorSurplus = hasDonorMin ? Math.max(0, donorStok - donorMin) : 0;
+ const donorStok = donorItem ? (Number(donorItem.stockAkhir) || 0) : null;
  const qtyNeed = Math.max(1, Number(h.kekuranganQty) || Number(h.orderQty) || 1);
- const qtyDisarankan = (donorItem && hasDonorMin) ? Math.min(qtyNeed, donorSurplus) : 0;
+ // A verified H:I pair is enough to offer a Mutasi draft. Do not block the
+ // operator on prefix heuristics, gramasi, stock minimum, or surplus. The
+ // approved execution path performs its own live stock validation.
+ const qtyDisarankan = rawDonorCode ? qtyNeed : 0;
 
  let statusMutasiHold;
  let blockedReasonHold = null;
  let alasanHold = "HOLD: butuh " + qtyNeed + " " + (targetItem.satuan || "") + " (" + h.keterangan + ")";
- if (rawDonorCode && blockReasonHold) {
- statusMutasiHold = "BLOCKED_IDENTITY_REVIEW";
- blockedReasonHold = blockReasonHold;
- alasanHold = "DITAHAN (Tinjau Identitas): " + blockReasonHold + " — " + alasanHold;
- } else if (rawDonorCode && !isPureHold) {
- statusMutasiHold = "BLOCKED_NON_PURE_PREFIX";
- blockedReasonHold = "Pasangan menggunakan prefix non-murni (" + rawDonorCode + ")";
- alasanHold = "DITAHAN (Prefix Non-Murni): " + rawDonorCode + " — " + alasanHold;
- } else if (!donorItem) {
+ if (!rawDonorCode) {
  statusMutasiHold = "TIDAK_ADA_PASANGAN_RESMI";
- } else if (!hasDonorMin) {
- statusMutasiHold = "MINIMUM_PENGIRIM_BELUM_DIISI";
- } else if (qtyDisarankan >= qtyNeed) {
- statusMutasiHold = "SIAP_MUTASI_DARI_PASANGAN";
- } else if (qtyDisarankan > 0) {
- statusMutasiHold = "MUTASI_PARSIAL_PLUS_PO";
+ } else if (!donorItem) {
+ statusMutasiHold = "PASANGAN_STOCK_UNAVAILABLE";
+ blockedReasonHold = "Stok live untuk kode pasangan " + rawDonorCode + " belum dapat dibaca.";
  } else {
- statusMutasiHold = "STOK_PASANGAN_TIDAK_SURPLUS";
+ statusMutasiHold = "SIAP_MUTASI_DARI_PASANGAN";
+ alasanHold = "Pasangan resmi H:I ditemukan (" + rawDonorCode + "). Qty mutasi ditentukan operator setelah pemeriksaan stok live.";
  }
 
  holdRecommendations.push({
@@ -6456,19 +6432,15 @@ function getMutationRecommendations_(params) {
  dariEntitas: donorItem ? donorItem.entitas : (rawDonorCode ? resolveMutationEntityFromCode_(rawDonorCode) || null : null),
  keEntitas: targetItem.entitas,
  stokPengirim: donorStok,
- minPengirim: hasDonorMin ? donorMin : null,
+ minPengirim: donorItem && isFinite(Number(donorItem.stockAman)) ? Number(donorItem.stockAman) : null,
  stokPenerima: targetStok,
  orderQtyHold: h.orderQty,
  qtyDisarankan: qtyDisarankan,
+ requiresOperatorQty: true,
  statusMutasi: statusMutasiHold,
  blockedReason: blockedReasonHold,
  alasan: alasanHold
  });
-
- if (rawDonorCode) {
- seenPairKey[targetCode + "|" + rawDonorCode] = true;
- seenPairKey[rawDonorCode + "|" + targetCode] = true;
- }
  });
 
  // B. Prioritas 2: rekomendasi mutasi CV <-> PT/WK/MM berbasis pasangan resmi di 'Stok Gabungan Per Divisi'
@@ -6867,7 +6839,7 @@ function executePairedMutation_(body) {
       eventType: "MUTASI_CV_PT", status: "NEEDS_RECONCILIATION",
       direction: sourceCode + " -> " + targetCode,
       qtyTarget: sourceQty, qtyRealized: 0, sisaQty: sourceQty,
-      note: "Sisi :OUT sukses (" + sourceTxId + "), sisi :IN gagal (" + targetTxId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
+      note: "Sisi :OUT sukses (" + sourceReq.transactionId + "), sisi :IN gagal (" + targetReq.transactionId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
     });
   } catch (_holdReconError) { console.error("appendHoldMutationEvent_ RECON gagal: " + _holdReconError.message); }
 
@@ -6890,7 +6862,7 @@ function executePairedMutation_(body) {
       eventType: "MUTASI_CV_PT", status: "COMPLETED",
       direction: sourceCode + " -> " + targetCode,
       qtyTarget: sourceQty, qtyRealized: targetQty, sisaQty: 0,
-      note: (outKeterangan || "") + " | ref:" + sourceTxId + "," + targetTxId + (operatorName ? " | op:" + operatorName : "")
+      note: (outKeterangan || "") + " | ref:" + sourceReq.transactionId + "," + targetReq.transactionId + (operatorName ? " | op:" + operatorName : "")
     });
     if (linkedHoldId) {
       const holdStates = getLatestHoldMutationStates_(ss);

@@ -3,7 +3,6 @@ import {
   getPendingQueue,
   syncPendingQueue,
   resolvePendingItem,
-  retryUnwrittenPendingItem,
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
@@ -77,6 +76,11 @@ function flattenQueue(queue) {
         entryId,
         pairedMutationId: it.pairedMutationId || entry.pairedMutationId || null,
         mutationSide: it.mutationSide || entry.mutationSide || null,
+        holdStagePending: !!it.holdStagePending,
+        preflightBlocked: !!it.preflightBlocked,
+        holdLane: it.holdLane || '',
+        partnerCode: it.partnerCode || '',
+        partnerEntity: it.partnerEntity || '',
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         mutationRecommendation: it.mutationRecommendation || null,
@@ -120,6 +124,7 @@ const QUEUE_STATUS_LABEL = {
   ERROR: 'Gagal kirim',
   RETRY: 'Perlu kirim ulang',
   NEEDS_ATTENTION: 'Perlu perhatian',
+  HOLD_STAGING: 'Mencatat HOLD — menunggu verifikasi',
 };
 
 const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
@@ -130,7 +135,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const serverRec = row.mutationRecommendation || null;
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
-  const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
+  const requiresVerification = ['PENDING_VERIFY', 'HOLD_STAGING', 'NEEDS_ATTENTION'].includes(normalizedStatus);
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
@@ -152,12 +157,10 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
               <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
               {serverRec?.status === 'BLOCKED_IDENTITY_REVIEW' ? (
                 <p className="mt-1 font-semibold text-red-800">DITAHAN (Tinjau Identitas): {serverRec.reason || serverRec.blockedReason || 'Pasangan sedang ditinjau'}{serverRec.kodePengirim ? ` (${serverRec.kodePengirim})` : ''}.</p>
-              ) : serverRec?.status === 'BLOCKED_NON_PURE_PREFIX' ? (
-                <p className="mt-1 font-semibold text-slate-700">Tidak didukung mutasi otomatis (prefix non-murni WK/MM){serverRec.kodePengirim ? `: ${serverRec.kodePengirim}` : ''}.</p>
               ) : mutationOption ? (
                 <>
                   <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
-                  <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>; surplus setelah minimum <b>{mutationOption.availableSurplus} {mutationOption.satuan}</b>.</p>
+                  <p className="mt-1">Pasangan resmi H:I: {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok live <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>. Jumlah mutasi ditentukan operator setelah pemeriksaan.</p>
                   <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} (qty bebas operator)</button>
                 </>
               ) : serverRec?.available === true && serverRec?.kodePengirim ? (
@@ -241,6 +244,9 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         setResult({
           synced: Number(detail.result?.synced || 0),
           failed: Number(detail.result?.failed || 0),
+          holdCount: Number(detail.result?.holdCount || 0),
+          holdMutasiCount: Number(detail.result?.holdMutasiCount || 0),
+          holdIndependenCount: Number(detail.result?.holdIndependenCount || 0),
           skipped: !!detail.result?.skipped,
           message: detail.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${detail.result?.synced || 0} item terkonfirmasi · ${flattenQueue(getPendingQueue()).length} item masih perlu verifikasi.`,
         });
@@ -263,6 +269,9 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           setResult({
             synced: Number(saved.result?.synced || 0),
             failed: Number(saved.result?.failed || 0),
+            holdCount: Number(saved.result?.holdCount || 0),
+            holdMutasiCount: Number(saved.result?.holdMutasiCount || 0),
+            holdIndependenCount: Number(saved.result?.holdIndependenCount || 0),
             skipped: !!saved.result?.skipped,
             message: saved.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${saved.result?.synced || 0} item terkonfirmasi. Hasil terbaru sudah diproses.`,
           });
@@ -419,17 +428,21 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult(null);
     setSyncing(true);
     try {
-      const res = await retryUnwrittenPendingItem(row);
+      // All retries re-enter the queue router. PENDING_REVIEW rows must rerun
+      // live preflight; PENDING_VERIFY rows are reconciled by the same processor.
+      const res = await syncPendingQueue({ clientItemIds: [String(row.clientItemId)] });
       setRows(flattenQueue(getPendingQueue()));
-      if (!res.success) {
-        setError(res.error || 'Kirim ulang belum berhasil. Item tetap aman di antrean.');
+      if (res.skipped || flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === String(row.clientItemId))) {
+        setError('Item belum selesai diproses. Status dan alasan tetap tersimpan di antrean.');
+        setResult({ synced: 0, failed: 1, message: 'Belum selesai — item tetap aman di antrean.' });
       } else {
         setResult({
           synced: 1,
           failed: 0,
-          message: res.isHold
-            ? 'Item dipulihkan dan dipindahkan ke Riwayat (HOLD — cek rekomendasi mutasi).'
-            : 'Item dipulihkan dan dicatat di Riwayat (Sukses).',
+          holdCount: Number(res.holdCount || 0),
+          holdMutasiCount: Number(res.holdMutasiCount || 0),
+          holdIndependenCount: Number(res.holdIndependenCount || 0),
+          message: 'Item diproses ulang melalui preflight, HOLD, dan verifikasi sinkronisasi.',
         });
       }
     } catch (err) {
@@ -563,6 +576,9 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setResult({
         synced: res.synced ?? confirmedCount,
         failed: res.failed ?? 0,
+        holdCount: Number(res.holdCount || 0),
+        holdMutasiCount: Number(res.holdMutasiCount || 0),
+        holdIndependenCount: Number(res.holdIndependenCount || 0),
         skipped: !!res.skipped,
         message: res.skipped
           ? 'Lewati — offline atau sinkronisasi sedang berjalan.'
@@ -689,6 +705,25 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           {result && (
             <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
               <p className="font-semibold">{result.message}</p>
+              {(result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {result.holdMutasiCount > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('mutasi')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat {result.holdMutasiCount} HOLD Mutasi
+                    </button>
+                  )}
+                  {result.holdIndependenCount > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat {result.holdIndependenCount} HOLD Independen
+                    </button>
+                  )}
+                  {result.holdCount > (result.holdMutasiCount + result.holdIndependenCount) && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat HOLD
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
           {error && (
@@ -803,6 +838,25 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           {result && (
             <div className={`sq-result rounded-2xl border px-3 py-2.5 text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
               <p className="font-semibold">{result.message}</p>
+              {(result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {result.holdMutasiCount > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('mutasi')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat {result.holdMutasiCount} HOLD Mutasi
+                    </button>
+                  )}
+                  {result.holdIndependenCount > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat {result.holdIndependenCount} HOLD Independen
+                    </button>
+                  )}
+                  {result.holdCount > 0 && result.holdMutasiCount === 0 && result.holdIndependenCount === 0 && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Lihat HOLD
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

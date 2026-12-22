@@ -7,6 +7,9 @@ const root = new URL('../', import.meta.url);
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const api = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
+const holdSyncPreflight = readFileSync(new URL('../src/data/holdSyncPreflight.js', import.meta.url), 'utf8');
+const syncPage = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
 const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
@@ -140,6 +143,7 @@ test('preflight is a read-only contract and does not apply gramasi or prefix blo
   assert.doesNotMatch(fn, /setValues|appendRow|insertSheet|deleteRow|setValue/);
   assert.doesNotMatch(fn, /getPairedBlockReason_|gramasi|surplus|stockAman/);
   assert.match(extractFunction(codeGs, 'getPairedBlockReason_'), /return ""/);
+  assert.doesNotMatch(codeGs, /BLOCKED_NON_PURE_PREFIX/);
 });
 
 test('HOLD stage and independent completion use lock, idempotency, stock revalidation and read-back', () => {
@@ -172,15 +176,77 @@ test('front Worker allows POST read-only preflight and guards both HOLD writes b
   assert.doesNotMatch(backHandler, /preflightHoldMutationBatch|stageHoldFromPreflight|completeHoldIndependent/);
 });
 
-test('Input stages only clean preflight rows to Sync and sends shortages to HOLD staging', () => {
-  const preflightAt = inputPage.indexOf("callBackendAction('preflightHoldMutationBatch'");
-  const holdStageAt = inputPage.indexOf("callBackendAction('stageHoldFromPreflight'");
-  const syncStageAt = inputPage.indexOf('stagePendingTransaction({ type: queueType');
-  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt && syncStageAt > holdStageAt);
-  assert.match(inputPage, /cleanItems = \(Array\.isArray\(preflight\.bersih\)/);
-  assert.match(inputPage, /items: cleanItems/);
-  assert.match(inputPage, /holdMutasiCount/);
-  assert.match(inputPage, /holdIndependenCount/);
+test('Input persists the complete transaction and always hands off to Sync without doing HOLD work', () => {
+  const handleSubmitStart = inputPage.indexOf('const handleSubmit = async () => {');
+  const handleSubmitEnd = inputPage.indexOf('  return (', handleSubmitStart);
+  const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
+  assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
+  assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
+  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
+  assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
+  assert.match(handleSubmit, /onNavigate\?\.\('sync'\)/);
+  assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
+});
+
+test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows', () => {
+  const syncStart = api.indexOf('export async function syncPendingQueue');
+  const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
+  const sync = api.slice(syncStart, syncEnd);
+  const preflightAt = sync.indexOf('preflightAndStageHolds');
+  const holdStageAt = sync.indexOf("action === 'stageHoldFromPreflight'");
+  const cleanRouteAt = sync.indexOf('routingItems = classified.cleanItems');
+  const submitAt = sync.indexOf('submitItems(group.type, group.entity, routingItems');
+  assert.ok(syncStart >= 0 && syncEnd > syncStart);
+  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
+  assert.ok(cleanRouteAt > holdStageAt && submitAt > cleanRouteAt);
+  assert.match(sync, /const pairedGroups = new Map\(\)/);
+  assert.match(sync, /await executePairedMutation\(/);
+  assert.match(sync, /verifyPendingItem\(source\)/);
+  assert.match(sync, /verifyPendingItem\(target\)/);
+  assert.match(sync, /markPairedMutationSideApplied\(/);
+  assert.match(sync, /regularItems = \(entry\.items \|\| \[\]\)\.filter\(\(item\) => !\(entry\.pairedMutationId \|\| item\.pairedMutationId\)\)/);
+  assert.match(sync, /selectedPairIds/);
+  assert.match(holdSyncPreflight, /PREFLIGHT_CLASSIFICATION_INCOMPLETE/);
+  assert.match(sync, /Status transaksi belum pasti/);
+  assert.doesNotMatch(sync, /unmarkAppliedMany\(\[id\]\)/);
+  assert.match(sync, /confirmedHoldIds\.add\(id\)/);
+  assert.match(sync, /preflightPendingIds\.add\(id\)/);
+  assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'NEEDS_ATTENTION' : 'PENDING_VERIFY'/);
+  assert.match(holdSyncPreflight, /result\.readBack\?\.matched === true/);
+  assert.match(holdSyncPreflight, /onHoldStagePending/);
+  assert.match(sync, /if \(!routingItems\.length\) continue/);
+  assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
+});
+
+test('operator-selected mutation quantity is persisted without stock-minimum or gramasi gates', () => {
+  const submitStart = inputPage.indexOf('const submitMutationDraft = async () => {');
+  const submitEnd = inputPage.indexOf('  return (', submitStart);
+  const submit = inputPage.slice(submitStart, submitEnd);
+  assert.ok(submitStart >= 0 && submitEnd > submitStart);
+  assert.match(submit, /const quantity = Number\(sourceRow\?\.qty\)/);
+  assert.match(submit, /updateAgentMutationDraftQuantity\(/);
+  assert.match(submit, /expectedUpdatedAt: draft\.updated_at/);
+  assert.doesNotMatch(submit, /liveSourceMinimum|liveTargetMinimum|sourceSize|targetSize|sourceName|targetName/);
+  assert.match(submit, /Number\.isFinite\(liveSourceBalance\)/);
+  assert.match(inputPage, /field === 'qty' \? \{ \.\.\.row, qty: value \}/);
+});
+
+test('Sync result exposes direct destinations for both HOLD lanes', () => {
+  assert.match(api, /holdMutasiCount: confirmedHoldMutasiIds\.size \+ readBackHoldMutasiCount/);
+  assert.match(api, /holdIndependenCount: confirmedHoldIndependentIds\.size \+ readBackHoldIndependenCount/);
+  assert.match(syncPage, /result\.holdMutasiCount > 0/);
+  assert.match(syncPage, /onNavigate\?\.\('mutasi'\)/);
+  assert.match(syncPage, /result\.holdIndependenCount > 0/);
+  assert.match(syncPage, /onNavigate\?\.\('hold'\)/);
+});
+
+test('manual retry re-enters sync routing instead of bypassing preflight', () => {
+  const start = syncPage.indexOf('const handleRetryItem = useCallback(async (row) => {');
+  const end = syncPage.indexOf('const handleMarkSuccess', start);
+  const handler = syncPage.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
+  assert.doesNotMatch(handler, /retryUnwrittenPendingItem/);
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
@@ -200,4 +266,16 @@ test('independent HOLD action has stable idempotency and preserves ambiguous rea
   assert.match(holdApi, /preflightHoldMutationBatch/);
   assert.match(holdApi, /completeHoldIndependent/);
   assert.match(holdApi, /data\.ok === false/);
+});
+
+test('HOLD mutation recommendations trust exact H:I pairs without prefix or surplus gates', () => {
+  const fn = extractFunction(codeGs, 'getMutationRecommendations_');
+  const holdStart = fn.indexOf('// A. Prioritas 1: item HOLD');
+  const rebalanceStart = fn.indexOf('// B. Prioritas 2', holdStart);
+  assert.ok(holdStart >= 0 && rebalanceStart > holdStart);
+  const holdLane = fn.slice(holdStart, rebalanceStart);
+  assert.match(holdLane, /paired\.partnerByCode\[targetCode\]/);
+  assert.match(holdLane, /qtyDisarankan = rawDonorCode \? qtyNeed : 0/);
+  assert.match(holdLane, /requiresOperatorQty: true/);
+  assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|donorMin|donorSurplus|hasDonorMin/);
 });

@@ -42,6 +42,8 @@ test('PWA retries only after exact identity read-back confirms NOT_WRITTEN', () 
   assert.match(api, /String\(check\?\.transactionId \|\| ''\) === identity\.transactionId/);
   assert.match(api, /String\(check\?\.nonce \|\| ''\) === identity\.nonce/);
   assert.match(api, /writeSkipped: true/);
+  assert.match(api, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);
+  assert.doesNotMatch(api.slice(api.indexOf('export async function retryUnwrittenPendingItem'), api.indexOf('export async function submitPO')), /submitOneItem\(/);
 });
 
 test('Cloudflare Front gateway allows the authenticated paired-mutation action', () => {
@@ -119,8 +121,8 @@ test('paired retry updates Supabase execution state before removing the queue it
   const retryStart = api.indexOf('export async function retryUnwrittenPendingItem');
   const retryEnd = api.indexOf('export async function submitPO', retryStart);
   const retry = api.slice(retryStart, retryEnd);
-  const ledgerUpdate = retry.indexOf('markPairedMutationSideApplied(item, res.readBack)');
-  const remove = retry.indexOf('removePendingByClientIds([item.clientItemId])');
+  const ledgerUpdate = retry.indexOf('markPairedMutationSideApplied(currentItem, res.readBack)');
+  const remove = retry.lastIndexOf('removePendingByClientIds([currentItem.clientItemId])');
   assert.ok(ledgerUpdate >= 0 && remove > ledgerUpdate);
   const page = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
   assert.match(page, /pairedMutationId: it\.pairedMutationId \|\| entry\.pairedMutationId/);

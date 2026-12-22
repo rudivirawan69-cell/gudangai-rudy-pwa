@@ -54,6 +54,9 @@ describe('mutationAdvisor', () => {
       nama: 'Ayam Fillet Dada',
       qty: 5,
       satuan: 'Pack',
+      partnerCode: 'PT-0001',
+      partnerEntity: 'PT',
+      holdLane: 'holdMutasi',
     };
 
     const option = buildHoldMutationOption(row, stock);
@@ -65,8 +68,8 @@ describe('mutationAdvisor', () => {
       toKode: 'CV-0001',
       currentStock: 2,
       partnerStock: 14,
-      suggestedQty: 3,
-      canCoverFull: true,
+      suggestedQty: 5,
+      requiresOperatorQty: true,
     });
     expect(option.transactions).toHaveLength(2);
   });
@@ -76,63 +79,77 @@ describe('mutationAdvisor', () => {
       { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
     ];
     expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5, partnerCode: 'PT-0001', partnerEntity: 'PT' }, stock)).toBeNull();
   });
 
-  it('never recommends consuming partner stock below its live minimum', () => {
+  it('does not block an official H:I pair because partner stock is below its minimum', () => {
     const stock = [
       { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, stockAman: 5, satuan: 'Pack' },
       { kode: 'PT-0001', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 7, stockAman: 7, satuan: 'Pack' },
     ];
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5, partnerCode: 'PT-0001', partnerEntity: 'PT' }, stock)).toMatchObject({ suggestedQty: 5, partnerStock: 7, requiresOperatorQty: true });
   });
 
-  it('limits the suggested quantity to partner surplus above its minimum', () => {
+  it('keeps the requested quantity for operator review instead of applying a surplus cap', () => {
     const stock = [
       { kode: 'CV-0002', nama: 'Ayam Fillet Paha', entitas: 'CV', stockAkhir: 1, stockAman: 5, satuan: 'Pack' },
       { kode: 'PT-0002', nama: 'Ayam Fillet Paha', entitas: 'PT', stockAkhir: 9, stockAman: 6, satuan: 'Pack' },
     ];
-    const option = buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0002', nama: 'Ayam Fillet Paha', qty: 6 }, stock);
-    expect(option).toMatchObject({ suggestedQty: 3, partnerMinimum: 6, availableSurplus: 3, canCoverFull: false });
+    const option = buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0002', nama: 'Ayam Fillet Paha', qty: 6, partnerCode: 'PT-0002', partnerEntity: 'PT' }, stock);
+    expect(option).toMatchObject({ suggestedQty: 6, partnerStock: 9, requiresOperatorQty: true });
   });
 });
 
-describe('buildHoldMutationOption official pair validation', () => {
-  const heldRow = {
-    queueStatus: 'HOLD',
-    entity: 'CV',
-    kode: 'CV-0079',
-    nama: 'Saos Nasgor Merah',
-    qty: 2,
-    satuan: 'Pack',
-  };
-  const stockItem = (entity, kode, nama, stockAkhir, stockAman = 5) => ({
-    entity, kode, nama, satuan: 'Pack', stockAkhir, stockAman,
+describe('buildHoldMutationOption uses the live H:I pair supplied by preflight', () => {
+  it('accepts WK/MM partner codes from the official H:I mapping without CSV, name, gramasi, or surplus gates', () => {
+    const row = {
+      queueStatus: 'HOLD',
+      entity: 'CV',
+      kode: 'CV-UNLISTED-01',
+      nama: 'Nama pada transaksi',
+      qty: 50,
+      satuan: 'Pack',
+      holdLane: 'holdMutasi',
+      partnerCode: 'WK-UNLISTED-02',
+      partnerEntity: 'PT',
+    };
+    const stock = [
+      { entity: 'CV', kode: 'CV-UNLISTED-01', nama: 'Nama CV', satuan: 'Pack', stockAkhir: 0, stockAman: 100 },
+      { entity: 'PT', kode: 'WK-UNLISTED-02', nama: 'Nama PT berbeda', satuan: 'Pack', stockAkhir: 2, stockAman: 50 },
+    ];
+    expect(buildHoldMutationOption(row, stock)).toMatchObject({
+      fromEntity: 'PT',
+      toEntity: 'CV',
+      fromKode: 'WK-UNLISTED-02',
+      toKode: 'CV-UNLISTED-01',
+      currentStock: 0,
+      partnerStock: 2,
+      suggestedQty: 50,
+      requiresOperatorQty: true,
+    });
   });
 
-  it('blocks catalog pairs marked identity_review=true', () => {
+  it('accepts MM partner codes from the server pair map even when partner stock is below its minimum', () => {
+    const row = {
+      queueStatus: 'HOLD',
+      entity: 'PT',
+      kode: 'MM-UNLISTED-03',
+      qty: 12,
+      holdLane: 'holdMutasi',
+      partnerCode: 'CV-UNLISTED-04',
+      partnerEntity: 'CV',
+    };
     const stock = [
-      stockItem('CV', 'CV-0079', 'Saos Nasgor Merah', 0),
-      stockItem('PT', 'PT-0039', 'Saos Nasgor Merah', 20),
+      { entity: 'PT', kode: 'MM-UNLISTED-03', nama: 'Item PT', stockAkhir: 0 },
+      { entity: 'CV', kode: 'CV-UNLISTED-04', nama: 'Item CV', stockAkhir: 1, stockAman: 99 },
     ];
-    expect(buildHoldMutationOption(heldRow, stock)).toBeNull();
-  });
-
-  it('blocks same-name stock that does not match the official paired SKU', () => {
-    const row = { ...heldRow, kode: 'CV-0001', nama: 'Ayam Fillet Dada' };
-    const stock = [
-      stockItem('CV', 'CV-0001', 'Ayam Fillet Dada', 0),
-      stockItem('PT', 'PT-0039', 'Ayam Fillet Dada', 20),
-    ];
-    expect(buildHoldMutationOption(row, stock)).toBeNull();
-  });
-
-  it('keeps a verified official CV/PT pair eligible', () => {
-    const row = { ...heldRow, kode: 'CV-0001', nama: 'Ayam Fillet Dada' };
-    const stock = [
-      stockItem('CV', 'CV-0001', 'Ayam Fillet Dada', 0),
-      stockItem('PT', 'PT-0001', 'Ayam Fillet Dada', 20),
-    ];
-    expect(buildHoldMutationOption(row, stock)?.fromKode).toBe('PT-0001');
+    expect(buildHoldMutationOption(row, stock)).toMatchObject({
+      fromEntity: 'CV',
+      toEntity: 'PT',
+      fromKode: 'CV-UNLISTED-04',
+      toKode: 'MM-UNLISTED-03',
+      suggestedQty: 12,
+      requiresOperatorQty: true,
+    });
   });
 });
