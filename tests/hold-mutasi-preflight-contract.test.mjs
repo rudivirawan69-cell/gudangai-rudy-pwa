@@ -290,9 +290,13 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(sync, /readyToSend \+= routingItems/);
   assert.match(sync, /queueStatus: 'READY_TO_SEND'/);
   assert.match(sync, /includePairedMutations = false/);
+  assert.match(sync, /commitReadyOnly = false/);
+  assert.match(sync, /if \(commitReadyOnly && status !== 'READY_TO_SEND'\) return false/);
   assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
   assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
   assert.match(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
+  assert.match(syncPage, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
+  assert.match(syncPage, /confirmedNotWritten === true/);
   assert.match(syncPage, /Klasifikasikan antrean terlebih dahulu/);
   assert.match(syncPage, /Kirim \$\{classification\.readyToSend\} item siap ke Spreadsheet/);
   assert.match(mutationDashboard, /includePairedMutations: true/);
