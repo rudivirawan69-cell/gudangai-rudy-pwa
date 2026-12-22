@@ -526,7 +526,7 @@ function StatusPOHubPanel({ mode }) {
                   </p>
                   {(() => {
                     const sisa = Math.max(0, (Number(it.qtyPO) || 0) - (Number(it.qtyDatang) || 0));
-                    return <p className="po-operational-context">Sisa {sisa} · PO {it.qtyPO} · Datang {it.qtyDatang}</p>;
+                    return <p className="po-operational-context">Sisa {formatNumber(sisa)} · PO {formatNumber(it.qtyPO)} · Datang {formatNumber(it.qtyDatang)}</p>;
                   })()}
                   <StatusTriple status={it.status} />
                   </button>
