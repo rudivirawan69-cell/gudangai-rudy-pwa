@@ -436,6 +436,7 @@ describe('paired mutation sync uses the atomic backend pair action', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.resetModules();
+    vi.clearAllMocks();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
 
