@@ -87,7 +87,7 @@ describe('preflightAndStageHolds', () => {
     }));
     const items = [item('a'), item('b'), item('c')];
     const result = await preflightAndStageHolds({
-      items, entity: 'PT', tanggal: '2026-12-22', requestAction,
+      items, entity: 'PT', tanggal: '2026-12-22', requestAction, chunkSize: 2,
     });
     expect(requestAction).toHaveBeenCalledTimes(2);
     expect(result.cleanItems.map((row) => row.clientItemId)).toEqual(['a', 'b', 'c']);
