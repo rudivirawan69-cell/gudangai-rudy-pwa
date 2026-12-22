@@ -142,16 +142,13 @@ export function buildHoldMutationOption(row, stockItems = []) {
 
   const targetEntity = String(row.entity || '').trim().toUpperCase();
   if (targetEntity !== 'CV' && targetEntity !== 'PT') return null;
-  const normalizedRowKode = String(row.kode || row.kodeBarang || '').trim().toUpperCase();
-  if (!normalizedRowKode) return null;
+  const targetCode = getItemCode(row);
+  const partnerCode = String(row.partnerCode || row.mutationRecommendation?.kodePengirim || '').trim().toUpperCase();
+  const partnerEntity = String(row.partnerEntity || row.mutationRecommendation?.dariEntitas || '').trim().toUpperCase();
+  if (!targetCode || !partnerCode || !['CV', 'PT'].includes(partnerEntity) || partnerEntity === targetEntity) return null;
 
-  // Fail closed: HOLD recommendations must resolve through the official paired-SKU catalog.
-  const pair = findOfficialPairFor(targetEntity, normalizedRowKode);
-  if (!pair) return null;
-  const targetCode = targetEntity === 'CV' ? pair.kodeCv : pair.kodePt;
-  const partnerEntity = targetEntity === 'CV' ? 'PT' : 'CV';
-  const partnerCode = targetEntity === 'CV' ? pair.kodePt : pair.kodeCv;
-
+  // The live preflight's H:I mapping is authoritative. Do not re-derive pairs
+  // from a bundled CSV, names, gramasi, stock minimums, or surplus thresholds.
   const items = Array.isArray(stockItems) ? stockItems : [];
   const matchedTarget = items.find((item) => (
     getEntityCode(item) === targetEntity && getItemCode(item) === targetCode
@@ -161,27 +158,13 @@ export function buildHoldMutationOption(row, stockItems = []) {
   ));
   if (!matchedTarget || !partnerItem) return null;
 
-  const rowName = String(row.nama || matchedTarget.nama || '').trim();
-  if (!namesMatchOfficialPair(rowName, matchedTarget.nama, partnerItem.nama, pair)) return null;
-
-  const partnerStock = getAvailableQty(partnerItem);
-  const partnerMinimumRaw = Number(partnerItem.stockAman ?? partnerItem.min ?? 0);
-  const partnerMinimum = Number.isFinite(partnerMinimumRaw) ? partnerMinimumRaw : 0;
-  const availableSurplus = Math.max(0, partnerStock - partnerMinimum);
-  if (availableSurplus < 1) return null;
-
   const currentStock = getAvailableQty(matchedTarget);
-  const targetMinimumRaw = Number(matchedTarget.stockAman ?? matchedTarget.min ?? 0);
-  const targetMinimum = Number.isFinite(targetMinimumRaw) ? targetMinimumRaw : 0;
+  const partnerStock = getAvailableQty(partnerItem);
   const requestedQty = Number(row.qty || 0);
-  const shortageQty = requestedQty > currentStock
-    ? Math.ceil(requestedQty - currentStock)
-    : Math.max(1, Math.ceil(requestedQty || 1));
-  const suggestedQty = Math.min(shortageQty, Math.floor(availableSurplus));
-  if (suggestedQty < 1) return null;
-
+  const suggestedQty = Number.isFinite(requestedQty) && requestedQty > 0 ? requestedQty : 1;
   const satuan = String(row.satuan || matchedTarget.satuan || partnerItem.satuan || 'Pack').trim() || 'Pack';
-  const itemName = String(matchedTarget.nama || pair.namaBarang).trim();
+  const itemName = String(row.nama || matchedTarget.nama || partnerItem.nama || targetCode).trim();
+
   return {
     fromEntity: partnerEntity,
     toEntity: targetEntity,
@@ -191,13 +174,10 @@ export function buildHoldMutationOption(row, stockItems = []) {
     satuan,
     currentStock,
     partnerStock,
-    partnerMinimum,
-    targetMinimum,
-    availableSurplus,
     suggestedQty,
-    canCoverFull: availableSurplus >= shortageQty,
+    requiresOperatorQty: true,
     title: `Mutasi ${partnerEntity} → ${targetEntity}: ${itemName} (${suggestedQty} ${satuan})`,
-    reason: `Transaksi ${targetEntity} tertahan karena stok kurang (sisa ${currentStock} ${satuan}, butuh ${requestedQty || suggestedQty} ${satuan}). ${partnerEntity} memiliki ${partnerStock} ${satuan} pada pasangan SKU resmi.`,
+    reason: `Pasangan resmi H:I ditemukan untuk transaksi HOLD ${targetEntity}. Qty mutasi ditentukan operator setelah pemeriksaan stok live.`,
     transactions: [
       {
         step: 1,
@@ -207,7 +187,7 @@ export function buildHoldMutationOption(row, stockItems = []) {
         nama: String(partnerItem.nama || itemName).trim(),
         satuan,
         qty: suggestedQty,
-        keterangan: `Mutasi keluar ke ${targetEntity} (atasi stok tertahan ${targetEntity})`,
+        keterangan: `Mutasi keluar ke ${targetEntity} (pasangan resmi H:I)`,
       },
       {
         step: 2,
@@ -217,7 +197,7 @@ export function buildHoldMutationOption(row, stockItems = []) {
         nama: itemName,
         satuan,
         qty: suggestedQty,
-        keterangan: `Mutasi masuk dari ${partnerEntity} (atasi stok tertahan ${targetEntity})`,
+        keterangan: `Mutasi masuk dari ${partnerEntity} (pasangan resmi H:I)`,
       },
     ],
   };
