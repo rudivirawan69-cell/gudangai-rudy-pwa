@@ -42,6 +42,8 @@ describe('paired mutation outbox staging', () => {
     ]);
     expect(queue.every((entry) => entry.status === 'PENDING_REVIEW')).toBe(true);
     expect(queue.every((entry) => entry.pairedMutationId === pair.executionId)).toBe(true);
+    expect(queue.map((entry) => entry.items[0].mutationSide)).toEqual(['source', 'target']);
+    expect(queue.every((entry) => entry.items[0].pairedMutationId === pair.executionId)).toBe(true);
   });
 
   it('is idempotent when both exact queue legs already exist', async () => {
@@ -79,6 +81,64 @@ describe('paired mutation outbox staging', () => {
     await expect(stagePairedMutationQueue({ ...pair, targetItem: { kode: '', nama: '', satuan: '' } })).rejects.toThrow(/Identitas barang tujuan/);
     expect(getPendingQueue()).toHaveLength(0);
   });
+
+  it('recovers a one-sided paired write by replaying the same pair ID and only the missing leg', async () => {
+    const calls = [];
+    let sourceApplied = false;
+    let targetApplied = false;
+    let executionCount = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const url = new URL(String(input), 'https://gudangai.test');
+      const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
+      const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      calls.push({ method, action, body });
+      if (action === 'ping') return new Response(JSON.stringify({ success: true, status: 'OK', batchSupported: true }), { status: 200 });
+      if (action === 'getTransactionStatus') {
+        const transactionId = method === 'GET' ? url.searchParams.get('transactionId') : body.transactionId;
+        const nonce = method === 'GET' ? url.searchParams.get('nonce') : body.nonce;
+        const sheet = method === 'GET' ? url.searchParams.get('sheet') : body.sheet;
+        const matched = transactionId === 'TX-' + pair.sourceClientItemId ? sourceApplied : targetApplied;
+        return new Response(JSON.stringify(matched
+          ? { success: true, status: 'APPLIED', transactionId, nonce, readBack: { matched: true, transactionId, sheet } }
+          : { success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true, transactionId, nonce, readBack: { matched: false, rowEmpty: true } }), { status: 200 });
+      }
+      if (action === 'executePairedMutation') {
+        executionCount += 1;
+        sourceApplied = true;
+        if (executionCount > 1) targetApplied = true;
+        return new Response(JSON.stringify({
+          success: executionCount > 1,
+          status: executionCount > 1 ? 'COMPLETED' : 'NEEDS_RECONCILIATION',
+          pairId: body.pairId, writeOccurred: true,
+        }), { status: 200 });
+      }
+      if (action === 'bulkTransaction') throw new Error('Paired legs must never use bulkTransaction');
+      throw new Error('Unexpected API action: ' + action);
+    }));
+
+    const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    await stagePairedMutationQueue(pair);
+    const first = await syncPendingQueue();
+    expect(first).toMatchObject({ synced: 0, failed: 2 });
+    expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
+      executionId: pair.executionId, side: 'source', sideStatus: 'APPLIED',
+    }));
+
+    const second = await syncPendingQueue();
+    expect(second).toMatchObject({ synced: 2, failed: 0 });
+    expect(getPendingQueue()).toHaveLength(0);
+    const executions = calls.filter((call) => call.action === 'executePairedMutation');
+    expect(executions).toHaveLength(2);
+    expect(executions.map((call) => call.body.pairId)).toEqual([pair.executionId, pair.executionId]);
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
+      executionId: pair.executionId, side: 'target', sideStatus: 'APPLIED',
+    }));
+  });
+
 });
 
 
