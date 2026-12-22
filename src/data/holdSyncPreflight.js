@@ -11,13 +11,28 @@ function classificationIndex(row, chunkLength) {
   return Number.isInteger(index) && index >= 0 && index < chunkLength ? index : -1;
 }
 
+function holdPayload(item, entity, tanggal) {
+  return {
+    kode: item.kode || item.kodeBarang,
+    entitas: entity,
+    qty: Number(item.qty),
+    tanggal,
+    clientItemId: item.clientItemId,
+    keterangan: item.keterangan || 'HOLD otomatis hasil preflight stok kurang',
+  };
+}
+
+function isVerifiedHold(result) {
+  return result?.success === true && result.status === 'OPEN' && result.readBack?.matched === true;
+}
+
 /**
  * Classifies outgoing source transactions before the existing bulk writer.
  * Only clean rows are returned for bulkTransaction. HOLD rows leave the local
  * outbox only after the durable Apps Script HOLD event is read-back verified.
  */
 export async function preflightAndStageHolds({
-  items = [], entity, tanggal, requestAction, chunkSize = 15,
+  items = [], entity, tanggal, requestAction, chunkSize = 15, onHoldStagePending,
 } = {}) {
   if (typeof requestAction !== 'function') throw new Error('requestAction wajib tersedia untuk preflight HOLD.');
   const list = Array.isArray(items) ? items : [];
@@ -26,11 +41,41 @@ export async function preflightAndStageHolds({
   const cleanItems = [];
   const holdItems = [];
   const blockedItems = [];
+  const candidates = [];
+
+  // Recover a prior ambiguous HOLD stage using the exact same clientItemId.
+  // The Apps Script endpoint is idempotent; never allocate a replacement ID.
+  for (const original of list) {
+    if (!original.holdStagePending) {
+      candidates.push(original);
+      continue;
+    }
+    const staged = await requestAction('stageHoldFromPreflight', holdPayload(original, entitas, tanggal));
+    if (isVerifiedHold(staged)) {
+      holdItems.push({
+        ...original,
+        holdId: staged.holdId || staged.transactionId || '',
+        holdLane: original.holdLane || 'holdIndependen',
+        partnerCode: original.partnerCode || '',
+        partnerEntity: original.partnerEntity || '',
+        holdReadBack: staged.readBack,
+      });
+    } else if (staged?.code === 'STOCK_BECAME_AVAILABLE') {
+      await onHoldStagePending?.(original, null);
+      candidates.push({ ...original, holdStagePending: false });
+    } else {
+      blockedItems.push({
+        ...original,
+        code: staged?.code || 'HOLD_STAGE_UNVERIFIED',
+        lastError: staged?.error || 'Pemulihan pencatatan HOLD belum terverifikasi. Item tetap di Sinkronisasi.',
+      });
+    }
+  }
+
   let offset = 0;
   let size = Math.min(MAX_PREFLIGHT_CHUNK, Math.max(1, Math.floor(Number(chunkSize) || 15)));
-
-  while (offset < list.length) {
-    const chunk = list.slice(offset, offset + size);
+  while (offset < candidates.length) {
+    const chunk = candidates.slice(offset, offset + size);
     const response = await requestAction('preflightHoldMutationBatch', {
       items: chunk.map((item) => ({
         kode: item.kode || item.kodeBarang,
@@ -56,9 +101,8 @@ export async function preflightAndStageHolds({
       for (const row of Array.isArray(rows) ? rows : []) {
         const index = classificationIndex(row, chunk.length);
         if (index < 0) continue;
-        const absoluteIndex = offset + index;
         const prior = byIndex.get(index) || [];
-        prior.push({ lane, row, absoluteIndex });
+        prior.push({ lane, row });
         byIndex.set(index, prior);
       }
     };
@@ -94,26 +138,25 @@ export async function preflightAndStageHolds({
         continue;
       }
 
-      const staged = await requestAction('stageHoldFromPreflight', {
-        kode: original.kode || original.kodeBarang,
-        entitas,
-        qty: Number(original.qty),
-        tanggal,
-        clientItemId: original.clientItemId,
-        keterangan: original.keterangan || 'HOLD otomatis hasil preflight stok kurang',
-      });
-      if (staged?.success === true && staged.status === 'OPEN' && staged.readBack?.matched === true) {
+      const marker = {
+        ...original,
+        holdStagePending: true,
+        holdLane: classified.lane,
+        partnerCode: classified.row.partnerCode || '',
+        partnerEntity: classified.row.partnerEntity || '',
+      };
+      // Persist the recovery marker before crossing the remote write boundary.
+      await onHoldStagePending?.(original, marker);
+      const staged = await requestAction('stageHoldFromPreflight', holdPayload(original, entitas, tanggal));
+      if (isVerifiedHold(staged)) {
         holdItems.push({
-          ...original,
+          ...marker,
           holdId: staged.holdId || staged.transactionId || '',
-          holdLane: classified.lane,
-          partnerCode: classified.row.partnerCode || '',
-          partnerEntity: classified.row.partnerEntity || '',
           holdReadBack: staged.readBack,
         });
       } else {
         blockedItems.push({
-          ...original,
+          ...marker,
           code: staged?.code || 'HOLD_STAGE_UNVERIFIED',
           lastError: staged?.error || 'Pencatatan HOLD belum terverifikasi. Item tetap berada di Sinkronisasi.',
         });
