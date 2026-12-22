@@ -1451,7 +1451,7 @@ try {
     await page.locator('main[data-ui-page="po"] .po-generator-tab').filter({ hasText: tabLabel }).click();
     const list = page.locator('main[data-ui-page="po"] .po-item-list').first();
     await list.waitFor({ state: 'visible', timeout: 15000 });
-    const itemCards = list.locator('.po-item-card');
+    const itemCards = list.locator('.po-recommendation-item-card');
     await page.waitForFunction(() => {
       const value = document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]');
       return value && Number(value.textContent) === 250;
@@ -1462,7 +1462,7 @@ try {
     await page.waitForFunction((expectedTabLabel) => {
       const activeTab = document.querySelector('main[data-ui-page="po"] .po-generator-tab.is-active');
       const activeLabel = activeTab?.innerText || '';
-      const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-item-card');
+      const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-recommendation-item-card');
       return activeLabel.includes(expectedTabLabel) && cards.length === 40;
     }, tabLabel, { timeout: 15000 });
     assert.equal(await itemCards.count(), 40, `${tabLabel} must initially render one 40-item batch.`);
@@ -1480,7 +1480,7 @@ try {
       if (!clicked) break;
       safety += 1;
       await page.waitForFunction((prior) => {
-        const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-item-card');
+        const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-recommendation-item-card');
         return cards.length > prior;
       }, previousCount, { timeout: 10000 }).catch(() => null);
       previousCount = await itemCards.count();
@@ -1488,7 +1488,7 @@ try {
     assert.ok(safety > 0 && safety < 12, `${tabLabel} incremental loading did not terminate safely (clicks=${safety}, cards=${previousCount}).`);
     assert.equal(await itemCards.count(), expectedCount, `${tabLabel} must render all validation items.`);
     const cardLayout = await list.evaluate((node) => {
-      const cards = [...node.querySelectorAll(".po-item-card")];
+      const cards = [...node.querySelectorAll(".po-recommendation-item-card")];
       const rects = cards.map((card) => card.getBoundingClientRect());
       return {
         listOverflowY: getComputedStyle(node).overflowY,
