@@ -1,5 +1,5 @@
 import React, { memo, useState, useRef, useCallback, useEffect, useMemo, useDeferredValue } from 'react';
-import { formatCount } from '../utils/formatNumber.js';
+import { formatNumber, formatCount } from '../utils/formatNumber.js';
 import {
   Search, Trash2, Send, Loader2,
   Plus, Minus,
@@ -28,7 +28,7 @@ const TX = [
 ];
 
 const formatDisplayName = (value) => String(value ?? "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
-const formatInputNumber = (value) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(Number(value) || 0);
+const formatInputNumber = formatNumber
 
 function todayStr() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
