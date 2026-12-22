@@ -102,13 +102,25 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
       const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
       const action = method === 'GET' ? url.searchParams.get('action') : body.action;
       calls.push({ method, action, body });
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
       if (action === 'getTransactionStatus') {
         if (failReadback) throw new Error('network unavailable');
         return new Response(JSON.stringify(readback), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (action === 'addTransaction') {
-        return new Response(JSON.stringify({ success: false, status: 'REJECTED', code: 'TEST_WRITE_REJECTED' }), { status: 200 });
-      }
+      if (action === 'preflightHoldMutationBatch') return new Response(JSON.stringify({
+        success: true, maxChunk: 50, bersih: [{ index: 0 }],
+        holdMutasi: [], holdIndependen: [], rejected: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'bulkTransaction') return new Response(JSON.stringify({
+        success: true,
+        results: (body.transactions || []).map((row) => ({
+          success: true, clientItemId: row.requestId, transactionId: row.transactionId, nonce: row.nonce,
+          readBack: { matched: true, transactionId: row.transactionId, sheet: body.sheet },
+        })),
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'addTransaction') throw new Error('Legacy addTransaction path must not be used');
       throw new Error('Unexpected API action: ' + action);
     }));
     return calls;
@@ -124,7 +136,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.success).toBe(true);
     expect(result.removed).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('writes only after an explicit NOT_WRITTEN confirmation for the exact TX/nonce identity', async () => {
@@ -136,10 +148,10 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const calls = mockFetchForReadback(notWritten);
     const { retryUnwrittenPendingItem } = await import('./api');
     await retryUnwrittenPendingItem(pending);
-    const writes = calls.filter((call) => call.action === 'addTransaction');
+    const writes = calls.filter((call) => call.action === 'bulkTransaction');
     expect(writes).toHaveLength(1);
-    expect(writes[0].body.transactionId).toBe('TX-' + pending.clientItemId);
-    expect(writes[0].body.nonce).toBe('NC-' + pending.clientItemId);
+    expect(writes[0].body.transactions[0].transactionId).toBe('TX-' + pending.clientItemId);
+    expect(writes[0].body.transactions[0].nonce).toBe('NC-' + pending.clientItemId);
   });
 
   it('holds UNKNOWN without issuing a write', async () => {
@@ -186,6 +198,9 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
       const url = new URL(String(input), 'https://gudangai.test');
       const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
       const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
       if (action === 'getTransactionStatus') {
         return new Response(JSON.stringify({
           success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true,
@@ -194,13 +209,19 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
           readBack: { matched: false, rowEmpty: true },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (action === 'addTransaction') {
-        return new Response(JSON.stringify({
-          success: true, status: 'APPLIED', transactionId: body.transactionId,
-          nonce: body.nonce, qty: body.qty,
-          readBack: { matched: true, transactionId: body.transactionId, sheet: body.sheet },
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
+      if (action === 'preflightHoldMutationBatch') return new Response(JSON.stringify({
+        success: true, maxChunk: 50, bersih: [{ index: 0 }],
+        holdMutasi: [], holdIndependen: [], rejected: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'bulkTransaction') return new Response(JSON.stringify({
+        success: true, status: 'APPLIED',
+        results: (body.transactions || []).map((row) => ({
+          success: true, clientItemId: row.requestId, transactionId: row.transactionId,
+          nonce: row.nonce, qty: 2,
+          readBack: { matched: true, transactionId: row.transactionId, sheet: body.sheet },
+        })),
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'addTransaction') throw new Error('Legacy addTransaction path must not be used');
       throw new Error('Unexpected action: ' + action);
     }));
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -220,7 +241,7 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     expect(getPendingQueue()).toHaveLength(0);
     expect(fetch.mock.calls.some(([input, init]) => {
       const method = String(init?.method || 'GET').toUpperCase();
-      return method === 'POST' && JSON.parse(init.body || '{}').action === 'addTransaction';
+      return method === 'POST' && JSON.parse(init.body || '{}').action === 'bulkTransaction';
     })).toBe(true);
   });
 
