@@ -1125,6 +1125,9 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       })
       .map((item) => ({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal, pairedMutationId: entry.pairedMutationId || null })));
     let readBackVerified = 0;
+    let readBackHoldCount = 0;
+    let readBackHoldMutasiCount = 0;
+    let readBackHoldIndependenCount = 0;
     let verificationPending = 0;
     for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
@@ -1133,8 +1136,13 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       // with the same TX/nonce; UNKNOWN remains held without a write.
       const outcomes = await Promise.all(batch.map((item) => retryUnwrittenPendingItem(item)));
       outcomes.forEach((outcome) => {
-        if (outcome?.success === true && outcome?.removed === true) readBackVerified += 1;
-        else verificationPending += 1;
+        if (outcome?.success === true && outcome?.removed === true) {
+          if (outcome.isHold === true) {
+            readBackHoldCount += 1;
+            if (outcome.holdLane === 'holdMutasi') readBackHoldMutasiCount += 1;
+            else if (outcome.holdLane === 'holdIndependen') readBackHoldIndependenCount += 1;
+          } else readBackVerified += 1;
+        } else verificationPending += 1;
       });
     }
     const rawQueue = getPendingQueue();
@@ -1366,12 +1374,12 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         body: `${synced} item terkonfirmasi dan dicatat di Riwayat · ${failed} item masih perlu verifikasi.`,
       });
     }
-    const holdTotal = confirmedHoldIds.size;
-    const holdMutasiCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdMutasi').length;
-    const holdIndependenCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdIndependen').length;
-    const doneTotal = Math.max(0, synced - holdTotal) + readBackVerified;
+    const holdTotal = confirmedHoldIds.size + readBackHoldCount;
+    const holdMutasiCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdMutasi').length + readBackHoldMutasiCount;
+    const holdIndependenCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdIndependen').length + readBackHoldIndependenCount;
+    const doneTotal = Math.max(0, synced - confirmedHoldIds.size) + readBackVerified;
     return {
-      synced: synced + readBackVerified,
+      synced: synced + readBackVerified + readBackHoldCount,
       doneCount: doneTotal,
       holdCount: holdTotal,
       holdMutasiCount,
