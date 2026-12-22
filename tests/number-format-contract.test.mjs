@@ -51,6 +51,9 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(syncQueue, /formatNumber\(mutationOption\.currentStock\)/, 'HOLD stock must use Indonesian formatting.');
   assert.match(syncQueue, /formatNumber\(mutationOption\.partnerStock\)/, 'Mutation partner stock must use Indonesian formatting.');
   assert.match(dashboard, /formatCount\(poActiveCount\)/, 'Dashboard active PO counts must use Indonesian formatting.');
+  const mutationHistory = readFileSync(new URL('../src/components/MutationHistoryDashboard.jsx', import.meta.url), 'utf8');
+  assert.match(mutationHistory, /formatNumber\(metrics\.cvToPtQty\)/, 'Mutation trend quantities must use Indonesian formatting.');
+  assert.match(mutationHistory, /formatNumber\(row\.qty\)/, 'Mutation row quantities must use Indonesian formatting.');
 
 
 });
