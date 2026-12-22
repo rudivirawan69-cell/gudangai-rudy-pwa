@@ -1191,9 +1191,151 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     for (const group of groups.values()) {
       const items = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
       if (!items.length) continue;
+
+      // Reconcile local APPLIED markers before stock preflight: a transaction
+      // already written must never be reclassified as HOLD from its reduced stock.
+      const itemsForRouting = [];
       const appliedBeforeGroup = getAppliedMap();
-      const needsWrite = items.filter((item) => !appliedBeforeGroup[item.clientItemId]);
-      const res = await submitItems(group.type, group.entity, items, group.tanggal, { fromQueue: true });
+      for (const item of items) {
+        const id = String(item.clientItemId || '');
+        if (!appliedBeforeGroup[id]) {
+          itemsForRouting.push(item);
+          continue;
+        }
+        const check = await verifyPendingItem({
+          clientItemId: id, type: group.type, entity: group.entity, tanggal: group.tanggal,
+          kode: item.kode, qty: item.qty, keterangan: item.keterangan,
+        });
+        if (check.success === true && check.readBack?.matched === true) {
+          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === id) && entry.pairedMutationId);
+          if (pairedEntry) {
+            try {
+              await markPairedMutationSideApplied({ ...item, type: pairedEntry.type, pairedMutationId: pairedEntry.pairedMutationId }, check.readBack || {});
+            } catch (error) {
+              ledgerPendingIds.add(id);
+              failureDetails.set(id, error?.message || 'Execution ledger belum diperbarui; item ditahan untuk rekonsiliasi.');
+              continue;
+            }
+          }
+          confirmedIds.add(id);
+          confirmedHistory.set(id, {
+            item, type: group.type, entity: group.entity, tanggal: group.tanggal,
+            readBack: check.readBack || null, isHold: false,
+          });
+        } else {
+          unmarkAppliedMany([id]);
+          itemsForRouting.push(item);
+        }
+      }
+      if (!itemsForRouting.length) continue;
+
+      let routingItems = itemsForRouting;
+      if (String(group.type || '').toLowerCase().includes('keluar')) {
+        const preflight = { bersih: [], holdMutasi: [], holdIndependen: [], rejected: [] };
+        let chunkSize = 15;
+        let classificationError = '';
+        for (let offset = 0; offset < itemsForRouting.length;) {
+          const chunk = itemsForRouting.slice(offset, offset + chunkSize);
+          let response;
+          try {
+            response = await callBackendAction('preflightHoldMutationBatch', {
+              items: chunk.map((item) => ({
+                kode: item.kode, nama: item.nama, qty: item.qty, satuan: item.satuan,
+                entitas: group.entity, sumber: 'SYNC', refId: '',
+              })),
+            });
+          } catch (error) {
+            classificationError = error?.message || 'Preflight stok live gagal.';
+            break;
+          }
+          if (!response || response.success !== true) {
+            classificationError = response?.error || 'Preflight stok live gagal.';
+            break;
+          }
+          const advertisedMax = Number(response.maxChunk);
+          chunkSize = Number.isFinite(advertisedMax) && advertisedMax > 0
+            ? Math.min(50, Math.floor(advertisedMax)) : 15;
+          for (const lane of ['bersih', 'holdMutasi', 'holdIndependen', 'rejected']) {
+            const rows = Array.isArray(response[lane]) ? response[lane] : [];
+            for (const row of rows) {
+              const localIndex = Number(row?.index);
+              if (!Number.isInteger(localIndex) || localIndex < 0 || localIndex >= chunk.length) {
+                classificationError = 'Preflight mengembalikan indeks item yang tidak valid.';
+                break;
+              }
+              preflight[lane].push({ ...row, index: localIndex + offset });
+            }
+            if (classificationError) break;
+          }
+          if (classificationError) break;
+          offset += chunk.length;
+        }
+
+        if (!classificationError) {
+          const classifications = new Map();
+          for (const lane of ['bersih', 'holdMutasi', 'holdIndependen', 'rejected']) {
+            for (const row of preflight[lane]) {
+              const index = Number(row.index);
+              if (classifications.has(index)) {
+                classificationError = 'Preflight mengklasifikasikan satu item lebih dari sekali.';
+                break;
+              }
+              classifications.set(index, lane);
+            }
+            if (classificationError) break;
+          }
+          if (!classificationError && classifications.size !== itemsForRouting.length) {
+            classificationError = 'Preflight tidak mengklasifikasikan seluruh item. Tidak ada penulisan dilakukan.';
+          }
+        }
+
+        if (classificationError) {
+          for (const item of itemsForRouting) {
+            failureDetails.set(String(item.clientItemId), classificationError + ' Item tetap berada di antrean.');
+          }
+          continue;
+        }
+
+        for (const row of preflight.rejected) {
+          const item = itemsForRouting[Number(row.index)];
+          if (item) failureDetails.set(String(item.clientItemId), row.reason || 'Item ditolak oleh validasi stok live.');
+        }
+
+        const holdRows = [...preflight.holdMutasi, ...preflight.holdIndependen];
+        for (const row of holdRows) {
+          const item = itemsForRouting[Number(row.index)];
+          if (!item) {
+            classificationError = 'Pemetaan item HOLD tidak cocok dengan antrean.';
+            break;
+          }
+          try {
+            const stagedHold = await callBackendAction('stageHoldFromPreflight', {
+              kode: item.kode, entitas: group.entity, qty: item.qty, tanggal: group.tanggal,
+              clientItemId: item.clientItemId,
+              keterangan: item.keterangan || 'HOLD otomatis hasil preflight stok kurang',
+            });
+            if (!stagedHold || stagedHold.success !== true || stagedHold.status !== 'OPEN') {
+              failureDetails.set(String(item.clientItemId), stagedHold?.error || 'Pencatatan HOLD belum terverifikasi; item tetap di antrean.');
+              continue;
+            }
+            confirmedIds.add(String(item.clientItemId));
+            confirmedHoldIds.add(String(item.clientItemId));
+            confirmedHistory.set(String(item.clientItemId), {
+              item, type: group.type, entity: group.entity, tanggal: group.tanggal,
+              readBack: stagedHold.readBack || null, isHold: true,
+              syncState: row.holdLane || (preflight.holdMutasi.includes(row) ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN'),
+            });
+          } catch (error) {
+            failureDetails.set(String(item.clientItemId), error?.message || 'Pencatatan HOLD gagal; item tetap di antrean.');
+          }
+        }
+        routingItems = preflight.bersih.map((row) => itemsForRouting[Number(row.index)]).filter(Boolean);
+      }
+
+      if (!routingItems.length) continue;
+      const appliedForWrite = getAppliedMap();
+      const needsWrite = routingItems.filter((item) => !appliedForWrite[item.clientItemId]);
+      const res = await submitItems(group.type, group.entity, routingItems, group.tanggal, { fromQueue: true });
       requests += Math.ceil(needsWrite.length / BATCH_CHUNK_SIZE);
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
