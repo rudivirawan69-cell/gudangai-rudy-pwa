@@ -136,3 +136,58 @@ describe('buildHoldMutationOption official pair validation', () => {
     expect(buildHoldMutationOption(row, stock)?.fromKode).toBe('PT-0001');
   });
 });
+
+
+describe('buildHoldMutationOption uses the live H:I pair supplied by preflight', () => {
+  it('accepts WK/MM partner codes from the official H:I mapping without CSV, name, gramasi, or surplus gates', () => {
+    const row = {
+      queueStatus: 'HOLD',
+      entity: 'CV',
+      kode: 'CV-UNLISTED-01',
+      nama: 'Nama pada transaksi',
+      qty: 50,
+      satuan: 'Pack',
+      holdLane: 'holdMutasi',
+      partnerCode: 'WK-UNLISTED-02',
+      partnerEntity: 'PT',
+    };
+    const stock = [
+      { entity: 'CV', kode: 'CV-UNLISTED-01', nama: 'Nama CV', satuan: 'Pack', stockAkhir: 0, stockAman: 100 },
+      { entity: 'PT', kode: 'WK-UNLISTED-02', nama: 'Nama PT berbeda', satuan: 'Pack', stockAkhir: 2, stockAman: 50 },
+    ];
+    expect(buildHoldMutationOption(row, stock)).toMatchObject({
+      fromEntity: 'PT',
+      toEntity: 'CV',
+      fromKode: 'WK-UNLISTED-02',
+      toKode: 'CV-UNLISTED-01',
+      currentStock: 0,
+      partnerStock: 2,
+      suggestedQty: 50,
+      requiresOperatorQty: true,
+    });
+  });
+
+  it('accepts MM partner codes from the server pair map even when partner stock is below its minimum', () => {
+    const row = {
+      queueStatus: 'HOLD',
+      entity: 'PT',
+      kode: 'MM-UNLISTED-03',
+      qty: 12,
+      holdLane: 'holdMutasi',
+      partnerCode: 'CV-UNLISTED-04',
+      partnerEntity: 'CV',
+    };
+    const stock = [
+      { entity: 'PT', kode: 'MM-UNLISTED-03', nama: 'Item PT', stockAkhir: 0 },
+      { entity: 'CV', kode: 'CV-UNLISTED-04', nama: 'Item CV', stockAkhir: 1, stockAman: 99 },
+    ];
+    expect(buildHoldMutationOption(row, stock)).toMatchObject({
+      fromEntity: 'CV',
+      toEntity: 'PT',
+      fromKode: 'CV-UNLISTED-04',
+      toKode: 'MM-UNLISTED-03',
+      suggestedQty: 12,
+      requiresOperatorQty: true,
+    });
+  });
+});
