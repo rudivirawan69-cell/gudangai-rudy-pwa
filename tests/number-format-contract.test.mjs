@@ -32,6 +32,11 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(holdHistory, /formatNumber\(item\.qtyTarget\)/, 'HOLD target quantity must use Indonesian formatting.');
   assert.match(holdHistory, /formatNumber\(item\.qtyRealized\)/, 'HOLD realized quantity must use Indonesian formatting.');
   assert.match(holdHistory, /formatNumber\(item\.sisaQty\)/, 'HOLD remaining quantity must use Indonesian formatting.');
+  const stokPage = readFileSync(new URL('../src/pages/StokPage.jsx', import.meta.url), 'utf8');
+  const riwayatPage = readFileSync(new URL('../src/pages/RiwayatPage.jsx', import.meta.url), 'utf8');
+  assert.match(poPage, /formatCount\(activeList\.length\)/, 'PO generator item counts must use Indonesian formatting.');
+  assert.match(stokPage, /fmtCount\(restokItems\.length\)/, 'Stock restock counts must use Indonesian formatting.');
+  assert.match(riwayatPage, /fmtCount\(hari\.length - limit\)/, 'History pagination counts must use Indonesian formatting.');
   const dashboard = readFileSync(new URL('../src/pages/DashboardPage.jsx', import.meta.url), 'utf8');
   assert.match(dashboard, /formatNumber\(it\.qtyDatang\).*formatNumber\(it\.qtyPO\)/, 'Dashboard PO quantities must use Indonesian formatting.');
   assert.match(dashboard, /formatNumber\(arrivalItem\.qtyDatang\)/, 'Dashboard arrival summary must use Indonesian formatting.');
