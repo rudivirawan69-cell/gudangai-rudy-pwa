@@ -158,11 +158,11 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
               {serverRec?.status === 'BLOCKED_IDENTITY_REVIEW' ? (
                 <p className="mt-1 font-semibold text-red-800">DITAHAN (Tinjau Identitas): {serverRec.reason || serverRec.blockedReason || 'Pasangan sedang ditinjau'}{serverRec.kodePengirim ? ` (${serverRec.kodePengirim})` : ''}.</p>
               ) : serverRec?.status === 'BLOCKED_NON_PURE_PREFIX' ? (
-                <p className="mt-1 font-semibold text-slate-700">Tidak didukung mutasi otomatis (prefix non-murni WK/MM){serverRec.kodePengirim ? `: ${serverRec.kodePengirim}` : ''}.</p>
+                <p className="mt-1 font-semibold text-slate-700">Pasangan kode perlu diverifikasi melalui pemetaan resmi H:I.</p>
               ) : mutationOption ? (
                 <>
                   <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
-                  <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>; surplus setelah minimum <b>{mutationOption.availableSurplus} {mutationOption.satuan}</b>.</p>
+                  <p className="mt-1">Pasangan resmi H:I: {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok live <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>. Jumlah mutasi ditentukan operator setelah pemeriksaan.</p>
                   <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} (qty bebas operator)</button>
                 </>
               ) : serverRec?.available === true && serverRec?.kodePengirim ? (
