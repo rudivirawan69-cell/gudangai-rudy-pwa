@@ -362,3 +362,80 @@ describe('Sync queue HOLD preflight routing', () => {
     expect(calls.some((call) => call.action === 'addTransaction')).toBe(false);
   });
 });
+
+
+describe('paired mutation sync uses the atomic backend pair action', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.resetModules();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  });
+
+  it('sends both legs through executePairedMutation, verifies both TX/nonce identities, and never bulk-writes either leg', async () => {
+    const calls = [];
+    let applied = false;
+    vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const url = new URL(String(input), 'https://gudangai.test');
+      const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
+      const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      calls.push({ method, action, body, params: Object.fromEntries(url.searchParams.entries()) });
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'getTransactionStatus') {
+        const transactionId = method === 'GET' ? url.searchParams.get('transactionId') : body.transactionId;
+        const nonce = method === 'GET' ? url.searchParams.get('nonce') : body.nonce;
+        const sheet = method === 'GET' ? url.searchParams.get('sheet') : body.sheet;
+        return new Response(JSON.stringify(applied ? {
+          success: true, status: 'APPLIED', transactionId, nonce,
+          readBack: { matched: true, transactionId, sheet },
+        } : {
+          success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true, transactionId, nonce,
+          readBack: { matched: false, rowEmpty: true },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (action === 'executePairedMutation') {
+        applied = true;
+        return new Response(JSON.stringify({
+          success: true, status: 'COMPLETED', pairId: body.pairId, writeOccurred: true,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (action === 'bulkTransaction') throw new Error('Paired legs must never use bulkTransaction');
+      throw new Error('Unexpected API action: ' + action);
+    }));
+
+    const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
+    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
+    await stagePairedMutationQueue(pair);
+    const result = await syncPendingQueue();
+
+    const executeCall = calls.find((call) => call.action === 'executePairedMutation');
+    expect(executeCall).toBeDefined();
+    expect(executeCall.body).toMatchObject({
+      pairId: pair.executionId,
+      source: {
+        kodeBarang: 'PT-001',
+        transactionId: 'TX-' + pair.sourceClientItemId,
+        nonce: 'NC-' + pair.sourceClientItemId,
+      },
+      target: {
+        kodeBarang: 'CV-001',
+        transactionId: 'TX-' + pair.targetClientItemId,
+        nonce: 'NC-' + pair.targetClientItemId,
+      },
+    });
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    expect(result).toMatchObject({ synced: 2, failed: 0 });
+    expect(getPendingQueue()).toHaveLength(0);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledTimes(2);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
+      executionId: pair.executionId, side: 'source', sideStatus: 'APPLIED',
+      readback: expect.objectContaining({ matched: true }),
+    }));
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
+      executionId: pair.executionId, side: 'target', sideStatus: 'APPLIED',
+      readback: expect.objectContaining({ matched: true }),
+    }));
+  });
+});
