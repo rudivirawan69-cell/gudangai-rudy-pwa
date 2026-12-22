@@ -345,3 +345,24 @@ html[data-theme] .app-content .sk-page .sk-entity-block .sk-seg button.on {
   .sk-page .sk-entity-block .sk-seg { gap:8px !important; }
   .sk-page .sk-entity-block .sk-seg button { min-height:48px; font-size:12px; }
 }
+
+
+/* Task 5 visual smoke correction: keep all four entity cards on one row. */
+html[data-theme] .app-content .sk-page .sk-entity-block .sk-seg {
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+}
+html[data-theme] .app-content .sk-page .sk-entity-block .sk-seg button {
+  min-width:0;
+  padding-inline:3px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:12px;
+}
+@media(max-width:380px) {
+  html[data-theme] .app-content .sk-page .sk-entity-block .sk-seg button {
+    min-height:48px;
+    padding-inline:2px;
+    font-size:10.5px;
+    line-height:1.15;
+  }
+}
