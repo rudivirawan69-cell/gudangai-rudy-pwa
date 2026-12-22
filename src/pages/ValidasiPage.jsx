@@ -9,6 +9,7 @@ import {
 } from '../data/pdfValidate';
 import { stagePendingTransaction } from '../data/api';
 import { searchMaster } from '../data/master';
+import { formatNumber } from '../utils/formatNumber.js';
 
 export default function ValidasiPage({ onNavigate }) {
   const [entity, setEntity] = useState('CV');
@@ -301,7 +302,7 @@ export default function ValidasiPage({ onNavigate }) {
               {r.status === 'matched' ? <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /> : r.status === 'ambiguous' ? <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" /> : <XCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-800 truncate">{r.nama}</p>
-                <p className="text-[11px] text-gray-400">Qty {r.qty} · PDF: {r.namaPdf || r.rawName || '—'}</p>
+                <p className="text-[11px] text-gray-400">Qty {formatNumber(r.qty)} · PDF: {r.namaPdf || r.rawName || '—'}</p>
                 {r.status === 'matched' && <p className="text-[11px] text-emerald-700 mt-0.5">Master: {r.kode} · {r.namaMaster} ({r.satuan}) · {r.matchType}</p>}
                 {r.status === 'ambiguous' && (
                   <div className="mt-1.5 space-y-1">
