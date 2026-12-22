@@ -257,5 +257,5 @@ test('HOLD mutation recommendations trust exact H:I pairs without prefix or surp
   assert.match(holdLane, /paired\.partnerByCode\[targetCode\]/);
   assert.match(holdLane, /qtyDisarankan = rawDonorCode \? qtyNeed : 0/);
   assert.match(holdLane, /requiresOperatorQty: true/);
-  assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|stockAman|donorSurplus|hasDonorMin/);
+  assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|donorMin|donorSurplus|hasDonorMin/);
 });
