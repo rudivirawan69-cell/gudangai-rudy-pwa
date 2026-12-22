@@ -1393,7 +1393,9 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         && String(source.entity || '').toUpperCase() !== String(target.entity || '').toUpperCase()
         && Number.isFinite(Number(source.qty)) && Number(source.qty) > 0
         && Number(source.qty) === Number(target.qty)
+        && !!normalizeTanggal(source.tanggal)
         && normalizeTanggal(source.tanggal) === normalizeTanggal(target.tanggal)
+        && String(source.satuan || '').trim().toLowerCase() === String(target.satuan || '').trim().toLowerCase()
         && String(source.kode || '').trim() && String(target.kode || '').trim();
       if (!validPair) {
         for (const id of pairItems.map((item) => String(item.clientItemId || '')).filter(Boolean)) {
