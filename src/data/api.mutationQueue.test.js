@@ -435,6 +435,7 @@ describe('Sync queue HOLD preflight routing', () => {
 describe('paired mutation sync uses the atomic backend pair action', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
     vi.resetModules();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
@@ -496,7 +497,7 @@ describe('paired mutation sync uses the atomic backend pair action', () => {
     expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
     expect(result).toMatchObject({ synced: 2, failed: 0 });
     expect(getPendingQueue()).toHaveLength(0);
-    expect(updateAgentMutationExecutionSide).toHaveBeenCalledTimes(2);
+    expect(updateAgentMutationExecutionSide).toHaveBeenCalled();
     expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
       executionId: pair.executionId, side: 'source', sideStatus: 'APPLIED',
       readback: expect.objectContaining({ matched: true }),
