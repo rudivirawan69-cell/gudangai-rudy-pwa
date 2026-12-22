@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { ArrowLeft, ArrowLeftRight, CheckCheck, CheckCircle2, Clock3, Download, Loader2, RefreshCw, Search, XCircle } from 'lucide-react';
 import { computeMutationMetrics, exportMutationHistoryCsv, fetchMutationHistory, updateMutationStatus } from '../data/mutationHistoryApi';
 import { createHoldMutationApi } from '../data/holdMutationApi';
 import MutasiHoldRiwayatPanel from './MutasiHoldRiwayatPanel';
 import { readStoredSession, refreshSupabaseSession, restoreSupabaseSession } from '../data/supabaseAuth';
+import { getPendingQueue, syncPendingQueue } from '../data/api';
 
 const STATUSES = ['DRAFT', 'APPROVED', 'EXECUTED', 'REJECTED', 'EXPIRED'];
 const SOURCES = ['HOLD', 'REBALANCE', 'MANUAL', 'AGENT'];
@@ -24,6 +25,30 @@ function formatWIB(value) {
   return `${new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(date)} WIB`;
 }
 
+function readPendingMutationPairs() {
+  const groups = new Map();
+  for (const entry of getPendingQueue()) {
+    for (const item of entry.items || []) {
+      const pairId = String(entry.pairedMutationId || item.pairedMutationId || '').trim();
+      if (!pairId) continue;
+      if (!groups.has(pairId)) groups.set(pairId, []);
+      groups.get(pairId).push({ ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal });
+    }
+  }
+  return Array.from(groups.entries()).map(([pairId, items]) => {
+    const source = items.find((item) => ['keluar', 'barangkeluar'].includes(String(item.type || '').toLowerCase()));
+    const target = items.find((item) => ['masuk', 'barangmasuk'].includes(String(item.type || '').toLowerCase()));
+    const valid = items.length === 2 && source && target
+      && ['CV', 'PT'].includes(String(source.entity || '').toUpperCase())
+      && ['CV', 'PT'].includes(String(target.entity || '').toUpperCase())
+      && String(source.entity || '').toUpperCase() !== String(target.entity || '').toUpperCase()
+      && Number(source.qty) > 0 && Number(source.qty) === Number(target.qty)
+      && String(source.satuan || '').trim().toLowerCase() === String(target.satuan || '').trim().toLowerCase()
+      && String(source.kode || '').trim() && String(target.kode || '').trim()
+      && String(source.tanggal || '') === String(target.tanggal || '');
+    return { pairId, items, source, target, valid };
+  });
+}
 export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
   const [status, setStatus] = useState('ALL');
   const [source, setSource] = useState('ALL');
@@ -33,6 +58,28 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
   const [actionError, setActionError] = useState('');
+  const [pendingPairs, setPendingPairs] = useState(() => readPendingMutationPairs());
+  const [pairBusyId, setPairBusyId] = useState('');
+  const [pairActionError, setPairActionError] = useState('');
+  const refreshPendingPairs = useCallback(() => setPendingPairs(readPendingMutationPairs()), []);
+  useEffect(() => {
+    refreshPendingPairs();
+    window.addEventListener('gudangai-queue-changed', refreshPendingPairs);
+    return () => window.removeEventListener('gudangai-queue-changed', refreshPendingPairs);
+  }, [refreshPendingPairs]);
+
+  async function executeQueuedPair(pair) {
+    if (!pair?.valid || pairBusyId) return;
+    setPairBusyId(pair.pairId);
+    setPairActionError('');
+    try {
+      const result = await syncPendingQueue({ clientItemIds: pair.items.map((item) => String(item.clientItemId)), includePairedMutations: true });
+      refreshPendingPairs();
+      if (result.failed > 0 || result.synced < 2) setPairActionError('Mutasi belum terkonfirmasi pada kedua sisi. Periksa status antrean dan read-back sebelum mencoba lagi.');
+    } catch (error) {
+      setPairActionError(error?.message || 'Mutasi gagal diproses. Kedua sisi tetap dipertahankan untuk rekonsiliasi.');
+    } finally { setPairBusyId(''); }
+  }
   const filters = useMemo(() => ({ status, source, direction, fromDate, toDate, search }), [status, source, direction, fromDate, toDate, search]);
   const { data, error, isLoading, mutate } = useSWR(['mutation-history', filters], ([, query]) => fetchMutationHistory(query), { revalidateOnFocus: false });
   const items = data?.items || [];
@@ -99,6 +146,16 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="mutation-history-title">
+      <section className="space-y-3 rounded-xl border border-cyan-200 bg-cyan-50/60 p-3" aria-label="Pasangan mutasi menunggu proses">
+        <div><h2 className="text-sm font-extrabold text-slate-900">Pasangan Mutasi Siap Diproses</h2><p className="text-xs leading-relaxed text-slate-600">Qty mengikuti keputusan operator. Proses hanya CV ↔ PT di Gudang Depan; kedua sisi wajib terverifikasi.</p></div>
+        {pairActionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{pairActionError}</p>}
+        {pendingPairs.length === 0 ? <p className="text-xs text-slate-600">Tidak ada pasangan mutasi lokal yang menunggu proses.</p> : pendingPairs.map((pair) => (
+          <article key={pair.pairId} className="rounded-lg border border-slate-200 bg-white p-3">
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-sm font-bold text-slate-900">{pair.source?.nama || pair.source?.kode || "Barang"}</p><p className="text-xs text-slate-600">{pair.source?.entity || "—"} → {pair.target?.entity || "—"} · {pair.source?.kode || "—"} → {pair.target?.kode || "—"}</p><p className="text-xs text-slate-600">Tanggal {pair.source?.tanggal || "—"} · {pair.valid ? "Pasangan lengkap" : "Pasangan tidak valid — perlu rekonsiliasi"}</p></div><div className="shrink-0 text-right"><p className="text-lg font-black tabular-nums text-slate-900">{Number(pair.source?.qty || 0).toLocaleString("id-ID")}</p><p className="text-xs text-slate-600">{pair.source?.satuan || ""}</p></div></div>
+            <button type="button" disabled={!pair.valid || Boolean(pairBusyId)} onClick={() => void executeQueuedPair(pair)} className="mt-3 min-h-11 w-full rounded-lg bg-cyan-700 px-3 text-xs font-bold text-white disabled:opacity-50">{pairBusyId === pair.pairId ? "Memproses & memverifikasi…" : "Proses Mutasi CV ↔ PT"}</button>
+          </article>
+        ))}
+      </section>
       <header className="flex items-center gap-3">
         {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
         <div className="min-w-0 flex-1">
