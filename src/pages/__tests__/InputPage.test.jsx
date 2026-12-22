@@ -111,51 +111,37 @@ describe('InputPage PR 1', () => {
     expect(screen.queryByText('Barang one')).not.toBeInTheDocument();
   });
 
-  it('memisahkan HOLD independen dari Sync dan hanya mengantrekan item bersih', async () => {
+  it('menyerahkan seluruh transaksi ke Sinkronisasi tanpa memproses HOLD di Input', async () => {
     seedCart([item('clean'), item('hold')]);
-    api.callBackendAction.mockImplementation(async (action, params = {}) => {
-      if (action === 'preflightHoldMutationBatch') {
-        return {
-          success: true, maxChunk: 50,
-          bersih: [{ index: 0, kode: 'K-clean', qty: 1 }],
-          holdMutasi: [],
-          holdIndependen: [{ index: 1, kode: 'K-hold', qty: 1 }],
-          rejected: [],
-        };
-      }
-      if (action === 'stageHoldFromPreflight') return { success: true, status: 'OPEN', holdId: 'HOLD-CI-hold' };
-      return { success: true, status: 'APPLIED' };
-    });
     const onNavigate = vi.fn();
     render(<InputPage onNavigate={onNavigate} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Kirim 2 item/i }));
 
-    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('hold'));
-    expect(api.callBackendAction).toHaveBeenCalledWith('stageHoldFromPreflight', expect.objectContaining({
-      clientItemId: 'hold', kode: 'K-hold', entitas: 'CV', qty: 1,
-    }));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      items: [expect.objectContaining({ clientItemId: 'clean' })],
+      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: true,
+      items: expect.arrayContaining([
+        expect.objectContaining({ clientItemId: 'clean' }),
+        expect.objectContaining({ clientItemId: 'hold' }),
+      ]),
     }));
-    const staged = api.stagePendingTransaction.mock.calls[0][0].items;
-    expect(staged.some((row) => row.clientItemId === 'hold')).toBe(false);
+    expect(api.callBackendAction).not.toHaveBeenCalledWith('preflightHoldMutationBatch', expect.anything());
+    expect(api.callBackendAction).not.toHaveBeenCalledWith('stageHoldFromPreflight', expect.anything());
   });
 
-  it('mengalihkan tanggung jawab ke Sinkronisasi setelah lima detik bila staging lokal tertahan', async () => {
+  it('menunggu verifikasi antrean lokal sebelum berpindah ke Sinkronisasi', async () => {
     seedCart([item('slow-handoff')]);
     let resolveStage;
     api.stagePendingTransaction.mockReturnValueOnce(new Promise((resolve) => { resolveStage = resolve; }));
     const onNavigate = vi.fn();
-    vi.useFakeTimers();
     render(<InputPage onNavigate={onNavigate} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Kirim 1 item/i }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    expect(onNavigate).toHaveBeenCalledWith('sync');
-    expect(screen.getByText(/Input melepas proses setelah 5 detik/)).toBeInTheDocument();
+    expect(onNavigate).not.toHaveBeenCalled();
 
     await act(async () => { resolveStage(['slow-handoff']); });
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: true }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
