@@ -119,7 +119,8 @@ async function cloudflareRequest(url, token, options = {}, fetchImpl = globalThi
   }
   if (!response.ok || body?.success !== true) {
     const code = Array.isArray(body?.errors) ? body.errors.map((item) => item.code).filter(Boolean).join(',') : '';
-    throw new Error(`Cloudflare preflight API check failed (HTTP ${response.status}${code ? `, code ${code}` : ''}).`);
+    const endpoint = new URL(url).pathname;
+    throw new Error(`Cloudflare API request ${endpoint} failed (HTTP ${response.status}${code ? `, code ${code}` : ''}).`);
   }
   return body;
 }
