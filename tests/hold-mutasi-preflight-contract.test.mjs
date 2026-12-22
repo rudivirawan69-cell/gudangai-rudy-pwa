@@ -240,13 +240,16 @@ test('Sync result exposes direct destinations for both HOLD lanes', () => {
   assert.match(syncPage, /onNavigate\?\.\('hold'\)/);
 });
 
-test('manual retry re-enters sync routing instead of bypassing preflight', () => {
+test('manual retry requires exact NOT_WRITTEN read-back and returns to classification before any write', () => {
   const start = syncPage.indexOf('const handleRetryItem = useCallback(async (row) => {');
   const end = syncPage.indexOf('const handleMarkSuccess', start);
   const handler = syncPage.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
-  assert.doesNotMatch(handler, /retryUnwrittenPendingItem/);
+  assert.match(handler, /verifyPendingItem\(row\)/);
+  assert.match(handler, /confirmedNotWritten === true/);
+  assert.match(handler, /updatePendingItemStates\(\[id\], 'PENDING_REVIEW'/);
+  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[id\], classifyOnly: true \}\)/);
+  assert.doesNotMatch(handler, /retryUnwrittenPendingItem|syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
