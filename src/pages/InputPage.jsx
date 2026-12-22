@@ -1,4 +1,5 @@
 import React, { memo, useState, useRef, useCallback, useEffect, useMemo, useDeferredValue } from 'react';
+import { formatCount } from '../utils/formatNumber.js';
 import {
   Search, Trash2, Send, Loader2,
   Plus, Minus,
