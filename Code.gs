@@ -6839,7 +6839,7 @@ function executePairedMutation_(body) {
       eventType: "MUTASI_CV_PT", status: "NEEDS_RECONCILIATION",
       direction: sourceCode + " -> " + targetCode,
       qtyTarget: sourceQty, qtyRealized: 0, sisaQty: sourceQty,
-      note: "Sisi :OUT sukses (" + sourceTxId + "), sisi :IN gagal (" + targetTxId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
+      note: "Sisi :OUT sukses (" + sourceReq.transactionId + "), sisi :IN gagal (" + targetReq.transactionId + "). Retry dengan pairId sama." + (operatorName ? " | op:" + operatorName : "")
     });
   } catch (_holdReconError) { console.error("appendHoldMutationEvent_ RECON gagal: " + _holdReconError.message); }
 
@@ -6862,7 +6862,7 @@ function executePairedMutation_(body) {
       eventType: "MUTASI_CV_PT", status: "COMPLETED",
       direction: sourceCode + " -> " + targetCode,
       qtyTarget: sourceQty, qtyRealized: targetQty, sisaQty: 0,
-      note: (outKeterangan || "") + " | ref:" + sourceTxId + "," + targetTxId + (operatorName ? " | op:" + operatorName : "")
+      note: (outKeterangan || "") + " | ref:" + sourceReq.transactionId + "," + targetReq.transactionId + (operatorName ? " | op:" + operatorName : "")
     });
     if (linkedHoldId) {
       const holdStates = getLatestHoldMutationStates_(ss);
