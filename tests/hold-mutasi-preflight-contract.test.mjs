@@ -7,6 +7,8 @@ const root = new URL('../', import.meta.url);
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
+const api = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
+const syncPage = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
 const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
@@ -178,6 +180,8 @@ test('Input hands off the complete batch and Sync owns live preflight, HOLD stag
   assert.match(inputPage, /await stagePendingTransaction\(\{[\s\S]*?items,[\s\S]*?autoSend: true/);
   assert.match(inputPage, /onNavigate\?\.\('sync'\)/);
   assert.match(api, /preflightAndStageHolds/);
+  assert.match(syncPage, /Buka Mutasi/);
+  assert.match(syncPage, /Buka HOLD/);
   assert.match(api, /action === 'stageHoldFromPreflight'/);
   assert.match(api, /submitItems\(group\.type, group\.entity, items, group\.tanggal, \{ fromQueue: true \}\)/);
   assert.match(api, /action: 'bulkTransaction'/);
