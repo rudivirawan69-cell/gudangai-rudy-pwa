@@ -143,6 +143,7 @@ test('preflight is a read-only contract and does not apply gramasi or prefix blo
   assert.doesNotMatch(fn, /setValues|appendRow|insertSheet|deleteRow|setValue/);
   assert.doesNotMatch(fn, /getPairedBlockReason_|gramasi|surplus|stockAman/);
   assert.match(extractFunction(codeGs, 'getPairedBlockReason_'), /return ""/);
+  assert.doesNotMatch(codeGs, /BLOCKED_NON_PURE_PREFIX/);
 });
 
 test('HOLD stage and independent completion use lock, idempotency, stock revalidation and read-back', () => {
