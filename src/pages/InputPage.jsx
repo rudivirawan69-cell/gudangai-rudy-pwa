@@ -16,7 +16,7 @@ import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
 import { searchLiveStock } from '../data/liveSearch';
 import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth';
-import { createAgentMutationExecution, listAgentMutationDrafts, stageAgentMutationDraft, resolveAgentMutationDraft } from '../data/mutationDrafts';
+import { createAgentMutationExecution, listAgentMutationDrafts, stageAgentMutationDraft, resolveAgentMutationDraft, updateAgentMutationDraftQuantity } from '../data/mutationDrafts';
 import { buildMutationRecommendations } from '../../shared/mutationRecommendations.js';
 import MutationRecommendationCard from '../components/MutationRecommendationCard';
 
@@ -714,7 +714,9 @@ export default function InputPage({ onNavigate }) {
     ]);
     setDraftPanelOpen(false);
   };
-  const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => row.id === id ? { ...row, [field]: value } : row));
+  const updateMutationRow = (id, field, value) => setMutationRows((rows) => rows.map((row) => (
+    field === 'qty' ? { ...row, qty: value } : row.id === id ? { ...row, [field]: value } : row
+  )));
   const rejectAgentDraft = async (draft) => {
     if (!draft?.id || draft.status !== 'PENDING_APPROVAL') return;
     setDraftLoading(true);
@@ -737,20 +739,24 @@ export default function InputPage({ onNavigate }) {
   const submitMutationDraft = async () => {
     const draft = activeMutationDraft;
     if (!draft?.id || draft.status !== 'PENDING_APPROVAL' || mutationSubmitting) return;
-    const quantity = Number(draft.quantity);
+    const sourceRow = mutationRows.find((row) => row.id === 'source');
+    const targetRow = mutationRows.find((row) => row.id === 'target');
+    const quantity = Number(sourceRow?.qty);
     const date = normalizeTransactionDate(tanggal);
     const expectedRows = [
       { id: 'source', entity: draft.source_entity, txType: 'keluar', kode: draft.sku },
       { id: 'target', entity: draft.target_entity, txType: 'masuk', kode: draft.target_sku },
     ];
-    const rowsValid = mutationRows.length === 2 && expectedRows.every((expected) => {
-      const row = mutationRows.find((candidate) => candidate.id === expected.id);
-      return row && row.entity === expected.entity && row.txType === expected.txType
-        && String(row.kode || '').trim() === String(expected.kode || '').trim()
-        && Number(row.qty) === quantity;
-    });
-    if (!Number.isFinite(quantity) || quantity <= 0 || !rowsValid) {
-      setStatusBanner('Detail pasangan mutasi berubah atau tidak valid. Kembalikan entitas, SKU, jenis transaksi, dan Qty sesuai draft.');
+    const rowsValid = mutationRows.length === 2 && Number.isFinite(quantity) && quantity > 0
+      && Number(targetRow?.qty) === quantity
+      && expectedRows.every((expected) => {
+        const row = mutationRows.find((candidate) => candidate.id === expected.id);
+        return row && row.entity === expected.entity && row.txType === expected.txType
+          && String(row.kode || '').trim() === String(expected.kode || '').trim()
+          && Number(row.qty) === quantity;
+      });
+    if (!rowsValid) {
+      setStatusBanner('Qty operator harus lebih dari nol dan sama pada kedua sisi. Entitas, arah, serta SKU harus sesuai pasangan resmi.');
       return;
     }
     setMutationSubmitting(true);
@@ -759,6 +765,14 @@ export default function InputPage({ onNavigate }) {
       if (!session?.access_token || !session?.user?.id) session = await restoreSupabaseSession();
       if (!session?.access_token || !session?.user?.id) throw new Error('Login Supabase diperlukan untuk menyetujui mutasi.');
 
+      const updatedDraft = await updateAgentMutationDraftQuantity({
+        accessToken: session.access_token,
+        draftId: draft.id,
+        expectedStatus: draft.status,
+        expectedUpdatedAt: draft.updated_at,
+        quantity,
+      });
+      setActiveMutationDraft({ ...draft, ...updatedDraft });
       const livePayload = await callBackendAction('getAllStock', { entitas:'ALL' });
       if (livePayload?.success !== true || !Array.isArray(livePayload.items) ||
           Number(livePayload.count) !== livePayload.items.length) throw new Error('Stok live tidak tersedia atau strukturnya tidak valid. Persetujuan ditahan.');
@@ -777,27 +791,18 @@ export default function InputPage({ onNavigate }) {
       if (!sourceLive || !targetLive) throw new Error('SKU asal atau tujuan tidak ditemukan pada stok live. Tidak ada transaksi yang dibuat.');
       const liveSourceBalance = Number(sourceLive.stockAkhir ?? sourceLive.akhir ?? sourceLive.stok);
       const liveTargetBalance = Number(targetLive.stockAkhir ?? targetLive.akhir ?? targetLive.stok);
-      const liveSourceMinimum = Math.max(Number(sourceLive.stockAman || 0), Number(sourceLive.aman || 0), Number(sourceLive.min || 0), Number(draft.source_minimum || 0));
-      const liveTargetMinimum = Math.max(Number(targetLive.stockAman || 0), Number(targetLive.aman || 0), Number(targetLive.min || 0), Number(draft.target_minimum || 0));
-      if (!Number.isFinite(liveSourceBalance) || liveSourceMinimum <= 0 || liveSourceBalance - quantity < liveSourceMinimum) {
-        throw new Error('Stok live gudang asal tidak cukup di atas batas minimum. Persetujuan ditahan.');
+      if (!Number.isFinite(liveSourceBalance) || !Number.isFinite(liveTargetBalance)) {
+        throw new Error('Saldo live salah satu sisi tidak dapat dibaca. Qty operator tetap tersimpan; periksa sumber stok sebelum menyetujui.');
       }
-      if (!Number.isFinite(liveTargetBalance) || liveTargetMinimum <= 0 ||
-          liveTargetBalance >= liveTargetMinimum || quantity > liveTargetMinimum - liveTargetBalance) {
-        throw new Error('Kebutuhan entitas tujuan sudah berubah atau Qty melebihi defisit live. Persetujuan ditahan.');
+      const normalizeUnit = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+      const unit = normalizeUnit(draft.unit);
+      if (!unit || normalizeUnit(sourceLive.satuan || sourceLive.unit) !== unit ||
+          normalizeUnit(targetLive.satuan || targetLive.unit) !== unit) {
+        throw new Error('Satuan live kedua SKU tidak cocok dengan draft. Periksa satuan sebelum menyetujui mutasi.');
       }
-      const normalizeItemText = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
-      const sourceName = normalizeItemText(sourceLive.nama || sourceLive.namaBarang || sourceLive.name);
-      const targetName = normalizeItemText(targetLive.nama || targetLive.namaBarang || targetLive.name);
-      const draftName = normalizeItemText(draft.item_name);
-      const sourceSize = normalizeItemText(sourceLive.size || sourceLive.ukuran || '');
-      const targetSize = normalizeItemText(targetLive.size || targetLive.ukuran || '');
-      const unit = normalizeItemText(draft.unit);
-      if (!sourceName || sourceName !== targetName || sourceName !== draftName || sourceSize !== targetSize ||
-          normalizeItemText(sourceLive.satuan || sourceLive.unit) !== unit ||
-          normalizeItemText(targetLive.satuan || targetLive.unit) !== unit) {
-        throw new Error('Nama, ukuran, atau satuan SKU live tidak cocok dengan pasangan draft. Perlu pemeriksaan master barang.');
-      }
+      // Live balances, including low or negative values, are context only.
+      // The official H:I pair and positive operator quantity govern the draft;
+      // the paired backend action validates and writes both legs atomically.
 
       const sourceClientItemId = 'MUT-SRC-' + draft.id;
       const targetClientItemId = 'MUT-DST-' + draft.id;
@@ -825,9 +830,9 @@ export default function InputPage({ onNavigate }) {
         userId: session.user.id,
         draftId: draft.id,
         decision: 'APPROVED',
-        note: 'Disetujui operator setelah validasi ulang stok live; dua sisi disiapkan ke antrean sinkronisasi.',
+        note: 'Disetujui operator setelah validasi pasangan H:I dan Qty operator ' + quantity + '; dua sisi disiapkan ke antrean sinkronisasi.',
       });
-      setStatusBanner('Mutasi disetujui. Dua transaksi CV/PT tersimpan di Sinkronisasi dengan status menunggu pemeriksaan; stok belum berubah sebelum dikirim dan diverifikasi server.');
+      setStatusBanner('Mutasi disetujui dengan Qty operator ' + quantity + '. Dua sisi tersimpan di Sinkronisasi; stok berubah hanya setelah aksi mutasi berpasangan dan read-back server terverifikasi.');
       setActiveMutationDraft(null);
       setMutationRows([]);
       await loadAgentDrafts(false);
