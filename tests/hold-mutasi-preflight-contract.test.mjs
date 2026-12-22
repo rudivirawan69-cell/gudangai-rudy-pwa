@@ -194,11 +194,18 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   const sync = api.slice(syncStart, syncEnd);
   const preflightAt = sync.indexOf('preflightAndStageHolds');
   const holdStageAt = sync.indexOf("action === 'stageHoldFromPreflight'");
-  const cleanRouteAt = sync.indexOf('routingItems = [...pairedItems, ...classified.cleanItems]');
+  const cleanRouteAt = sync.indexOf('routingItems = classified.cleanItems');
   const submitAt = sync.indexOf('submitItems(group.type, group.entity, routingItems');
   assert.ok(syncStart >= 0 && syncEnd > syncStart);
   assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
   assert.ok(cleanRouteAt > holdStageAt && submitAt > cleanRouteAt);
+  assert.match(sync, /const pairedGroups = new Map\(\)/);
+  assert.match(sync, /await executePairedMutation\(/);
+  assert.match(sync, /verifyPendingItem\(source\)/);
+  assert.match(sync, /verifyPendingItem\(target\)/);
+  assert.match(sync, /markPairedMutationSideApplied\(/);
+  assert.match(sync, /regularItems = \(entry\.items \|\| \[\]\)\.filter\(\(item\) => !\(entry\.pairedMutationId \|\| item\.pairedMutationId\)\)/);
+  assert.match(sync, /selectedPairIds/);
   assert.match(holdSyncPreflight, /PREFLIGHT_CLASSIFICATION_INCOMPLETE/);
   assert.match(sync, /Status transaksi belum pasti/);
   assert.doesNotMatch(sync, /unmarkAppliedMany\(\[id\]\)/);
@@ -209,6 +216,19 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.match(holdSyncPreflight, /onHoldStagePending/);
   assert.match(sync, /if \(!routingItems\.length\) continue/);
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
+});
+
+test('operator-selected mutation quantity is persisted without stock-minimum or gramasi gates', () => {
+  const submitStart = inputPage.indexOf('const submitMutationDraft = async () => {');
+  const submitEnd = inputPage.indexOf('  return (', submitStart);
+  const submit = inputPage.slice(submitStart, submitEnd);
+  assert.ok(submitStart >= 0 && submitEnd > submitStart);
+  assert.match(submit, /const quantity = Number\(sourceRow\?\.qty\)/);
+  assert.match(submit, /updateAgentMutationDraftQuantity\(/);
+  assert.match(submit, /expectedUpdatedAt: draft\.updated_at/);
+  assert.doesNotMatch(submit, /liveSourceMinimum|liveTargetMinimum|sourceSize|targetSize|sourceName|targetName/);
+  assert.match(submit, /Number\.isFinite\(liveSourceBalance\)/);
+  assert.match(inputPage, /field === 'qty' \? \{ \.\.\.row, qty: value \}/);
 });
 
 test('Sync result exposes direct destinations for both HOLD lanes', () => {
