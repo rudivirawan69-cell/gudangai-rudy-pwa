@@ -157,8 +157,8 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
                 <p className="mt-1 font-semibold text-slate-700">Tidak didukung mutasi otomatis (prefix non-murni WK/MM){serverRec.kodePengirim ? `: ${serverRec.kodePengirim}` : ''}.</p>
               ) : mutationOption ? (
                 <>
-                  <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
-                  <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{mutationOption.partnerStock} {mutationOption.satuan}</b>; surplus setelah minimum <b>{mutationOption.availableSurplus} {mutationOption.satuan}</b>.</p>
+                  <p className="mt-1">Stok aktual {row.entity}: <b>{formatNumber(mutationOption.currentStock)} {mutationOption.satuan}</b> · Kurang: <b>{formatNumber(Math.max(0, Number(row.qty || 0) - mutationOption.currentStock))} {mutationOption.satuan}</b>.</p>
+                  <p className="mt-1">Pasangan resmi {mutationOption.fromEntity} ({mutationOption.fromKode}) memiliki stok <b>{formatNumber(mutationOption.partnerStock)} {mutationOption.satuan}</b>; surplus setelah minimum <b>{formatNumber(mutationOption.availableSurplus)} {mutationOption.satuan}</b>.</p>
                   <button type="button" onClick={() => onStageMutation?.(row, mutationOption)} disabled={syncing} title="Ajukan draft mutasi untuk ditinjau operator" className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-cyan-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"><ArrowLeftRight className="w-3.5 h-3.5" />Ajukan Mutasi {mutationOption.fromEntity} → {mutationOption.toEntity} (qty bebas operator)</button>
                 </>
               ) : serverRec?.available === true && serverRec?.kodePengirim ? (
