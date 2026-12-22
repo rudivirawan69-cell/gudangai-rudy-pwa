@@ -1176,7 +1176,7 @@ try {
   const syncReview = page.locator('.sq-review-dialog');
   await syncReview.waitFor({ state: 'visible', timeout: 10000 });
   await syncReview.getByRole('button', { name: /Klasifikasikan antrean terlebih dahulu/ }).click();
-  await syncReview.getByText(/Klasifikasi selesai: 1 siap kirim/).waitFor({ state: 'visible', timeout: 15000 });
+  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(transactionWriteCalls, 0, 'Sync classification must not write transaction rows to the main Spreadsheet.');
   await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).click();
   const writeDeadline = Date.now() + 15000;
