@@ -3,6 +3,8 @@ import {
   getPendingQueue,
   syncPendingQueue,
   resolvePendingItem,
+  verifyPendingItem,
+  updatePendingItemStates,
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
@@ -431,28 +433,38 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult(null);
     setSyncing(true);
     try {
-      // All retries re-enter the queue router. PENDING_REVIEW rows must rerun
-      // live preflight; PENDING_VERIFY rows are reconciled by the same processor.
-      const res = await syncPendingQueue({ clientItemIds: [String(row.clientItemId)] });
-      setRows(flattenQueue(getPendingQueue()));
-      if (res.skipped || flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === String(row.clientItemId))) {
-        setError('Item belum selesai diproses. Status dan alasan tetap tersimpan di antrean.');
-        setResult({ synced: 0, failed: 1, message: 'Belum selesai — item tetap aman di antrean.' });
-      } else {
-        setResult({
-          synced: 1,
-          failed: 0,
-          holdCount: Number(res.holdCount || 0),
-          holdMutasiCount: Number(res.holdMutasiCount || 0),
-          holdIndependenCount: Number(res.holdIndependenCount || 0),
-          message: 'Item diproses ulang melalui preflight, HOLD, dan verifikasi sinkronisasi.',
-        });
+      const verification = await verifyPendingItem(row);
+      if (verification.success === true && verification.readBack?.matched === true) {
+        const finalized = await resolvePendingItem(row);
+        if (!finalized.success) throw new Error(finalized.error || 'Read-back cocok, tetapi penyelesaian antrean belum lengkap.');
+        setRows(flattenQueue(getPendingQueue()));
+        setResult({ synced: 1, failed: 0, message: 'Transaksi sudah tertulis dan terverifikasi. Tidak ada pengiriman ulang.' });
+        return;
       }
+      const id = String(row.clientItemId);
+      const confirmedNotWritten = String(verification.status || '').toUpperCase() === 'NOT_WRITTEN'
+        && verification.confirmedNotWritten === true
+        && verification.readBack?.matched === false
+        && String(verification.transactionId || '') === `TX-${id}`
+        && String(verification.nonce || '') === `NC-${id}`;
+      if (!confirmedNotWritten) throw new Error(verification.error || 'Status belum pasti. Item tetap di antrean dan tidak dikirim ulang.');
+      await updatePendingItemStates([id], 'PENDING_REVIEW', { lastError: '' });
+      const classified = await syncPendingQueue({ clientItemIds: [id], classifyOnly: true });
+      setRows(flattenQueue(getPendingQueue()));
+      setClassification({
+        readyToSend: Number(classified.readyToSend || 0),
+        holdCount: Number(classified.holdCount || 0),
+        holdMutasiCount: Number(classified.holdMutasiCount || 0),
+        holdIndependenCount: Number(classified.holdIndependenCount || 0),
+        failed: Number(classified.failed || 0),
+        at: Date.now(),
+      });
+      setReviewing(true);
+      setResult({ synced: 0, failed: Number(classified.failed || 0), holdCount: Number(classified.holdCount || 0), holdMutasiCount: Number(classified.holdMutasiCount || 0), holdIndependenCount: Number(classified.holdIndependenCount || 0), message: 'Server memastikan transaksi belum tertulis. Item sudah melewati preflight ulang; belum ada penulisan. Konfirmasi tahap 2 hanya untuk item yang siap.' });
     } catch (err) {
-      setError(err?.message || 'Kirim ulang gagal. Item tetap dipertahankan di antrean.');
-    } finally {
-      setSyncing(false);
-    }
+      setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
+      setRows(flattenQueue(getPendingQueue()));
+    } finally { setSyncing(false); }
   }, [syncing]);
 
   const handleMarkSuccess = useCallback(async (row) => {
@@ -597,7 +609,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         return;
       }
       setReviewing(false);
-      const res = await syncPendingQueue();
+      const res = await syncPendingQueue({ commitReadyOnly: true });
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
       const confirmedCount = before.filter((row) => row.clientItemId && !afterIds.has(row.clientItemId)).length;
