@@ -1313,13 +1313,13 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
           const item = items.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
-          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId)) && entry.pairedMutationId);
+          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId) && (entry.pairedMutationId || queued.pairedMutationId)));
           if (pairedEntry) {
             try {
               await markPairedMutationSideApplied({
                 ...(item || {}),
                 type: pairedEntry.type,
-                pairedMutationId: pairedEntry.pairedMutationId,
+                pairedMutationId: pairedEntry.pairedMutationId || item?.pairedMutationId,
               }, result.readBack || {});
             } catch (error) {
               ledgerPendingIds.add(String(result.clientItemId));
