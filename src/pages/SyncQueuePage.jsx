@@ -819,7 +819,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 </div>
                 <div className="overflow-y-auto p-3 space-y-2">
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-                    <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan. Jika data sudah tertulis di spreadsheet, gunakan Verifikasi semua.
+                    <b>Tahap 1: klasifikasi, belum menulis transaksi stok ke Spreadsheet utama.</b> Sistem membaca stok live dan memisahkan item siap kirim, HOLD independen, serta HOLD Mutasi. Pasangan CV ↔ PT diproses dari menu Mutasi. Setelah hasil klasifikasi diperiksa, tekan tombol tahap 2 untuk mengirim hanya item bersih.
                   </div>
                   {visibleSummaryRows.map((row) => (
                     <div key={row.key} className="sq-review-row rounded-xl border border-slate-200 bg-slate-50 p-3">
