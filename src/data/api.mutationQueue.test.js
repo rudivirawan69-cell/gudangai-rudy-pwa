@@ -102,13 +102,25 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
       const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
       const action = method === 'GET' ? url.searchParams.get('action') : body.action;
       calls.push({ method, action, body });
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
       if (action === 'getTransactionStatus') {
         if (failReadback) throw new Error('network unavailable');
         return new Response(JSON.stringify(readback), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (action === 'addTransaction') {
-        return new Response(JSON.stringify({ success: false, status: 'REJECTED', code: 'TEST_WRITE_REJECTED' }), { status: 200 });
-      }
+      if (action === 'preflightHoldMutationBatch') return new Response(JSON.stringify({
+        success: true, maxChunk: 50, bersih: [{ index: 0 }],
+        holdMutasi: [], holdIndependen: [], rejected: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'bulkTransaction') return new Response(JSON.stringify({
+        success: true,
+        results: (body.transactions || []).map((row) => ({
+          success: true, clientItemId: row.requestId, transactionId: row.transactionId, nonce: row.nonce,
+          readBack: { matched: true, transactionId: row.transactionId, sheet: body.sheet },
+        })),
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'addTransaction') throw new Error('Legacy addTransaction path must not be used');
       throw new Error('Unexpected API action: ' + action);
     }));
     return calls;
@@ -124,7 +136,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.success).toBe(true);
     expect(result.removed).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('writes only after an explicit NOT_WRITTEN confirmation for the exact TX/nonce identity', async () => {
@@ -136,10 +148,10 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const calls = mockFetchForReadback(notWritten);
     const { retryUnwrittenPendingItem } = await import('./api');
     await retryUnwrittenPendingItem(pending);
-    const writes = calls.filter((call) => call.action === 'addTransaction');
+    const writes = calls.filter((call) => call.action === 'bulkTransaction');
     expect(writes).toHaveLength(1);
-    expect(writes[0].body.transactionId).toBe('TX-' + pending.clientItemId);
-    expect(writes[0].body.nonce).toBe('NC-' + pending.clientItemId);
+    expect(writes[0].body.transactions[0].transactionId).toBe('TX-' + pending.clientItemId);
+    expect(writes[0].body.transactions[0].nonce).toBe('NC-' + pending.clientItemId);
   });
 
   it('holds UNKNOWN without issuing a write', async () => {
@@ -148,7 +160,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.needsReconciliation).toBe(true);
     expect(result.writeSkipped).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('holds READBACK_FAILED without issuing a write', async () => {
@@ -157,7 +169,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.code).toBe('READBACK_FAILED');
     expect(result.writeSkipped).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('holds OFFLINE without issuing a write', async () => {
@@ -186,6 +198,9 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
       const url = new URL(String(input), 'https://gudangai.test');
       const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
       const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
       if (action === 'getTransactionStatus') {
         return new Response(JSON.stringify({
           success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true,
@@ -194,13 +209,19 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
           readBack: { matched: false, rowEmpty: true },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (action === 'addTransaction') {
-        return new Response(JSON.stringify({
-          success: true, status: 'APPLIED', transactionId: body.transactionId,
-          nonce: body.nonce, qty: body.qty,
-          readBack: { matched: true, transactionId: body.transactionId, sheet: body.sheet },
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
+      if (action === 'preflightHoldMutationBatch') return new Response(JSON.stringify({
+        success: true, maxChunk: 50, bersih: [{ index: 0 }],
+        holdMutasi: [], holdIndependen: [], rejected: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'bulkTransaction') return new Response(JSON.stringify({
+        success: true, status: 'APPLIED',
+        results: (body.transactions || []).map((row) => ({
+          success: true, clientItemId: row.requestId, transactionId: row.transactionId,
+          nonce: row.nonce, qty: 2,
+          readBack: { matched: true, transactionId: row.transactionId, sheet: body.sheet },
+        })),
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (action === 'addTransaction') throw new Error('Legacy addTransaction path must not be used');
       throw new Error('Unexpected action: ' + action);
     }));
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -220,7 +241,7 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     expect(getPendingQueue()).toHaveLength(0);
     expect(fetch.mock.calls.some(([input, init]) => {
       const method = String(init?.method || 'GET').toUpperCase();
-      return method === 'POST' && JSON.parse(init.body || '{}').action === 'addTransaction';
+      return method === 'POST' && JSON.parse(init.body || '{}').action === 'bulkTransaction';
     })).toBe(true);
   });
 
@@ -251,5 +272,93 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     expect(result.success).toBe(false);
     expect(result.code).toBe('MUTATION_LEDGER_UPDATE_FAILED');
     expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(1);
+  });
+});
+
+
+describe('Sync queue HOLD preflight routing', () => {
+  const cleanId = 'SYNC-CLEAN-0001';
+  const holdId = 'SYNC-HOLD-0001';
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.resetModules();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  });
+
+  function installSyncFetch({ rejected = false } = {}) {
+    const calls = [];
+    vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const url = new URL(String(input), 'https://gudangai.test');
+      const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
+      const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      calls.push({ method, action, body });
+
+      if (action === 'ping') return new Response(JSON.stringify({
+        success: true, status: 'OK', version: 'STOCK-SOURCE-LOCKED', batchSupported: true,
+      }), { status: 200 });
+      if (action === 'preflightHoldMutationBatch') return new Response(JSON.stringify({
+        success: true, maxChunk: 50,
+        bersih: rejected ? [] : [{ index: 0, kode: 'CV-CLEAN' }],
+        holdMutasi: [], holdIndependen: rejected ? [] : [{ index: 1, kode: 'CV-HOLD' }],
+        rejected: rejected ? [{ index: 0, code: 'LIVE_STOCK_INVALID', reason: 'Stock Akhir tidak valid' }] : [],
+      }), { status: 200 });
+      if (action === 'stageHoldFromPreflight') return new Response(JSON.stringify({
+        success: true, status: 'OPEN', holdId: 'HOLD-' + body.clientItemId,
+        readBack: { matched: true, transactionId: 'HOLD-' + body.clientItemId },
+      }), { status: 200 });
+      if (action === 'bulkTransaction') return new Response(JSON.stringify({
+        success: true, successCount: 1, results: [{
+          success: true, clientItemId: cleanId, transactionId: 'TX-' + cleanId,
+          readBack: { matched: true, transactionId: 'TX-' + cleanId, sheet: 'Barang keluar' },
+        }],
+      }), { status: 200 });
+      throw new Error('Unexpected API action: ' + action);
+    }));
+    return calls;
+  }
+
+  it('sends only clean outbound items to bulkTransaction and moves verified HOLD items out of Sync', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-SYNC-HOLD-ROUTING', transactionId: 'TX-BATCH-SYNC-HOLD-ROUTING',
+      status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
+      items: [
+        { clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2 },
+        { clientItemId: holdId, kode: 'CV-HOLD', nama: 'Barang HOLD', satuan: 'Pack', qty: 5 },
+      ],
+    }]));
+    const { syncPendingQueue, getPendingQueue, getTransactionHistory } = await import('./api');
+    const result = await syncPendingQueue();
+
+    const bulk = calls.find((call) => call.action === 'bulkTransaction');
+    expect(result).toMatchObject({ synced: 2, failed: 0, holdCount: 1 });
+    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch')).toBe(true);
+    expect(calls.some((call) => call.action === 'stageHoldFromPreflight' && call.body.clientItemId === holdId)).toBe(true);
+    expect(bulk.body.transactions).toHaveLength(1);
+    expect(bulk.body.transactions[0].requestId).toBe(cleanId);
+    expect(bulk.body.transactions.some((row) => row.requestId === holdId)).toBe(false);
+    expect(getPendingQueue()).toHaveLength(0);
+    expect(getTransactionHistory().find((row) => row.clientItemId === holdId)).toMatchObject({ status: 'hold' });
+  });
+
+  it('keeps rejected preflight rows in Sync and blocks direct retry writes', async () => {
+    const calls = installSyncFetch({ rejected: true });
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-SYNC-REJECTED', transactionId: 'TX-BATCH-SYNC-REJECTED',
+      status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
+      items: [{ clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang', satuan: 'Pack', qty: 2 }],
+    }]));
+    const { syncPendingQueue, getPendingQueue, retryUnwrittenPendingItem } = await import('./api');
+    const result = await syncPendingQueue();
+    const row = getPendingQueue()[0].items[0];
+    expect(result.failed).toBe(1);
+    expect(getPendingQueue()[0].status).toBe('NEEDS_ATTENTION');
+    expect(row).toMatchObject({ queueStatus: 'NEEDS_ATTENTION', preflightBlocked: true });
+    const retry = await retryUnwrittenPendingItem(row);
+    expect(retry).toMatchObject({ success: false, writeSkipped: true, code: 'PREFLIGHT_REQUIRES_SYNC' });
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    expect(calls.some((call) => call.action === 'addTransaction')).toBe(false);
   });
 });
