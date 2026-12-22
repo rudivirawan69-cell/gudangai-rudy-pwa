@@ -853,8 +853,8 @@ export async function stagePairedMutationQueue({
   const pairId = String(executionId || '').trim();
   if (!pairId || pairId.length > 160) throw new Error('ID execution ledger diperlukan untuk antrean mutasi.');
   const expected = [
-    { id: sourceId, type: 'barangKeluar', entity: source, item: sourceLeg },
-    { id: targetId, type: 'barangMasuk', entity: target, item: targetLeg },
+    { id: sourceId, type: 'barangKeluar', entity: source, item: { ...sourceLeg, pairedMutationId: pairId, mutationSide: 'source' } },
+    { id: targetId, type: 'barangMasuk', entity: target, item: { ...targetLeg, pairedMutationId: pairId, mutationSide: 'target' } },
   ];
   const now = new Date().toISOString();
   await mutateQueueLocal((queue) => {
@@ -1574,7 +1574,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       failed: failed + verificationPending,
       readBackVerified,
       verificationPending,
-      groups: groups.size,
+      groups: groups.size + pairedGroups.size,
       requests,
       conflicts: conflictingIds.size,
     };
