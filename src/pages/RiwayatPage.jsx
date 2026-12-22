@@ -439,7 +439,7 @@ export default function RiwayatPage({ onNavigate }) {
 
       {hari.length > limit && (
         <button type="button" className="rw-more" onClick={moreSafe}>
-          Tampilkan tanggal berikutnya ({hari.length - limit} tersisa)
+          Tampilkan tanggal berikutnya ({fmtCount(hari.length - limit)} tersisa)
         </button>
       )}
 
