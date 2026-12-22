@@ -145,6 +145,60 @@ export async function resolveAgentMutationDraft({ accessToken, userId, draftId, 
 }
 
 
+async function findDraftById(accessToken, draftId) {
+  const query = new URLSearchParams({ select: SELECT_FIELDS, id: 'eq.' + draftId, limit: '1' });
+  const rows = await supabaseRestRequest('agent_mutation_drafts?' + query, { accessToken });
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+/**
+ * Persist the operator-selected quantity using an optimistic status/version
+ * check. Only pending, unapproved drafts can be edited; ambiguous PATCH results
+ * are resolved by an authenticated read-back before the caller may continue.
+ */
+export async function updateAgentMutationDraftQuantity({
+  accessToken, draftId, expectedStatus = 'PENDING_APPROVAL', expectedUpdatedAt, quantity,
+} = {}) {
+  if (!accessToken) throw new Error('Login Supabase diperlukan untuk mengubah Qty draft.');
+  if (!/^[0-9a-f-]{36}$/i.test(String(draftId || ''))) throw new Error('ID draft tidak valid.');
+  if (String(expectedStatus || '').toUpperCase() !== 'PENDING_APPROVAL') {
+    throw new Error('Qty hanya dapat diubah sebelum draft disetujui.');
+  }
+  const qty = Number(quantity);
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error('Qty operator harus berupa angka lebih dari nol.');
+  const version = String(expectedUpdatedAt || '').trim();
+  const parsedVersion = new Date(version);
+  if (!version || !Number.isFinite(parsedVersion.getTime()) || parsedVersion.toISOString() !== version) {
+    throw new Error('Versi draft tidak valid. Muat ulang draft sebelum mengubah Qty.');
+  }
+
+  const query = new URLSearchParams({
+    id: 'eq.' + draftId,
+    status: 'eq.PENDING_APPROVAL',
+    updated_at: 'eq.' + version,
+    select: SELECT_FIELDS,
+  });
+  try {
+    const result = await supabaseRestRequest('agent_mutation_drafts?' + query, {
+      accessToken,
+      method: 'PATCH',
+      body: { quantity: qty },
+      prefer: 'return=representation',
+    });
+    const updated = Array.isArray(result) ? result[0] : result;
+    if (updated?.id && updated.status === 'PENDING_APPROVAL' && Number(updated.quantity) === qty) return updated;
+  } catch (error) {
+    const recovered = await findDraftById(accessToken, draftId).catch(() => null);
+    if (recovered?.status === 'PENDING_APPROVAL' && Number(recovered.quantity) === qty) return recovered;
+    throw error;
+  }
+
+  const recovered = await findDraftById(accessToken, draftId);
+  if (recovered?.status === 'PENDING_APPROVAL' && Number(recovered.quantity) === qty) return recovered;
+  throw new Error('Qty draft tidak berubah. Draft mungkin telah disetujui atau diedit operator lain; muat ulang sebelum mencoba lagi.');
+}
+
+
 const EXECUTION_STATUSES = new Set(['APPROVED', 'QUEUED', 'PARTIAL', 'COMPLETED', 'NEEDS_RECONCILIATION']);
 const EXECUTION_SIDE_STATUSES = new Set(['PENDING', 'APPLIED', 'PENDING_VERIFY', 'FAILED']);
 const EXECUTION_FIELDS = [
