@@ -1372,7 +1372,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           confirmedIds.add(result.clientItemId);
           if (result.isHold) {
             confirmedHoldIds.add(String(result.clientItemId));
-            if (String(result.syncState || '').toUpperCase().includes('MUTASI')) confirmedHoldMutasiIds.add(String(result.clientItemId));
+            const holdState = String(result.syncState || '').toUpperCase();
+            if (holdState.includes('MUTASI') || holdState.includes('MUTATION')) confirmedHoldMutasiIds.add(String(result.clientItemId));
             else confirmedHoldIndependentIds.add(String(result.clientItemId));
           }
           if (item) confirmedHistory.set(String(result.clientItemId), {
