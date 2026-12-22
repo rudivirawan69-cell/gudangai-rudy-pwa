@@ -1191,8 +1191,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const needsAttentionIds = new Set();
     let requests = 0;
     const pairedQueueIds = new Set(queue
-      .filter((entry) => !!entry.pairedMutationId)
-      .flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || ''))));
+      .flatMap((entry) => (entry.items || []).filter((item) => !!(entry.pairedMutationId || item.pairedMutationId)).map((item) => String(item.clientItemId || ''))));
     for (const group of groups.values()) {
       const allItems = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
       if (!allItems.length) continue;
