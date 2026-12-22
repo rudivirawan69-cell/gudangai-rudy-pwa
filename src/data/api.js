@@ -1224,8 +1224,9 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
             readBack: check.readBack || null, isHold: false,
           });
         } else {
-          unmarkAppliedMany([id]);
-          itemsForRouting.push(item);
+          // An APPLIED marker with an inconclusive read-back is ambiguous.
+          // Keep it in PENDING_VERIFY; never reclassify it or risk a duplicate HOLD/write.
+          failureDetails.set(id, check.error || 'Status transaksi belum pasti. Verifikasi ulang diperlukan sebelum preflight atau penulisan.');
         }
       }
       if (!itemsForRouting.length) continue;
