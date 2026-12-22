@@ -1639,12 +1639,18 @@ export async function executePairedMutation({ pairId, source, target } = {}) {
       qty: srcQty,
       tanggal: normalizeTanggal(source?.tanggal),
       keterangan: normalizeTransactionText(source?.keterangan).slice(0, 160),
+      ...(source?.transactionId ? { transactionId: String(source.transactionId) } : {}),
+      ...(source?.nonce ? { nonce: String(source.nonce) } : {}),
+      ...(source?.requestId ? { requestId: String(source.requestId) } : {}),
     },
     target: {
       kodeBarang: tgtKode,
       qty: tgtQty,
       tanggal: normalizeTanggal(target?.tanggal || source?.tanggal),
       keterangan: normalizeTransactionText(target?.keterangan).slice(0, 160),
+      ...(target?.transactionId ? { transactionId: String(target.transactionId) } : {}),
+      ...(target?.nonce ? { nonce: String(target.nonce) } : {}),
+      ...(target?.requestId ? { requestId: String(target.requestId) } : {}),
     },
   };
   try {
