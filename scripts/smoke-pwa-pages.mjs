@@ -1459,12 +1459,28 @@ try {
     // Wait for the requested tab to become active AND its limit-reset effect
     // to settle. Without the active-tab guard, a previous tab's 250 cards can
     // satisfy a weakened >=40 wait before React commits the tab transition.
-    await page.waitForFunction((expectedTabLabel) => {
-      const activeTab = document.querySelector('main[data-ui-page="po"] .po-generator-tab.is-active');
-      const activeLabel = activeTab?.innerText || '';
-      const cards = document.querySelectorAll('main[data-ui-page="po"] .po-item-list .po-recommendation-item-card');
-      return activeLabel.includes(expectedTabLabel) && cards.length === 40;
-    }, tabLabel, { timeout: 15000 });
+    try {
+      await page.waitForFunction((expectedTabLabel) => {
+        const activeTab = document.querySelector('main[data-ui-page="po"] .po-generator-tab.is-active');
+        const activeLabel = activeTab?.innerText || '';
+        const list = document.querySelector('main[data-ui-page="po"] .po-item-list');
+        const cards = list?.querySelectorAll('.po-recommendation-item-card') || [];
+        const metric = document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]');
+        return activeLabel.includes(expectedTabLabel) && Number(metric?.textContent) === 250 && cards.length === 40;
+      }, tabLabel, { timeout: 15000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        activeTab: document.querySelector('main[data-ui-page="po"] .po-generator-tab.is-active')?.innerText || null,
+        tabs: [...document.querySelectorAll('main[data-ui-page="po"] .po-generator-tab')].map((node) => ({ text: node.innerText, active: node.classList.contains('is-active') })),
+        lists: [...document.querySelectorAll('main[data-ui-page="po"] .po-item-list')].map((node) => ({
+          cardCount: node.querySelectorAll('.po-recommendation-item-card').length,
+          firstCard: node.querySelector('.po-recommendation-item-card')?.innerText?.slice(0, 100) || null,
+        })),
+        criticalMetric: document.querySelector('main[data-ui-page="po"] .po-recommendation-metrics strong[aria-label="Jumlah item kritis"]')?.textContent || null,
+        generatorVisible: Boolean(document.querySelector('main[data-ui-page="po"] .po-generator-tab')),
+      }));
+      throw new Error(`PO tab/list did not settle for "${tabLabel}" within 15s: ${JSON.stringify(diagnostics)}; ${error.message}`);
+    }
     assert.equal(await itemCards.count(), 40, `${tabLabel} must initially render one 40-item batch.`);
     let safety = 0;
     let previousCount = await itemCards.count();
