@@ -245,33 +245,40 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     })).toBe(true);
   });
 
-  it('updates the Supabase paired execution side before removing a retried queue item', async () => {
-    const { retryUnwrittenPendingItem } = await import('./api');
-    const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
-    const result = await retryUnwrittenPendingItem({
-      ...queuedItem, pairedMutationId: 'EXECUTION-PAIR-001', mutationSide: 'source',
-    });
-    expect(result.success).toBe(true);
-    expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
-      executionId: 'EXECUTION-PAIR-001', side: 'source', sideStatus: 'APPLIED',
-      readback: expect.objectContaining({ matched: true }),
+  it('keeps both paired legs queued when the Supabase execution ledger update fails', async () => {
+    const calls = [];
+    let applied = false;
+    vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const url = new URL(String(input), 'https://gudangai.test');
+      const body = method === 'POST' ? JSON.parse(init.body || '{}') : {};
+      const action = method === 'GET' ? url.searchParams.get('action') : body.action;
+      calls.push({ method, action, body });
+      if (action === 'ping') return new Response(JSON.stringify({ success: true, status: 'OK', batchSupported: true }), { status: 200 });
+      if (action === 'getTransactionStatus') {
+        const transactionId = method === 'GET' ? url.searchParams.get('transactionId') : body.transactionId;
+        const nonce = method === 'GET' ? url.searchParams.get('nonce') : body.nonce;
+        const sheet = method === 'GET' ? url.searchParams.get('sheet') : body.sheet;
+        return new Response(JSON.stringify(applied
+          ? { success: true, status: 'APPLIED', transactionId, nonce, readBack: { matched: true, transactionId, sheet } }
+          : { success: false, status: 'NOT_WRITTEN', confirmedNotWritten: true, transactionId, nonce, readBack: { matched: false, rowEmpty: true } }), { status: 200 });
+      }
+      if (action === 'executePairedMutation') {
+        applied = true;
+        return new Response(JSON.stringify({ success: true, status: 'COMPLETED', pairId: body.pairId }), { status: 200 });
+      }
+      if (action === 'bulkTransaction') throw new Error('Paired legs must never use bulkTransaction');
+      throw new Error('Unexpected API action: ' + action);
     }));
-  });
-
-  it('keeps a retried paired item queued when the Supabase execution ledger update fails', async () => {
+    const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     updateAgentMutationExecutionSide.mockRejectedValueOnce(new Error('Supabase ledger unavailable'));
-    const { retryUnwrittenPendingItem, getPendingQueue } = await import('./api');
-    const item = { ...queuedItem, pairedMutationId: 'EXECUTION-PAIR-002', mutationSide: 'source' };
-    localStorage.setItem('gudangai_queue', JSON.stringify([{
-      id: 'Q-' + item.clientItemId, transactionId: 'TX-' + item.clientItemId,
-      status: 'PENDING_VERIFY', type: item.type, entity: item.entity,
-      pairedMutationId: item.pairedMutationId, tanggal: item.tanggal, items: [item],
-    }]));
-    const result = await retryUnwrittenPendingItem(item);
-    expect(result.success).toBe(false);
-    expect(result.code).toBe('MUTATION_LEDGER_UPDATE_FAILED');
-    expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(1);
+    await stagePairedMutationQueue(pair);
+    const result = await syncPendingQueue();
+    expect(result.failed).toBe(2);
+    expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
+    expect(calls.some((call) => call.action === 'executePairedMutation')).toBe(true);
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
   });
 });
 
