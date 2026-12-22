@@ -172,15 +172,16 @@ test('front Worker allows POST read-only preflight and guards both HOLD writes b
   assert.doesNotMatch(backHandler, /preflightHoldMutationBatch|stageHoldFromPreflight|completeHoldIndependent/);
 });
 
-test('Input stages only clean preflight rows to Sync and sends shortages to HOLD staging', () => {
-  const preflightAt = inputPage.indexOf("callBackendAction('preflightHoldMutationBatch'");
-  const holdStageAt = inputPage.indexOf("callBackendAction('stageHoldFromPreflight'");
-  const syncStageAt = inputPage.indexOf('stagePendingTransaction({ type: queueType');
-  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt && syncStageAt > holdStageAt);
-  assert.match(inputPage, /cleanItems = \(Array\.isArray\(preflight\.bersih\)/);
-  assert.match(inputPage, /items: cleanItems/);
-  assert.match(inputPage, /holdMutasiCount/);
-  assert.match(inputPage, /holdIndependenCount/);
+test('Input persists the complete transaction and always hands off to Sync without doing HOLD work', () => {
+  const handleSubmitStart = inputPage.indexOf('const handleSubmit = async () => {');
+  const handleSubmitEnd = inputPage.indexOf('\\n\\n\\n  return (', handleSubmitStart);
+  const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
+  assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
+  assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
+  assert.match(handleSubmit, /stagePendingTransaction\\(\\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
+  assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
+  assert.match(handleSubmit, /onNavigate\\?\\.\\('sync'\\)/);
+  assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
