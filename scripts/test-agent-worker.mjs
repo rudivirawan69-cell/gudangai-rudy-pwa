@@ -1781,7 +1781,11 @@ test('warehouse-aware UI exposes read-only recommendations and keeps BACK execut
   assert.match(inputSource, /stageAgentMutationDraft/);
   assert.match(inputSource, /MutationRecommendationCard/);
   assert.match(mutationCardSource, /Simpan Draft/);
-  assert.match(inputSource, /liveTargetMinimum/);
+  assert.match(inputSource, /Number\\.isFinite\\(liveSourceBalance\\)/);
+  assert.match(inputSource, /Number\\.isFinite\\(liveTargetBalance\\)/);
+  assert.match(inputSource, /normalizeUnit\\(sourceLive\\.satuan \\|\\| sourceLive\\.unit\\)/);
+  assert.match(inputSource, /normalizeUnit\\(targetLive\\.satuan \\|\\| targetLive\\.unit\\)/);
+  assert.doesNotMatch(inputSource, /liveTargetMinimum/);
 });
 
 test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
@@ -1792,7 +1796,11 @@ test('PWA approval stages paired CV/PT outbox only after live-stock validation a
   assert.match(inputSource, /stageAgentMutationDraft/);
   assert.match(inputSource, /callBackendAction\('getAllStock'/);
   assert.match(inputSource, /stockReadAt/);
-  assert.match(inputSource, /liveTargetMinimum/);
+  assert.match(inputSource, /Number\\.isFinite\\(liveSourceBalance\\)/);
+  assert.match(inputSource, /Number\\.isFinite\\(liveTargetBalance\\)/);
+  assert.match(inputSource, /normalizeUnit\\(sourceLive\\.satuan \\|\\| sourceLive\\.unit\\)/);
+  assert.match(inputSource, /normalizeUnit\\(targetLive\\.satuan \\|\\| targetLive\\.unit\\)/);
+  assert.doesNotMatch(inputSource, /liveTargetMinimum/);
   assert.match(inputSource, /resolveAgentMutationDraft/);
   assert.match(inputSource, /createAgentMutationExecution/);
   assert.match(inputSource, /stagePairedMutationQueue/);
