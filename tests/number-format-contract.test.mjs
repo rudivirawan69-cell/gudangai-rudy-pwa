@@ -23,9 +23,9 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(statusPO, /formatNumber\(it\.qtyPO\)/, 'PO quantity display must use Indonesian formatting.');
   assert.match(statusPO, /formatNumber\(it\.qtyDatang\)/, 'Received quantity display must use Indonesian formatting.');
   assert.match(statusPO, /formatNumber\(sisa\)/, 'Remaining quantity display must use Indonesian formatting.');
-  assert.match(statusPO, /formatNumber\(selectedItem\.qtyPO\\)/, 'Confirmation quantity must use Indonesian formatting.');
-  assert.match(statusPO, /formatNumber\(selectedItem\.qtyDatang\\)/, 'Confirmation received quantity must use Indonesian formatting.');
-  assert.match(statusPO, /formatNumber\(selectedItem\.sisa\\)/, 'Confirmation remaining quantity must use Indonesian formatting.');
+  assert.ok(statusPO.includes('formatNumber(selectedItem.qtyPO)'), 'Confirmation quantity must use Indonesian formatting.');
+  assert.ok(statusPO.includes('formatNumber(selectedItem.qtyDatang)'), 'Confirmation received quantity must use Indonesian formatting.');
+  assert.ok(statusPO.includes('formatNumber(selectedItem.sisa)'), 'Confirmation remaining quantity must use Indonesian formatting.');
   assert.match(statusPO, /value=\{formQty\}/, 'PO confirmation input must retain its raw controlled value.');
   assert.match(syncQueue, /formatNumber\(row\.qty\)/, 'Sync queue quantity display must use Indonesian formatting.');
   assert.match(validation, /formatNumber\(r\.qty\)/, 'Validation quantity display must use Indonesian formatting.');
