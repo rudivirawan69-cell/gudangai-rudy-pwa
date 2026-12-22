@@ -1262,7 +1262,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
           const item = items.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
-          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId)) && entry.pairedMutationId);
+          const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId) && (entry.pairedMutationId || queued.pairedMutationId)));
           if (pairedEntry) {
             try {
               await markPairedMutationSideApplied({
@@ -1309,7 +1309,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           kode: metadata.item.kode, nama: metadata.item.nama, qty: metadata.isHold ? 0 : metadata.item.qty,
           originalQty: metadata.item.qty,
           keterangan: metadata.item.keterangan || '', source: 'queue-sync-confirmed',
-          clientItemId: id, transactionId: 'TX-' + id, status: metadata.isHold ? 'hold' : 'success',
+          clientItemId: id, transactionId: metadata.isHold ? (metadata.item.holdId || 'HOLD-' + id) : 'TX-' + id, status: metadata.isHold ? 'hold' : 'success',
           syncState: metadata.syncState || null,
           mutationRecommendation: metadata.mutationRecommendation || null,
           readBack: metadata.readBack || null,
@@ -1356,7 +1356,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       return next;
     });
     const confirmedHomeRows = queue.flatMap((entry) => (entry.items || [])
-      .filter((item) => eligibleIds.has(String(item.clientItemId)) && (confirmedIds.has(String(item.clientItemId)) || !!appliedAfterSync[String(item.clientItemId)]))
+      .filter((item) => eligibleIds.has(String(item.clientItemId)) && !confirmedHoldIds.has(String(item.clientItemId)) && (confirmedIds.has(String(item.clientItemId)) || !!appliedAfterSync[String(item.clientItemId)]))
       .map((item) => ({ ...item, entity: entry.entity, type: entry.type })));
     publishHomeSuccessReceipt(confirmedHomeRows);
     if (synced > 0 || failed > 0) {
