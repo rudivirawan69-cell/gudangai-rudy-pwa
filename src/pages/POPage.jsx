@@ -399,7 +399,7 @@ export default function POPage({ onNavigate, initialHub }) {
               </div>
               <div>
                 <span className="po-metric-label">Total kurang</span>
-                <strong aria-label="Total kekurangan">{loading ? '…' : totalKurang.toLocaleString('id-ID')}</strong>
+                <strong aria-label="Total kekurangan">{loading ? '…' : formatNumber(totalKurang)}</strong>
               </div>
             </div>
           </section>
