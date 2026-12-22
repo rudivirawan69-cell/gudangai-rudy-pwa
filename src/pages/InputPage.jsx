@@ -822,8 +822,8 @@ export default function InputPage({ onNavigate }) {
         quantity,
         sourceClientItemId,
         targetClientItemId,
-        sourceItem: { kode: draft.sku, nama: draft.item_name, satuan: draft.unit },
-        targetItem: { kode: draft.target_sku, nama: draft.item_name, satuan: draft.unit },
+        sourceItem: { kode: draft.sku, nama: sourceLive.nama || sourceLive.namaBarang || draft.item_name, satuan: sourceLive.satuan || sourceLive.unit || draft.unit },
+        targetItem: { kode: draft.target_sku, nama: targetLive.nama || targetLive.namaBarang || draft.item_name, satuan: targetLive.satuan || targetLive.unit || draft.unit },
       });
       await resolveAgentMutationDraft({
         accessToken: session.access_token,
