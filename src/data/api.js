@@ -1397,7 +1397,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
             const error = failureDetails.get(id) || 'Write belum terkonfirmasi. Item dipertahankan untuk verifikasi.';
             remainingItems.push({
               ...item,
-              queueStatus: preflightPendingIds.has(id) ? 'PENDING_REVIEW' : 'PENDING_VERIFY',
+              queueStatus: preflightPendingIds.has(id) ? 'NEEDS_ATTENTION' : 'PENDING_VERIFY',
+              preflightBlocked: preflightPendingIds.has(id) ? true : !!item.preflightBlocked,
               lastError: String(error),
             });
           } else remainingItems.push(item);
@@ -1405,7 +1406,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
         if (remainingItems.length) {
           const hasOwnedFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)));
           const hasPreflightFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)) && preflightPendingIds.has(String(item.clientItemId)));
-          const failureStatus = hasPreflightFailure ? 'PENDING_REVIEW' : 'PENDING_VERIFY';
+          const failureStatus = hasPreflightFailure ? 'NEEDS_ATTENTION' : 'PENDING_VERIFY';
           next.push({
             ...entry,
             status: hasOwnedFailure && entry.status !== 'PROCESSING' ? failureStatus : entry.status,
