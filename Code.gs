@@ -6441,6 +6441,7 @@ function getMutationRecommendations_(params) {
  blockedReason: blockedReasonHold,
  alasan: alasanHold
  });
+ });
 
  // B. Prioritas 2: rekomendasi mutasi CV <-> PT/WK/MM berbasis pasangan resmi di 'Stok Gabungan Per Divisi'
  paired.pairs.forEach(function(pair) {
