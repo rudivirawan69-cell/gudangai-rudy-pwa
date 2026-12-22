@@ -1474,7 +1474,7 @@ test('sync-all returns 502 and success false when every read action fails', asyn
 });
 
 
-test('agent token budgets are 2000 for Workers AI and 9Router', async () => {
+test('agent uses Gemini Interactions when Nine Router credentials are configured', async () => {
   await withSupabaseAuth(async () => {
     let workersInput;
     const workersResponse = await worker.fetch(makeRequest('/api/agent', {
@@ -1488,25 +1488,29 @@ test('agent token budgets are 2000 for Workers AI and 9Router', async () => {
   });
 
   const originalFetch = globalThis.fetch;
-  let routerBody;
+  let geminiBody;
+  let geminiHeaders;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
       return new Response(JSON.stringify({ id: 'token-test-user' }), { status: 200 });
     }
-    assert.equal(String(url), 'https://9router.com/v1/chat/completions');
-    routerBody = JSON.parse(options.body);
-    return new Response(JSON.stringify({
-      choices: [{ message: { content: 'OK' } }],
-    }), { status: 200, headers: { 'content-type': 'application/json' } });
+    assert.equal(String(url), 'https://generativelanguage.googleapis.com/v1beta/interactions');
+    geminiHeaders = options.headers;
+    geminiBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({ output_text: 'OK' }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', {
-      method: 'POST', body: { message: 'Tes batas token 9Router' },
+      method: 'POST', body: { message: 'Tes koneksi Gemini' },
     }), {
       ...validEnv, NINE_ROUTER_API_KEY: 'test-router-key', NINE_ROUTER_MODEL: 'test-model',
     });
     assert.equal(response.status, 200);
-    assert.equal(routerBody.max_tokens, 2000);
+    assert.equal(geminiHeaders['x-goog-api-key'], 'test-router-key');
+    assert.equal(geminiBody.model, 'test-model');
+    assert.match(geminiBody.input, /Tes koneksi Gemini/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
