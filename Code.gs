@@ -3584,18 +3584,6 @@ function attachHoldRoutingFields_(res, keterangan, options) {
  requiresOperatorQty: true,
  recommendedBy: "RULE_STOK_GABUNGAN_H_I"
  };
- } else if (!isPureMutationPairCode_(targetCode, donorCode)) {
- res.mutationRecommendation = {
- available: false,
- status: "BLOCKED_NON_PURE_PREFIX",
- kodePenerima: targetCode,
- keEntitas: targetEntity,
- kodePengirim: donorCode,
- dariEntitas: donorEntity,
- kekuranganQty: kekuranganQty,
- requiresOperatorQty: true,
- recommendedBy: "RULE_STOK_GABUNGAN_H_I"
- };
  } else {
  let donorStok = null;
  if (options.stockByCode && options.stockByCode[donorCode]) {
