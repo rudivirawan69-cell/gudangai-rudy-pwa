@@ -198,7 +198,8 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
   assert.ok(cleanRouteAt > holdStageAt && submitAt > cleanRouteAt);
   assert.match(sync, /classifications\.size !== itemsForRouting\.length/);
-  assert.match(sync, /unmarkAppliedMany\(\[id\]\)/);
+  assert.match(sync, /Status transaksi belum pasti/);
+  assert.doesNotMatch(sync, /unmarkAppliedMany\(\[id\]\)/);
   assert.match(sync, /confirmedHoldIds\.add\(String\(item\.clientItemId\)\)/);
   assert.match(sync, /preflightPendingIds\.add\(id\)/);
   assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'PENDING_REVIEW' : 'PENDING_VERIFY'/);
