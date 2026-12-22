@@ -247,3 +247,15 @@ test('independent HOLD action has stable idempotency and preserves ambiguous rea
   assert.match(holdApi, /completeHoldIndependent/);
   assert.match(holdApi, /data\.ok === false/);
 });
+
+test('HOLD mutation recommendations trust exact H:I pairs without prefix or surplus gates', () => {
+  const fn = extractFunction(codeGs, 'getMutationRecommendations_');
+  const holdStart = fn.indexOf('// A. Prioritas 1: item HOLD');
+  const rebalanceStart = fn.indexOf('// B. Prioritas 2', holdStart);
+  assert.ok(holdStart >= 0 && rebalanceStart > holdStart);
+  const holdLane = fn.slice(holdStart, rebalanceStart);
+  assert.match(holdLane, /paired\.partnerByCode\[targetCode\]/);
+  assert.match(holdLane, /qtyDisarankan = rawDonorCode \? qtyNeed : 0/);
+  assert.match(holdLane, /requiresOperatorQty: true/);
+  assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|stockAman|donorSurplus|hasDonorMin|surplus/);
+});
