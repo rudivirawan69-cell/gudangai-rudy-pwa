@@ -1184,6 +1184,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
 
     const confirmedIds = new Set();
     const confirmedHoldIds = new Set();
+    const confirmedHoldMutasiIds = new Set();
+    const confirmedHoldIndependentIds = new Set();
     const confirmedHistory = new Map();
     const failureDetails = new Map();
     const ledgerPendingIds = new Set();
@@ -1329,10 +1331,13 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
             }
             confirmedIds.add(String(item.clientItemId));
             confirmedHoldIds.add(String(item.clientItemId));
+            const isMutationHold = preflight.holdMutasi.includes(row);
+            if (isMutationHold) confirmedHoldMutasiIds.add(String(item.clientItemId));
+            else confirmedHoldIndependentIds.add(String(item.clientItemId));
             confirmedHistory.set(String(item.clientItemId), {
               item, type: group.type, entity: group.entity, tanggal: group.tanggal,
               readBack: stagedHold.readBack || null, isHold: true,
-              syncState: row.holdLane || (preflight.holdMutasi.includes(row) ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN'),
+              syncState: row.holdLane || (isMutationHold ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN'),
             });
           } catch (error) {
             preflightPendingIds.add(String(item.clientItemId));
@@ -1365,7 +1370,11 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
             }
           }
           confirmedIds.add(result.clientItemId);
-          if (result.isHold) confirmedHoldIds.add(String(result.clientItemId));
+          if (result.isHold) {
+            confirmedHoldIds.add(String(result.clientItemId));
+            if (String(result.syncState || '').toUpperCase().includes('MUTASI')) confirmedHoldMutasiIds.add(String(result.clientItemId));
+            else confirmedHoldIndependentIds.add(String(result.clientItemId));
+          }
           if (item) confirmedHistory.set(String(result.clientItemId), {
             item,
             type: group.type,
@@ -1465,6 +1474,8 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       synced: synced + readBackVerified,
       doneCount: doneTotal,
       holdCount: holdTotal,
+      holdMutasiCount: confirmedHoldMutasiIds.size,
+      holdIndependenCount: confirmedHoldIndependentIds.size,
       failed: failed + verificationPending,
       readBackVerified,
       verificationPending,
