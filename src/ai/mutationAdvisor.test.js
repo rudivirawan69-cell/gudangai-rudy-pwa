@@ -79,7 +79,7 @@ describe('mutationAdvisor', () => {
       { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, satuan: 'Pack' },
     ];
     expect(buildHoldMutationOption({ queueStatus: 'PENDING_REVIEW', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5, partnerCode: 'PT-0001', partnerEntity: 'PT' }, stock)).toMatchObject({ suggestedQty: 5, partnerStock: 7, requiresOperatorQty: true });
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5, partnerCode: 'PT-0001', partnerEntity: 'PT' }, stock)).toBeNull();
   });
 
   it('does not block an official H:I pair because partner stock is below its minimum', () => {
@@ -87,7 +87,7 @@ describe('mutationAdvisor', () => {
       { kode: 'CV-0001', nama: 'Ayam Fillet Dada', entitas: 'CV', stockAkhir: 2, stockAman: 5, satuan: 'Pack' },
       { kode: 'PT-0001', nama: 'Ayam Fillet Dada', entitas: 'PT', stockAkhir: 7, stockAman: 7, satuan: 'Pack' },
     ];
-    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5 }, stock)).toBeNull();
+    expect(buildHoldMutationOption({ queueStatus: 'HOLD', entity: 'CV', kode: 'CV-0001', nama: 'Ayam Fillet Dada', qty: 5, partnerCode: 'PT-0001', partnerEntity: 'PT' }, stock)).toMatchObject({ suggestedQty: 5, partnerStock: 7, requiresOperatorQty: true });
   });
 
   it('keeps the requested quantity for operator review instead of applying a surplus cap', () => {
