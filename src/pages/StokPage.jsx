@@ -3,6 +3,7 @@ import "./stok.css";
 import { PackageSearch } from "lucide-react";
 import { useStock } from "../hooks/useStock";
 import { ENTITAS, TIDAK_TERKLASIFIKASI, normalizeAll } from "../data/stokAdapter.js";
+import { formatNumber, formatCount } from "../utils/formatNumber.js";
 
 /**
  * StokPage — redesain v2.1 + optimasi render
@@ -14,9 +15,8 @@ const LABEL = { kritis: "Kritis", waspada: "Waspada", aman: "Aman" };
 const CACHE_KEY = "gudangai:stok:snapshot:v1";
 const BATCH = 60;
 
-const fmt = (n) =>
-  new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
-const fmtCount = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(n);
+const fmt = formatNumber;
+const fmtCount = formatCount
 const formatDisplayName = (value) => String(value ?? "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
 
 function ringkas(list) {
