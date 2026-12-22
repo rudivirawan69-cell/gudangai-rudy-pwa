@@ -119,8 +119,8 @@ test('paired retry updates Supabase execution state before removing the queue it
   const retryStart = api.indexOf('export async function retryUnwrittenPendingItem');
   const retryEnd = api.indexOf('export async function submitPO', retryStart);
   const retry = api.slice(retryStart, retryEnd);
-  const ledgerUpdate = retry.indexOf('markPairedMutationSideApplied(item, res.readBack)');
-  const remove = retry.indexOf('removePendingByClientIds([item.clientItemId])');
+  const ledgerUpdate = retry.indexOf('markPairedMutationSideApplied(currentItem, res.readBack)');
+  const remove = retry.indexOf('removePendingByClientIds([currentItem.clientItemId])');
   assert.ok(ledgerUpdate >= 0 && remove > ledgerUpdate);
   const page = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
   assert.match(page, /pairedMutationId: it\.pairedMutationId \|\| entry\.pairedMutationId/);
