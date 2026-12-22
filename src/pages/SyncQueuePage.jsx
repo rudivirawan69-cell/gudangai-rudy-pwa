@@ -135,7 +135,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const serverRec = row.mutationRecommendation || null;
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
-  const requiresVerification = normalizedStatus === 'PENDING_VERIFY' || normalizedStatus === 'HOLD_STAGING';
+  const requiresVerification = ['PENDING_VERIFY', 'HOLD_STAGING', 'NEEDS_ATTENTION'].includes(normalizedStatus);
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
