@@ -1130,7 +1130,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     let readBackHoldMutasiCount = 0;
     let readBackHoldIndependenCount = 0;
     let verificationPending = 0;
-    for (let offset = 0; !classifyOnly && offset < verificationCandidates.length; offset += 4) {
+    for (let offset = 0; !classifyOnly && !commitReadyOnly && offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
       // Retry each uncertain item through the same strict read-back gate used by
       // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
