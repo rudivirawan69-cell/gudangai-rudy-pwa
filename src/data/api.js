@@ -1204,9 +1204,6 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const ledgerPendingIds = new Set();
     const preflightPendingIds = new Set();
     let requests = 0;
-    const pairedQueueIds = new Set(queue.flatMap((entry) => (entry.items || [])
-      .filter((item) => !!(entry.pairedMutationId || item.pairedMutationId))
-      .map((item) => String(item.clientItemId || ''))));
     for (const group of groups.values()) {
       const items = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
       if (!items.length) continue;
@@ -1251,8 +1248,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
 
       let routingItems = itemsForRouting;
       if (String(group.type || '').toLowerCase().includes('keluar')) {
-        const pairedItems = itemsForRouting.filter((item) => pairedQueueIds.has(String(item.clientItemId || '')));
-        const ordinaryOutgoingItems = itemsForRouting.filter((item) => !pairedQueueIds.has(String(item.clientItemId || '')));
+        const ordinaryOutgoingItems = itemsForRouting;
         let classified = { cleanItems: [], holdItems: [], blockedItems: [] };
         if (ordinaryOutgoingItems.length) {
           try {
@@ -1306,7 +1302,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           preflightPendingIds.add(id);
           failureDetails.set(id, blocked.lastError || blocked.code || 'Preflight belum dapat menyelesaikan item.');
         }
-        routingItems = [...pairedItems, ...classified.cleanItems];
+        routingItems = classified.cleanItems;
       }
 
       if (!routingItems.length) continue;
