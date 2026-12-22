@@ -293,3 +293,19 @@ describe('operator-selected mutation quantity', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+
+  it('stores negative live balances as context instead of rejecting an official pair', async () => {
+    const saved = { id: draftId, status: 'PENDING_APPROVAL', created_by: userId };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([saved], 201));
+    vi.stubGlobal('fetch', fetchMock);
+    await stageAgentMutationDraft({
+      accessToken, userId,
+      recommendation: recommendation({ fromStock: -4, toStock: -2, stockSnapshot: { source: { balance: -4 }, target: { balance: -2 } } }),
+      idempotencyKey: 'mutasi-negative-live-balance-001',
+    });
+    const [, options] = fetchMock.mock.calls[1];
+    expect(JSON.parse(options.body)).toMatchObject({ source_balance: -4, target_balance: -2 });
+  });
