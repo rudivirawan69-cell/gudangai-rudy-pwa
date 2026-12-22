@@ -821,16 +821,27 @@ function extractText(result) {
 async function runNineRouter(env, messages) {
   const apiKey = String(env.NINE_ROUTER_API_KEY || '').trim();
   const model = String(env.NINE_ROUTER_MODEL || '').trim();
-  if (!apiKey || !model) throw new Error('9Router belum dikonfigurasi.');
-  const upstream = await fetch('https://9router.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages, max_tokens: 2000 }),
+  if (!apiKey || !model) throw new Error('Gemini belum dikonfigurasi.');
+  const input = messages
+    .map((m) => `${m.role === 'assistant' ? 'model' : 'user'}: ${m.content}`)
+    .join('\n\n');
+  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({ model, input }),
   });
   const data = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) throw new Error(String(data?.error?.message || data?.message || `9Router HTTP ${upstream.status}`).slice(0, 240));
-  const reply = String(data?.choices?.[0]?.message?.content || '').trim();
-  if (!reply) throw new Error('9Router mengembalikan jawaban kosong.');
-  return { reply, model: data?.model || model, provider: '9router' };
+  if (!upstream.ok) {
+    throw new Error(String(data?.error?.message || data?.message || `Gemini HTTP ${upstream.status}`).slice(0, 240));
+  }
+  const reply = String(
+    data?.output_text ||
+    data?.output?.map((p) => (p?.content || []).map((c) => c?.text).filter(Boolean).join('\n')).filter(Boolean).join('\n') ||
+    data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('\n') ||
+    ''
+  ).trim();
+  if (!reply) throw new Error('Gemini mengembalikan jawaban kosong.');
+  return { reply, model: data?.model || model, provider: 'gemini' };
 }
 async function runWorkersAI(env, messages) {
   if (!env.AI || typeof env.AI.run!=='function') throw new Error('Workers AI binding AI belum tersedia.');
