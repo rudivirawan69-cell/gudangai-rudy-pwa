@@ -204,7 +204,7 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.match(sync, /confirmedHoldIds\.add\(id\)/);
   assert.match(sync, /preflightPendingIds\.add\(id\)/);
   assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'NEEDS_ATTENTION' : 'PENDING_VERIFY'/);
-  assert.match(holdSyncPreflight, /result\?\.readBack\?\.matched === true/);
+  assert.match(holdSyncPreflight, /result\.readBack\?\.matched === true/);
   assert.match(holdSyncPreflight, /onHoldStagePending/);
   assert.match(sync, /if \(!routingItems\.length\) continue/);
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
