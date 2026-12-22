@@ -102,7 +102,7 @@ export default function MutationHistoryDashboard({ onBack }) {
 
       <section className="rounded-xl border border-slate-200 bg-white p-3" aria-label="Tren mutasi tujuh hari">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div><h2 className="text-sm font-extrabold text-slate-900">Tren Qty 7 Hari</h2><p className="text-xs leading-relaxed text-slate-600">CV → PT {metrics.cvToPtQty.toLocaleString('id-ID')} · PT → CV {metrics.ptToCvQty.toLocaleString('id-ID')}</p></div>
+          <div><h2 className="text-sm font-extrabold text-slate-900">Tren Qty 7 Hari</h2><p className="text-xs leading-relaxed text-slate-600">CV → PT {formatNumber(metrics.cvToPtQty)} · PT → CV {formatNumber(metrics.ptToCvQty)}</p></div>
           <p className="text-[11px] font-semibold text-slate-600">Semua status · zona WIB</p>
         </div>
         <div className="flex h-32 items-end gap-2 border-b border-slate-200 px-1" role="img" aria-label="Grafik batang jumlah mutasi per hari">
@@ -138,7 +138,7 @@ export default function MutationHistoryDashboard({ onBack }) {
                   <div className="mb-1 flex flex-wrap items-center gap-1.5"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${STATUS_STYLE[current] || STATUS_STYLE.DRAFT}`}>{STATUS_LABEL[current] || current}</span><span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{row.from_entity} → {row.to_entity}</span><span className="rounded bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-800">{SOURCE_LABEL[row.source] || row.source}</span></div>
                   <h3 className="truncate text-sm font-extrabold text-slate-900">{row.item_name}</h3><p className="text-xs leading-relaxed text-slate-600">{row.from_code || '—'} → {row.to_code || '—'} · {formatWIB(row.created_at)}</p>
                 </div>
-                <div className="shrink-0 text-right"><p className="text-lg font-black tabular-nums text-slate-900">{Number(row.qty).toLocaleString('id-ID')}</p><p className="text-xs text-slate-600">{row.unit || 'Pack'}</p></div>
+                <div className="shrink-0 text-right"><p className="text-lg font-black tabular-nums text-slate-900">{formatNumber(row.qty)}</p><p className="text-xs text-slate-600">{row.unit || 'Pack'}</p></div>
               </div>
               {row.reason && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{row.reason}</p>}
               {(allowApproval || allowExecutionMark) && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
