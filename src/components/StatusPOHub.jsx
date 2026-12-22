@@ -372,7 +372,7 @@ function StatusPOHubPanel({ mode }) {
               ['Belum Datang', statusSummary.belumDatang ?? 0],
             ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 text-center">
               <p className="text-[10px] font-bold uppercase text-slate-500">{label}</p>
-              <p className="text-lg font-extrabold tabular-nums text-slate-800">{new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(value)||0)}</p>
+              <p className="text-lg font-extrabold tabular-nums text-slate-800">{['Total Item', 'Menunggu', 'Sebagian', 'Selesai'].includes(label) ? formatCount(value) : formatNumber(value)}</p>
             </div>)}
           </div>
         )}
@@ -395,9 +395,9 @@ function StatusPOHubPanel({ mode }) {
                   const sisa = Math.max(0, (Number(it.qtyPO) || 0) - (Number(it.qtyDatang) || 0));
                   return (
                     <>
-                      <p className="po-operational-context">Qty PO: {it.qtyPO} · Sudah datang: {it.qtyDatang} · Sisa: {sisa}</p>
+                      <p className="po-operational-context">Qty PO: {formatNumber(it.qtyPO)} · Sudah datang: {formatNumber(it.qtyDatang)} · Sisa: {formatNumber(sisa)}</p>
                       {(it.poCV > 0 || it.poPT > 0) && (
-                        <p className="po-operational-context">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${it.qtyDatangCV}/${it.poCV} · PT: ${it.qtyDatangPT}/${it.poPT}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
+                        <p className="po-operational-context">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${formatNumber(it.qtyDatangCV)}/${formatNumber(it.poCV)} · PT: ${formatNumber(it.qtyDatangPT)}/${formatNumber(it.poPT)}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${formatNumber(it.qtyDatangTidakTerpetakan)}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
                       )}
                       {it.tglRencana && <p className="po-operational-context">Rencana datang: {formatPeriodDate(it.tglRencana)}</p>}
                       {it.tglDatangAktual && <p className="po-operational-context">Aktual datang: {formatPeriodDate(it.tglDatangAktual)}{it.tglDatangAktualTerakhir && it.tglDatangAktualTerakhir !== it.tglDatangAktual ? ` – ${formatPeriodDate(it.tglDatangAktualTerakhir)}` : ''}</p>}
