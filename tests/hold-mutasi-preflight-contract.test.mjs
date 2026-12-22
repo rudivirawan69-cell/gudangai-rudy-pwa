@@ -182,7 +182,7 @@ test('Input persists the complete transaction and always hands off to Sync witho
   const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
   assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
   assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
-  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
+  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: false/s);
   assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
   assert.match(handleSubmit, /onNavigate\?\.\('sync'\)/);
   assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
@@ -278,4 +278,25 @@ test('HOLD mutation recommendations trust exact H:I pairs without prefix or surp
   assert.match(holdLane, /qtyDisarankan = rawDonorCode \? qtyNeed : 0/);
   assert.match(holdLane, /requiresOperatorQty: true/);
   assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|donorMin|donorSurplus|hasDonorMin/);
+});
+
+
+test('Sync classification is a no-main-sheet-write phase and paired mutations are isolated to Mutasi', () => {
+  const syncStart = api.indexOf('export async function syncPendingQueue');
+  const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
+  const sync = api.slice(syncStart, syncEnd);
+  assert.match(sync, /classifyOnly = false/);
+  assert.match(sync, /if \(classifyOnly\) \{/);
+  assert.match(sync, /readyToSend \+= routingItems/);
+  assert.match(sync, /queueStatus: 'READY_TO_SEND'/);
+  assert.match(sync, /includePairedMutations = false/);
+  assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
+  assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
+  assert.match(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
+  assert.match(syncPage, /Klasifikasikan antrean terlebih dahulu/);
+  assert.match(syncPage, /Kirim \$\{classification\.readyToSend\} item siap ke Spreadsheet/);
+  assert.match(mutationDashboard, /includePairedMutations: true/);
+  assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
+  assert.match(inputPage, /autoSend: false/);
+  assert.doesNotMatch(app, /claimPendingAutoSend|runAutoSync = async/);
 });
