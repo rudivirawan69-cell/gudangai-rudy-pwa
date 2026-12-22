@@ -1640,7 +1640,7 @@ export async function retryUnwrittenPendingItem(item) {
         items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: 0, satuan: currentItem.satuan || '' }],
       });
       await removePendingByClientIds([currentItem.clientItemId]);
-      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: staged.holdId || staged.transactionId };
+      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: staged.holdId || staged.transactionId, holdLane: currentItem.holdLane || 'holdIndependen' };
     }
     if (staged?.code !== 'STOCK_BECAME_AVAILABLE') {
       return {
@@ -1728,7 +1728,7 @@ export async function retryUnwrittenPendingItem(item) {
         items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: 0, satuan: currentItem.satuan || '' }],
       });
       await removePendingByClientIds([currentItem.clientItemId]);
-      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: held.holdId };
+      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: held.holdId, holdLane: held.holdLane };
     }
     if (classified.blockedItems.length) {
       const blocked = classified.blockedItems[0];
