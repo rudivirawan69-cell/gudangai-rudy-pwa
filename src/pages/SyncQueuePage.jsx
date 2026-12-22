@@ -77,6 +77,11 @@ function flattenQueue(queue) {
         entryId,
         pairedMutationId: it.pairedMutationId || entry.pairedMutationId || null,
         mutationSide: it.mutationSide || entry.mutationSide || null,
+        holdStagePending: !!it.holdStagePending,
+        preflightBlocked: !!it.preflightBlocked,
+        holdLane: it.holdLane || '',
+        partnerCode: it.partnerCode || '',
+        partnerEntity: it.partnerEntity || '',
         queueStatus: String(entry.status || '').toUpperCase() === 'PENDING_VERIFY' || String(it.queueStatus || '').toUpperCase() === 'PENDING_VERIFY' ? 'PENDING_VERIFY' : it.queueStatus || entry.status || 'PENDING_REVIEW',
         autoSendRequested: !!entry.autoSendRequested,
         mutationRecommendation: it.mutationRecommendation || null,
@@ -434,8 +439,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         setResult({
           synced: 1,
           failed: 0,
+          holdCount: res.isHold ? 1 : 0,
+          holdMutasiCount: res.isHold && res.holdLane === 'holdMutasi' ? 1 : 0,
+          holdIndependenCount: res.isHold && res.holdLane !== 'holdMutasi' ? 1 : 0,
           message: res.isHold
-            ? 'Item dipulihkan dan dipindahkan ke Riwayat (HOLD — cek rekomendasi mutasi).'
+            ? 'Item dipulihkan dan dialihkan ke antrean HOLD/Mutasi.'
             : 'Item dipulihkan dan dicatat di Riwayat (Sukses).',
         });
       }
@@ -709,6 +717,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                   {Number(result.holdIndependenCount || 0) > 0 && (
                     <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
                       Buka HOLD ({result.holdIndependenCount})
+                    </button>
+                  )}
+                  {Number(result.holdCount || 0) > Number(result.holdMutasiCount || 0) + Number(result.holdIndependenCount || 0) && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Periksa HOLD lainnya
                     </button>
                   )}
                 </div>
