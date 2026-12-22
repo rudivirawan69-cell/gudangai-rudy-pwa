@@ -1367,11 +1367,15 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
       });
     }
     const holdTotal = confirmedHoldIds.size;
+    const holdMutasiCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdMutasi').length;
+    const holdIndependenCount = Array.from(confirmedHistory.values()).filter((entry) => entry.isHold && entry.item?.holdLane === 'holdIndependen').length;
     const doneTotal = Math.max(0, synced - holdTotal) + readBackVerified;
     return {
       synced: synced + readBackVerified,
       doneCount: doneTotal,
       holdCount: holdTotal,
+      holdMutasiCount,
+      holdIndependenCount,
       failed: failed + verificationPending,
       readBackVerified,
       verificationPending,
