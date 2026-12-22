@@ -255,7 +255,8 @@ const pairedLedgerUpdateIndex = pairedSyncSource.indexOf('markPairedMutationSide
 const pairedConfirmationIndex = pairedSyncSource.indexOf('confirmedIds.add(result.clientItemId)', pairedLedgerUpdateIndex);
 assert.ok(pairedLedgerUpdateIndex >= 0 && pairedConfirmationIndex > pairedLedgerUpdateIndex,
   'A paired queue item must not be confirmed before its Supabase execution side is updated.');
-assert.match(apiSource, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);\nassert.match(apiSource, /readBackVerified/);
+assert.match(apiSource, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);
+assert.match(apiSource, /readBackVerified/);
 assert.match(apiSource, /verificationPending/);
 
 console.log('PASS: conservative PDF matching + manual stock sync contracts');
