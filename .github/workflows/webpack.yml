@@ -73,8 +73,7 @@ jobs:
     name: Deploy canonical Cloudflare Worker
     needs: verify
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: Production
     timeout-minutes: 20

@@ -131,7 +131,7 @@ export async function verifyCloudflareAccess({ accountId, databaseId, token, fet
   if (!databaseId) throw new Error('Cloudflare D1 database ID is missing.');
 
   const base = 'https://api.cloudflare.com/client/v4';
-  const verification = await cloudflareRequest(`${base}/user/tokens/verify`, token, {}, fetchImpl);
+  const verification = await cloudflareRequest(`${base}/accounts/${accountId}/tokens/verify`, token, {}, fetchImpl);
   if (verification.result?.status !== 'active') throw new Error('Cloudflare API token is not active.');
 
   // A read-only SELECT through the same D1 query endpoint used by Wrangler catches

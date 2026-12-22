@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadWranglerConfig, validatePreflight, verifyCloudflareAccess } from './preflight.mjs';
 
 const config = loadWranglerConfig();
@@ -70,7 +71,7 @@ test('Cloudflare access probe verifies active token and performs only a read-onl
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url, options });
-    if (url.endsWith('/user/tokens/verify')) {
+    if (url.endsWith(`/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/tokens/verify`)) {
       return { ok: true, status: 200, json: async () => ({ success: true, result: { status: 'active' } }) };
     }
     return {
@@ -87,6 +88,8 @@ test('Cloudflare access probe verifies active token and performs only a read-onl
   });
   assert.deepEqual(result, { tokenActive: true, d1QueryAccess: true });
   assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/tokens/verify`);
+  assert.doesNotMatch(calls[0].url, /\/user\/tokens\/verify$/);
   assert.equal(calls[1].options.method, 'POST');
   assert.equal(JSON.parse(calls[1].options.body).sql, 'SELECT 1 AS preflight');
 });
@@ -109,4 +112,15 @@ test('D1 permission failure blocks preflight before migration', async () => {
     }),
     /HTTP 403, code 7403/,
   );
+});
+
+
+test('production deploy is manual-only and requires explicit deploy=true on main', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/webpack.yml', import.meta.url), 'utf8');
+  const deployCondition = workflow.match(/^\s+if:\s*>-\s*\n([\s\S]*?)(?=^\s+runs-on:)/m)?.[1] || '';
+  assert.match(deployCondition, /workflow_dispatch/);
+  assert.match(deployCondition, /inputs\.deploy == true/);
+  assert.match(deployCondition, /refs\/heads\/main/);
+  assert.doesNotMatch(deployCondition, /github\.event_name == 'push'/);
+  assert.doesNotMatch(deployCondition, /github\.event_name == 'pull_request'/);
 });
