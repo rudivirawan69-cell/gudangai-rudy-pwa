@@ -184,6 +184,24 @@ test('Input persists the complete transaction and always hands off to Sync witho
   assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
 });
 
+test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows', () => {
+  const syncStart = api.indexOf('export async function syncPendingQueue');
+  const syncEnd = api.indexOf('\\nconst HISTORY_KEY', syncStart);
+  const sync = api.slice(syncStart, syncEnd);
+  const preflightAt = sync.indexOf("callBackendAction('preflightHoldMutationBatch'");
+  const holdStageAt = sync.indexOf("callBackendAction('stageHoldFromPreflight'");
+  const cleanRouteAt = sync.indexOf('routingItems = preflight.bersih.map');
+  const submitAt = sync.indexOf('submitItems(group.type, group.entity, routingItems');
+  assert.ok(syncStart >= 0 && syncEnd > syncStart);
+  assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
+  assert.ok(cleanRouteAt > holdStageAt && submitAt > cleanRouteAt);
+  assert.match(sync, /classifications\.size !== itemsForRouting\.length/);
+  assert.match(sync, /unmarkAppliedMany\(\[id\]\)/);
+  assert.match(sync, /confirmedHoldIds\.add\(String\(item\.clientItemId\)\)/);
+  assert.match(sync, /if \(!routingItems\.length\) continue/);
+  assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
+});
+
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
   assert.match(app, /case 'mutasi': page = <MutationHistoryDashboard .*view="mutasi"/);
   assert.match(app, /case 'hold': page = <MutationHistoryDashboard .*view="hold"/);
