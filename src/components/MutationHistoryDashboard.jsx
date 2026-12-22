@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatNumber } from '../utils/formatNumber.js';
 import useSWR from 'swr';
 import { ArrowLeft, ArrowLeftRight, CheckCheck, CheckCircle2, Clock3, Download, Loader2, RefreshCw, Search, XCircle } from 'lucide-react';
 import { computeMutationMetrics, exportMutationHistoryCsv, fetchMutationHistory, updateMutationStatus } from '../data/mutationHistoryApi';
