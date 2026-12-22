@@ -175,19 +175,19 @@ test('front Worker allows POST read-only preflight and guards both HOLD writes b
 
 test('Input persists the complete transaction and always hands off to Sync without doing HOLD work', () => {
   const handleSubmitStart = inputPage.indexOf('const handleSubmit = async () => {');
-  const handleSubmitEnd = inputPage.indexOf('\\n\\n\\n  return (', handleSubmitStart);
+  const handleSubmitEnd = inputPage.indexOf('  return (', handleSubmitStart);
   const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
   assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
   assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
-  assert.match(handleSubmit, /stagePendingTransaction\\(\\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
+  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
   assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
-  assert.match(handleSubmit, /onNavigate\\?\\.\\('sync'\\)/);
+  assert.match(handleSubmit, /onNavigate\?\.\('sync'\)/);
   assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
 });
 
 test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows', () => {
   const syncStart = api.indexOf('export async function syncPendingQueue');
-  const syncEnd = api.indexOf('\\nconst HISTORY_KEY', syncStart);
+  const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
   const sync = api.slice(syncStart, syncEnd);
   const preflightAt = sync.indexOf("callBackendAction('preflightHoldMutationBatch'");
   const holdStageAt = sync.indexOf("callBackendAction('stageHoldFromPreflight'");
