@@ -596,7 +596,7 @@ function DashboardTotals({ totalItem, loading }) {
       <div className="dashboard-total-card border-cyan-100">
         <div className="flex items-start justify-between gap-2"><span className="dashboard-icon-badge dashboard-icon-cyan"><Package className="w-4 h-4" /></span></div>
         <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-700 mt-2">Total Item</p>
-        <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1" aria-live="polite">{itemCount == null ? (loading ? 'Memuat…' : '—') : itemCount.toLocaleString('id-ID')}</p>
+        <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1" aria-live="polite">{itemCount == null ? (loading ? 'Memuat…' : '—') : formatCount(itemCount)}</p>
         
       </div>
       <div className="dashboard-total-card border-orange-100">
@@ -625,7 +625,7 @@ function DashboardStatusSummary({ data, loading }) {
         return (
           <div key={item.key} className={`dashboard-status-tile dashboard-total-centered dashboard-status-${item.key}`}>
             <p className="text-[9px] font-extrabold uppercase tracking-wide">{item.label}</p>
-            <p className="mt-1 text-xl font-extrabold tabular-nums" aria-live="polite">{hasSummary && count != null ? count.toLocaleString('id-ID') : loading ? 'Memuat…' : '—'}</p>
+            <p className="mt-1 text-xl font-extrabold tabular-nums" aria-live="polite">{hasSummary && count != null ? formatCount(count) : loading ? 'Memuat…' : '—'}</p>
 
           </div>
         );
