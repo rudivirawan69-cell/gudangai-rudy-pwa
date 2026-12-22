@@ -159,7 +159,7 @@ describe('InputPage PR 1', () => {
     fireEvent.click(screen.getByRole('button', { name: /Kirim 1 item/i }));
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(onNavigate).toHaveBeenCalledWith('sync');
-    expect(screen.getByText(/Input melepas proses setelah 5 detik/)).toBeInTheDocument();
+    expect(screen.getByText(/Sinkronisasi mengambil alih proses penyerahan/)).toBeInTheDocument();
 
     await act(async () => { resolveStage(['slow-handoff']); });
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: true }));
