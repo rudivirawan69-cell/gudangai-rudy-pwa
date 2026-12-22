@@ -291,7 +291,7 @@ export default function StokPage() {
       {restokItems.length > 0 && (
         <div className="sk-banner">
           <div>
-            <b>{restokItems.length} item perlu restok</b>
+            <b>{fmtCount(restokItems.length)} item perlu restok</b>
 
           </div>
           <button type="button" className="sk-share-outline" onClick={bagikan}>Bagikan</button>
