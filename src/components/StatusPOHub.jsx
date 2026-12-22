@@ -456,7 +456,7 @@ function StatusPOHubPanel({ mode }) {
           </div>
           <div className="po-selected-item">
             <p className="text-sm font-extrabold text-slate-900">{selectedItem.nama}</p>
-            <p className="po-operational-context">Qty PO: {selectedItem.qtyPO} · Sudah datang: {selectedItem.qtyDatang} · Sisa: {selectedItem.sisa}</p>
+            <p className="po-operational-context">Qty PO: {formatNumber(selectedItem.qtyPO)} · Sudah datang: {formatNumber(selectedItem.qtyDatang)} · Sisa: {formatNumber(selectedItem.sisa)}</p>
             </div>
           <label className="block text-xs font-bold text-slate-700">Tanggal kedatangan
             <input type="date" value={formTanggal} onChange={(e) => setFormTanggal(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900" />
