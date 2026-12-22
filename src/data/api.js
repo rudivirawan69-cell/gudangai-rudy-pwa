@@ -1158,6 +1158,23 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     }));
     const processQueue = queue.filter((entry) => entry.status !== 'PROCESSING');
     const targetIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
+    if (targetIds) {
+      const selectedPairIds = new Set();
+      for (const entry of queue) {
+        const pairId = String(entry.pairedMutationId || '');
+        if (!pairId) continue;
+        if ((entry.items || []).some((item) => targetIds.has(String(item.clientItemId || '')))) selectedPairIds.add(pairId);
+      }
+      if (selectedPairIds.size) {
+        for (const entry of queue) {
+          if (!selectedPairIds.has(String(entry.pairedMutationId || ''))) continue;
+          for (const item of entry.items || []) {
+            const id = String(item.clientItemId || '');
+            if (id) targetIds.add(id);
+          }
+        }
+      }
+    }
     // Ambiguous writes require read-back first. Never include PENDING_VERIFY in a bulk resend.
     const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
       .filter((item) => !!(entry.pairedMutationId || item.pairedMutationId)
