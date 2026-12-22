@@ -1280,8 +1280,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         </div>
         <TriangleStatusStage
           opsCard={{ title: 'Sistem Operasional', badge: opsBadge, icon: <ShieldAlert size={20} aria-hidden="true" /> }}
-          divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
-          poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
+          divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${formatCount(divisionSummary.total)} SKU · ${formatCount(divisionSummary.kritis)} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
+          poCard={{ title: 'Status PO', badge: poData?.success ? `${formatCount(poActiveCount)} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
           onCardClick={openStatusDetail}
           resetSignal={triangleResetSignal}
         />
