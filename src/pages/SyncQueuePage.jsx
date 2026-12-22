@@ -157,8 +157,6 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
               <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
               {serverRec?.status === 'BLOCKED_IDENTITY_REVIEW' ? (
                 <p className="mt-1 font-semibold text-red-800">DITAHAN (Tinjau Identitas): {serverRec.reason || serverRec.blockedReason || 'Pasangan sedang ditinjau'}{serverRec.kodePengirim ? ` (${serverRec.kodePengirim})` : ''}.</p>
-              ) : serverRec?.status === 'BLOCKED_NON_PURE_PREFIX' ? (
-                <p className="mt-1 font-semibold text-slate-700">Pasangan kode perlu diverifikasi melalui pemetaan resmi H:I.</p>
               ) : mutationOption ? (
                 <>
                   <p className="mt-1">Stok aktual {row.entity}: <b>{mutationOption.currentStock} {mutationOption.satuan}</b> · Kurang: <b>{Math.max(0, Number(row.qty || 0) - mutationOption.currentStock)} {mutationOption.satuan}</b>.</p>
