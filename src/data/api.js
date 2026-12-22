@@ -1187,6 +1187,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
     const confirmedHistory = new Map();
     const failureDetails = new Map();
     const ledgerPendingIds = new Set();
+    const preflightPendingIds = new Set();
     let requests = 0;
     for (const group of groups.values()) {
       const items = Array.from(group.itemsById.values()).filter((item) => !conflictingIds.has(String(item.clientItemId)));
@@ -1291,14 +1292,20 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
 
         if (classificationError) {
           for (const item of itemsForRouting) {
-            failureDetails.set(String(item.clientItemId), classificationError + ' Item tetap berada di antrean.');
+            const id = String(item.clientItemId);
+            preflightPendingIds.add(id);
+            failureDetails.set(id, classificationError + ' Item tetap berada di antrean.');
           }
           continue;
         }
 
         for (const row of preflight.rejected) {
           const item = itemsForRouting[Number(row.index)];
-          if (item) failureDetails.set(String(item.clientItemId), row.reason || 'Item ditolak oleh validasi stok live.');
+          if (item) {
+            const id = String(item.clientItemId);
+            preflightPendingIds.add(id);
+            failureDetails.set(id, row.reason || 'Item ditolak oleh validasi stok live.');
+          }
         }
 
         const holdRows = [...preflight.holdMutasi, ...preflight.holdIndependen];
@@ -1315,6 +1322,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
               keterangan: item.keterangan || 'HOLD otomatis hasil preflight stok kurang',
             });
             if (!stagedHold || stagedHold.success !== true || stagedHold.status !== 'OPEN') {
+              preflightPendingIds.add(String(item.clientItemId));
               failureDetails.set(String(item.clientItemId), stagedHold?.error || 'Pencatatan HOLD belum terverifikasi; item tetap di antrean.');
               continue;
             }
@@ -1326,6 +1334,7 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
               syncState: row.holdLane || (preflight.holdMutasi.includes(row) ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN'),
             });
           } catch (error) {
+            preflightPendingIds.add(String(item.clientItemId));
             failureDetails.set(String(item.clientItemId), error?.message || 'Pencatatan HOLD gagal; item tetap di antrean.');
           }
         }
@@ -1417,12 +1426,23 @@ export async function syncPendingQueue({ clientItemIds = null } = {}) {
           if (owned) {
             failed += 1;
             const error = failureDetails.get(id) || 'Write belum terkonfirmasi. Item dipertahankan untuk verifikasi.';
-            remainingItems.push({ ...item, queueStatus: 'PENDING_VERIFY', lastError: String(error) });
+            remainingItems.push({
+              ...item,
+              queueStatus: preflightPendingIds.has(id) ? 'PENDING_REVIEW' : 'PENDING_VERIFY',
+              lastError: String(error),
+            });
           } else remainingItems.push(item);
         }
         if (remainingItems.length) {
           const hasOwnedFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)));
-          next.push({ ...entry, status: hasOwnedFailure && entry.status !== 'PROCESSING' ? 'PENDING_VERIFY' : entry.status, updatedAt: hasOwnedFailure && entry.status !== 'PROCESSING' ? new Date().toISOString() : entry.updatedAt, items: remainingItems });
+          const hasPreflightFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)) && preflightPendingIds.has(String(item.clientItemId)));
+          const failureStatus = hasPreflightFailure ? 'PENDING_REVIEW' : 'PENDING_VERIFY';
+          next.push({
+            ...entry,
+            status: hasOwnedFailure && entry.status !== 'PROCESSING' ? failureStatus : entry.status,
+            updatedAt: hasOwnedFailure && entry.status !== 'PROCESSING' ? new Date().toISOString() : entry.updatedAt,
+            items: remainingItems,
+          });
         }
       }
       return next;
