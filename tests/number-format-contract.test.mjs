@@ -14,6 +14,9 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
   const poPage = readFileSync(new URL('../src/pages/POPage.jsx', import.meta.url), 'utf8');
   const statusPO = readFileSync(new URL('../src/components/StatusPOHub.jsx', import.meta.url), 'utf8');
+  const syncQueue = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
+  const validation = readFileSync(new URL('../src/pages/ValidasiPage.jsx', import.meta.url), 'utf8');
+  const holdHistory = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
   assert.match(inputPage, /value=\{row\.qty\}/, 'Input quantity must remain a raw controlled input value.');
   assert.match(poPage, /value=\{qty\}/, 'PO quantity must remain a raw controlled input value.');
   assert.match(statusPO, /String\(it\.itemNo \|\| idx \+ 1\)\.padStart\(2, '0'\)/, 'PO item numbers must remain identifiers.');
@@ -23,4 +26,10 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(statusPO, /formatNumber\(selectedItem\.qtyPO\\)/, 'Confirmation quantity must use Indonesian formatting.');
   assert.match(statusPO, /formatNumber\(selectedItem\.qtyDatang\\)/, 'Confirmation received quantity must use Indonesian formatting.');
   assert.match(statusPO, /formatNumber\(selectedItem\.sisa\\)/, 'Confirmation remaining quantity must use Indonesian formatting.');
+  assert.match(statusPO, /value=\{formQty\}/, 'PO confirmation input must retain its raw controlled value.');
+  assert.match(syncQueue, /formatNumber\(row\.qty\)/, 'Sync queue quantity display must use Indonesian formatting.');
+  assert.match(validation, /formatNumber\(r\.qty\)/, 'Validation quantity display must use Indonesian formatting.');
+  assert.match(holdHistory, /formatNumber\(item\.qtyTarget\)/, 'HOLD target quantity must use Indonesian formatting.');
+  assert.match(holdHistory, /formatNumber\(item\.qtyRealized\)/, 'HOLD realized quantity must use Indonesian formatting.');
+  assert.match(holdHistory, /formatNumber\(item\.sisaQty\)/, 'HOLD remaining quantity must use Indonesian formatting.');
 });
