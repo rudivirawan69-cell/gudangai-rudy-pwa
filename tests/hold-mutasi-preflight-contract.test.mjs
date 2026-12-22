@@ -207,6 +207,15 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
 });
 
+test('Sync result exposes direct destinations for both HOLD lanes', () => {
+  assert.match(api, /holdMutasiCount: confirmedHoldMutasiIds\.size/);
+  assert.match(api, /holdIndependenCount: confirmedHoldIndependentIds\.size/);
+  assert.match(syncPage, /result\.holdMutasiCount > 0/);
+  assert.match(syncPage, /onNavigate\?\.\('mutasi'\)/);
+  assert.match(syncPage, /result\.holdIndependenCount > 0/);
+  assert.match(syncPage, /onNavigate\?\.\('hold'\)/);
+});
+
 test('manual retry re-enters sync routing instead of bypassing preflight', () => {
   const start = syncPage.indexOf('const handleRetryItem = useCallback(async (row) => {');
   const end = syncPage.indexOf('const handleMarkSuccess', start);
