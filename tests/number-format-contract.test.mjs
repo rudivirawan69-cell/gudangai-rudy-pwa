@@ -32,4 +32,13 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(holdHistory, /formatNumber\(item\.qtyTarget\)/, 'HOLD target quantity must use Indonesian formatting.');
   assert.match(holdHistory, /formatNumber\(item\.qtyRealized\)/, 'HOLD realized quantity must use Indonesian formatting.');
   assert.match(holdHistory, /formatNumber\(item\.sisaQty\)/, 'HOLD remaining quantity must use Indonesian formatting.');
+  const dashboard = readFileSync(new URL('../src/pages/DashboardPage.jsx', import.meta.url), 'utf8');
+  const syncQueue = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
+  assert.match(dashboard, /formatNumber\(it\.qtyDatang\).*formatNumber\(it\.qtyPO\)/, 'Dashboard PO quantities must use Indonesian formatting.');
+  assert.match(dashboard, /formatNumber\(arrivalItem\.qtyDatang\)/, 'Dashboard arrival summary must use Indonesian formatting.');
+  assert.match(dashboard, /formatCount\(r\.total\)/, 'Dashboard division counts must use Indonesian formatting.');
+  assert.match(syncQueue, /formatCount\(progress\.totalProses/, 'Sync progress counts must use Indonesian formatting.');
+  assert.match(syncQueue, /value=\{row\.qty\}/, 'Sync queue quantity input must remain raw when editable.');
+  assert.match(inputPage, /value=\{value\}/, 'Input cart quantity must remain a raw controlled input value.');
+
 });
