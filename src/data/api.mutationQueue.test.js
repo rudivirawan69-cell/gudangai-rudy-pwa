@@ -28,6 +28,7 @@ describe('paired mutation outbox staging', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.resetModules();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
 
   it('stores source OUT and target IN in one verified queue snapshot', async () => {
