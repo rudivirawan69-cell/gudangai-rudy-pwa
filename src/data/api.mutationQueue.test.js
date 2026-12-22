@@ -411,6 +411,20 @@ describe('Sync queue HOLD preflight routing', () => {
     expect(getTransactionHistory().find((row) => row.clientItemId === holdId)).toMatchObject({ status: 'hold' });
   });
 
+  it('commitReadyOnly excludes unclassified and NEEDS_ATTENTION rows from the main Spreadsheet writer', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([
+      { id: 'Q-UNCLASSIFIED', transactionId: 'TX-UNCLASSIFIED', status: 'PENDING_REVIEW', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-UNCLASSIFIED', kode: 'CV-UNCLASSIFIED', nama: 'Belum Diklasifikasi', qty: 1, satuan: 'Pack' }] },
+      { id: 'Q-READY', transactionId: 'TX-READY', status: 'READY_TO_SEND', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-READY', kode: 'CV-READY', nama: 'Sudah Diklasifikasi', qty: 2, satuan: 'Pack', queueStatus: 'READY_TO_SEND' }] },
+      { id: 'Q-ATTENTION', transactionId: 'TX-ATTENTION', status: 'NEEDS_ATTENTION', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-ATTENTION', kode: 'CV-ATTENTION', nama: 'Perlu Perhatian', qty: 3, satuan: 'Pack', queueStatus: 'NEEDS_ATTENTION' }] },
+    ]));
+    const { syncPendingQueue } = await import('./api');
+    const result = await syncPendingQueue({ commitReadyOnly: true });
+    const bulk = calls.find((call) => call.action === 'bulkTransaction');
+    expect(result.synced).toBe(1);
+    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual(['CI-READY']);
+  });
+
   it('classifies first without writing clean rows, then writes only READY_TO_SEND rows on operator confirmation', async () => {
     const calls = installSyncFetch();
     localStorage.setItem('gudangai_queue', JSON.stringify([{
