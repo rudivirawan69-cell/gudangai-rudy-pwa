@@ -236,3 +236,60 @@ describe('Supabase mutation draft repository', () => {
   });
 
 });
+
+describe('operator-selected mutation quantity', () => {
+  const updatedAt = '2026-12-22T03:00:00.000Z';
+
+  it('updates only a pending draft with an optimistic version check and verifies the saved quantity', async () => {
+    const updated = { id: draftId, status: 'PENDING_APPROVAL', quantity: 50, updated_at: '2026-12-22T03:01:00.000Z' };
+    const fetchMock = vi.fn().mockResolvedValue(response([updated]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationDraftQuantity } = await import('./mutationDrafts');
+    const result = await updateAgentMutationDraftQuantity({
+      accessToken, draftId, expectedStatus: 'PENDING_APPROVAL', expectedUpdatedAt: updatedAt, quantity: 50,
+    });
+    expect(result).toEqual(updated);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('status=eq.PENDING_APPROVAL');
+    expect(String(url)).toContain('updated_at=eq.');
+    expect(options.method).toBe('PATCH');
+    expect(JSON.parse(options.body)).toEqual({ quantity: 50 });
+  });
+
+  it('recovers an ambiguous quantity update only when read-back confirms the exact pending value', async () => {
+    const updated = { id: draftId, status: 'PENDING_APPROVAL', quantity: 50 };
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('connection dropped after PATCH'))
+      .mockResolvedValueOnce(response([updated]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationDraftQuantity } = await import('./mutationDrafts');
+    const result = await updateAgentMutationDraftQuantity({
+      accessToken, draftId, expectedUpdatedAt: updatedAt, quantity: 50,
+    });
+    expect(result).toEqual(updated);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('id=eq.' + draftId);
+  });
+
+  it('does not overwrite a draft already approved by another operator', async () => {
+    const approved = { id: draftId, status: 'APPROVED', quantity: 50 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([approved]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationDraftQuantity } = await import('./mutationDrafts');
+    await expect(updateAgentMutationDraftQuantity({
+      accessToken, draftId, expectedUpdatedAt: updatedAt, quantity: 50,
+    })).rejects.toThrow(/sudah disetujui|diedit operator lain/i);
+  });
+
+  it('rejects non-positive operator quantities before any network request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateAgentMutationDraftQuantity } = await import('./mutationDrafts');
+    await expect(updateAgentMutationDraftQuantity({
+      accessToken, draftId, expectedUpdatedAt: updatedAt, quantity: 0,
+    })).rejects.toThrow(/lebih dari nol/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
