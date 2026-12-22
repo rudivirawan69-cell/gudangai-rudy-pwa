@@ -435,6 +435,7 @@ describe('Sync queue HOLD preflight routing', () => {
 describe('paired mutation sync uses the atomic backend pair action', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
     vi.resetModules();
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
