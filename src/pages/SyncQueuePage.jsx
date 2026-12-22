@@ -149,7 +149,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
               <p className="font-extrabold">LAPORAN HOLD · STOK TIDAK CUKUP</p>
               <p className="mt-1 break-words">Barang: <b>{row.nama || '—'}</b> · Kode: <b>{row.kode || '—'}</b></p>
               <p className="mt-1">Entitas: <b>{row.entity || '—'}</b> · Diminta: <b>{formatNumber(row.qty)} {row.satuan || ''}</b> · Waktu kejadian: <b>{formatHoldTimestamp(row.createdAt) || row.tanggal || 'Tidak tersedia'}</b></p>
-              <p className="mt-1">Stok aktual {row.entity}: <b>{stockSnapshot && Number.isFinite(Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok)) ? formatNumber(stockSnapshot.stockAkhir ?? stockSnapshot.stok) + ' ' + (stockSnapshot.satuan || row.satuan || '') : 'Belum dapat diverifikasi'}</b> · Diminta: <b>{row.qty} {row.satuan || ''}</b>.</p>
+              <p className="mt-1">Stok aktual {row.entity}: <b>{stockSnapshot && Number.isFinite(Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok)) ? formatNumber(stockSnapshot.stockAkhir ?? stockSnapshot.stok) + ' ' + (stockSnapshot.satuan || row.satuan || '') : 'Belum dapat diverifikasi'}</b> · Diminta: <b>{formatNumber(row.qty)} {row.satuan || ''}</b>.</p>
               <p className="mt-1">Alasan: {row.lastError || 'Stok tersedia pada entitas sumber lebih kecil daripada kuantitas yang diminta.'}</p>
               {serverRec?.status === 'BLOCKED_IDENTITY_REVIEW' ? (
                 <p className="mt-1 font-semibold text-red-800">DITAHAN (Tinjau Identitas): {serverRec.reason || serverRec.blockedReason || 'Pasangan sedang ditinjau'}{serverRec.kodePengirim ? ` (${serverRec.kodePengirim})` : ''}.</p>
@@ -385,7 +385,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       'KONFIRMASI PENYELESAIAN MANUAL\n\n' +
       'Pastikan Anda sudah melihat baris transaksi yang benar di spreadsheet UTAMA.\n' +
       'Sheet: ' + sheet + '\nEntitas: ' + (row.entity || '-') + '\nTanggal: ' + (row.tanggal || '-') +
-      '\nKode: ' + (row.kode || '-') + '\nQty: ' + row.qty +
+      '\nKode: ' + (row.kode || '-') + '\nQty: ' + formatNumber(row.qty) +
       '\n\nTindakan ini TIDAK mengirim data ke server. Item lokal akan dipindahkan ke Riwayat sebagai selesai manual dan dihapus dari antrean perangkat.\n\nLanjutkan hanya jika data sudah benar-benar tercatat.'
     );
     if (!confirmed) return;
