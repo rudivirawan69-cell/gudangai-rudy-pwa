@@ -42,6 +42,8 @@ test('PWA retries only after exact identity read-back confirms NOT_WRITTEN', () 
   assert.match(api, /String\(check\?\.transactionId \|\| ''\) === identity\.transactionId/);
   assert.match(api, /String\(check\?\.nonce \|\| ''\) === identity\.nonce/);
   assert.match(api, /writeSkipped: true/);
+  assert.match(api, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);
+  assert.doesNotMatch(api.slice(api.indexOf('export async function retryUnwrittenPendingItem'), api.indexOf('export async function submitPO')), /submitOneItem\(/);
 });
 
 test('Cloudflare Front gateway allows the authenticated paired-mutation action', () => {
