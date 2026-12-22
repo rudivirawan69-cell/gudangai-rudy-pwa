@@ -376,12 +376,19 @@ describe('Sync queue HOLD preflight routing', () => {
         success: true, status: 'OPEN', holdId: 'HOLD-' + body.clientItemId,
         readBack: { matched: true, transactionId: 'HOLD-' + body.clientItemId },
       }), { status: 200 });
-      if (action === 'bulkTransaction') return new Response(JSON.stringify({
-        success: true, successCount: 1, results: [{
-          success: true, clientItemId: cleanId, transactionId: 'TX-' + cleanId,
-          readBack: { matched: true, transactionId: 'TX-' + cleanId, sheet: 'Barang keluar' },
-        }],
-      }), { status: 200 });
+      if (action === 'bulkTransaction') {
+        const transactions = Array.isArray(body.transactions) ? body.transactions : [];
+        return new Response(JSON.stringify({
+          success: true, successCount: transactions.length, results: transactions.map((tx) => {
+            const id = String(tx.clientItemId || tx.requestId || cleanId);
+            const transactionId = String(tx.transactionId || 'TX-' + id);
+            return {
+              success: true, clientItemId: id, transactionId,
+              readBack: { matched: true, transactionId, sheet: 'Barang keluar' },
+            };
+          }),
+        }), { status: 200 });
+      }
       throw new Error('Unexpected API action: ' + action);
     }));
     return calls;
