@@ -295,6 +295,7 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(sync, /includePairedMutations = false/);
   assert.match(sync, /commitReadyOnly = false/);
   assert.match(sync, /if \(commitReadyOnly && status !== 'READY_TO_SEND'\) return false/);
+  assert.match(sync, /!classifyOnly && !commitReadyOnly && offset < verificationCandidates\.length/);
   assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
   assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
   assert.match(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
