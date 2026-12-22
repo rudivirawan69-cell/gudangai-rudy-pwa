@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatNumber, formatCount } from '../utils/formatNumber.js';
 import { dateKeyInWib, shiftDateKey, todayWibKey, weekdayWibShort } from '../utils/wibDate';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useStock } from '../hooks/useStock';
@@ -156,7 +157,7 @@ function DivisionStatus3D({ sourceRows }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-[13px] font-bold text-slate-800 uppercase tracking-wide truncate">{r.divisi}</span>
-                <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{r.total} SKU</span>
+                <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{formatCount(r.total)} SKU</span>
               </div>
               <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
                 <div className="h-full bg-emerald-500" style={{ width: `${aPct}%` }} />
@@ -165,9 +166,9 @@ function DivisionStatus3D({ sourceRows }) {
               </div>
               <div className="flex items-center justify-between mt-1">
                 <div className="flex items-center gap-2 text-[10px] tabular-nums">
-                  <span className="text-emerald-600">● {r.aman}</span>
-                  <span className="text-amber-500">● {r.waspada}</span>
-                  <span className="text-red-500">● {r.kritis}</span>
+                  <span className="text-emerald-600">● {formatCount(r.aman)}</span>
+                  <span className="text-amber-500">● {formatCount(r.waspada)}</span>
+                  <span className="text-red-500">● {formatCount(r.kritis)}</span>
                 </div>
                 <span className="text-[10px] font-semibold text-red-600 tabular-nums">{kritisPct}% kritis</span>
               </div>
@@ -905,9 +906,9 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                         <span className="text-slate-400 font-semibold mr-1">#{String(it.itemNo || idx + 1).padStart(2, '0')}</span>
                         {it.nama}
                       </p>
-                      <p className="text-[11px] text-slate-500">{it.satuan}{it.size ? ` · ${it.size}` : ''} · {it.qtyDatang}/{it.qtyPO}</p>
+                      <p className="text-[11px] text-slate-500">{it.satuan}{it.size ? ` · ${it.size}` : ''} · {formatNumber(it.qtyDatang)}/{formatNumber(it.qtyPO)}</p>
                       {(it.poCV > 0 || it.poPT > 0) && (
-                        <p className="text-[10px] text-slate-500">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${it.qtyDatangCV}/${it.poCV} · PT: ${it.qtyDatangPT}/${it.poPT}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${it.qtyDatangTidakTerpetakan}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
+                        <p className="text-[10px] text-slate-500">{it.qtyDatangCV != null && it.qtyDatangPT != null ? `CV: ${formatNumber(it.qtyDatangCV)}/${formatNumber(it.poCV)} · PT: ${formatNumber(it.qtyDatangPT)}/${formatNumber(it.poPT)}${it.qtyDatangTidakTerpetakan > 0 ? ` · Tidak terpetakan: ${formatNumber(it.qtyDatangTidakTerpetakan)}` : ''}` : 'Rincian kedatangan CV/PT belum diverifikasi backend.'}</p>
                       )}
                     </div>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badge}`}>{it.status}</span>
@@ -967,7 +968,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
               </button>
             </div>
             <p className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-              Sudah datang: {Number(arrivalItem.qtyDatang) || 0} · Total PO: {Number(arrivalItem.qtyPO) || 0} · Sisa: {Math.max(0, (Number(arrivalItem.qtyPO) || 0) - (Number(arrivalItem.qtyDatang) || 0))}
+              Sudah datang: {formatNumber(arrivalItem.qtyDatang)} · Total PO: {formatNumber(arrivalItem.qtyPO)} · Sisa: {formatNumber(Math.max(0, (Number(arrivalItem.qtyPO) || 0) - (Number(arrivalItem.qtyDatang) || 0)))}
             </p>
             {(Number(arrivalItem.poCV) || 0) > 0 && (Number(arrivalItem.poPT) || 0) > 0 ? (
               <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">PO terbagi ke CV dan PT. Konfirmasi dinonaktifkan sementara sampai backend dapat menghitung sisa per entitas dengan akurat.</p>
