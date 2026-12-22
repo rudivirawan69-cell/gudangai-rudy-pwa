@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { HOLD_CHUNK_SIZE } from '../data/holdMutationApi';
+import { formatNumber, formatCount } from '../utils/formatNumber.js';
 import './MutasiHoldRiwayatPanel.css';
 
 const EVENT_LABELS = {
@@ -215,7 +216,7 @@ export default function MutasiHoldRiwayatPanel({
       });
       setFeedback({
         type: 'success',
-        message: `Mutasi selesai (${res.pairId}). ${res.holdLifecycle ? `Status HOLD: ${res.holdLifecycle.status}, sisa ${res.holdLifecycle.sisaQty}.` : ''}`,
+        message: `Mutasi selesai (${res.pairId}). ${res.holdLifecycle ? `Status HOLD: ${res.holdLifecycle.status}, sisa ${formatNumber(res.holdLifecycle.sisaQty)}.` : ''}`,
       });
       setActiveMutasi(null);
       setAmbiguousPairIdsByHoldId((current) => {
@@ -401,7 +402,7 @@ export default function MutasiHoldRiwayatPanel({
                     <span className="hm-badge" data-status={item.status}>{item.status}</span>
                   </div>
                   <div className="hm-muted">
-                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Target {item.qtyTarget} · Realisasi {item.qtyRealized} · Sisa <strong>{item.sisaQty}</strong>
+                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Target {formatNumber(item.qtyTarget)} · Realisasi {formatNumber(item.qtyRealized)} · Sisa <strong>{formatNumber(item.sisaQty)}</strong>
                   </div>
                   <div className="hm-muted">{formatTime(item.timestamp)} {item.note ? `· ${item.note}` : ''}</div>
                 </div>
@@ -447,7 +448,7 @@ export default function MutasiHoldRiwayatPanel({
                     <span className="hm-badge" data-status={item.status}>{item.status}</span>
                   </div>
                   <div className="hm-muted">
-                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Qty {item.qtyRealized}/{item.qtyTarget} (Sisa {item.sisaQty})
+                    {EVENT_LABELS[item.eventType] || item.eventType} · {item.direction || '-'} · Qty {formatNumber(item.qtyRealized)}/{formatNumber(item.qtyTarget)} (Sisa {formatNumber(item.sisaQty)})
                   </div>
                   <div className="hm-muted">{formatTime(item.timestamp)} {item.note ? `· ${item.note}` : ''}</div>
                 </div>
