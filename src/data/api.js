@@ -1377,8 +1377,8 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         }
       }
     }
-    if (!classifyOnly && includePairedMutations) {
     const pairedGroups = new Map();
+    if (!classifyOnly && includePairedMutations) {
     for (const entry of processQueue) {
       for (const item of entry.items || []) {
         const pairId = String(entry.pairedMutationId || item.pairedMutationId || '').trim();
