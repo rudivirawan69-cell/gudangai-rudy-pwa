@@ -160,7 +160,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.needsReconciliation).toBe(true);
     expect(result.writeSkipped).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('holds READBACK_FAILED without issuing a write', async () => {
@@ -169,7 +169,7 @@ describe('retryUnwrittenPendingItem fail-closed reconciliation', () => {
     const result = await retryUnwrittenPendingItem(pending);
     expect(result.code).toBe('READBACK_FAILED');
     expect(result.writeSkipped).toBe(true);
-    expect(calls.filter((call) => call.action === 'addTransaction')).toHaveLength(0);
+    expect(calls.filter((call) => call.action === 'bulkTransaction')).toHaveLength(0);
   });
 
   it('holds OFFLINE without issuing a write', async () => {
