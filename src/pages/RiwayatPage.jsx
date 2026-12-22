@@ -1,6 +1,7 @@
 import React, { memo, useMemo, useState, useEffect, useCallback, useDeferredValue, useRef, startTransition } from "react";
 import "./riwayat.css";
 import "./riwayat-filter-size.css";
+import { formatNumber, formatCount } from "../utils/formatNumber.js";
 import { ArrowLeftRight, Building2, CircleCheck, CalendarDays, ChevronDown, ClipboardList } from "lucide-react";
 import { getLocalHistory, getPendingQueue, fetchRemoteTransactionHistory } from "../data/api";
 import {
@@ -31,9 +32,8 @@ const BATCH = 10;
 const TX_BATCH = 20;
 const EMPTY = [];
 
-const fmt = (n) =>
-  new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(n);
-const fmtCount = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(n);
+const fmt = formatNumber;
+const fmtCount = formatCount
 
 function judul(t) {
   const a = t.items[0];
