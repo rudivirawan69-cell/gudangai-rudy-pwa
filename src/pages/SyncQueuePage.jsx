@@ -713,7 +713,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                       Lihat {result.holdIndependenCount} HOLD Independen
                     </button>
                   )}
-                  {result.holdCount > 0 && result.holdMutasiCount === 0 && result.holdIndependenCount === 0 && (
+                  {result.holdCount > (result.holdMutasiCount + result.holdIndependenCount) && (
                     <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
                       Lihat HOLD
                     </button>
