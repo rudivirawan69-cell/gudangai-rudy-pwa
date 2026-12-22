@@ -492,24 +492,25 @@ test('accepts Supabase publishable key when anon key is not configured', async (
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('uses 9Router when configured and does not expose its API key in response', async () => {
+test('uses Gemini Interactions when Nine Router credentials are configured and never exposes the API key', async () => {
   const originalFetch = globalThis.fetch;
   let captured;
+  let capturedHeaders;
   globalThis.fetch = async (url, options) => {
     if (String(url) === `${SUPABASE_URL}/auth/v1/user`) {
       return new Response(JSON.stringify({ id: 'user-test-3' }), { status: 200 });
     }
-    assert.equal(String(url), 'https://9router.com/v1/chat/completions');
-    assert.equal(options.headers.authorization, 'Bearer secret-test-key');
+    assert.equal(String(url), 'https://generativelanguage.googleapis.com/v1beta/interactions');
+    capturedHeaders = options.headers;
     captured = JSON.parse(options.body);
     return new Response(JSON.stringify({
       model: 'test-model',
-      choices: [{ message: { content: 'Jawaban dari 9Router.' } }],
+      output_text: 'Jawaban dari Gemini.',
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', {
-      method: 'POST', body: { message: 'Tes 9Router' },
+      method: 'POST', body: { message: 'Tes koneksi Gemini' },
     }), {
       ...validEnv, NINE_ROUTER_API_KEY: 'secret-test-key',
       NINE_ROUTER_MODEL: 'test-model',
@@ -517,9 +518,11 @@ test('uses 9Router when configured and does not expose its API key in response',
     });
     const payload = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(payload.provider, '9router');
-    assert.equal(payload.reply, 'Jawaban dari 9Router.');
-    assert.equal(captured.messages.at(-1).content, 'Tes 9Router');
+    assert.equal(payload.provider, 'gemini');
+    assert.equal(payload.reply, 'Jawaban dari Gemini.');
+    assert.equal(capturedHeaders['x-goog-api-key'], 'secret-test-key');
+    assert.equal(captured.model, 'test-model');
+    assert.match(captured.input, /Tes koneksi Gemini/);
     assert.equal(JSON.stringify(payload).includes('secret-test-key'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
