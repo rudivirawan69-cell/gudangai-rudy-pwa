@@ -174,9 +174,9 @@ describe('GudangAI Metode C UI contract', () => {
     expect(po).toContain('Total kurang');
     expect(po).toContain('po-recommendation-metrics"');
     expect(status).toContain('Belum selesai:');
-    expect(status).toContain('Sisa {sisa} · PO {it.qtyPO}');
-    expect(status).toContain('Qty PO: {it.qtyPO}');
-    expect(status).toContain('Sudah datang: {it.qtyDatang}');
+    expect(status).toContain('Sisa {formatNumber(sisa)} · PO {formatNumber(it.qtyPO)}');
+    expect(status).toContain('Qty PO: {formatNumber(it.qtyPO)}');
+    expect(status).toContain('Sudah datang: {formatNumber(it.qtyDatang)}');
     expect(status).toContain('selectedItem.qtyPO');
     expect(status).toContain('selectedItem.qtyDatang');
     expect(css).toContain('.po-operational-context');
