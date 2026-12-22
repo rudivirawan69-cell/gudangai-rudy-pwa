@@ -3,7 +3,6 @@ import {
   getPendingQueue,
   syncPendingQueue,
   resolvePendingItem,
-  retryUnwrittenPendingItem,
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
@@ -419,17 +418,18 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setResult(null);
     setSyncing(true);
     try {
-      const res = await retryUnwrittenPendingItem(row);
+      // All retries re-enter the queue router. PENDING_REVIEW rows must rerun
+      // live preflight; PENDING_VERIFY rows are reconciled by the same processor.
+      const res = await syncPendingQueue({ clientItemIds: [String(row.clientItemId)] });
       setRows(flattenQueue(getPendingQueue()));
-      if (!res.success) {
-        setError(res.error || 'Kirim ulang belum berhasil. Item tetap aman di antrean.');
+      if (res.skipped || flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === String(row.clientItemId))) {
+        setError('Item belum selesai diproses. Status dan alasan tetap tersimpan di antrean.');
+        setResult({ synced: 0, failed: 1, message: 'Belum selesai — item tetap aman di antrean.' });
       } else {
         setResult({
           synced: 1,
           failed: 0,
-          message: res.isHold
-            ? 'Item dipulihkan dan dipindahkan ke Riwayat (HOLD — cek rekomendasi mutasi).'
-            : 'Item dipulihkan dan dicatat di Riwayat (Sukses).',
+          message: 'Item diproses ulang melalui preflight, HOLD, dan verifikasi sinkronisasi.',
         });
       }
     } catch (err) {
