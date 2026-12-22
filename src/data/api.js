@@ -1824,6 +1824,7 @@ export async function retryUnwrittenPendingItem(item) {
     };
   }
   const isHold = res.isHold === true || res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
+  const holdLane = isHold ? (/(MUTASI|MUTATION)/.test(String(res.syncState || '').toUpperCase()) ? 'holdMutasi' : 'holdIndependen') : '';
   saveToHistory({
     type: currentItem.type,
     entity: currentItem.entity || currentItem.entitas,
@@ -1843,7 +1844,7 @@ export async function retryUnwrittenPendingItem(item) {
     items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: isHold ? 0 : (res.qty != null ? res.qty : currentItem.qty), satuan: currentItem.satuan || '' }],
   });
   await removePendingByClientIds([currentItem.clientItemId]);
-  return { ...res, removed: true, isHold };
+  return { ...res, removed: true, isHold, holdLane };
 }
 
 export async function submitPO(payload) {
