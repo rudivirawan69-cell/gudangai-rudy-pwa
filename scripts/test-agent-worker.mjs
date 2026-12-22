@@ -1781,10 +1781,11 @@ test('warehouse-aware UI exposes read-only recommendations and keeps BACK execut
   assert.match(inputSource, /stageAgentMutationDraft/);
   assert.match(inputSource, /MutationRecommendationCard/);
   assert.match(mutationCardSource, /Simpan Draft/);
-  assert.match(inputSource, /liveTargetMinimum/);
+  assert.match(inputSource, /updateAgentMutationDraftQuantity/);
+  assert.doesNotMatch(inputSource, /liveTargetMinimum|liveSourceMinimum|sourceSize|targetSize/);
 });
 
-test('PWA approval stages paired CV/PT outbox only after live-stock validation and tracks server read-back', () => {
+test('PWA approval persists operator quantity and stages paired CV/PT outbox for atomic server execution', () => {
   assert.doesNotMatch(assistantSource, /getPendingAgentDrafts|getMutationRecommendations|stageAgentDraft|resolveAgentDraft/);
   assert.match(assistantSource, /Handler Apps Script dan penyimpanan draft belum terverifikasi/);
   assert.doesNotMatch(inputSource, /getPendingAgentDrafts|stageAgentDraft|resolveAgentDraft/);
@@ -1792,7 +1793,8 @@ test('PWA approval stages paired CV/PT outbox only after live-stock validation a
   assert.match(inputSource, /stageAgentMutationDraft/);
   assert.match(inputSource, /callBackendAction\('getAllStock'/);
   assert.match(inputSource, /stockReadAt/);
-  assert.match(inputSource, /liveTargetMinimum/);
+  assert.match(inputSource, /updateAgentMutationDraftQuantity/);
+  assert.doesNotMatch(inputSource, /liveTargetMinimum|liveSourceMinimum|sourceSize|targetSize/);
   assert.match(inputSource, /resolveAgentMutationDraft/);
   assert.match(inputSource, /createAgentMutationExecution/);
   assert.match(inputSource, /stagePairedMutationQueue/);
@@ -1801,6 +1803,10 @@ test('PWA approval stages paired CV/PT outbox only after live-stock validation a
   assert.match(mutationDraftsSource, /updateAgentMutationExecutionSide/);
   assert.match(apiSource, /stagePairedMutationQueue/);
   assert.match(apiSource, /markPairedMutationSideApplied/);
+  assert.match(apiSource, /executePairedMutation\(/);
+  assert.match(apiSource, /verifyPendingItem\(source\)/);
+  assert.match(apiSource, /verifyPendingItem\(target\)/);
+  assert.doesNotMatch(apiSource, /submitItems\(group\.type, group\.entity, pairedItems/);
   assert.match(apiSource, /MUTATION_LEDGER_UPDATE_FAILED/);
   assert.match(syncQueueSource, /stageAgentMutationDraft/);
   assert.match(syncQueueSource, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
