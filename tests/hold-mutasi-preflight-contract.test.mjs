@@ -8,6 +8,7 @@ const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
+const syncPage = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
 const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
@@ -199,8 +200,19 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.match(sync, /classifications\.size !== itemsForRouting\.length/);
   assert.match(sync, /unmarkAppliedMany\(\[id\]\)/);
   assert.match(sync, /confirmedHoldIds\.add\(String\(item\.clientItemId\)\)/);
+  assert.match(sync, /preflightPendingIds\.add\(id\)/);
+  assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'PENDING_REVIEW' : 'PENDING_VERIFY'/);
   assert.match(sync, /if \(!routingItems\.length\) continue/);
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
+});
+
+test('manual retry re-enters sync routing instead of bypassing preflight', () => {
+  const start = syncPage.indexOf('const handleRetryItem = useCallback(async (row) => {');
+  const end = syncPage.indexOf('const handleMarkSuccess', start);
+  const handler = syncPage.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
+  assert.doesNotMatch(handler, /retryUnwrittenPendingItem/);
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
