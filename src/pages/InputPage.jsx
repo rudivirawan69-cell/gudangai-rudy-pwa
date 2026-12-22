@@ -10,7 +10,7 @@ import {
   detectEntityFromText, scanBarcodeFromVideo,
 } from '../data/pdfValidate';
 import {
-  fetchStock, callBackendAction, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification, setBackendBatchMaxItems,
+  fetchStock, callBackendAction, stagePendingTransaction, stagePairedMutationQueue, getPendingQueue, pushNotification,
 } from '../data/api';
 import { searchMaster } from '../data/master';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -862,73 +862,18 @@ export default function InputPage({ onNavigate }) {
 
     submittingRef.current = true;
     setSubmitting(true);
-    let handoffAfterTimeout = false;
-    let handoffTimer = null;
     try {
       const queueType = txType === 'masuk' ? 'barangMasuk' : txType === 'rusak' ? 'barangRusak' : 'barangKeluar';
-      let cleanItems = items;
-      let holdMutasiCount = 0;
-      let holdIndependenCount = 0;
-      if (txType === 'keluar') {
-        const preflight = { bersih: [], holdMutasi: [], holdIndependen: [], rejected: [], maxChunk: 15 };
-        let preflightChunkSize = 15;
-        for (let offset = 0; offset < items.length;) {
-          const chunk = items.slice(offset, offset + preflightChunkSize);
-          const response = await callBackendAction('preflightHoldMutationBatch', {
-            items: chunk.map((item) => ({
-              kode: item.kode, nama: item.nama, qty: item.qty, satuan: item.satuan,
-              entitas: entity, sumber: 'INPUT', refId: '',
-            })),
-          });
-          if (!response || response.success !== true) {
-            throw new Error(response?.error || 'Preflight stok live gagal. Tidak ada item yang dimasukkan ke Sinkronisasi.');
-          }
-          const nextMax = Number(response.maxChunk);
-          preflightChunkSize = Number.isFinite(nextMax) && nextMax > 0 ? Math.min(50, Math.floor(nextMax)) : 15;
-          preflight.maxChunk = preflightChunkSize;
-          for (const key of ['bersih', 'holdMutasi', 'holdIndependen', 'rejected']) {
-            const rows = Array.isArray(response[key]) ? response[key] : [];
-            preflight[key].push(...rows.map((row) => ({ ...row, index: Number(row.index) + offset })));
-          }
-          offset += chunk.length;
-        }
-        setBackendBatchMaxItems(preflight.maxChunk || 15);
-        if (preflight.rejected.length) {
-          const first = preflight.rejected[0];
-          throw new Error(first.reason || 'Ada item yang belum lolos validasi stok live. Keranjang dipertahankan.');
-        }
-        const holdRows = [...preflight.holdMutasi, ...preflight.holdIndependen];
-        holdMutasiCount = preflight.holdMutasi.length;
-        holdIndependenCount = preflight.holdIndependen.length;
-        for (const row of holdRows) {
-          const original = items[Number(row.index)];
-          if (!original) throw new Error('Pemetaan item HOLD tidak cocok dengan keranjang. Tidak ada item tambahan yang dikirim.');
-          const stagedHold = await callBackendAction('stageHoldFromPreflight', {
-            kode: original.kode, entitas: entity, qty: original.qty, tanggal,
-            clientItemId: original.clientItemId,
-            keterangan: original.keterangan || 'HOLD otomatis hasil preflight stok kurang',
-          });
-          if (!stagedHold || stagedHold.success !== true || stagedHold.status !== 'OPEN') {
-            throw new Error(stagedHold?.error || 'Pencatatan HOLD belum terverifikasi. Keranjang dipertahankan; retry memakai ID item yang sama.');
-          }
-        }
-        cleanItems = (Array.isArray(preflight.bersih) ? preflight.bersih : [])
-          .map((row) => items[Number(row.index)])
-          .filter(Boolean);
+      // Input is a fast, durable handoff only. Live stock preflight and lane
+      // classification belong to Sync so every submitted row has one owner.
+      const stagedIds = await stagePendingTransaction({
+        type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: true,
+      });
+      const stagedSet = new Set((stagedIds || []).map(String));
+      if (items.some((item) => !stagedSet.has(String(item.clientItemId)))) {
+        throw new Error('Verifikasi antrean tidak lengkap. Keranjang dipertahankan agar tidak ada transaksi hilang.');
       }
-      const holdCount = holdMutasiCount + holdIndependenCount;
-      const handoffTarget = holdIndependenCount > 0 && holdMutasiCount === 0 ? 'hold' : holdCount ? 'mutasi' : 'sync';
-      handoffTimer = setTimeout(() => {
-        if (!submittingRef.current) return;
-        handoffAfterTimeout = true;
-        setSubmitting(false);
-        setStatusBanner('Input melepas proses setelah 5 detik. ' + (handoffTarget === 'mutasi' ? 'Halaman HOLD/Mutasi mengambil alih pemeriksaan.' : 'Sinkronisasi mengambil alih di latar belakang; antrean tetap dijaga.'));
-        onNavigate?.(handoffTarget);
-      }, 5000);
-      if (cleanItems.length) {
-        await stagePendingTransaction({ type: queueType, entity, tanggal, items: cleanItems, status: 'PENDING_REVIEW', autoSend: true });
-      }
-      clearTimeout(handoffTimer);
+
       const submittedIds = new Set(items.map((item) => String(item.clientItemId || '')));
       const remainingCart = cart.filter((item) => !submittedIds.has(String(item.clientItemId || '')) || !(Number(item.qty) > 0));
       const nextDraft = {
@@ -941,17 +886,12 @@ export default function InputPage({ onNavigate }) {
       setAccuracy(null);
       setPdfReview([]);
       setReviewSourceLabel('PDF');
-      setStatusBanner(
-        holdCount
-          ? `${cleanItems.length} item bersih masuk Sinkronisasi; ${holdMutasiCount} HOLD menunggu Mutasi dan ${holdIndependenCount} HOLD independen siap diperiksa pada halaman HOLD/Mutasi.`
-          : `${cleanItems.length} item diserahkan ke Sinkronisasi. Proses pengiriman berjalan otomatis; hasil terverifikasi diteruskan ke Beranda.`
-      );
-      if (!handoffAfterTimeout) onNavigate?.(holdIndependenCount > 0 && holdMutasiCount === 0 ? 'hold' : holdCount ? 'mutasi' : 'sync');
+      setStatusBanner(`${items.length} item tersimpan di antrean. Sinkronisasi mengambil alih pemeriksaan stok, HOLD, dan penulisan Spreadsheet.`);
+      onNavigate?.('sync');
     } catch (error) {
-      clearTimeout(handoffTimer);
       const message = error?.message || 'Antrean tidak tersimpan. Item tetap ada di keranjang.';
       setStatusBanner(message);
-      if (handoffAfterTimeout) pushNotification({ type: 'warning', title: 'Input belum berhasil diserahkan', body: message + ' Draft input tetap dipertahankan.' });
+      pushNotification({ type: 'warning', title: 'Input belum berhasil diserahkan', body: message + ' Draft input tetap dipertahankan.' });
     } finally {
       setSubmitting(false);
       submittingRef.current = false;
