@@ -174,7 +174,7 @@ export async function updateAgentMutationDraftQuantity({
   if (!Number.isFinite(qty) || qty <= 0) throw new Error('Qty operator harus berupa angka lebih dari nol.');
   const version = String(expectedUpdatedAt || '').trim();
   const parsedVersion = new Date(version);
-  if (!version || !Number.isFinite(parsedVersion.getTime()) || parsedVersion.toISOString() !== version) {
+  if (!version || !Number.isFinite(parsedVersion.getTime())) {
     throw new Error('Versi draft tidak valid. Muat ulang draft sebelum mengubah Qty.');
   }
 
