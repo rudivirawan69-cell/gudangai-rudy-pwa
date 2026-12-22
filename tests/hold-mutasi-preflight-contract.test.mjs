@@ -8,6 +8,7 @@ const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 const inputPage = readFileSync(new URL('../src/pages/InputPage.jsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../src/data/api.js', import.meta.url), 'utf8');
+const holdSyncPreflight = readFileSync(new URL('../src/data/holdSyncPreflight.js', import.meta.url), 'utf8');
 const syncPage = readFileSync(new URL('../src/pages/SyncQueuePage.jsx', import.meta.url), 'utf8');
 const holdPanel = readFileSync(new URL('../src/components/MutasiHoldRiwayatPanel.jsx', import.meta.url), 'utf8');
 const holdApi = readFileSync(new URL('../src/data/holdMutationApi.js', import.meta.url), 'utf8');
@@ -190,9 +191,9 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   const syncStart = api.indexOf('export async function syncPendingQueue');
   const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
   const sync = api.slice(syncStart, syncEnd);
-  const preflightAt = sync.indexOf("callBackendAction('preflightHoldMutationBatch'");
-  const holdStageAt = sync.indexOf("callBackendAction('stageHoldFromPreflight'");
-  const cleanRouteAt = sync.indexOf('routingItems = preflight.bersih.map');
+  const preflightAt = sync.indexOf('preflightAndStageHolds');
+  const holdStageAt = sync.indexOf("action === 'stageHoldFromPreflight'");
+  const cleanRouteAt = sync.indexOf('routingItems = [...pairedItems, ...classified.cleanItems]');
   const submitAt = sync.indexOf('submitItems(group.type, group.entity, routingItems');
   assert.ok(syncStart >= 0 && syncEnd > syncStart);
   assert.ok(preflightAt >= 0 && holdStageAt > preflightAt);
@@ -200,16 +201,18 @@ test('Sync owns live preflight, stages HOLD lanes, and submits only clean rows',
   assert.match(sync, /classifications\.size !== itemsForRouting\.length/);
   assert.match(sync, /Status transaksi belum pasti/);
   assert.doesNotMatch(sync, /unmarkAppliedMany\(\[id\]\)/);
-  assert.match(sync, /confirmedHoldIds\.add\(String\(item\.clientItemId\)\)/);
+  assert.match(sync, /confirmedHoldIds\.add\(id\)/);
   assert.match(sync, /preflightPendingIds\.add\(id\)/);
-  assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'PENDING_REVIEW' : 'PENDING_VERIFY'/);
+  assert.match(sync, /queueStatus: preflightPendingIds\.has\(id\) \? 'NEEDS_ATTENTION' : 'PENDING_VERIFY'/);
+  assert.match(holdSyncPreflight, /staged\?\.readBack\?\.matched === true/);
+  assert.match(holdSyncPreflight, /onHoldStagePending/);
   assert.match(sync, /if \(!routingItems\.length\) continue/);
   assert.doesNotMatch(sync, /submitItems\(group\.type, group\.entity, items,/);
 });
 
 test('Sync result exposes direct destinations for both HOLD lanes', () => {
-  assert.match(api, /holdMutasiCount: confirmedHoldMutasiIds\.size/);
-  assert.match(api, /holdIndependenCount: confirmedHoldIndependentIds\.size/);
+  assert.match(api, /holdMutasiCount: confirmedHoldMutasiIds\.size \+ readBackHoldMutasiCount/);
+  assert.match(api, /holdIndependenCount: confirmedHoldIndependentIds\.size \+ readBackHoldIndependenCount/);
   assert.match(syncPage, /result\.holdMutasiCount > 0/);
   assert.match(syncPage, /onNavigate\?\.\('mutasi'\)/);
   assert.match(syncPage, /result\.holdIndependenCount > 0/);
