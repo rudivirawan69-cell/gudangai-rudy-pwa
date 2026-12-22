@@ -120,6 +120,7 @@ const QUEUE_STATUS_LABEL = {
   ERROR: 'Gagal kirim',
   RETRY: 'Perlu kirim ulang',
   NEEDS_ATTENTION: 'Perlu perhatian',
+  HOLD_STAGING: 'Mencatat HOLD — menunggu verifikasi',
 };
 
 const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
@@ -130,7 +131,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const serverRec = row.mutationRecommendation || null;
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
-  const requiresVerification = normalizedStatus === 'PENDING_VERIFY';
+  const requiresVerification = normalizedStatus === 'PENDING_VERIFY' || normalizedStatus === 'HOLD_STAGING';
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
@@ -241,8 +242,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         setResult({
           synced: Number(detail.result?.synced || 0),
           failed: Number(detail.result?.failed || 0),
+          holdCount: Number(detail.result?.holdCount || 0),
+          holdMutasiCount: Number(detail.result?.holdMutasiCount || 0),
+          holdIndependenCount: Number(detail.result?.holdIndependenCount || 0),
           skipped: !!detail.result?.skipped,
-          message: detail.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${detail.result?.synced || 0} item terkonfirmasi · ${flattenQueue(getPendingQueue()).length} item masih perlu verifikasi.`,
+          message: detail.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${detail.result?.synced || 0} item diproses · ${detail.result?.holdCount || 0} HOLD dialihkan ke antrean HOLD/Mutasi · ${flattenQueue(getPendingQueue()).length} item masih perlu verifikasi.`,
         });
       } else if (detail.state === 'failed') {
         setSyncing(false);
@@ -263,8 +267,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           setResult({
             synced: Number(saved.result?.synced || 0),
             failed: Number(saved.result?.failed || 0),
+            holdCount: Number(saved.result?.holdCount || 0),
+            holdMutasiCount: Number(saved.result?.holdMutasiCount || 0),
+            holdIndependenCount: Number(saved.result?.holdIndependenCount || 0),
             skipped: !!saved.result?.skipped,
-            message: saved.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${saved.result?.synced || 0} item terkonfirmasi. Hasil terbaru sudah diproses.`,
+            message: saved.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${saved.result?.synced || 0} item diproses · ${saved.result?.holdCount || 0} HOLD telah dialihkan ke antrean HOLD/Mutasi.`,
           });
         } else if (saved.state === 'failed') setError(saved.error || 'Sinkronisasi otomatis gagal.');
       }
@@ -563,10 +570,13 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setResult({
         synced: res.synced ?? confirmedCount,
         failed: res.failed ?? 0,
+        holdCount: Number(res.holdCount || 0),
+        holdMutasiCount: Number(res.holdMutasiCount || 0),
+        holdIndependenCount: Number(res.holdIndependenCount || 0),
         skipped: !!res.skipped,
         message: res.skipped
           ? 'Lewati — offline atau sinkronisasi sedang berjalan.'
-          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. Rincian akhir ada di Riwayat.`,
+          : `${res.synced ?? confirmedCount} item diproses · ${res.holdCount || 0} HOLD dialihkan ke halaman HOLD/Mutasi · ${after.length} item masih perlu verifikasi.`,
       });
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
@@ -687,8 +697,22 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             </button>
           </div>
           {result && (
-            <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
+            <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped || result.holdCount > 0 ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
               <p className="font-semibold">{result.message}</p>
+              {Number(result.holdCount || 0) > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {Number(result.holdMutasiCount || 0) > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('mutasi')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Buka Mutasi ({result.holdMutasiCount})
+                    </button>
+                  )}
+                  {Number(result.holdIndependenCount || 0) > 0 && (
+                    <button type="button" onClick={() => onNavigate?.('hold')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
+                      Buka HOLD ({result.holdIndependenCount})
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
           {error && (
