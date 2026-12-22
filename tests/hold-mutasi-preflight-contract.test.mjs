@@ -299,4 +299,7 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
   assert.match(inputPage, /autoSend: false/);
   assert.doesNotMatch(app, /claimPendingAutoSend|runAutoSync = async/);
+  assert.match(syncPage, /rows\.filter\(\(r\) => r\.clientItemId && !r\.pairedMutationId\)/);
+  assert.match(syncPage, /disabled=\{syncing \|\| isPairedMutation\}/);
+  assert.match(syncPage, /row\.pairedMutationId \|\| bulkRunningRef\.current/);
 });
