@@ -16,9 +16,15 @@ function cleanText(value, max, label) {
   return text;
 }
 
-function finiteNonNegative(value, label) {
+function finiteNumber(value, label) {
   const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) throw new Error(label + ' tidak valid.');
+  if (!Number.isFinite(number)) throw new Error(label + ' tidak valid.');
+  return number;
+}
+
+function finiteNonNegative(value, label) {
+  const number = finiteNumber(value, label);
+  if (number < 0) throw new Error(label + ' tidak valid.');
   return number;
 }
 
@@ -56,9 +62,9 @@ function normalizeDraftInput({ recommendation, accessToken, userId, idempotencyK
     item_name: cleanText(recommendation.nama || recommendation.itemName, 180, 'Nama barang'),
     quantity,
     unit: cleanText(recommendation.satuan || recommendation.unit, 32, 'Satuan'),
-    source_balance: finiteNonNegative(recommendation.fromStock ?? recommendation.partnerStock, 'Stok gudang asal'),
+    source_balance: finiteNumber(recommendation.fromStock ?? recommendation.partnerStock, 'Stok gudang asal'),
     source_minimum: finiteNonNegative(recommendation.sourceMinimum ?? recommendation.fromMinimum ?? 0, 'Batas minimum gudang asal'),
-    target_balance: finiteNonNegative(recommendation.toStock ?? recommendation.currentStock, 'Stok gudang tujuan'),
+    target_balance: finiteNumber(recommendation.toStock ?? recommendation.currentStock, 'Stok gudang tujuan'),
     target_minimum: finiteNonNegative(recommendation.targetMinimum ?? recommendation.toMinimum ?? 0, 'Batas minimum gudang tujuan'),
     recommendation_reason: cleanText(recommendation.alasan || recommendation.reason, 1000, 'Alasan rekomendasi'),
     stock_read_at: stockReadAt,
