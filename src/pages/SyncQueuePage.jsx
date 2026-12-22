@@ -632,7 +632,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                Verifikasi semua di server ({verifyCandidates.length})
+                Verifikasi semua di server ({formatCount(verifyCandidates.length)})
               </>
             )}
           </button>
@@ -644,22 +644,22 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           <div className="grid grid-cols-4 gap-1.5 text-center">
             <div className="rounded-lg bg-white/80 py-1.5 border border-cyan-100">
               <p className="text-[10px] font-semibold text-slate-500">Proses</p>
-              <p className="text-sm font-black text-slate-900 tabular-nums">{progress.totalProses ?? progress.total ?? 0}</p>
+              <p className="text-sm font-black text-slate-900 tabular-nums">{formatCount(progress.totalProses ?? progress.total ?? 0)}</p>
             </div>
             <div className="rounded-lg bg-emerald-50 py-1.5 border border-emerald-200">
               <p className="text-[10px] font-semibold text-emerald-700">Done</p>
-              <p className="text-sm font-black text-emerald-800 tabular-nums">{progress.done ?? progress.success ?? 0}</p>
+              <p className="text-sm font-black text-emerald-800 tabular-nums">{formatCount(progress.done ?? progress.success ?? 0)}</p>
             </div>
             <div className="rounded-lg bg-amber-50 py-1.5 border border-amber-200">
               <p className="text-[10px] font-semibold text-amber-700">Hold</p>
-              <p className="text-sm font-black text-amber-800 tabular-nums">{progress.hold ?? 0}</p>
+              <p className="text-sm font-black text-amber-800 tabular-nums">{formatCount(progress.hold ?? 0)}</p>
             </div>
             <div className="rounded-lg bg-cyan-100/70 py-1.5 border border-cyan-200">
               <p className="text-[10px] font-semibold text-cyan-800">Sisa</p>
-              <p className="text-sm font-black text-cyan-900 tabular-nums">{progress.sisa ?? Math.max(0, (progress.total || 0) - (progress.sent || 0))}</p>
+              <p className="text-sm font-black text-cyan-900 tabular-nums">{formatCount(progress.sisa ?? Math.max(0, (progress.total || 0) - (progress.sent || 0)))}</p>
             </div>
           </div>
-          <p className="font-semibold text-[11px]">{progress.activeEntity ? `[${progress.activeEntity}] ` : ''}Chunk {progress.sent || 0}/{progress.total || 0}{progress.failed > 0 ? ` · perlu verifikasi ${progress.failed}` : ''}</p>
+          <p className="font-semibold text-[11px]">{progress.activeEntity ? `[${progress.activeEntity}] ` : ''}Chunk {formatCount(progress.sent || 0)}/{formatCount(progress.total || 0)}{progress.failed > 0 ? ` · perlu verifikasi ${formatCount(progress.failed)}` : ''}</p>
           <progress className="h-1.5 w-full accent-cyan-700" aria-label="Progres sinkronisasi" max={Math.max(1, progress.total || 1)} value={Math.min(progress.total || 0, (progress.done ?? progress.success ?? 0) + (progress.hold ?? 0))} />
         </div>
       )}
@@ -717,7 +717,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             ))}
             {rows.length > limit && (
               <button type="button" onClick={loadMore} className="sq-action sq-action--secondary w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
-                Tampilkan lebih banyak ({rows.length - limit} tersisa)
+                Tampilkan lebih banyak ({formatCount(rows.length - limit)} tersisa)
               </button>
             )}
           </div>
@@ -738,7 +738,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
               disabled={isBusy || total === 0 || circuit.open}
               className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50">
               <ClipboardList className="w-4 h-4" />
-              {circuit.open ? 'Dijeda Sementara' : 'Tinjau Keranjang & Sinkronisasi (' + total + ')'}
+              {circuit.open ? 'Dijeda Sementara' : 'Tinjau Keranjang & Sinkronisasi (' + formatCount(total) + ')'}
             </button>
           </div>
 
