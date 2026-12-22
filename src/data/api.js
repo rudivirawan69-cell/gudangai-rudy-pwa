@@ -1705,7 +1705,7 @@ export async function retryUnwrittenPendingItem(item) {
       onHoldStagePending: async (original, marker) => {
         await updatePendingItemStates([original.clientItemId], marker ? 'HOLD_STAGING' : 'PENDING_VERIFY', marker
           ? { ...marker, holdStagePending: true }
-          : { holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null }),
+          : { holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null });
       },
     });
     if (classified.holdItems.length) {
