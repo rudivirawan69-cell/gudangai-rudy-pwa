@@ -121,14 +121,14 @@ describe('paired mutation outbox staging', () => {
     const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     await stagePairedMutationQueue(pair);
-    const first = await syncPendingQueue();
+    const first = await syncPendingQueue({ includePairedMutations: true });
     expect(first).toMatchObject({ synced: 0, failed: 2 });
     expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
     expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
       executionId: pair.executionId, side: 'source', sideStatus: 'APPLIED',
     }));
 
-    const second = await syncPendingQueue();
+    const second = await syncPendingQueue({ includePairedMutations: true });
     expect(second).toMatchObject({ synced: 2, failed: 0 });
     expect(getPendingQueue()).toHaveLength(0);
     const executions = calls.filter((call) => call.action === 'executePairedMutation');
@@ -335,7 +335,7 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     updateAgentMutationExecutionSide.mockRejectedValueOnce(new Error('Supabase ledger unavailable'));
     await stagePairedMutationQueue(pair);
-    const result = await syncPendingQueue();
+    const result = await syncPendingQueue({ includePairedMutations: true });
     expect(result.failed).toBe(2);
     expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
     expect(calls.some((call) => call.action === 'executePairedMutation')).toBe(true);
@@ -411,6 +411,32 @@ describe('Sync queue HOLD preflight routing', () => {
     expect(getTransactionHistory().find((row) => row.clientItemId === holdId)).toMatchObject({ status: 'hold' });
   });
 
+  it('classifies first without writing clean rows, then writes only READY_TO_SEND rows on operator confirmation', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-SYNC-TWO-PHASE', transactionId: 'TX-BATCH-SYNC-TWO-PHASE',
+      status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
+      items: [
+        { clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2 },
+        { clientItemId: holdId, kode: 'CV-HOLD', nama: 'Barang HOLD', satuan: 'Pack', qty: 5 },
+      ],
+    }]));
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
+    const classified = await syncPendingQueue({ classifyOnly: true });
+    expect(classified).toMatchObject({ classifiedOnly: true, readyToSend: 1, holdCount: 1, holdIndependenCount: 1 });
+    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch')).toBe(true);
+    expect(calls.some((call) => call.action === 'stageHoldFromPreflight')).toBe(true);
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    expect(getPendingQueue().flatMap((entry) => entry.items).map((item) => item.clientItemId)).toEqual([cleanId]);
+    expect(getPendingQueue()[0].items[0].queueStatus).toBe('READY_TO_SEND');
+
+    const sent = await syncPendingQueue();
+    const bulk = calls.find((call) => call.action === 'bulkTransaction');
+    expect(sent.synced).toBe(1);
+    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual([cleanId]);
+    expect(getPendingQueue()).toHaveLength(0);
+  });
+
   it('keeps rejected preflight rows in Sync and blocks direct retry writes', async () => {
     const calls = installSyncFetch({ rejected: true });
     localStorage.setItem('gudangai_queue', JSON.stringify([{
@@ -477,7 +503,7 @@ describe('paired mutation sync uses the atomic backend pair action', () => {
     const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     await stagePairedMutationQueue(pair);
-    const result = await syncPendingQueue();
+    const result = await syncPendingQueue({ includePairedMutations: true });
 
     const executeCall = calls.find((call) => call.action === 'executePairedMutation');
     expect(executeCall).toBeDefined();
