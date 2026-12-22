@@ -1107,7 +1107,7 @@ export async function removePendingByClientIds(ids) {
 }
 export async function clearPendingQueue() { await mutateQueueLocal(() => []); return { success: true }; }
 export async function clearSyncedQueue() { await mutateQueueLocal(() => []); return { success: true }; }
-export async function syncPendingQueue({ clientItemIds = null, classifyOnly = false, includePairedMutations = false } = {}) {
+export async function syncPendingQueue({ clientItemIds = null, classifyOnly = false, includePairedMutations = false, commitReadyOnly = false } = {}) {
   const url = getApiUrl();
   if (!url || !navigator.onLine) return { synced: 0, failed: 0, skipped: true };
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
@@ -1180,7 +1180,10 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       .filter((item) => {
         const paired = !!(entry.pairedMutationId || item.pairedMutationId);
         if (paired) return includePairedMutations && !classifyOnly;
-        return String(item.queueStatus || '').toUpperCase() !== 'PENDING_VERIFY' && String(entry.status || '').toUpperCase() !== 'PENDING_VERIFY';
+        const status = String(item.queueStatus || entry.status || '').toUpperCase();
+        if (status === 'PENDING_VERIFY') return false;
+        if (commitReadyOnly && status !== 'READY_TO_SEND') return false;
+        return true;
       })
       .map((item) => String(item.clientItemId || ''))
       .filter((id) => id && (!targetIds || targetIds.has(id))));
