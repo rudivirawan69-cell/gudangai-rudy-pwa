@@ -246,9 +246,9 @@ const syncQueueEnd = apiSource.indexOf('const HISTORY_KEY', syncQueueStart);
 const syncQueueSource = apiSource.slice(syncQueueStart, syncQueueEnd);
 assert.match(syncQueueSource, /retryUnwrittenPendingItem\(item\)/,
   'Send-all must retry only after the item-level exact read-back gate confirms NOT_WRITTEN.');
-assert.match(apiSource, /markPairedMutationSideApplied\(item, res\.readBack\)/,
+assert.match(apiSource, /markPairedMutationSideApplied\(currentItem, res\.readBack\)/,
   'A retried paired mutation must update the Supabase execution side before queue removal.');
-assert.match(apiSource, /readBackVerified/);
+assert.match(apiSource, /const batch = await submitItems\(currentItem\.type \|\| 'barangKeluar'/);\nassert.match(apiSource, /readBackVerified/);
 assert.match(apiSource, /verificationPending/);
 
 console.log('PASS: conservative PDF matching + manual stock sync contracts');
