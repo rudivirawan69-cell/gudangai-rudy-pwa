@@ -43,5 +43,14 @@ test('display formatting does not mutate raw input values or identifiers', () =>
   assert.match(dashboard, /formatCount\(r\.total\)/, 'Dashboard division counts must use Indonesian formatting.');
   assert.match(syncQueue, /formatCount\(progress\.totalProses/, 'Sync progress counts must use Indonesian formatting.');
   assert.match(inputPage, /value=\{value\}/, 'Input cart quantity must remain a raw controlled input value.');
+  assert.match(inputPage, /const formatInputNumber = formatNumber/, 'Input display must use the shared number formatter.');
+  assert.match(poPage, /formatNumber\(i\.qty\)/, 'Copied PO quantities must use Indonesian formatting.');
+  assert.match(poPage, /const formatPOQuantity = formatNumber/, 'PO cards must use the shared number formatter.');
+  assert.match(stokPage, /const fmt = formatNumber/, 'Stock quantities must use the shared number formatter.');
+  assert.match(riwayatPage, /const fmt = formatNumber/, 'History quantities must use the shared number formatter.');
+  assert.match(syncQueue, /formatNumber\(mutationOption\.currentStock\)/, 'HOLD stock must use Indonesian formatting.');
+  assert.match(syncQueue, /formatNumber\(mutationOption\.partnerStock\)/, 'Mutation partner stock must use Indonesian formatting.');
+  assert.match(dashboard, /formatCount\(poActiveCount\)/, 'Dashboard active PO counts must use Indonesian formatting.');
+
 
 });
