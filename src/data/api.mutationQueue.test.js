@@ -433,6 +433,53 @@ describe('Sync queue HOLD preflight routing', () => {
     expect(bulk.body.transactions.map((row) => row.requestId)).toEqual(['CI-READY']);
   });
 
+  it('keeps NEEDS_ATTENTION rows out of classification until an operator explicitly resolves them', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([
+      {
+        id: 'Q-ATTENTION-ITEM',
+        transactionId: 'TX-ATTENTION-ITEM',
+        status: 'PENDING_REVIEW',
+        type: 'barangMasuk',
+        entity: 'CV',
+        tanggal: '2026-12-22',
+        items: [{
+          clientItemId: 'CI-ATTENTION-ITEM',
+          kode: 'CV-ATTENTION-ITEM',
+          nama: 'Perlu Perhatian pada item',
+          qty: 1,
+          satuan: 'Pack',
+          queueStatus: 'NEEDS_ATTENTION',
+        }],
+      },
+      {
+        id: 'Q-ATTENTION-ENTRY',
+        transactionId: 'TX-ATTENTION-ENTRY',
+        status: 'NEEDS_ATTENTION',
+        type: 'barangMasuk',
+        entity: 'CV',
+        tanggal: '2026-12-22',
+        items: [{
+          clientItemId: 'CI-ATTENTION-ENTRY',
+          kode: 'CV-ATTENTION-ENTRY',
+          nama: 'Perlu Perhatian pada entry',
+          qty: 1,
+          satuan: 'Pack',
+          queueStatus: 'PENDING_REVIEW',
+        }],
+      },
+    ]));
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
+
+    const result = await syncPendingQueue({ classifyOnly: true });
+
+    expect(result.readyToSend).toBe(0);
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    const queue = getPendingQueue();
+    expect(queue.find((entry) => entry.id === 'Q-ATTENTION-ITEM').items[0].queueStatus).toBe('NEEDS_ATTENTION');
+    expect(queue.find((entry) => entry.id === 'Q-ATTENTION-ENTRY').status).toBe('NEEDS_ATTENTION');
+  });
+
   it('classifies first without writing clean rows, then writes only READY_TO_SEND rows on operator confirmation', async () => {
     const calls = installSyncFetch();
     localStorage.setItem('gudangai_queue', JSON.stringify([{
