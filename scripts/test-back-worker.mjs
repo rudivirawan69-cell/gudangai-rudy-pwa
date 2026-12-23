@@ -257,3 +257,40 @@ test('FRONT executePairedMutation remains denied for a Supabase user outside FRO
   });
   assert.equal(upstreamCalls, 0);
 });
+
+test('BACK classifies PT, WK, MM and BBPT as PT; BBCV as CV; only BB as BAHAN_BAKU', async () => {
+  const forwarded = [];
+  await withMockFetch(async (input, init) => {
+    const body = JSON.parse(init.body);
+    forwarded.push(body);
+    return new Response(JSON.stringify({ success:true, status:'APPLIED' }), { status:200 });
+  }, async () => {
+    const env = { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED:'true' };
+    const cases = [
+      ['PT', 'PT-0001'],
+      ['PT', 'WK-0001'],
+      ['PT', 'MM-0001'],
+      ['PT', 'BBPT-0001'],
+      ['CV', 'BBCV-0001'],
+      ['BAHAN_BAKU', 'BB-0001'],
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      const [entity, kode] = cases[i];
+      const response = await worker.fetch(request('/api/back', {
+        method:'POST',
+        body:{ action:'submitTransaction', type:'MASUK', entity, clientTxId:'entity-prefix-'+String(i).padStart(4,'0'), items:[{ kode, qty:1 }] },
+      }), env);
+      assert.equal(response.status, 200, entity+' '+kode);
+    }
+    const wrong = await worker.fetch(request('/api/back', {
+      method:'POST',
+      body:{ action:'submitTransaction', type:'MASUK', entity:'BAHAN_BAKU', clientTxId:'entity-prefix-wrong', items:[{ kode:'BBPT-0002', qty:1 }] },
+    }), env);
+    assert.equal(wrong.status, 400);
+    assert.equal((await wrong.json()).code, 'INVALID_BACK_TRANSACTION');
+  });
+  assert.deepEqual(forwarded.map((body) => [body.entity, body.items[0].kode]), [
+    ['PT','PT-0001'], ['PT','WK-0001'], ['PT','MM-0001'],
+    ['PT','BBPT-0001'], ['CV','BBCV-0001'], ['BAHAN_BAKU','BB-0001'],
+  ]);
+});
