@@ -8119,3 +8119,103 @@ bulkTransaction = function bulkTransactionAppendOnly(body) {
  } catch (logErr) {}
  return response;
 };
+
+
+/* ===== GUDANGAI-69 APPEND-ONLY READ / SKU CANONICAL PATCH =====
+ * Only verified read-only capabilities are exposed through Worker.
+ * WK-0013 is retired for new input; Mie Asmara Baru is an alias of WK-0019.
+ * Existing spreadsheet rows and historical balances are intentionally untouched.
+ */
+if (typeof GUDANGAI69_READ_SKU_PATCH_APPLIED === "undefined") {
+  var GUDANGAI69_READ_SKU_PATCH_APPLIED = true;
+
+  var G69_isMieAsmaraBaruAlias_ = function(value) {
+    return String(value || "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/\b(?:kg|gram|grams|gr|pack|pcs|pc|box|unit)\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() === "mie asmara baru";
+  };
+
+  SPECIAL_NAME_MAP["mie asmara baru"] = "WK-0019";
+
+  var G69_originalResolveKodeFromNama_ = resolveKodeFromNama;
+  resolveKodeFromNama = function resolveKodeFromNamaCanonicalAsmara_(namaInput, entitas) {
+    if (String(entitas || "").trim().toUpperCase() === "PT" && G69_isMieAsmaraBaruAlias_(namaInput)) {
+      var canonical = getStockByCode("WK-0019", "PT");
+      if (!canonical || canonical.success !== true) {
+        return { success:false, code:"CANONICAL_SKU_UNAVAILABLE", error:"SKU kanonis WK-0019 (Bumbu Mie Asmara) belum dapat dibaca dari stok live." };
+      }
+      return { success:true, kode:"WK-0019", nama:canonical.nama || "Bumbu Mie Asmara",
+        confidence:"100%", flags:["SPECIAL_MAP","CANONICAL_ALIAS"], aliasOf:"Mie Asmara Baru" };
+    }
+    return G69_originalResolveKodeFromNama_(namaInput, entitas);
+  };
+
+  var G69_originalValidateImportedItems_ = validateImportedItems_;
+  validateImportedItems_ = function validateImportedItemsCanonicalAsmara_(body) {
+    body = body || {};
+    var rawItems = body.items || body.rows || body.data || [];
+    var entityFallback = String(body.entitas || body.entity || "").trim().toUpperCase();
+    var mappedItems = Array.isArray(rawItems) ? rawItems.map(function(item) {
+      item = item || {};
+      var itemEntity = String(item.entitas || item.entity || entityFallback).trim().toUpperCase();
+      var itemCode = String(item.kode || item.kodeBarang || "").trim().toUpperCase();
+      var itemName = String(item.nama || item.name || item.nameFromPdf || "").trim();
+      var canMapPT = !itemEntity || itemEntity === "PT" || itemEntity === "ALL" || itemEntity === "MIXED";
+      var retiredCode = itemCode === "WK-0013" && canMapPT;
+      var retiredName = canMapPT && G69_isMieAsmaraBaruAlias_(itemName);
+      if (!retiredCode && !retiredName) return item;
+      return Object.assign({}, item, { kode:"WK-0019", kodeBarang:"WK-0019", entitas:"PT", entity:"PT" });
+    }) : rawItems;
+    return G69_originalValidateImportedItems_(Object.assign({}, body, { items:mappedItems }));
+  };
+
+  var G69_originalValidateTransactionRequest_ = validateTransactionRequest_;
+  validateTransactionRequest_ = function validateTransactionRequestRetiredSkuGuard_(tx, options) {
+    var code = String(tx && tx.kodeBarang || "").replace(/\s+/g, "").toUpperCase();
+    if (code === "WK-0013") {
+      return { valid:false, status:"REJECTED", code:"RETIRED_SKU_CODE",
+        error:"WK-0013 (Mie Asmara Baru) sudah digabung ke WK-0019 (Bumbu Mie Asmara). Gunakan kode WK-0019.",
+        canonicalCode:"WK-0019", writeOccurred:false };
+    }
+    return G69_originalValidateTransactionRequest_(tx, options);
+  };
+
+  var G69_originalSearchByName_ = searchByName;
+  searchByName = function searchByNameCanonicalAsmara_(query) {
+    var rawQuery = String(query || "").trim();
+    var normalizedQuery = rawQuery.replace(/\s+/g, "").toUpperCase();
+    if (normalizedQuery === "WK-0013") {
+      return { success:false, code:"RETIRED_SKU_ALIAS", canonicalCode:"WK-0019",
+        error:"WK-0013 sudah tidak digunakan untuk input. Mie Asmara Baru dipetakan ke Bumbu Mie Asmara (WK-0019)." };
+    }
+    if (G69_isMieAsmaraBaruAlias_(rawQuery)) {
+      var canonical = getStockByCode("WK-0019", "PT");
+      if (!canonical || canonical.success !== true) return { success:false, code:"CANONICAL_SKU_UNAVAILABLE",
+        error:"SKU kanonis WK-0019 belum dapat dibaca dari stok live." };
+      return { success:true, count:1, items:[canonical], aliasOf:"Mie Asmara Baru" };
+    }
+    var result = G69_originalSearchByName_(rawQuery);
+    if (!result || result.success !== true || !Array.isArray(result.items)) return result;
+    var filtered = result.items.filter(function(item) {
+      return String(item && item.kode || "").trim().toUpperCase() !== "WK-0013";
+    });
+    return Object.assign({}, result, { items:filtered, count:filtered.length });
+  };
+
+  var G69_originalGetAgentKnowledge_ = getAgentKnowledge_;
+  getAgentKnowledge_ = function getAgentKnowledgeCanonicalMode_(params) {
+    params = params || {};
+    var requestedMode = String(params.mode || "manifest").trim().toLowerCase();
+    var canonicalMode = requestedMode === "mutation" ? "mutasi" : requestedMode;
+    var result = G69_originalGetAgentKnowledge_(params);
+    if (!result || result.success !== true) return result;
+    return Object.assign({}, result, { mode:canonicalMode, readOnly:true });
+  };
+}
+/* ===== END GUDANGAI-69 APPEND-ONLY READ / SKU CANONICAL PATCH ===== */
+
