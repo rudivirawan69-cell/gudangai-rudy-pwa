@@ -7901,6 +7901,12 @@ function bulkTransaction(body) {
    writeOccurred: false, retryable: true,
    error: "Stok berubah setelah preflight. Tidak ada baris Barang keluar yang ditulis; ulangi Sync agar item masuk antrean HOLD."
  });
+ try {
+   sendErrorEmailWithCooldown("bulkTransaction_stock_race", new Error("STOCK_SHORTAGE_REQUIRES_HOLD_STAGE"), {
+     transactionId:item.transactionId, sheet:sheetName, kodeBarang:item.kodeBarang,
+     qty:numericQty, tanggal:formattedDate, availableQty:sisa, shortageQty:kekurangan
+   });
+ } catch (_notifyStockRace) {}
  continue;
  }
  if (st) st.stockAkhir = Math.max(0, sisa - finalQty);
