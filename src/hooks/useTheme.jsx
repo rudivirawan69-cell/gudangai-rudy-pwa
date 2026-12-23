@@ -26,7 +26,7 @@ export const THEME_META = {
 };
 
 const THEME_COLORS = {
-  soft_light: '#2563EB',
+  soft_light: '#A86F58',
   deep_ocean: '#75BFFF',
   graphite_titanium: '#D6A64C',
 };
