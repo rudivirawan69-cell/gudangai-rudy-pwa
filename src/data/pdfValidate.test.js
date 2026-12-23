@@ -157,7 +157,7 @@ describe('Asmara canonical SKU consolidation', () => {
     const text = [
       '1 Mie Asmara Baru 100',
       '2 Bumbu Mie Asmara 37',
-    ].join('\\n');
+    ].join('\n');
     const parsed = parsePdfLinesToItems(text);
     expect(parsed.map(({ rawName, qty }) => ({ rawName, qty }))).toEqual([
       { rawName: 'Mie Asmara Baru', qty: 100 },
