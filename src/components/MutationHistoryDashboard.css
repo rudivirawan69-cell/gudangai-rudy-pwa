@@ -48,7 +48,7 @@ html[data-theme] .mh-dashboard input::placeholder {
   opacity: 1;
 }
 html[data-theme] .mh-dashboard button {
-  min-height: 42px;
+  min-height: 44px;
   transition: background-color var(--motion-standard,220ms) ease,
               border-color var(--motion-standard,220ms) ease,
               box-shadow var(--motion-standard,220ms) ease,
