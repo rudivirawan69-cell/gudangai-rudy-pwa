@@ -1,0 +1,11 @@
+{
+  "name": "GudangAI-69 Copilot Agent",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+    "ghcr.io/github/copilot-host/copilotd:0": {}
+  },
+  "postCreateCommand": "npm ci --no-audit --no-fund"
+}
