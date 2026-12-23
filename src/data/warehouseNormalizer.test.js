@@ -25,15 +25,20 @@ describe('entityOf', () => {
   it('maps prefixes', () => {
     expect(entityOf('CV-0101')).toBe('CV');
     expect(entityOf('PT-0008')).toBe('PT');
-    expect(entityOf('BBCV-0020')).toBe('BAHAN_BAKU');
+    expect(entityOf('BBCV-0020')).toBe('CV');
+    expect(entityOf('BBPT-0020')).toBe('PT');
+    expect(entityOf('BB-0020')).toBe('BAHAN_BAKU');
     expect(entityOf('WK-0001')).toBe('PT');
+    expect(entityOf('MM-0001')).toBe('PT');
   });
 });
 
 describe('itemIdentity', () => {
-  it('builds stable key', () => {
+  it('builds stable key and lets recognized SKU prefix override a stale entity label', () => {
     expect(itemIdentity('FRONT', 'CV', 'CV-0101')).toBe('FRONT|CV|CV-0101');
     expect(itemIdentity('BACK', '', 'PT-0001')).toBe('BACK|PT|PT-0001');
+    expect(itemIdentity('BACK', 'BAHAN_BAKU', 'BBPT-0001')).toBe('BACK|PT|BBPT-0001');
+    expect(itemIdentity('BACK', 'BAHAN_BAKU', 'BBCV-0001')).toBe('BACK|CV|BBCV-0001');
   });
 });
 
@@ -65,6 +70,11 @@ describe('normalizeFrontStockItem', () => {
     expect(n.akhir).toBe(12);
     expect(n.status).toBe('AMAN');
     expect(n.identity).toBe('FRONT|CV|CV-0101');
+  });
+  it('treats BBPT as PT even when the upstream entity label says BAHAN_BAKU', () => {
+    const n = normalizeFrontStockItem({ kode:'BBPT-0001', entitas:'BAHAN_BAKU', nama:'Boneless Dada', akhir:4 });
+    expect(n.entity).toBe('PT');
+    expect(n.identity).toBe('FRONT|PT|BBPT-0001');
   });
   it('returns null for empty', () => {
     expect(normalizeFrontStockItem(null)).toBeNull();
