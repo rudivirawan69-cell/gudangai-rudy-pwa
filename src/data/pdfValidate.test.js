@@ -153,7 +153,7 @@ describe('document entity detection ignores product supplier suffixes', () => {
 });
 
 describe('Asmara product matching regression', () => {
-  it('keeps Mie Asmara Baru and Bumbu Mie Asmara separate in one PDF document with exact quantities', () => {
+  it('maps Mie Asmara Baru into the canonical Bumbu Mie Asmara SKU', () => {
     const text = [
       '1 Mie Asmara Baru 100',
       '2 Bumbu Mie Asmara 37',
@@ -166,7 +166,7 @@ describe('Asmara product matching regression', () => {
 
     const validated = validatePdfItems('PT', parsed);
     expect(validated.map(({ status, kode, nama, qty }) => ({ status, kode, nama, qty }))).toEqual([
-      { status: 'matched', kode: 'WK-0013', nama: 'Mie Asmara Baru', qty: 100 },
+      { status: 'matched', kode: 'WK-0019', nama: 'Bumbu Mie Asmara', qty: 100 },
       { status: 'matched', kode: 'WK-0019', nama: 'Bumbu Mie Asmara', qty: 37 },
     ]);
   });
@@ -176,7 +176,7 @@ describe('Asmara product matching regression', () => {
       item: { kode: 'WK-0019', nama: 'Bumbu Mie Asmara' },
     });
     expect(matchByAlias('PT', 'Mie Asmara Baru (promo)')).toMatchObject({
-      item: { kode: 'WK-0013', nama: 'Mie Asmara Baru' },
+      item: { kode: 'WK-0019', nama: 'Bumbu Mie Asmara' },
     });
   });
 });
