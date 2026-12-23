@@ -4,7 +4,7 @@ const { fixtureRows } = vi.hoisted(() => ({ fixtureRows: [
   { rawName: 'Mie Asmara Baru', qty: 100, sourceIndex: 1 },
   { rawName: 'Bumbu Mie Asmara', qty: 25, sourceIndex: 2 },
 ] }));
-vi.mock('../data/api', () => ({ callBackendAction: vi.fn(async () => ({ success: true, completeness: { ok: true, countDiff: 0, grandTotalDiff: 0 }, items: fixtureRows.map((row,index) => ({ nama: row.rawName, totalQty: row.qty, qty: row.qty, kode: index ? 'WK-0019' : 'WK-0013', satuan:'Pack', entitas:'PT', status:'MATCHED' })) })) }));
+vi.mock('../data/api', () => ({ callBackendAction: vi.fn(async () => ({ success: true, completeness: { ok: true, countDiff: 0, grandTotalDiff: 0 }, items: [{ nama:'Bumbu Mie Asmara', totalQty:125, qty:125, kode:'WK-0019', satuan:'Pack', entitas:'PT', status:'MATCHED', sourceRows:[1,2], mergedCount:2 }] })) }));
 vi.mock('../data/pdfValidate', () => ({
   extractTextFromImage: vi.fn(async () => ({
     ok: true,
@@ -15,7 +15,7 @@ vi.mock('../data/pdfValidate', () => ({
   extractOrderRecapFromPdf: vi.fn(async () => ({ ok: true, text: 'Mie Asmara Baru 100\nBumbu Mie Asmara 25', method: 'pdf-all-pages-rightmost-total', pageCount: 2, pagesRead: 2, documentGrandTotal: 125, items: fixtureRows.map((row) => ({ nama: row.rawName, totalQty: row.qty })) })),
   parseLinesFromText: vi.fn(() => fixtureRows),
   validateItems: vi.fn((rows, entity) => ({
-    matched: rows.map((row, index) => ({ ...row, status: 'matched', kode: index ? 'WK-0019' : 'WK-0013', name: row.rawName })),
+    matched: rows.map((row) => ({ ...row, status: 'matched', kode: 'WK-0019', name: 'Bumbu Mie Asmara' })),
     ambiguous: [], unmatched: [], entity,
   })),
 }));
@@ -32,11 +32,9 @@ describe('Rubee attachment validation', () => {
     expect(result.pagesRead).toBe(2);
     expect(result.completeness.ok).toBe(true);
     expect(result.totals).toEqual([
-      { code: 'WK-0013', name: 'Mie Asmara Baru', qty: 100, status: 'MATCHED' },
-      { code: 'WK-0019', name: 'Bumbu Mie Asmara', qty: 25, status: 'MATCHED' },
+      { code: 'WK-0019', name: 'Bumbu Mie Asmara', qty: 125, status: 'MATCHED' },
     ]);
-    expect(formatAgentAttachmentContext(result)).toContain('WK-0013 · Mie Asmara Baru: 100');
-    expect(formatAgentAttachmentContext(result)).toContain('WK-0019 · Bumbu Mie Asmara: 25');
+    expect(formatAgentAttachmentContext(result)).toContain('WK-0019 · Bumbu Mie Asmara: 125');
   });
 
   it('keeps the backend completeness mismatch locked and exposes exact differences', async () => {
