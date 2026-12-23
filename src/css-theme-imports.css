@@ -1,3 +1,4 @@
+/* Legacy foundation and compatibility layers — retained during migration. */
 @import "./theme-tokens.css";
 @import "./ui-polish-light.css";
 @import "./ui-contrast-3d.css";
@@ -16,9 +17,15 @@
 @import "./ui-theme-regression-fix.css";
 @import "./ui-consolidation-v9.css";
 @import "./ui-hybrid-glass-final.css";
+@import "./gudang69-prototype-theme.css";
 
+/* Shared geometry and page surface vocabulary. */
+@import "./uiux-foundation-2026.css";
+@import "./uiux-surfaces-2026.css";
+@import "./uiux-pages-2026.css";
+
+/* Existing page and interaction styles remain in their established order. */
 @import "./uiux-page-system-2026.css";
-/* Legacy page and interaction layers, kept in their existing cascade order. */
 @import "./app-ui-v2.css";
 @import "./ui-enterprise-precision.css";
 @import "./ui-human-operator-refinement.css";
@@ -30,11 +37,7 @@
 @import "./theme-s-skeuomorphism.css";
 @import "./theme-n-arctic-replacement.css";
 
-/* GUDANG69_PRODIS isolated three-mode prototype layer. */
-@import "./gudang69-prototype-theme.css";
-
-/* Canonical theme and shared component authority — must remain last. */
+/* Canonical theme and component authority must remain the final stylesheet. */
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
 @import "./uiux-theme-authority-2026.css";
-

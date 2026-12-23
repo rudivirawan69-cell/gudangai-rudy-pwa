@@ -40,15 +40,15 @@ function contrast(foreground, background) {
 describe('GudangAI unified UI theme system', () => {
   it('keeps the three existing theme IDs while presenting the approved theme identities', () => {
     expect(THEME_IDS).toEqual(['soft_light', 'deep_ocean', 'graphite_titanium']);
-    expect(THEME_META.soft_light.label).toBe('Blue Pro Glass');
-    expect(THEME_META.deep_ocean.label).toBe('Navy Blue & White');
-    expect(THEME_META.graphite_titanium.label).toBe('Black & Gold');
+    expect(THEME_META.soft_light.label).toBe('Soft Light');
+    expect(THEME_META.deep_ocean.label).toBe('Deep Ocean');
+    expect(THEME_META.graphite_titanium.label).toBe('Graphite Titanium');
   });
 
   it.each([
-    ['soft_light', 'Blue Pro Glass'],
-    ['deep_ocean', 'Navy Blue & White'],
-    ['graphite_titanium', 'Black & Gold'],
+    ['soft_light', 'Soft Light / Soft Clay'],
+    ['deep_ocean', 'Deep Ocean'],
+    ['graphite_titanium', 'Graphite Titanium'],
   ])('%s provides readable text, muted text and CTA contrast for %s', (id) => {
     const block = themeBlock(id);
     const surface = token(block, 'bg-elevated');
@@ -135,15 +135,19 @@ describe('GudangAI unified UI theme system', () => {
     expect(designSystem).toMatch(/\.app-content|\.page-content/);
   });
 
-  it('keeps Blue Pro Glass free from legacy Peach and Teal tokens', () => {
-    const block = themeBlock('soft_light');
-    expect(token(block, 'bg-app')).toBe('#E5EEFA');
-    expect(token(block, 'accent')).toBe('#155EEF');
-    expect(token(block, 'text-main')).toBe('#142A45');
-    expect(token(block, 'text-muted')).toBe('#425A75');
-    expect(token(block, 'choice-front-cta')).toBe('#174BC8');
-    expect(token(block, 'choice-back-cta')).toBe('#075985');
-    expect(block).not.toMatch(/#FFF5EF|#F9EDE5|#C97956|#0F766E|#0B625C/i);
+  it('keeps Soft Light aligned with the approved Soft Clay material palette', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const marker = authority.indexOf('FINAL APPROVED MATERIAL IDENTITY — SOFT LIGHT / SOFT CLAY');
+    const start = authority.indexOf('html[data-theme="soft_light"] {', marker);
+    const end = authority.indexOf('}', start);
+    const block = authority.slice(start, end);
+    expect(token(block, 'bg-app')).toBe('#F2EEE9');
+    expect(token(block, 'bg-elevated')).toBe('#F7F3EE');
+    expect(token(block, 'accent')).toBe('#A86F58');
+    expect(token(block, 'text-main')).toBe('#292B2A');
+    expect(token(block, 'text-muted')).toBe('#555B57');
+    expect(token(block, 'choice-front-cta')).toBe('#86533F');
+    expect(token(block, 'choice-back-cta')).toBe('#526F5E');
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
@@ -153,24 +157,30 @@ describe('GudangAI unified UI theme system', () => {
     expect(designSystem).toContain('html[data-theme] .login-submit');
   });
 
-  it('gives Blue Pro Glass saturated cobalt identity with comfortable readable contrast', () => {
-    const block = themeBlock('soft_light');
+  it('gives Soft Light readable Soft Clay surfaces and CTA contrast', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const marker = authority.indexOf('FINAL APPROVED MATERIAL IDENTITY — SOFT LIGHT / SOFT CLAY');
+    const start = authority.indexOf('html[data-theme="soft_light"] {', marker);
+    const end = authority.indexOf('}', start);
+    const block = authority.slice(start, end);
     const surface = token(block, 'bg-elevated');
     const page = token(block, 'bg-app');
     const main = token(block, 'text-main');
     const muted = token(block, 'text-muted');
     const strong = token(block, 'accent-strong');
+    const front = token(block, 'choice-front-cta');
+    const back = token(block, 'choice-back-cta');
     const white = '#FFFFFF';
-    expect(token(block, 'accent')).toBe('#155EEF');
-    expect(strong).toBe('#174BC8');
-    expect(page).toBe('#E5EEFA');
+    expect(token(block, 'accent')).toBe('#A86F58');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(7);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(main, page)).toBeGreaterThanOrEqual(7);
     expect(contrast(white, strong)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(white, front)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(white, back)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('isolates Blue Pro Glass depth and standalone Settings cards to soft_light only', () => {
+  it('isolates Soft Light relief and standalone Settings cards to soft_light only', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     const settings = readFileSync(resolve(process.cwd(), 'src/pages/SettingsPage.jsx'), 'utf8');
     expect(authority).toContain('html[data-theme="soft_light"] .settings-page');
@@ -203,21 +213,21 @@ describe('GudangAI unified UI theme system', () => {
     expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
   });
 
-  it('restores Blue Pro Glass tokens after the legacy unified stylesheet cascade', () => {
+  it('restores Soft Clay tokens after the legacy unified stylesheet cascade', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
-    const blockStart = authority.indexOf('html[data-theme="soft_light"] {');
+    const blockStart = authority.lastIndexOf('html[data-theme="soft_light"] {');
     const blockEnd = authority.indexOf('}', blockStart);
     expect(blockStart).toBeGreaterThanOrEqual(0);
     const block = authority.slice(blockStart, blockEnd);
     for (const declaration of [
-      '--bg-app: #E5EEFA;',
-      '--bg-elevated: #FFFFFF;',
-      '--bg-muted: #E8F0FC;',
-      '--field-bg: #F7FAFF;',
-      '--text-main: #142A45;',
-      '--text-muted: #425A75;',
-      '--accent: #155EEF;',
-      '--accent-strong: #174BC8;',
+      '--bg-app: #F2EEE9;',
+      '--bg-elevated: #F7F3EE;',
+      '--bg-muted: #EAE2D9;',
+      '--field-bg: #F5F0EA;',
+      '--text-main: #292B2A;',
+      '--text-muted: #555B57;',
+      '--accent: #A86F58;',
+      '--accent-strong: #86533F;',
     ]) {
       expect(block).toContain(declaration);
     }

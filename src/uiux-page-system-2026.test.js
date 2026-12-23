@@ -54,7 +54,7 @@ describe('GudangAI Metode C UI contract', () => {
     expect(graphite).toContain('--accent: #D6A64C');
     expect(graphite).toContain('--brand-teal: #D6A64C');
     expect(graphite).toContain('--brand-orange: #F0C477');
-    expect(theme).toContain("description: 'Hitam grafit · Emas — industrial premium dan elegan'");
+    expect(theme).toContain("description: 'Grafit gelap · Titanium · Emas — Layered 3D dengan kontur Neumorphism tegas'");
     expect(theme).toContain("graphite_titanium: '#D6A64C'");
   });
 

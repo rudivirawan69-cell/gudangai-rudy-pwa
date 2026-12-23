@@ -7,26 +7,26 @@ export const THEME_IDS = ['soft_light', 'deep_ocean', 'graphite_titanium'];
 export const THEME_META = {
   soft_light: {
     id: 'soft_light',
-    label: 'Blue Pro Glass',
-    short: 'Blue · Glass',
-    description: 'Ice blue · Crystal white · Pro blue — bersih, lembut, dan profesional',
+    label: 'Soft Light',
+    short: 'Soft Clay',
+    description: 'Porcelain hangat · Peach lembut · Sage — Soft Clay dengan Neumorphism pendukung',
   },
   deep_ocean: {
     id: 'deep_ocean',
-    label: 'Navy Blue & White',
-    short: 'Navy · White',
-    description: 'Midnight Navy · Putih · Ice Blue — tegas dan fokus',
+    label: 'Deep Ocean',
+    short: 'Layered 3D',
+    description: 'Midnight navy · Ice blue · Kedalaman berlapis — fokus dan tegas',
   },
   graphite_titanium: {
     id: 'graphite_titanium',
-    label: 'Black & Gold',
-    short: 'Black · Gold',
-    description: 'Hitam grafit · Emas — industrial premium dan elegan',
+    label: 'Graphite Titanium',
+    short: 'Titanium · Gold',
+    description: 'Grafit gelap · Titanium · Emas — Layered 3D dengan kontur Neumorphism tegas',
   },
 };
 
 const THEME_COLORS = {
-  soft_light: '#2563EB',
+  soft_light: '#A86F58',
   deep_ocean: '#75BFFF',
   graphite_titanium: '#D6A64C',
 };

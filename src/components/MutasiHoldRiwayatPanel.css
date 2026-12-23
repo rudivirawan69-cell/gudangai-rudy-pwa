@@ -271,3 +271,286 @@ html[data-theme="deep_ocean"],
   padding-top: 10px;
   border-top: 1px solid var(--hm-border);
 }
+
+
+/* ==========================================================================
+   GudangAI 2026 — Hold & Mutasi: canonical three-mode surface system.
+   Presentation only. All operational handlers, API calls and state remain
+   in MutasiHoldRiwayatPanel.jsx and are intentionally untouched.
+   ========================================================================== */
+html[data-theme] .hm-panel {
+  --hm-bg: var(--field-bg);
+  --hm-surface: var(--bg-elevated);
+  --hm-surface-alt: var(--bg-muted);
+  --hm-border: var(--border);
+  --hm-text: var(--text-main);
+  --hm-text-muted: var(--text-muted);
+  --hm-accent: var(--accent);
+  --hm-accent-strong: var(--accent-strong);
+  --hm-accent-text: var(--text-on-accent);
+  --hm-open-bg: var(--status-warning-bg);
+  --hm-open-text: var(--status-warning-text);
+  --hm-open-border: var(--status-warning-text);
+  --hm-partial-bg: var(--status-neutral-bg);
+  --hm-partial-text: var(--status-neutral-text);
+  --hm-partial-border: var(--surface-line);
+  --hm-danger-bg: var(--status-danger-bg);
+  --hm-danger-text: var(--status-danger-text);
+  --hm-danger-border: var(--status-danger-text);
+  --hm-ok-bg: var(--status-safe-bg);
+  --hm-ok-text: var(--status-safe-text);
+  --hm-ok-border: var(--status-safe-text);
+  --hm-neutral-bg: var(--status-neutral-bg);
+  --hm-neutral-text: var(--status-neutral-text);
+  --hm-neutral-border: var(--surface-line);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--hm-text);
+  background: var(--surface-glass-strong, var(--hm-surface));
+  border: 1px solid var(--surface-line, var(--hm-border));
+  border-radius: var(--surface-radius, 18px);
+  box-shadow: var(--surface-shadow, var(--shadow-1));
+  padding: clamp(12px, 2.4vw, 20px);
+  isolation: isolate;
+}
+html[data-theme] .hm-panel :is(button, input, select) {
+  font: inherit;
+}
+html[data-theme] .hm-panel .hm-toolbar {
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+html[data-theme] .hm-panel .hm-tabs {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--hm-surface-alt);
+  border: 1px solid var(--hm-border);
+}
+html[data-theme] .hm-panel .hm-tab {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--hm-text-muted);
+  font-size: 12px;
+  font-weight: 750;
+  transition: background-color var(--motion-standard, 220ms) var(--motion-ease, ease),
+              color var(--motion-standard, 220ms) var(--motion-ease, ease),
+              border-color var(--motion-standard, 220ms) var(--motion-ease, ease),
+              transform var(--motion-fast, 150ms) ease;
+}
+html[data-theme] .hm-panel .hm-tab[data-active="true"] {
+  color: var(--hm-accent-text);
+  background: var(--hm-accent);
+  border-color: var(--hm-accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--hm-accent) 22%, transparent);
+}
+html[data-theme] .hm-panel .hm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--hm-border);
+  border-radius: 11px;
+  color: var(--hm-text);
+  background: var(--hm-surface-alt);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.25;
+  white-space: normal;
+  box-shadow: none;
+  transition: transform var(--motion-fast, 150ms) ease,
+              background-color var(--motion-standard, 220ms) ease,
+              border-color var(--motion-standard, 220ms) ease,
+              box-shadow var(--motion-standard, 220ms) ease;
+}
+html[data-theme] .hm-panel .hm-btn-primary {
+  color: var(--hm-accent-text);
+  background: var(--hm-accent);
+  border-color: var(--hm-accent);
+}
+html[data-theme] .hm-panel .hm-btn-danger {
+  color: var(--hm-danger-text);
+  background: var(--hm-danger-bg);
+  border-color: var(--hm-danger-border);
+}
+html[data-theme] .hm-panel .hm-btn:disabled,
+html[data-theme] .hm-panel .hm-tab:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+  box-shadow: none;
+}
+html[data-theme] .hm-panel .hm-badge {
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: .015em;
+}
+html[data-theme] .hm-panel .hm-alert {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--hm-border);
+  border-radius: 13px;
+  color: var(--hm-text);
+  background: var(--hm-surface-alt);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .hm-panel .hm-alert[data-type="error"] {
+  color: var(--hm-danger-text);
+  background: var(--hm-danger-bg);
+  border-color: var(--hm-danger-border);
+}
+html[data-theme] .hm-panel .hm-alert[data-type="success"] {
+  color: var(--hm-ok-text);
+  background: var(--hm-ok-bg);
+  border-color: var(--hm-ok-border);
+}
+html[data-theme] .hm-panel .hm-alert[data-type="warning"] {
+  color: var(--hm-open-text);
+  background: var(--hm-open-bg);
+  border-color: var(--hm-open-border);
+}
+html[data-theme] .hm-panel .hm-row {
+  min-width: 0;
+  align-items: center;
+  padding: 15px 2px;
+  gap: 12px;
+  border-top: 1px solid var(--hm-border);
+  background: transparent;
+}
+html[data-theme] .hm-panel .hm-row > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .hm-panel .hm-row > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+html[data-theme] .hm-panel .hm-row strong {
+  color: var(--hm-text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .hm-panel .hm-muted {
+  color: var(--hm-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .hm-panel .hm-input,
+html[data-theme] .hm-panel .hm-select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--hm-border);
+  border-radius: 11px;
+  color: var(--hm-text);
+  background: var(--hm-bg);
+  font-size: 13px;
+  line-height: 1.35;
+}
+html[data-theme] .hm-panel .hm-input::placeholder {
+  color: var(--hm-text-muted);
+  opacity: 1;
+}
+html[data-theme] .hm-panel .hm-pagination {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hm-border);
+}
+html[data-theme] .hm-panel :is(button, input, select):focus-visible {
+  outline: 3px solid var(--focus-visible, var(--hm-accent));
+  outline-offset: 2px;
+}
+html[data-theme="soft_light"] .hm-panel {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border));
+  box-shadow: 0 3px 8px rgba(35,67,105,.045), 0 12px 28px rgba(35,67,105,.085),
+              inset 0 1px 0 rgba(255,255,255,.96);
+}
+html[data-theme="deep_ocean"] .hm-panel {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 18px 38px rgba(0,0,0,.16),
+              inset 0 1px 0 rgba(255,255,255,.08);
+}
+html[data-theme="graphite_titanium"] .hm-panel {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  box-shadow: 0 8px 22px rgba(0,0,0,.30), 0 18px 38px rgba(0,0,0,.20),
+              inset 0 1px 0 rgba(255,255,255,.07);
+}
+@media (hover: hover) {
+  html[data-theme] .hm-panel .hm-btn:not(:disabled):hover {
+    border-color: var(--hm-accent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--hm-accent) 16%, transparent);
+  }
+  html[data-theme] .hm-panel .hm-tab:not(:disabled):hover {
+    border-color: var(--hm-border);
+  }
+}
+html[data-theme] .hm-panel .hm-btn:not(:disabled):active,
+html[data-theme] .hm-panel .hm-tab:not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+}
+@media (max-width: 600px) {
+  html[data-theme] .hm-panel {
+    padding: 12px;
+    border-radius: 15px;
+  }
+  html[data-theme] .hm-panel .hm-toolbar {
+    align-items: stretch;
+  }
+  html[data-theme] .hm-panel .hm-tabs {
+    flex: 1 1 100%;
+  }
+  html[data-theme] .hm-panel .hm-tab {
+    flex: 1 1 auto;
+  }
+  html[data-theme] .hm-panel .hm-toolbar > .hm-btn {
+    width: 100%;
+  }
+  html[data-theme] .hm-panel .hm-row {
+    align-items: stretch;
+  }
+  html[data-theme] .hm-panel .hm-row > :last-child {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  html[data-theme] .hm-panel .hm-row > :last-child .hm-btn {
+    flex: 1 1 auto;
+  }
+  html[data-theme] .hm-panel .hm-pagination > div {
+    width: 100%;
+  }
+  html[data-theme] .hm-panel .hm-pagination > div .hm-btn {
+    flex: 1 1 0;
+  }
+  html[data-theme] .hm-panel .hm-select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .hm-panel :is(button, input, select) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
