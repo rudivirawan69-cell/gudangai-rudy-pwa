@@ -45,6 +45,7 @@ test('final bulk writer rejects stock races before ledger reservation or main-sh
   assert.match(bulk.slice(shortageAt - 300, shortageAt + 900), /writeOccurred:\s*false/);
   assert.match(bulk.slice(shortageAt - 300, shortageAt + 1200), /continue;/);
   assert.doesNotMatch(bulk, /finalQty\s*=\s*0/);
+  assert.match(bulk, /sendErrorEmailWithCooldown\\(/, 'stock-race fallback must notify through the existing cooldown path');
 });
 
 test('existing Apps Script dispatchers still route to the same public function names', () => {
