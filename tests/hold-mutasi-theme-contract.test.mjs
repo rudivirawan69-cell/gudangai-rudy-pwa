@@ -52,3 +52,33 @@ test('Mutation dashboard maps surfaces, typography, controls and status colors t
   assert.match(dashboardCss, /min-height:\s*44px/);
   assert.match(dashboardCss, /prefers-reduced-motion:\s*reduce/);
 });
+
+
+const themeAuthority = await readFile(new URL('../src/uiux-theme-authority-2026.css', import.meta.url), 'utf8');
+const themeHook = await readFile(new URL('../src/hooks/useTheme.jsx', import.meta.url), 'utf8');
+
+test('three themes match the approved material identities, not legacy palette labels', () => {
+  assert.match(themeAuthority, /FINAL APPROVED MATERIAL IDENTITY — SOFT LIGHT \/ SOFT CLAY/);
+  assert.match(themeAuthority, /html\[data-theme="soft_light"\][\s\S]*?--surface-shadow:[^;]*inset/s);
+  assert.match(themeAuthority, /html\[data-theme="deep_ocean"\][\s\S]*?Layered/i);
+  assert.match(themeAuthority, /html\[data-theme="graphite_titanium"\][\s\S]*?border: 1px solid rgba\(224,190,121/);
+  assert.match(themeHook, /label: 'Soft Light'[\s\S]*short: 'Soft Clay'/);
+  assert.match(themeHook, /label: 'Deep Ocean'/);
+  assert.match(themeHook, /label: 'Graphite Titanium'/);
+});
+
+test('each primary PWA page has a scoped responsive visual contract', () => {
+  for (const selector of [
+    '.dashboard-shell', '.sk-page', '.input-page', '.po-page', '.rw-page',
+    '.settings-page', '.sq-page', '.notifications-page', '.login-page', '.mh-dashboard',
+  ]) assert.ok(themeAuthority.includes(selector), `missing page treatment ${selector}`);
+  assert.match(themeAuthority, /\.ai-rubee-hero/);
+  assert.match(themeAuthority, /\[data-testid="agent-quick-actions"\]/);
+  assert.match(themeAuthority, /@media \(max-width: 430px\)/);
+  assert.match(themeAuthority, /prefers-reduced-motion: reduce/);
+});
+
+test('page-wide styling excludes the separate Back Warehouse application shell', async () => {
+  const pageSystem = await readFile(new URL('../src/uiux-pages-2026.css', import.meta.url), 'utf8');
+  assert.match(pageSystem, /:not\(\.back-app\)/);
+});
