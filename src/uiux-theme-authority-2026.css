@@ -1205,7 +1205,7 @@ html[data-theme] .mh-dashboard button {
   min-height: 44px;
 }
 @media (max-width: 430px) {
-  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) {
+  html[data-theme] :is(.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page) {
     padding-inline: 12px;
   }
   html[data-theme] .dashboard-shell :is(.dashboard-po-layout,.dashboard-stock-composition,.dashboard-quick-actions) {
