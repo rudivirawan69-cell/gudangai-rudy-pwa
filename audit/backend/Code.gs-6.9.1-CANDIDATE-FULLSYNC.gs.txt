@@ -1,1 +1,19 @@
-@file:/home/workdir/artifacts/Code.gs-6.9.1-CANDIDATE-FULLSYNC.gs.txt
+/*
+ * PLACEHOLDER — NOT THE FULL CODE.gs BODY
+ *
+ * Full binary-identical content could not be pushed through the agent MCP
+ * Contents API in one call (326234 bytes / 7173 lines).
+ *
+ * Verified source SHA-256:
+ *   e0db9221cf4626f5eb2813c4bc67534eb695691766e59479207c30fe1fcde501
+ *
+ * BACKEND_VERSION = 6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE
+ * BACKEND_BUILD   = 6.9.1+FULLSYNC-HOLD-NOTIF
+ *
+ * See MANIFEST_6.9.1.md in this folder.
+ * Replace this file with the exact candidate from the chat attachment
+ * "Code Gs 6 9 1 Candidate Fullsync Gs (1).txt" (or artifacts copy)
+ * using GitHub UI or local git push, then re-verify SHA-256.
+ *
+ * DO NOT DEPLOY THIS PLACEHOLDER.
+ */
