@@ -7,7 +7,7 @@ export const WAREHOUSE_LABEL = Object.freeze({
 });
 
 const ENTITY_PREFIX = Object.freeze({
-  CV: 'CV', PT: 'PT', WK: 'PT', MM: 'PT', BBCV: 'BAHAN_BAKU', BBPT: 'BAHAN_BAKU', BB: 'BAHAN_BAKU',
+  CV: 'CV', PT: 'PT', WK: 'PT', MM: 'PT', BBCV: 'CV', BBPT: 'PT', BB: 'BAHAN_BAKU',
 });
 
 export function normalizeItemCode(value) {
@@ -42,15 +42,21 @@ export function classifyStatus(akhir, aman) {
   return 'AMAN';
 }
 
+function resolveEntityForCode(entity, itemCode) {
+  const inferred = entityOf(itemCode);
+  if (inferred === 'CV' || inferred === 'PT') return inferred;
+  return String(entity || inferred || '').trim().toUpperCase();
+}
+
 export function itemIdentity(warehouseId, entity, itemCode) {
-  return [String(warehouseId || '').toUpperCase(), String(entity || entityOf(itemCode) || '').toUpperCase(), normalizeItemCode(itemCode)].join('|');
+  return [String(warehouseId || '').toUpperCase(), resolveEntityForCode(entity, itemCode), normalizeItemCode(itemCode)].join('|');
 }
 
 function normalizeStockItem(raw, warehouseId) {
   if (!raw || typeof raw !== 'object') return null;
   const kode = normalizeItemCode(raw.kode || raw.kodeBarang || raw.code || raw.itemCode);
   if (!kode) return null;
-  const entity = String(raw.entitas || raw.entity || entityOf(kode) || '').trim().toUpperCase();
+  const entity = resolveEntityForCode(raw.entitas || raw.entity, kode);
   const akhir = toNum(raw.akhir ?? raw.stockAkhir ?? raw.qty ?? raw.stock ?? raw.stok);
   const aman = toNum(raw.aman ?? raw.stockAman ?? raw.min ?? raw.minimum);
   return {
@@ -91,13 +97,13 @@ export function normalizeHistoryEntry(raw, warehouseId = WAREHOUSE.FRONT) {
     : typeText.includes('rusak') || typeText.includes('damage') ? 'RUSAK' : typeRaw;
   return {
     ...raw,
-    identity: itemIdentity(warehouseId, raw.entitas || raw.entity || entityOf(kode), kode),
+    identity: itemIdentity(warehouseId, raw.entitas || raw.entity, kode),
     warehouseId,
     warehouseLabel: WAREHOUSE_LABEL[warehouseId] || warehouseId,
     kode,
     nama: String(raw.nama || raw.name || raw.namaBarang || raw.itemName || '').trim(),
     satuan: String(raw.satuan || raw.unit || raw.uom || '').trim(),
-    entity: String(raw.entitas || raw.entity || entityOf(kode) || '').toUpperCase(),
+    entity: resolveEntityForCode(raw.entitas || raw.entity, kode),
     type,
     tanggal: raw.tanggal || raw.tanggalTransaksi || raw.date || null,
     createdAt: raw.createdAt || raw.created_at || raw.timestamp || raw.updatedAt || null,
