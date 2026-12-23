@@ -33,8 +33,15 @@
 /* GUDANG69_PRODIS isolated three-mode prototype layer. */
 @import "./gudang69-prototype-theme.css";
 
-/* Canonical theme and shared component authority — must remain last. */
+/* Canonical geometry tokens are defined before theme materials and page surfaces. */
+@import "./uiux-foundation-2026.css";
+
+/* Canonical theme and shared component authority. */
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
 @import "./uiux-theme-authority-2026.css";
+
+/* Shared surface recipes and responsive page composition consume canonical tokens. */
+@import "./uiux-surfaces-2026.css";
+@import "./uiux-pages-2026.css";
 
