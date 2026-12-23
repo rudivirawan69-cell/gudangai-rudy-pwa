@@ -369,9 +369,9 @@ function validateBackTransaction(body) {
     if (parsed.toISOString().slice(0, 10) !== date) return 'Tanggal kalender tidak valid.';
   }
   const validPrefixes = {
-    CV: ['CV'],
-    PT: ['PT', 'WK', 'MM'],
-    BAHAN_BAKU: ['BBCV', 'BBPT', 'BB'],
+    CV: ['CV', 'BBCV'],
+    PT: ['PT', 'WK', 'MM', 'BBPT'],
+    BAHAN_BAKU: ['BB'],
   }[entity];
   for (const item of items) {
     const code = String(item?.kode || item?.kodeBarang || '').trim().toUpperCase();
