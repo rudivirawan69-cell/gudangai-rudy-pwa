@@ -1,0 +1,33 @@
+{
+  "name": "GudangAI-69 Development (Isolated)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "remoteUser": "node",
+  "forwardPorts": [5173, 8787],
+  "portsAttributes": {
+    "5173": {
+      "label": "GudangAI Vite development server",
+      "onAutoForward": "notify"
+    },
+    "8787": {
+      "label": "Local Worker preview (only when explicitly started)",
+      "onAutoForward": "silent"
+    }
+  },
+  "postCreateCommand": "npm ci --no-audit --no-fund",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "GitHub.copilot",
+        "GitHub.copilot-chat",
+        "dbaeumer.vscode-eslint",
+        "ms-playwright.playwright"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "files.eol": "\n",
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "git.autofetch": true
+      }
+    }
+  }
+}
