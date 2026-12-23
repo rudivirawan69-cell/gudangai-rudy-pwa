@@ -6816,6 +6816,21 @@ function executePairedMutation_(body) {
  let sourceResult = null;
  let targetResult = null;
  try {
+ if (linkedHoldId) {
+   const holdCheck = validateHoldReference_(linkedHoldId);
+   if (!holdCheck.valid) {
+     return {
+       success: false,
+       status: "REJECTED",
+       code: "HOLD_REFERENCE_REJECTED",
+       pairId: pairId,
+       holdId: linkedHoldId,
+       writeOccurred: false,
+       needsReconciliation: false,
+       error: holdCheck.error || "Referensi HOLD tidak valid atau sudah berstatus final."
+     };
+   }
+ }
  sourceResult = addTransaction(sourceReq, { allowNegativeStock: true, skipScriptLock: true, deferPostWriteSync: true });
  if (!sourceResult || sourceResult.success !== true) {
  return {
