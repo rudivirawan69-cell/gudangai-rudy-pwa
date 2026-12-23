@@ -7570,10 +7570,10 @@ function cancelHold_(body) {
 
 /**
  * APPEND-ONLY SAFETY OVERRIDE — HOLD stage tanpa menulis ke Barang keluar.
- * Dipasang paling bawah Code.gs agar action dispatcher yang sudah ada tetap sama.
+ * Assignment ini mengganti referensi fungsi yang sudah ada tanpa deklarasi global ganda.
  * Qty target selalu qty asli permintaan/PDF; stok kurang hanya dicatat di antrean HOLD.
  */
-function stageHoldFromPreflight_(body) {
+stageHoldFromPreflight_ = function stageHoldFromPreflightAppendOnly(body) {
   body = body || {};
   const kode = String(body.kode || body.kodeBarang || "").trim().toUpperCase();
   const entitas = resolveMutationEntityFromCode_(kode) || String(body.entitas || "").trim().toUpperCase();
@@ -7668,7 +7668,6 @@ function stageHoldFromPreflight_(body) {
     }
 
     // System Log is the read-only recommendation source for recent shortage items.
-    // This audit row is separate from the three main transaction sheets.
     try {
       writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", {
         transactionId:transactionId, entitas:entitas, kode:kode,
@@ -7691,9 +7690,9 @@ function stageHoldFromPreflight_(body) {
   } finally {
     if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
   }
-}
+};
 
-function bulkTransaction(body) {
+bulkTransaction = function bulkTransactionAppendOnly(body) {
  if (body && (body._syncMode || body.offlineContext || body.operation === "syncTransaction") && body.queueApproved !== true) {
  return { success: false, status: "REJECTED", code: "QUEUE_APPROVAL_REQUIRED", batchId: body.batchId || null, error: "queueApproved=true wajib untuk bulk outbox." };
  }
@@ -8119,4 +8118,4 @@ function bulkTransaction(body) {
  }, response.success ? "" : "Jangan ulangi batch sebelum review.", batchId);
  } catch (logErr) {}
  return response;
-}
+};
