@@ -7565,3 +7565,557 @@ function cancelHold_(body) {
     if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
   }
 }
+
+// ===== APPEND-ONLY HOLD SAFETY PATCH (2026-12-23) =====
+
+/**
+ * APPEND-ONLY SAFETY OVERRIDE — HOLD stage tanpa menulis ke Barang keluar.
+ * Assignment ini mengganti referensi fungsi yang sudah ada tanpa deklarasi global ganda.
+ * Qty target selalu qty asli permintaan/PDF; stok kurang hanya dicatat di antrean HOLD.
+ */
+stageHoldFromPreflight_ = function stageHoldFromPreflightAppendOnly(body) {
+  body = body || {};
+  const kode = String(body.kode || body.kodeBarang || "").trim().toUpperCase();
+  const entitas = resolveMutationEntityFromCode_(kode) || String(body.entitas || "").trim().toUpperCase();
+  const qty = Number(body.qty);
+  const tanggal = String(body.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT));
+  const clientItemId = String(body.clientItemId || body.idempotencyKey || body.requestId || "").trim();
+  if (!kode || !["CV", "PT"].includes(entitas) || !isFinite(qty) || qty <= 0 ||
+      !/^[A-Za-z0-9._:-]{8,64}$/.test(clientItemId)) {
+    return { success:false, status:"REJECTED", code:"INVALID_HOLD_STAGE_PAYLOAD", writeOccurred:false,
+      error:"Kode, entitas, qty asli, dan clientItemId wajib valid." };
+  }
+
+  const transactionId = "HOLD-" + clientItemId;
+  const eventId = transactionId + ":HOLD_OPEN";
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    try { sendErrorEmailWithCooldown("stageHoldFromPreflight_", new Error("LOCK_TIMEOUT"), { transactionId:transactionId, sheet:HOLD_MUTASI_SHEET_NAME, kodeBarang:kode, qty:qty }); } catch (_notifyLock) {}
+    return { success:false, status:"RETRY", code:"LOCK_TIMEOUT", transactionId:transactionId,
+      writeOccurred:"unknown", error:"Lock backend sibuk; status HOLD harus dibaca ulang sebelum retry." };
+  }
+
+  try {
+    const ss = getSS();
+    const existing = findHoldMutationEventById_(ss, eventId);
+    if (existing) {
+      if (existing.eventType !== "HOLD" || existing.holdId !== transactionId || existing.status !== "OPEN") {
+        return { success:false, status:"CONFLICT", code:"HOLD_STAGE_IDEMPOTENCY_CONFLICT",
+          transactionId:transactionId, writeOccurred:false, error:"Event ID sudah dipakai atau HOLD sudah berubah status." };
+      }
+      const priorStates = getLatestHoldMutationStates_(ss);
+      const prior = priorStates.byRefId[transactionId];
+      if (prior && prior.eventId === eventId && prior.status === "OPEN" &&
+          Math.abs(Number(prior.qtyTarget) - qty) < 0.0000001 &&
+          Math.abs(Number(prior.sisaQty) - qty) < 0.0000001) {
+        return { success:true, status:"OPEN", code:"HOLD_STAGE_IDEMPOTENT", holdId:transactionId,
+          transactionId:transactionId, readBack:{ matched:true, eventId:eventId, qtyTarget:prior.qtyTarget, sisaQty:prior.sisaQty },
+          duplicate:true, mainSheetWrite:false };
+      }
+      return { success:false, status:"UNKNOWN", code:"HOLD_STAGE_READBACK_AMBIGUOUS",
+        transactionId:transactionId, writeOccurred:true, error:"Event HOLD ditemukan tetapi data target belum cocok; jangan retry dengan ID baru." };
+    }
+
+    const stock = getStockByCode(kode, entitas);
+    if (!stock || stock.success !== true) {
+      return { success:false, status:"REJECTED", code:"LIVE_STOCK_UNAVAILABLE", transactionId:transactionId,
+        writeOccurred:false, error:(stock && stock.error) || "Stok live tidak dapat dibaca; HOLD tidak dibuat." };
+    }
+    const rawAvailable = Number(stock.stockAkhir);
+    if (stock.stockAkhir === null || stock.stockAkhir === undefined ||
+        String(stock.stockAkhir).trim() === "" || !isFinite(rawAvailable)) {
+      return { success:false, status:"REJECTED", code:"LIVE_STOCK_INVALID", transactionId:transactionId,
+        writeOccurred:false, error:"Stock Akhir tidak valid; HOLD tidak dibuat." };
+    }
+    const available = Math.max(0, rawAvailable);
+    if (available >= qty) {
+      return { success:false, status:"REJECTED", code:"STOCK_BECAME_AVAILABLE", transactionId:transactionId,
+        availableQty:available, requestedQty:qty, writeOccurred:false,
+        error:"Stok sudah mencukupi. Jalankan preflight ulang agar item masuk jalur transaksi bersih." };
+    }
+
+    const shortage = Math.max(0, qty - available);
+    const satuan = String(stock.satuan || stock.unit || "pack").trim() || "pack";
+    const noteBase = String(body.keterangan || "HOLD hasil preflight stok kurang").trim();
+    const note = noteBase + " | QTY_ASLI=" + qty + " " + satuan +
+      " | STOK_SAAT_HOLD=" + available + " " + satuan +
+      " | KEKURANGAN=" + shortage + " " + satuan +
+      " | TANGGAL_PERMINTAAN=" + tanggal;
+
+    const appended = appendHoldMutationEvent_(ss, {
+      eventId:eventId, refId:transactionId, holdId:transactionId,
+      eventType:"HOLD", status:"OPEN", direction:entitas + " " + kode,
+      qtyTarget:qty, qtyRealized:0, sisaQty:qty, note:note
+    });
+
+    const states = getLatestHoldMutationStates_(ss);
+    const readBack = states.byRefId[transactionId];
+    const eventRead = findHoldMutationEventById_(ss, eventId);
+    const matched = !!eventRead && eventRead.eventType === "HOLD" &&
+      eventRead.status === "OPEN" && eventRead.holdId === transactionId &&
+      !!readBack && readBack.eventId === eventId && readBack.status === "OPEN" &&
+      Math.abs(Number(readBack.qtyTarget) - qty) < 0.0000001 &&
+      Math.abs(Number(readBack.qtyRealized) || 0) < 0.0000001 &&
+      Math.abs(Number(readBack.sisaQty) - qty) < 0.0000001;
+    if (!matched) {
+      try { sendErrorEmailWithCooldown("stageHoldFromPreflight_", new Error("HOLD_EVENT_READBACK_FAILED"), {
+        transactionId:transactionId, sheet:HOLD_MUTASI_SHEET_NAME, kodeBarang:kode, qty:qty, availableQty:available
+      }); } catch (_notifyReadback) {}
+      return { success:false, status:"UNKNOWN", code:"HOLD_STAGE_EVENT_READBACK_FAILED",
+        transactionId:transactionId, holdId:transactionId,
+        writeOccurred:appended && appended.appended ? true : "unknown",
+        error:"HOLD belum lolos read-back. Tidak ada penulisan ke Barang keluar; periksa antrean HOLD sebelum retry." };
+    }
+
+    // System Log is the read-only recommendation source for recent shortage items.
+    try {
+      writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", {
+        transactionId:transactionId, entitas:entitas, kode:kode,
+        orderQty:qty, availableQty:available, holdQty:qty,
+        keterangan:note, source:"HOLD_MUTATION_QUEUE"
+      }, "", transactionId);
+    } catch (_auditErr) {}
+
+    return { success:true, status:"OPEN", code:"HOLD_STAGED", holdId:transactionId,
+      transactionId:transactionId, requestedQty:qty, availableQty:available, shortageQty:shortage,
+      readBack:{ matched:true, eventId:eventId, qtyTarget:qty, qtyRealized:0, sisaQty:qty },
+      duplicate:!!(appended && appended.duplicate), mainSheetWrite:false };
+  } catch (err) {
+    try { sendErrorEmailWithCooldown("stageHoldFromPreflight_", err, {
+      transactionId:transactionId, sheet:HOLD_MUTASI_SHEET_NAME, kodeBarang:kode, qty:qty
+    }); } catch (_notifyErr) {}
+    return { success:false, status:"UNKNOWN", code:"HOLD_STAGE_EXCEPTION",
+      transactionId:transactionId, holdId:transactionId, writeOccurred:"unknown",
+      error:String(err && err.message || err) };
+  } finally {
+    if (typeof lock.hasLock === "function" ? lock.hasLock() : true) lock.releaseLock();
+  }
+};
+
+bulkTransaction = function bulkTransactionAppendOnly(body) {
+ if (body && (body._syncMode || body.offlineContext || body.operation === "syncTransaction") && body.queueApproved !== true) {
+ return { success: false, status: "REJECTED", code: "QUEUE_APPROVAL_REQUIRED", batchId: body.batchId || null, error: "queueApproved=true wajib untuk bulk outbox." };
+ }
+ var list = (body && (body.transactions || body.items || body.rows)) || [];
+ if (!list.length) return { success: false, error: "transactions array kosong" };
+ if (list.length > BULK_MAX_ITEMS) {
+ return { success: false, status: "REJECTED", code: "CHUNK_TOO_LARGE", maxChunk: BULK_MAX_ITEMS, received: list.length,
+ error: "Maksimal " + BULK_MAX_ITEMS + " item per batch; kirim bertahap." };
+ }
+
+
+ var batchId = String(body.batchId || body.transactionId || body.nonce || ("BATCH-" + Utilities.getUuid())).trim();
+ var batchCache = CacheService.getScriptCache();
+ var cachedBatch = batchCache.get("batchResult_" + batchId);
+ if (cachedBatch) {
+ try {
+ var previous = JSON.parse(cachedBatch);
+ if (previous && previous.success === true) {
+ previous.replayed = true;
+ return previous;
+ }
+ // Cache kegagalan lama tidak boleh menghentikan retry.
+ batchCache.remove("batchResult_" + batchId);
+ } catch (e) { batchCache.remove("batchResult_" + batchId); }
+ }
+
+
+ var t0 = Date.now();
+ var sheetName = String(body.sheet || (list[0] && list[0].sheet) || "").trim();
+ var entitas = String(body.entitas || body.entity || (list[0] && (list[0].entitas || list[0].entity)) || "").trim().toUpperCase();
+ if (!(sheetName in SHEET_CONFIG)) {
+ return { success: false, status: "REJECTED", code: "SHEET_NOT_ALLOWED", batchId: batchId, error: "Sheet tidak diizinkan: " + sheetName };
+ }
+ if (["CV", "PT"].indexOf(entitas) < 0) {
+ return { success: false, status: "REJECTED", code: "ENTITY_REQUIRED", batchId: batchId, error: "entitas wajib CV atau PT." };
+ }
+
+
+ var config = SHEET_CONFIG[sheetName];
+ var ss = getSS();
+ var sheet = ss.getSheetByName(sheetName);
+ if (!sheet) {
+ return { success: false, status: "REJECTED", code: "SHEET_NOT_FOUND", batchId: batchId, error: "Sheet fisik tidak ditemukan: " + sheetName };
+ }
+
+
+ // Preflight — validasi semua dulu tanpa write
+ var prepared = [];
+ var validationErrors = [];
+ var seenKeys = Object.create(null);
+ for (var i = 0; i < list.length; i++) {
+ var original = list[i] || {};
+ var tx = Object.assign({}, original);
+ if (!tx.sheet) tx.sheet = sheetName;
+ if (!tx.entitas) tx.entitas = entitas;
+ if (tx.queueApproved !== true && body.queueApproved === true) tx.queueApproved = true;
+ if (!tx.client && body.client) tx.client = body.client;
+ tx.transactionId = String(tx.transactionId || (batchId + "-" + String(i + 1).padStart(3, "0")));
+ if (!tx.nonce) tx.nonce = tx.transactionId;
+ var check = validateTransactionRequest_(tx, { requireDate: !!tx._syncMode || !!body._syncMode, requireEntity: true });
+ if (!check.valid) {
+ validationErrors.push({ index: i + 1, error: check.error });
+ continue;
+ }
+ var normalizedKode = String(check.kode || tx.kodeBarang || tx.kode || "").trim();
+ var duplicateKey = String(tx.transactionId || "").trim();
+ if (seenKeys[duplicateKey]) {
+ validationErrors.push({ index: i + 1, error: "transactionId ganda dalam batch: " + duplicateKey });
+ continue;
+ }
+ seenKeys[duplicateKey] = true;
+ tx.kodeBarang = normalizedKode;
+ prepared.push(tx);
+ }
+ if (validationErrors.length > 0) {
+ var rejected = { success: false, status: "PRECHECK_REJECTED", batchId: batchId, total: list.length, validationErrors: validationErrors, results: [] };
+ return rejected;
+ }
+
+
+ // Stok harus dibaca SETELAH ScriptLock didapat agar keputusan shortage
+ // tidak memakai snapshot yang kedaluwarsa saat transaksi lain sedang menulis.
+ var stockMap = {};
+ var isKeluar = sheetName === "Barang keluar";
+ var lock = LockService.getScriptLock();
+ if (!lock.tryLock(30000)) {
+ return { success: false, status: "UNKNOWN", code: "LOCK_TIMEOUT", batchId: batchId, writeOccurred: "unknown", error: "Lock backend tidak tersedia; lakukan read-back sebelum retry." };
+ }
+
+ // Load stok 1x di dalam critical section, sebelum memproses seluruh item batch.
+ try {
+ var allStock = getAllStock(entitas);
+ if (allStock && allStock.success && allStock.items) {
+ allStock.items.forEach(function(it) {
+ stockMap[String(it.kode || "").trim()] = {
+ stockAkhir: clampStockToZero_(it.stockAkhir),
+ nama: it.nama || "",
+ satuan: it.satuan || it.unit || "",
+ entitas: it.entitas || entitas
+ };
+ });
+ }
+ } catch (eStock) {
+ console.error("bulkTransaction stock load: " + eStock.message);
+ }
+
+ var results = [];
+ var successCount = 0;
+ var failCount = 0;
+ var writeTouched = false;
+ var rowsToWrite = [];
+ var ledgerIdx = buildLedgerIndex_();
+ var recs = Object.create(null);
+
+
+ try {
+ for (var p = 0; p < prepared.length; p++) {
+ var item = prepared[p];
+ var prior = ledgerIdx.byTx[String(item.transactionId || "").trim()] || ledgerIdx.byNonce[String(item.nonce || "").trim()] || null;
+ // Reconcile every prior identity, including APPLIED. Never infer success or retry
+ // from the ledger status alone: the exact reserved spreadsheet row is authoritative.
+ if (prior) {
+   var priorReadBack = null;
+   var priorIdentityMatches = identityPayloadMatches_(prior, {
+     sheet: sheetName,
+     entitas: entitas,
+     kodeBarang: item.kodeBarang,
+     qty: Number(item.qty) || 0,
+     tanggal: normalizeTransactionDateKey_(item.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT))
+   });
+   if (!priorIdentityMatches) {
+     results.push({
+       success: false, status: "CONFLICT", code: "IDENTITY_REUSE_CONFLICT",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       retryable: false,
+       error: "transactionId/nonce sudah terikat pada payload berbeda. Item ditahan agar tidak menulis transaksi lain."
+     });
+     failCount++;
+     continue;
+   }
+   try {
+     priorReadBack = readBackByRecord_(prior);
+   } catch (reconcileErr) {
+     console.error("bulkTransaction reconciliation gagal: " + reconcileErr.message);
+   }
+   if (priorReadBack && priorReadBack.matched) {
+     recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "APPLIED", dataRow: priorReadBack.row, writeOccurred: true, errorCode: "" }) || prior;
+     results.push({ success: true, status: "APPLIED", code: "READBACK_CONFIRMED", batchId: batchId, batchIndex: p + 1, transactionId: item.transactionId, nonce: item.nonce, requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "", sheet: sheetName, row: priorReadBack.row, kode: item.kodeBarang, qty: prior.qty != null ? prior.qty : item.qty, replayed: true, writeOccurred: true });
+     successCount++;
+     continue;
+   }
+   var safeEmptyReservation = priorReadBack && priorReadBack.rowEmpty === true
+     && prior.status !== "APPLIED"
+     && String(prior.writeOccurred || "").toLowerCase() !== "true";
+   if (!safeEmptyReservation) {
+     results.push({
+       success: false, status: "UNKNOWN", code: "READBACK_AMBIGUOUS",
+       batchId: batchId, batchIndex: p + 1,
+       transactionId: item.transactionId, nonce: item.nonce,
+       requestId: item.requestId || "", clientItemId: item.clientItemId || item.requestId || "",
+       writeOccurred: prior.writeOccurred, retryable: false,
+       error: "Baris reservasi tidak terbukti kosong atau payload tidak cocok. Item ditahan agar tidak membuat duplikasi."
+     });
+     failCount++;
+     continue;
+   }
+ }
+
+
+ var numericQty = Number(item.qty) || 0;
+ var formattedDate = item.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT);
+ var finalDateCheck = validateTransactionDate(formattedDate);
+ if (!finalDateCheck.valid) {
+ results.push({ success: false, status: "REJECTED", code: "INVALID_DATE", batchId: batchId, batchIndex: p + 1, error: finalDateCheck.error, kode: item.kodeBarang });
+ failCount++;
+ break;
+ }
+
+
+ var finalQty = numericQty;
+ var keterangan = String(item.keterangan || "").trim();
+ var shortageMode = false;
+ var availableQty = null;
+
+
+ if (isKeluar && numericQty > 0) {
+ var st = stockMap[item.kodeBarang];
+ var sisa = st ? Math.max(0, Number(st.stockAkhir) || 0) : 0;
+ availableQty = sisa;
+ var kekurangan = Math.max(0, numericQty - sisa);
+ if (kekurangan > 0) {
+ // Fail closed on a stock race: never reserve or write a zero-quantity row
+ // to "Barang keluar". The next Sync preflight will stage this item in HOLD.
+ failCount++;
+ results.push({
+   success: false, status: "REJECTED", code: "STOCK_SHORTAGE_REQUIRES_HOLD_STAGE",
+   batchId: batchId, batchIndex: p + 1,
+   transactionId: item.transactionId, nonce: item.nonce,
+   requestId: item.requestId || "",
+   clientItemId: item.clientItemId || item.requestId || "",
+   kode: item.kodeBarang, requestedQty: numericQty,
+   availableQty: sisa, shortageQty: kekurangan,
+   writeOccurred: false, retryable: true,
+   error: "Stok berubah setelah preflight. Tidak ada baris Barang keluar yang ditulis; ulangi Sync agar item masuk antrean HOLD."
+ });
+ try {
+   sendErrorEmailWithCooldown("bulkTransaction_stock_race", new Error("STOCK_SHORTAGE_REQUIRES_HOLD_STAGE"), {
+     transactionId:item.transactionId, sheet:sheetName, kodeBarang:item.kodeBarang,
+     qty:numericQty, tanggal:formattedDate, availableQty:sisa, shortageQty:kekurangan
+   });
+ } catch (_notifyStockRace) {}
+ continue;
+ }
+ if (st) st.stockAkhir = Math.max(0, sisa - finalQty);
+ }
+
+
+ keterangan = appendIdentityMarker_(keterangan, item.transactionId, item.nonce);
+
+
+ try {
+ if (prior) {
+ recs[item.transactionId] = updateIdempotencyRecord_(prior, { status: "IN_PROGRESS", requestId: item.requestId || batchId, writeOccurred: false });
+ } else {
+ recs[item.transactionId] = appendIdempotencyRecord_({
+ transactionId: item.transactionId, nonce: item.nonce,
+ requestId: item.requestId || batchId, deviceId: (item.client && item.client.deviceId) || "",
+ operation: "bulkTransaction", sheet: sheetName, entitas: entitas,
+ kodeBarang: item.kodeBarang, qty: numericQty, tanggal: normalizeTransactionDateKey_(formattedDate),
+ status: "IN_PROGRESS", writeOccurred: false, details: "Batch claim " + batchId,
+ nama: (stockMap[item.kodeBarang] && stockMap[item.kodeBarang].nama) || "",
+ satuan: (stockMap[item.kodeBarang] && (stockMap[item.kodeBarang].satuan || stockMap[item.kodeBarang].unit)) || "",
+ keterangan: keterangan
+ });
+ }
+ } catch (ledErr) { console.error("ledger claim: " + ledErr.message); }
+
+
+ rowsToWrite.push({
+ index: p, date: formattedDate, kode: item.kodeBarang,
+ qty: finalQty, originalQty: numericQty, ket: keterangan,
+ txId: item.transactionId, nonce: item.nonce,
+ requestId: item.requestId || item.clientItemId || "",
+ clientItemId: item.clientItemId || item.requestId || "",
+ shortage: shortageMode, availableQty: availableQty
+ });
+ }
+
+
+ if (rowsToWrite.length === 0 && failCount === 0) {
+ var replayResp = {
+ success: true, status: "COMMITTED", batchId: batchId,
+ total: prepared.length, successCount: successCount, failCount: 0,
+ results: results, replayed: true, chunk: { size: prepared.length, max: BULK_MAX_ITEMS }, execMs: Date.now() - t0
+ };
+ batchCache.put("batchResult_" + batchId, JSON.stringify(replayResp), DUP_CACHE_TTL_SEC);
+ return replayResp;
+ }
+
+
+ if (rowsToWrite.length > 0) {
+ var startRow = -1;
+ var rangeReady = false;
+ var rangeAttempts = 0;
+ while (rangeAttempts < 4 && !rangeReady) {
+ rangeAttempts++;
+ startRow = findSafeEmptyRowAdaptively(sheet, config);
+ var needEnd = startRow + rowsToWrite.length - 1;
+ if (sheet.getMaxRows() < needEnd) {
+ try { sheet.insertRowsAfter(sheet.getMaxRows(), needEnd - sheet.getMaxRows() + 10); } catch (insErr) {}
+ }
+ var rangeCheck = verifyContiguousRangeEmpty_(sheet, startRow, rowsToWrite.length);
+ if (rangeCheck.empty) {
+ rangeReady = true;
+ } else {
+ var nextProbeStart = rangeCheck.occupiedRow + 1;
+ if (sheet.getMaxRows() < nextProbeStart + rowsToWrite.length) {
+ try { sheet.insertRowsAfter(sheet.getMaxRows(), rowsToWrite.length + 10); } catch (insErr2) {}
+ }
+ var shiftedCheck = verifyContiguousRangeEmpty_(sheet, nextProbeStart, rowsToWrite.length);
+ if (shiftedCheck.empty) {
+ startRow = nextProbeStart;
+ rangeReady = true;
+ }
+ }
+ }
+ if (!rangeReady) {
+ throw new Error("CONTIGUOUS_EMPTY_RANGE_NOT_FOUND: Gagal menemukan " + rowsToWrite.length + " baris kosong berurutan di " + sheetName);
+ }
+
+
+ // Reserve exact destination rows in the ledger BEFORE any transaction-sheet write.
+ // A retry can then reconcile an uncertain write without searching user Keterangan.
+ for (var reserveIndex = 0; reserveIndex < rowsToWrite.length; reserveIndex++) {
+ var reserveItem = rowsToWrite[reserveIndex];
+ var reserveRecord = recs[reserveItem.txId];
+ if (!reserveRecord) {
+ throw new Error("IDEMPOTENCY_CLAIM_MISSING: " + reserveItem.txId);
+ }
+ var reservedRecord = updateIdempotencyRecord_(reserveRecord, { dataRow: startRow + reserveIndex, status: "IN_PROGRESS", writeOccurred: false });
+ recs[reserveItem.txId] = reservedRecord;
+ if (!reservedRecord || Number(reservedRecord.dataRow) !== (startRow + reserveIndex)) {
+ throw new Error("IDEMPOTENCY_ROW_RESERVATION_FAILED: " + reserveItem.txId);
+ }
+ }
+
+
+ var bcValues = [];
+ var fgValues = [];
+ for (var r = 0; r < rowsToWrite.length; r++) {
+ bcValues.push([rowsToWrite[r].date, rowsToWrite[r].kode]);
+ fgValues.push([rowsToWrite[r].qty, rowsToWrite[r].ket]);
+ }
+
+
+ // Mark the write as ambiguous before the first remote setValues call.
+ // The reserved row range lets getTransactionStatus distinguish empty from partial commits.
+ writeTouched = true;
+ sheet.getRange(startRow, 2, rowsToWrite.length, 2).setValues(bcValues);
+ sheet.getRange(startRow, 6, rowsToWrite.length, 2).setValues(fgValues);
+ SpreadsheetApp.flush();
+
+ // Batch read-back: 2 RPC calls total (instead of 2*N)
+ var vBCAll = sheet.getRange(startRow, 2, rowsToWrite.length, 2).getValues();
+ var vFGAll = sheet.getRange(startRow, 6, rowsToWrite.length, 2).getValues();
+ var bulkPairedData = null;
+ if (isKeluar) {
+ try { bulkPairedData = readPairedCodesFromCombinedSheet_(ss); } catch (pairErr) { bulkPairedData = null; }
+ }
+
+ for (var v = 0; v < rowsToWrite.length; v++) {
+ var rowNum = startRow + v;
+ var rw = rowsToWrite[v];
+ var vBC = vBCAll[v] || [];
+ var vFG = vFGAll[v] || [];
+ var ok = (normalizeTransactionDateKey_(vBC[0]) === normalizeTransactionDateKey_(rw.date) || String(vBC[0]) === String(rw.date))
+ && String(vBC[1] || "").trim() === rw.kode
+ && Number(vFG[0]) === Number(rw.qty);
+
+
+ if (ok) {
+ successCount++;
+ try {
+ var rec = recs[rw.txId];
+ if (rec) recs[rw.txId] = updateIdempotencyRecord_(rec, { status: "APPLIED", dataRow: rowNum, writeOccurred: true, errorCode: "" }) || rec;
+ } catch (uErr) {}
+ results.push(attachHoldRoutingFields_({
+ success: true, status: "APPLIED", code: "TRANSACTION_APPLIED",
+ batchId: batchId, batchIndex: rw.index + 1,
+ transactionId: rw.txId, nonce: rw.nonce,
+ requestId: rw.requestId || "",
+ clientItemId: rw.clientItemId || rw.requestId || "",
+ sheet: sheetName, row: rowNum, kode: rw.kode,
+ qty: rw.qty, originalQty: rw.originalQty,
+ shortage: rw.shortage, writeOccurred: true
+ }, rw.ket, { ss: ss, entitas: entitas, kode: rw.kode, qty: rw.originalQty, availableQty: rw.availableQty, pairedData: bulkPairedData, stockByCode: stockMap }));
+ if (rw.shortage) {
+ try {
+ writeAuditLogSecure("SHORTAGE_HOLD", "HOLD_CREATED", {
+ batchId: batchId, transactionId: rw.txId, entitas: entitas, kode: rw.kode,
+ orderQty: rw.originalQty, availableQty: rw.availableQty, holdQty: 0
+ }, "", rw.txId);
+ } catch (aErr) {}
+ }
+ } else {
+ failCount++;
+ try {
+ var rec2 = recs[rw.txId];
+ if (rec2) recs[rw.txId] = updateIdempotencyRecord_(rec2, { status: "UNKNOWN", dataRow: rowNum, writeOccurred: "unknown", errorCode: "VERIFY_FAILED" }) || rec2;
+ } catch (u2) {}
+ results.push({
+ success: false, status: "UNKNOWN", code: "VERIFY_FAILED",
+ batchId: batchId, batchIndex: rw.index + 1,
+ transactionId: rw.txId, nonce: rw.nonce,
+ requestId: rw.requestId || "",
+ clientItemId: rw.clientItemId || rw.requestId || "",
+ kode: rw.kode,
+ writeOccurred: "unknown", error: "Verifikasi integritas gagal di baris " + rowNum
+ });
+ break;
+ }
+ }
+ }
+
+
+ } catch (outerErr) {
+ failCount++;
+ try { sendErrorEmailWithCooldown("bulkTransaction", outerErr, { batchId: batchId, sheet: sheetName, count: prepared.length }); } catch (n) {}
+ results.push({ success: false, status: writeTouched ? "UNKNOWN" : "FAILED", code: writeTouched ? "PARTIAL_WRITE_READBACK_REQUIRED" : "WRITE_FAILED", batchId: batchId, error: String(outerErr.message || outerErr) });
+ } finally {
+ if (lock.hasLock()) lock.releaseLock();
+ }
+
+ // Jalankan post-write sync 1x per chunk SETELAH lock dilepas agar waktu tunggu lock minimal
+ if (successCount > 0) {
+ try { updateLastUpdateTimestamp(); } catch (tsErr) { console.error("updateLastUpdateTimestamp gagal: " + tsErr.message); }
+ try { clearMasterCache(); } catch (mcErr) { console.error("clearMasterCache gagal: " + mcErr.message); }
+ try { syncDivisionStockLightweight_(); } catch (divErr) { console.error("syncDivisionStockLightweight_ gagal: " + divErr.message); }
+ }
+
+
+ var response = {
+ success: failCount === 0 && successCount === prepared.length,
+ status: failCount === 0 ? "COMMITTED" : (writeTouched ? "PARTIAL_FAILURE_REVIEW_REQUIRED" : "FAILED"),
+ batchId: batchId,
+ total: prepared.length,
+ chunk: { size: prepared.length, max: BULK_MAX_ITEMS },
+ successCount: successCount,
+ failCount: failCount,
+ failedIndex: failCount ? (results.length ? results[results.length - 1].batchIndex : null) : null,
+ resumable: failCount > 0,
+ retryPolicy: failCount > 0 ? "READBACK_FIRST_FOR_UNKNOWN; RESUME_UNSENT_ITEMS_ONLY" : "NONE",
+ results: results,
+ execMs: Date.now() - t0,
+ writeOccurred: writeTouched
+ };
+ if (response.success) { try { batchCache.put("batchResult_" + batchId, JSON.stringify(response), DUP_CACHE_TTL_SEC); } catch (cErr) {} }
+ try {
+ writeAuditLogSecure("BULK_TRANSACTION", response.success ? "SUCCESS" : "PARTIAL_FAILURE", {
+ batchId: batchId, total: prepared.length, successCount: successCount, failCount: failCount, execMs: response.execMs
+ }, response.success ? "" : "Jangan ulangi batch sebelum review.", batchId);
+ } catch (logErr) {}
+ return response;
+};
