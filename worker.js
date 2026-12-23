@@ -5,7 +5,6 @@ import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservabil
 import { evaluateShadowOutgoing, validateShadowRequest } from './cloudflare/transactionShadow.js';
 import { getShadowEvent, writeShadowEvent } from './cloudflare/transactionShadowLedger.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
-import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const MAX_MESSAGE_LENGTH = 20000;
@@ -14,7 +13,7 @@ const LIVE_DATA_CHAR_BUDGET = 3500;
 const AGENT_CONTEXT_CHAR_BUDGET = 12000;
 const MAX_LIVE_ACTIONS = 2;
 const MUTATION_INTENT_PATTERN = /\b(?:mutasi|transfer|pindah)\s+stok\b|\bmutasi\b.{0,40}\b(?:cv|pt)\b|\b(?:cv|pt)\b.{0,40}\bmutasi\b|(?:siapkan|buatkan|susun|draft).{0,30}mutasi|(?:rekomendasi|usulkan).{0,30}(?:mutasi|transfer|pindah)\b/i;
-const BLOCKED_AGENT_ACTIONS = new Set(['getMutationRecommendations','getPendingAgentDrafts','stageAgentDraft','resolveAgentDraft']);
+const BLOCKED_AGENT_ACTIONS = new Set(['getPendingAgentDrafts','stageAgentDraft','resolveAgentDraft']);
 const LAST_UPDATE_INTENT_PATTERN = /update terakhir|terakhir diperbarui|kapan.{0,20}(update|sinkronisasi)|kapan.{0,24}stok.{0,16}(berubah|diperbarui)|stok.{0,20}(terakhir|paling baru).{0,20}(berubah|update|diperbarui)/i;
 const STOCK_ENTITY_BY_PREFIX = Object.freeze({
   CV:'CV', BBCV:'CV', PT:'PT', WK:'PT', MM:'PT', BBPT:'PT',
@@ -23,7 +22,7 @@ const READ_ONLY_ACTIONS = new Set([
   'ping','status','getConfig','getDashboard','getDashboardData',
   'getAllStock','getStockAll','getStockByCode','searchByName',
   'getLowStock','getTransactionHistory','getStatusPO','bootstrap','validateImportedItems',
-  'getStockDelta','getSyncMetrics','getLastUpdate','getPOAnalysis',
+  'getStockDelta','getSyncMetrics','getLastUpdate','getPOAnalysis','getMutationRecommendations',
   ...EXTRA_READ_ACTIONS,
 ]);
 const LIVE_INTENTS = [
@@ -524,6 +523,12 @@ export function validateLivePayload(action, raw, expected = {}) {
       if (!Array.isArray(raw.data) || !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.data.length) return { ok:false, code:'TRANSACTION_SCHEMA_INVALID', error:'Struktur riwayat transaksi tidak valid.' };
     }
   }
+  if (action === 'getMutationRecommendations') {
+    if (raw.readOnly !== true || !Array.isArray(raw.recommendations) ||
+        !Number.isInteger(Number(raw.count)) || Number(raw.count) !== raw.recommendations.length) {
+      return { ok:false, code:'MUTATION_RECOMMENDATIONS_SCHEMA_INVALID', error:'Skema rekomendasi mutasi read-only tidak valid.' };
+    }
+  }
   if (action === 'getAgentKnowledge') {
     if (!raw.sourceReadAt) {
       return { ok:false, code:'SOURCE_TIMESTAMP_MISSING', error:'Timestamp sourceReadAt tidak ditemukan.' };
@@ -608,7 +613,7 @@ const SKILL_LIVE_ACTIONS = Object.freeze({
   stock: ['getAllStock'],
   stockout: ['getStockoutRisk', 'getStatusPO'],
   purchasing: ['getPOAnalysis', 'getStatusPO'],
-  mutation: ['getAllStock'],
+  mutation: ['getMutationRecommendations'],
   codegs: ['getAgentKnowledge'],
   audit: ['getTransactionHistory'],
   cold: [],
@@ -1077,42 +1082,45 @@ async function handleAgent(request, env, origin, ctx) {
     dataSources:[{ action:'notionSearch', ok:true, code:notion.code || 'NOTION_EMPTY_CONTENT', searchedCount:notion.searchedCount, retrievedAt:notion.retrievedAt, correlationId:notionCorrelationId }] }, origin, historyContext);
   if (!notionIntent && (MUTATION_INTENT_PATTERN.test(message) || skill === 'mutation')) {
     const startedAt = Date.now();
-    const stock = await callAgentDataRead(env, 'getAllStock', { entitas:'ALL' }, warehouseId);
-    const validation = validateLivePayload('getAllStock', stock, { warehouseId });
+    const raw = await callAgentDataRead(env, 'getMutationRecommendations', { entitas:'ALL', holdDays:14 }, warehouseId);
+    const validation = validateLivePayload('getMutationRecommendations', raw, { warehouseId });
     if (!validation.ok) return respondWithAgentHistory(ctx, env, auth, message, {
       success:true,
-      code:'MUTATION_STOCK_UNVERIFIED',
-      reply:`Saya belum dapat menyusun rekomendasi mutasi karena stok live ${warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan'} belum lolos verifikasi (${validation.code}). Tidak ada draft atau transaksi yang dibuat.`,
-      model:'deterministic-mutation-failure',
-      provider:'read-only-gateway',
-      dataSources:[{ action:'getAllStock', ok:false, code:validation.code, warehouseId }],
+      code:'MUTATION_RECOMMENDATIONS_UNVERIFIED',
+      reply:warehouseId === 'BACK'
+        ? 'Rekomendasi mutasi belum tersedia untuk Gudang Belakang karena sumber pasangan resmi dan handler rekomendasi read-only belum diverifikasi di backend BACK. Saya tidak akan mengganti aturan pasangan resmi dengan pencocokan nama perkiraan. Tidak ada draft atau transaksi yang dibuat.'
+        : `Rekomendasi mutasi belum dapat dibaca dari Code.gs Gudang Depan (${validation.code}). Tidak ada draft atau transaksi yang dibuat.`,
+      model:'deterministic-mutation-read-failure',
+      provider:'apps-script-read-only-gateway',
+      dataSources:[{ action:'getMutationRecommendations', ok:false, code:validation.code, warehouseId }],
     }, origin, historyContext);
-    const result = buildMutationRecommendations(stock.items, { warehouseId, sourceReadAt:stock.sourceReadAt });
-    if (!result.ok) return respondWithAgentHistory(ctx, env, auth, message, {
-      success:true, code:result.code,
-      reply:'Data stok diterima, tetapi tidak memiliki timestamp atau struktur yang cukup untuk menyusun rekomendasi mutasi. Tidak ada draft atau transaksi yang dibuat.',
-      model:'deterministic-mutation-failure', provider:'read-only-gateway',
-      dataSources:[{ action:'getAllStock', ok:true, sourceReadAt:stock.sourceReadAt, warehouseId }],
-    }, origin, historyContext);
-    const label = warehouseId === 'BACK' ? 'Gudang Belakang' : 'Gudang Depan';
-    const recommendations = result.recommendations;
-    const lines = recommendations.map((item, index) =>
-      `${index + 1}. ${item.fromEntity} → ${item.toEntity} · ${item.nama}: ${item.suggestedQty} ${item.satuan}. ${item.fromEntity} ${item.fromStock} (minimum ${item.fromMinimum}); ${item.toEntity} ${item.toStock} (minimum ${item.toMinimum}).`);
-    const readAt = new Date(stock.sourceReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', dateStyle:'medium', timeStyle:'short' });
+
+    const recommendations = raw.recommendations;
+    const lines = recommendations.map((item, index) => {
+      const from = item.dariEntitas || item.fromEntity || '-';
+      const to = item.keEntitas || item.toEntity || '-';
+      const codeFrom = item.kodePengirim || '-';
+      const codeTo = item.kodePenerima || '-';
+      const qty = item.prioritas === 'HOLD'
+        ? `kebutuhan HOLD ${item.orderQtyHold ?? item.qtyDisarankan ?? '-'} ${item.satuan || ''}; jumlah mutasi wajib ditentukan operator`
+        : `rekomendasi ${item.qtyDisarankan ?? '-'} ${item.satuan || ''}`;
+      return `${index + 1}. ${from} (${codeFrom}) → ${to} (${codeTo}) · ${item.nama || '-'}: ${qty}. Status: ${item.statusMutasi || '-'}.`;
+    });
+    const readAt = new Date(raw.sourceReadAt).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', dateStyle:'medium', timeStyle:'short' });
     const reply = recommendations.length
-      ? `Rekomendasi mutasi untuk ${label} berdasarkan stok yang dibaca ${readAt} WIB:\\n${lines.join('\\n')}\\n\\nKecocokan memakai nama, satuan, dan ukuran yang sama; jumlah dibatasi oleh kekurangan entitas tujuan dan surplus entitas asal di atas minimum. Ini rekomendasi saja—tidak ada draft atau transaksi yang dibuat.`
-      : `Belum ada pasangan item CV ↔ PT di ${label} yang memenuhi syarat mutasi pada pembacaan ${readAt} WIB. Sistem hanya mencocokkan nama, satuan, dan ukuran yang sama serta memerlukan satu item unik per entitas, stok tujuan di bawah minimum, dan surplus asal di atas minimum. Tidak ada draft atau transaksi yang dibuat.`;
+      ? `Rekomendasi mutasi Gudang Depan dibaca dari Apps Script pada ${readAt} WIB dan dicocokkan memakai pasangan resmi Stok Gabungan Per Divisi kolom H:I:\\n${lines.join('\\n')}\\n\\nIni hanya hasil baca dan rekomendasi. Tidak ada draft, perubahan stok, atau transaksi yang dibuat.`
+      : `Belum ada rekomendasi HOLD atau rebalance yang memenuhi aturan pasangan resmi pada pembacaan ${readAt} WIB. Tidak ada draft atau transaksi yang dibuat.`;
     logAgentAction({ action:'getMutationRecommendations', ok:true, code:'OK', correlationId:agentRequestCorrelationId, skill, latencyMs:Date.now() - startedAt });
     return respondWithAgentHistory(ctx, env, auth, message, {
       success:true,
       code:'MUTATION_RECOMMENDATIONS_READY',
       reply,
-      model:'deterministic-mutation-recommendations',
-      provider:'stock-balancing-engine',
-      mode:'deterministic',
+      model:'deterministic-official-pair-read',
+      provider:'apps-script-read-only-gateway',
+      mode:'read_only',
       mutationRecommendations:recommendations,
-      dataSources:[{ action:'getAllStock', ok:true, source:stock.source || (warehouseId === 'BACK' ? 'Apps Script BACK read-only gateway' : 'Apps Script read-only gateway'),
-        sourceReadAt:stock.sourceReadAt, gatewayReceivedAt:stock.gatewayReceivedAt, warehouseId }],
+      dataSources:[{ action:'getMutationRecommendations', ok:true, source:raw.source || 'Apps Script read-only gateway',
+        sourceReadAt:raw.sourceReadAt, gatewayReceivedAt:raw.gatewayReceivedAt, warehouseId }],
     }, origin, historyContext);
   }
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
@@ -1217,6 +1225,10 @@ async function handleReadOnlyData(request, env, origin) {
     return json({ success:false, code:'READ_ACTION_NOT_ALLOWED', error:'Action tidak diizinkan.' }, 400, origin);
   }
   const params = { ...body }; delete params.action; delete params.secret; delete params.authorization;
+  if (action === 'getMutationRecommendations') {
+    params.entitas = 'ALL';
+    params.holdDays = Math.min(31, Math.max(1, Math.floor(Number(params.holdDays) || 14)));
+  }
   if (action === 'getAgentKnowledge') {
     params.mode = String(params.mode || 'manifest').trim().toLowerCase();
     // Keep this contract aligned with Code.gs:getAgentKnowledge_.
@@ -1240,13 +1252,13 @@ async function handleReadOnlyData(request, env, origin) {
   let ok = result?.success === true;
   let code = result?.code || (ok ? 'OK' : 'LIVE_DATA_UNVERIFIED');
   let payload = result;
-  if (action === 'getAgentKnowledge' && ok) {
-    const validation = validateLivePayload(action, result);
+  if ((action === 'getAgentKnowledge' || action === 'getMutationRecommendations') && ok) {
+    const validation = validateLivePayload(action, result, action === 'getAgentKnowledge' ? {} : { warehouseId:'FRONT' });
     if (!validation.ok) {
       ok = false;
       code = validation.code || 'LIVE_DATA_UNVERIFIED';
       payload = { ...result, success:false, code, error:validation.error || 'Payload knowledge tidak lolos validasi.' };
-    } else if (String(result.mode || '').trim().toLowerCase() !== params.mode) {
+    } else if (action === 'getAgentKnowledge' && String(result.mode || '').trim().toLowerCase() !== params.mode) {
       ok = false;
       code = 'AGENT_KNOWLEDGE_MODE_MISMATCH';
       payload = { ...result, success:false, code, error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.' };
@@ -1489,6 +1501,14 @@ async function handleFrontApi(request, env, origin, url) {
       if (String(safePayload.mode || '').trim().toLowerCase() !== params.mode) {
         return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_MISMATCH',
           error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.',
+          actor:auth.userId, permissions:'read_only' }, 502, origin);
+      }
+    }
+    if (action === 'getMutationRecommendations') {
+      const validation = validateLivePayload(action, safePayload);
+      if (!validation.ok) {
+        return json({ success:false, code:validation.code || 'LIVE_DATA_UNVERIFIED',
+          error:validation.error || 'Payload rekomendasi mutasi tidak lolos validasi.',
           actor:auth.userId, permissions:'read_only' }, 502, origin);
       }
     }
