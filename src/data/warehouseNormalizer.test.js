@@ -27,6 +27,8 @@ describe('entityOf', () => {
     expect(entityOf('PT-0008')).toBe('PT');
     expect(entityOf('BBCV-0020')).toBe('BAHAN_BAKU');
     expect(entityOf('WK-0001')).toBe('PT');
+    expect(entityOf('MM-0001')).toBe('PT');
+    expect(entityOf('BBPT-0001')).toBe('PT');
   });
 });
 

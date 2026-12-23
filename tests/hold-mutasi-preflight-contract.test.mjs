@@ -311,3 +311,17 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(syncPage, /disabled=\{syncing \|\| isPairedMutation\}/);
   assert.match(syncPage, /row\.pairedMutationId \|\| bulkRunningRef\.current/);
 });
+
+test('retired Mie Asmara Baru SKU is rejected before all transaction writes', () => {
+  const marker = 'var __gudangaiValidateTransactionRequestBase_20261223 = validateTransactionRequest_;';
+  const start = codeGs.indexOf(marker);
+  assert.ok(start >= 0, 'retired SKU guard must be appended to Code.gs');
+  const guard = codeGs.slice(start);
+  assert.match(guard, /kode === "WK-0013"/);
+  assert.match(guard, /SKU_RETIRED_ALIAS/);
+  assert.match(guard, /Gunakan kode WK-0019/);
+  assert.match(guard, /return __gudangaiValidateTransactionRequestBase_20261223\(tx, options\)/);
+  const holdStart = codeGs.lastIndexOf('stageHoldFromPreflight_ = function stageHoldFromPreflightAppendOnly(');
+  assert.ok(holdStart >= 0);
+  assert.match(codeGs.slice(holdStart, codeGs.indexOf('\\n};', holdStart)), /kode === "WK-0013"/);
+});

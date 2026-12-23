@@ -7576,6 +7576,7 @@ function cancelHold_(body) {
 stageHoldFromPreflight_ = function stageHoldFromPreflightAppendOnly(body) {
   body = body || {};
   const kode = String(body.kode || body.kodeBarang || "").trim().toUpperCase();
+  if (kode === "WK-0013") return { success:false, status:"REJECTED", code:"SKU_RETIRED_ALIAS", writeOccurred:false, error:"WK-0013 telah dialihkan ke Bumbu Mie Asmara (WK-0019). Gunakan kode WK-0019; tidak ada penulisan transaksi." };
   const entitas = resolveMutationEntityFromCode_(kode) || String(body.entitas || "").trim().toUpperCase();
   const qty = Number(body.qty);
   const tanggal = String(body.tanggal || Utilities.formatDate(new Date(), TIMEZONE, DATE_FORMAT));
@@ -8119,3 +8120,23 @@ bulkTransaction = function bulkTransactionAppendOnly(body) {
  } catch (logErr) {}
  return response;
 };
+
+// ===== RETIRED SKU / ASMARA CANONICALIZATION GUARD (2026-12-23) =====
+
+/**
+ * Retired SKU guard: WK-0013 (Mie Asmara Baru) is a legacy alias of WK-0019.
+ * Keep legacy spreadsheet rows readable, but fail closed for every normal,
+ * bulk, and HOLD-realization transaction path before any ledger or sheet write.
+ */
+var __gudangaiValidateTransactionRequestBase_20261223 = validateTransactionRequest_;
+validateTransactionRequest_ = function validateTransactionRequestRetiredSkuGuard_(tx, options) {
+  const kode = String(tx && (tx.kodeBarang || tx.kode) || "").trim().toUpperCase();
+  if (kode === "WK-0013") {
+    return {
+      valid:false, status:"REJECTED", code:"SKU_RETIRED_ALIAS",
+      error:"WK-0013 (Mie Asmara Baru) sudah dialihkan ke Bumbu Mie Asmara (WK-0019). Gunakan kode WK-0019."
+    };
+  }
+  return __gudangaiValidateTransactionRequestBase_20261223(tx, options);
+};
+

@@ -129,7 +129,6 @@ const MASTER_PT = [
   {kode:"WK-0009",nama:"Bumbu Urap Urap",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0010",nama:"Sambel Bajak",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0012",nama:"Nangka Kupas",satuan:"Pack",divisi:"CS"},
-  {kode:"WK-0013",nama:"Mie Asmara Baru",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0014",nama:"Saos Spesial",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0015",nama:"Sambal Korek",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0016",nama:"Ayam Spesial Asmara",satuan:"Pack",divisi:"CS"},
@@ -208,19 +207,21 @@ function getAliasLookup(entity) {
   return lookup;
 }
 
+const RETIRED_ITEM_CODES = new Set(['WK-0013']);
+
 export function getMasterByEntity(entity) {
   const boot = getBootstrapMaster();
   const key = String(entity || '').toUpperCase() === 'CV' ? 'CV' : 'PT';
-  return boot?.[key] || (key === 'CV' ? MASTER_CV : MASTER_PT);
+  const source = boot?.[key] || (key === 'CV' ? MASTER_CV : MASTER_PT);
+  return source.filter((item) => !RETIRED_ITEM_CODES.has(String(item?.kode || '').trim().toUpperCase()));
 }
 export function getAllMaster() {
-  const boot = getBootstrapMaster();
-  return boot || { CV: MASTER_CV, PT: MASTER_PT };
+  return { CV: getMasterByEntity('CV'), PT: getMasterByEntity('PT') };
 }
 export function findByKode(kode) {
-  const boot = getBootstrapMaster();
-  const list = boot ? [...boot.CV, ...boot.PT] : [...MASTER_CV, ...MASTER_PT];
-  return list.find(i => i.kode === kode);
+  const normalized = String(kode || '').trim().toUpperCase();
+  if (RETIRED_ITEM_CODES.has(normalized)) return undefined;
+  return [...getMasterByEntity('CV'), ...getMasterByEntity('PT')].find(i => i.kode === normalized);
 }
 
 export function searchMaster(entity, query) {
@@ -257,6 +258,10 @@ function containsWholePhrase(text, phrase) {
   return ` ${text} `.includes(` ${phrase} `);
 }
 
+function isExplicitConsolidationAlias(normalized, item) {
+  return normalized === 'mie asmara baru' && String(item?.kode || '').trim().toUpperCase() === 'WK-0019';
+}
+
 export function matchByAlias(entity, name) {
   if (!name) return null;
   const normalized = normalizeAliasText(name)
@@ -267,7 +272,7 @@ export function matchByAlias(entity, name) {
   const list = getMasterByEntity(entity);
   if (lookup[normalized] || lookup[compact]) {
     const item = list.find(i => i.kode === (lookup[normalized] || lookup[compact]));
-    if (item && !hasConflictingProductIdentity(normalized, item.nama)) {
+    if (item && (!hasConflictingProductIdentity(normalized, item.nama) || isExplicitConsolidationAlias(normalized, item))) {
       return { item, matchType: 'alias-exact' };
     }
   }

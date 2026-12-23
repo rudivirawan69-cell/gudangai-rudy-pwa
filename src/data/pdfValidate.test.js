@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MASTER_PT, matchByAlias } from './master';
+import { MASTER_PT, matchByAlias, getMasterByEntity, findByKode } from './master';
 import {
   detectEntityFromText,
   parsePdfLinesToItems,
@@ -152,8 +152,8 @@ describe('document entity detection ignores product supplier suffixes', () => {
   });
 });
 
-describe('Asmara product matching regression', () => {
-  it('keeps Mie Asmara Baru and Bumbu Mie Asmara separate in one PDF document with exact quantities', () => {
+describe('Asmara canonical SKU consolidation', () => {
+  it('maps both Mie Asmara Baru and Bumbu Mie Asmara to WK-0019 and preserves source quantities', () => {
     const text = [
       '1 Mie Asmara Baru 100',
       '2 Bumbu Mie Asmara 37',
@@ -166,21 +166,32 @@ describe('Asmara product matching regression', () => {
 
     const validated = validatePdfItems('PT', parsed);
     expect(validated.map(({ status, kode, nama, qty }) => ({ status, kode, nama, qty }))).toEqual([
-      { status: 'matched', kode: 'WK-0013', nama: 'Mie Asmara Baru', qty: 100 },
+      { status: 'matched', kode: 'WK-0019', nama: 'Bumbu Mie Asmara', qty: 100 },
       { status: 'matched', kode: 'WK-0019', nama: 'Bumbu Mie Asmara', qty: 37 },
     ]);
+    const cartRows = [];
+    for (const item of validated) {
+      const current = cartRows.find((row) => row.kode === item.kode);
+      if (current) current.qty += item.qty;
+      else cartRows.push({ kode:item.kode, nama:item.nama, qty:item.qty });
+    }
+    expect(cartRows).toEqual([{ kode:'WK-0019', nama:'Bumbu Mie Asmara', qty:137 }]);
   });
 
-  it('does not let a short Mie alias steal a Bumbu product with a suffix', () => {
-    expect(matchByAlias('PT', 'Bumbu Mie Asmara (promo)')).toMatchObject({
-      item: { kode: 'WK-0019', nama: 'Bumbu Mie Asmara' },
+  it('does not expose retired WK-0013 as an active PT master SKU', () => {
+    expect(getMasterByEntity('PT').some((item) => item.kode === 'WK-0013')).toBe(false);
+    expect(findByKode('WK-0013')).toBeUndefined();
+    expect(matchByAlias('PT', 'Mie Asmara Baru')).toMatchObject({
+      item: { kode:'WK-0019', nama:'Bumbu Mie Asmara' },
     });
-    expect(matchByAlias('PT', 'Mie Asmara Baru (promo)')).toMatchObject({
-      item: { kode: 'WK-0013', nama: 'Mie Asmara Baru' },
+  });
+
+  it('does not let the Mie alias steal unrelated Bumbu variants', () => {
+    expect(matchByAlias('PT', 'Bumbu Mie Asmara (promo)')).toMatchObject({
+      item: { kode:'WK-0019', nama:'Bumbu Mie Asmara' },
     });
   });
 });
-
 describe('recap aliases resolve only to the selected entity master', () => {
   it.each([
     ['CV', 'Ice Cream INDOLAKTO (8 Liter)', 'CV-0030'],
