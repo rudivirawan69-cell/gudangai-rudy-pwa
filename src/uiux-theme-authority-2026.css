@@ -921,6 +921,9 @@ html[data-theme="soft_light"] {
   --accent: #A86F58;
   --accent-strong: #86533F;
   --accent-soft: rgba(168,111,88,.15);
+  --choice-front-cta: #86533F;
+  --choice-back-cta: #526F5E;
+  --choice-cta-text: #FFFFFF;
   --surface-glass: rgba(247,243,238,.92);
   --surface-glass-strong: #F7F3EE;
   --surface-line: #D9CEC3;
