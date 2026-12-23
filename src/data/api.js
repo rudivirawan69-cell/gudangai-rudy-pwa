@@ -1180,8 +1180,13 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       .filter((item) => {
         const paired = !!(entry.pairedMutationId || item.pairedMutationId);
         if (paired) return includePairedMutations && !classifyOnly;
-        const status = String(item.queueStatus || entry.status || '').toUpperCase();
-        if (status === 'PENDING_VERIFY') return false;
+        const itemStatus = String(item.queueStatus || '').toUpperCase();
+        const entryStatus = String(entry.status || '').toUpperCase();
+        // A blocked state on either level must not be masked by the other.
+        // NEEDS_ATTENTION is released only by an explicit operator recovery action.
+        if (itemStatus === 'PENDING_VERIFY' || entryStatus === 'PENDING_VERIFY') return false;
+        if (itemStatus === 'NEEDS_ATTENTION' || entryStatus === 'NEEDS_ATTENTION') return false;
+        const status = itemStatus || entryStatus;
         if (commitReadyOnly && status !== 'READY_TO_SEND') return false;
         return true;
       })
