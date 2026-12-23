@@ -1,0 +1,99 @@
+/* GudangAI-69 Task 4 — responsive page composition.
+   Opt-in to the authenticated front-warehouse shell only.
+   Header, navigation, Back Warehouse, and operational behavior are excluded. */
+
+.app-shell:not(.back-app) .page-content {
+  box-sizing: border-box;
+  width: min(100%, 90rem);
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin-inline: auto;
+  padding-inline: clamp(12px, 2.4vw, 32px);
+  padding-block: clamp(12px, 2vw, 24px);
+}
+
+.app-shell:not(.back-app) .page-content > *,
+.app-shell:not(.back-app) .page-content :where(section, article, form, fieldset, [class*="grid"], [class*="flex"]) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-shell:not(.back-app) .page-content :where(h1, h2, h3) {
+  min-width: 0;
+  line-height: var(--ui-line-height-heading, 1.2);
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.back-app) .page-content :where(p, label, small, li, dd, dt) {
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.back-app) .page-content :where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+.app-shell:not(.back-app) .page-content :where(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-shell:not(.back-app) .page-content :where(.overflow-x-auto, [data-horizontal-scroll="true"]) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-shell:not(.back-app) .page-content :where(.overflow-y-auto, [data-vertical-scroll="true"]) {
+  min-height: 0;
+  overscroll-behavior-block: contain;
+}
+
+@media (max-width: 430px) {
+  .app-shell:not(.back-app) .page-content {
+    padding-inline: clamp(12px, 3.5vw, 16px);
+    padding-block: 12px;
+  }
+
+  .app-shell:not(.back-app) .page-content :where(.grid, [class*="grid-cols-"]) {
+    min-width: 0;
+  }
+
+  .app-shell:not(.back-app) .page-content :where(.overflow-x-auto, [data-horizontal-scroll="true"]) {
+    margin-inline: 0;
+    scrollbar-width: thin;
+  }
+}
+
+@media (min-width: 431px) and (max-width: 767px) {
+  .app-shell:not(.back-app) .page-content {
+    padding-inline: 20px;
+    padding-block: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-shell:not(.back-app) .page-content {
+    width: min(100%, 76rem);
+    padding-inline: 28px;
+    padding-block: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell:not(.back-app) .page-content {
+    width: min(100%, 90rem);
+    padding-inline: clamp(28px, 3vw, 44px);
+    padding-block: 24px;
+  }
+}
+
+/* Theme changes may alter materials, never responsive frame geometry. */
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:not(.back-app) .page-content :where(.overflow-x-auto, [data-horizontal-scroll="true"]) {
+    scroll-behavior: auto;
+  }
+}
