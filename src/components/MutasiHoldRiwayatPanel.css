@@ -334,7 +334,7 @@ html[data-theme] .hm-panel .hm-tabs {
   border: 1px solid var(--hm-border);
 }
 html[data-theme] .hm-panel .hm-tab {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 13px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -358,7 +358,7 @@ html[data-theme] .hm-panel .hm-btn {
   justify-content: center;
   gap: 6px;
   min-width: 44px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 13px;
   border: 1px solid var(--hm-border);
   border-radius: 11px;
