@@ -7,7 +7,7 @@ export const WAREHOUSE_LABEL = Object.freeze({
 });
 
 const ENTITY_PREFIX = Object.freeze({
-  CV: 'CV', PT: 'PT', WK: 'PT', MM: 'PT', BBCV: 'BAHAN_BAKU', BBPT: 'BAHAN_BAKU', BB: 'BAHAN_BAKU',
+  CV: 'CV', PT: 'PT', WK: 'PT', MM: 'PT', BBPT: 'PT', BBCV: 'BAHAN_BAKU', BB: 'BAHAN_BAKU',
 });
 
 export function normalizeItemCode(value) {
