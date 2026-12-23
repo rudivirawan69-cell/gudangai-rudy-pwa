@@ -902,3 +902,96 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sq-page 
   border-color: var(--surface-line) !important;
   box-shadow: var(--surface-shadow) !important;
 }
+
+
+/* FINAL APPROVED MATERIAL IDENTITY — SOFT LIGHT / SOFT CLAY.
+   Warm mineral porcelain, muted peach and sage accents; tactile soft relief.
+   This deliberately replaces the legacy Blue Pro Glass visual treatment. */
+html[data-theme="soft_light"] {
+  color-scheme: light;
+  --bg-app: #F2EEE9;
+  --bg-app-grad: linear-gradient(145deg,#F8F5F1 0%,#F0EAE3 54%,#E9E1D8 100%);
+  --bg-elevated: #F7F3EE;
+  --bg-muted: #EAE2D9;
+  --field-bg: #F5F0EA;
+  --text-main: #292B2A;
+  --text-muted: #555B57;
+  --text-on-accent: #FFFFFF;
+  --border: #D5C9BD;
+  --accent: #A86F58;
+  --accent-strong: #86533F;
+  --accent-soft: rgba(168,111,88,.15);
+  --surface-glass: rgba(247,243,238,.92);
+  --surface-glass-strong: #F7F3EE;
+  --surface-line: #D9CEC3;
+  --surface-highlight: rgba(255,255,255,.92);
+  --surface-shadow: 7px 7px 16px rgba(177,163,149,.28),-7px -7px 16px rgba(255,252,247,.92),inset 1px 1px 0 rgba(255,255,255,.8);
+  --status-safe-bg: #E2EEE5;
+  --status-safe-text: #285B3D;
+  --status-warning-bg: #F7EBD5;
+  --status-warning-text: #76501A;
+  --status-danger-bg: #F5E1DF;
+  --status-danger-text: #8B302D;
+  --status-neutral-bg: #EAE5DF;
+  --status-neutral-text: #505650;
+  --action-in: #39745A;
+  --action-out: #A33F3B;
+  --action-damage: #946A2F;
+  --table-head-bg: #EAE2D9;
+  --table-row-hover: #F0E9E1;
+  --focus-visible: #86533F;
+  --login-page-bg: radial-gradient(ellipse at 15% 12%,rgba(211,164,139,.24),transparent 42%),radial-gradient(ellipse at 88% 86%,rgba(143,165,145,.16),transparent 42%),linear-gradient(145deg,#F8F5F1,#F0EAE3 58%,#E9E1D8);
+  --login-card-bg: linear-gradient(145deg,#FBF8F4,#EEE6DD);
+  --login-text: #292B2A;
+  --login-muted: #555B57;
+  --login-border: #D5C9BD;
+  --login-accent: #86533F;
+  --login-field-bg: #F5F0EA;
+  --login-field-text: #292B2A;
+  --login-placeholder: #555B57;
+  --login-cta-bg: linear-gradient(145deg,#A86F58,#86533F);
+  --login-cta-text: #FFFFFF;
+  --login-modal-bg: #F7F3EE;
+  --login-modal-backdrop: rgba(41,43,42,.42);
+  --login-lamp-glow: rgba(168,111,88,.25);
+  --login-lamp-accent: #A86F58;
+  --login-lamp-muted: #9B8A7D;
+  --login-lamp-shade: linear-gradient(145deg,#F8F2EA,#C99A80 66%,#86533F);
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
+  .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
+  .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
+  .po-item-card,.ops-card,.ops-notes-card,.sk-item,.rw-row,.draft-card,
+  .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
+  .settings-theme-card,.settings-profile-editor,.info-box,.mh-dashboard section.rounded-xl.border,
+  .mh-dashboard article.rounded-xl.border,.mh-dashboard article.rounded-lg.border
+) {
+  color: var(--text-main) !important;
+  background: linear-gradient(145deg,#FBF8F4 0%,#EEE7DF 100%) !important;
+  border: 1px solid #D5C9BD !important;
+  box-shadow: 8px 8px 18px rgba(177,163,149,.30),-8px -8px 18px rgba(255,252,247,.94),inset 1px 1px 0 rgba(255,255,255,.82) !important;
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(input,select,textarea,.form-control) {
+  background: #F5F0EA !important;
+  border-color: #D5C9BD !important;
+  box-shadow: inset 3px 3px 7px rgba(177,163,149,.22),inset -3px -3px 7px rgba(255,252,247,.9) !important;
+}
+html[data-theme="soft_light"] .login-card,
+html[data-theme="soft_light"] .warehouse-choice {
+  background: linear-gradient(145deg,#FBF8F4,#EEE7DF) !important;
+  border-color: #D5C9BD !important;
+  box-shadow: 10px 10px 22px rgba(177,163,149,.3),-10px -10px 22px rgba(255,252,247,.94),inset 1px 1px 0 rgba(255,255,255,.85) !important;
+}
+html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.btn-primary,.btn-secondary,.theme-picker-btn[aria-pressed="true"]) {
+  border-color: #86533F !important;
+}
+html[data-theme="deep_ocean"] :is(.app-content,.page-content) :is(.card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,.dashboard-quick-card,.po-hub-card,.po-item-card,.ops-card,.sk-item,.rw-row,.draft-card,.input-cart,.input-item-card) {
+  background: linear-gradient(145deg,#15395E 0%,#0C2745 100%) !important;
+  border: 1px solid rgba(142,190,230,.34) !important;
+  box-shadow: 0 12px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(0,0,0,.18) !important;
+}
+html[data-theme="graphite_titanium"] :is(.app-content,.page-content) :is(.card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,.dashboard-quick-card,.po-hub-card,.po-item-card,.ops-card,.sk-item,.rw-row,.draft-card,.input-cart,.input-item-card) {
+  background: linear-gradient(145deg,#292C33 0%,#191B20 100%) !important;
+  border: 1px solid rgba(224,190,121,.38) !important;
+  box-shadow: 0 10px 24px rgba(0,0,0,.36),inset 1px 1px 0 rgba(255,255,255,.075),inset -1px -1px 0 rgba(0,0,0,.5) !important;
+}
