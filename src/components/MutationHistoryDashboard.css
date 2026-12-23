@@ -1,0 +1,135 @@
+/* Mutation History dashboard — presentation-only, scoped to its own page root. */
+html[data-theme] .mh-dashboard {
+  --mh-surface: var(--surface-glass-strong, var(--bg-elevated));
+  --mh-line: var(--surface-line, var(--border));
+  --mh-shadow: var(--surface-shadow, var(--shadow-1));
+  min-width: 0;
+  color: var(--text-main);
+}
+html[data-theme] .mh-dashboard :is(h1,h2,h3,h4,strong,b,label) {
+  color: var(--text-main);
+  -webkit-text-fill-color: var(--text-main);
+}
+html[data-theme] .mh-dashboard :is(p,small,span) {
+  text-shadow: none;
+}
+html[data-theme] .mh-dashboard :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-slate-600,.text-slate-500,.text-slate-400) {
+  color: var(--text-muted);
+  -webkit-text-fill-color: var(--text-muted);
+}
+html[data-theme] .mh-dashboard :is(.text-slate-900,.text-slate-800) {
+  color: var(--text-main);
+  -webkit-text-fill-color: var(--text-main);
+}
+html[data-theme] .mh-dashboard :is(
+  section.rounded-xl.border,
+  article.rounded-xl.border,
+  article.rounded-lg.border,
+  div.rounded-xl.border
+) {
+  border-color: var(--mh-line);
+  box-shadow: var(--shadow-1);
+}
+html[data-theme] .mh-dashboard :is(.bg-white,.bg-slate-50,.bg-slate-100,[class~="bg-cyan-50/60"],.bg-cyan-50) {
+  background: var(--mh-surface);
+}
+html[data-theme] .mh-dashboard :is(.border-slate-100,.border-slate-200,.border-cyan-200) {
+  border-color: var(--mh-line);
+}
+html[data-theme] .mh-dashboard :is(input,select) {
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text-main);
+  background: var(--field-bg);
+  border-color: var(--border);
+}
+html[data-theme] .mh-dashboard input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+html[data-theme] .mh-dashboard button {
+  min-height: 42px;
+  transition: background-color var(--motion-standard,220ms) ease,
+              border-color var(--motion-standard,220ms) ease,
+              box-shadow var(--motion-standard,220ms) ease,
+              transform var(--motion-fast,150ms) ease;
+}
+html[data-theme] .mh-dashboard button:focus-visible,
+html[data-theme] .mh-dashboard input:focus-visible,
+html[data-theme] .mh-dashboard select:focus-visible {
+  outline: 3px solid var(--focus-visible);
+  outline-offset: 2px;
+}
+html[data-theme] .mh-dashboard button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+html[data-theme] .mh-dashboard :is(.bg-cyan-700,.bg-teal-600,.bg-emerald-700) {
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+html[data-theme] .mh-dashboard :is(.text-cyan-800,.text-cyan-700,.text-teal-700) {
+  color: var(--accent-strong);
+}
+html[data-theme] .mh-dashboard .bg-amber-50 {
+  background: var(--status-warning-bg);
+}
+html[data-theme] .mh-dashboard :is(.text-amber-800,.text-amber-900,.text-amber-700) {
+  color: var(--status-warning-text);
+}
+html[data-theme] .mh-dashboard .bg-emerald-50 {
+  background: var(--status-safe-bg);
+}
+html[data-theme] .mh-dashboard :is(.text-emerald-900,.text-emerald-800,.text-emerald-700) {
+  color: var(--status-safe-text);
+}
+html[data-theme] .mh-dashboard .bg-red-50 {
+  background: var(--status-danger-bg);
+}
+html[data-theme] .mh-dashboard :is(.text-red-800,.text-red-700) {
+  color: var(--status-danger-text);
+}
+html[data-theme] .mh-dashboard .bg-slate-100 {
+  background: var(--status-neutral-bg);
+}
+html[data-theme] .mh-dashboard .text-slate-700 {
+  color: var(--status-neutral-text);
+}
+html[data-theme="soft_light"] .mh-dashboard section.rounded-xl.border,
+html[data-theme="soft_light"] .mh-dashboard article.rounded-xl.border,
+html[data-theme="soft_light"] .mh-dashboard article.rounded-lg.border {
+  box-shadow: 0 3px 8px rgba(35,67,105,.045), 0 12px 28px rgba(35,67,105,.07);
+}
+html[data-theme="deep_ocean"] .mh-dashboard section.rounded-xl.border,
+html[data-theme="deep_ocean"] .mh-dashboard article.rounded-xl.border,
+html[data-theme="deep_ocean"] .mh-dashboard article.rounded-lg.border {
+  box-shadow: 0 8px 20px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.07);
+}
+html[data-theme="graphite_titanium"] .mh-dashboard section.rounded-xl.border,
+html[data-theme="graphite_titanium"] .mh-dashboard article.rounded-xl.border,
+html[data-theme="graphite_titanium"] .mh-dashboard article.rounded-lg.border {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06);
+}
+@media (max-width: 600px) {
+  html[data-theme] .mh-dashboard {
+    padding-inline: 12px;
+  }
+  html[data-theme] .mh-dashboard :is(section,article,header,div) {
+    min-width: 0;
+  }
+  html[data-theme] .mh-dashboard header {
+    flex-wrap: wrap;
+  }
+  html[data-theme] .mh-dashboard header > :last-child {
+    flex-shrink: 0;
+  }
+  html[data-theme] .mh-dashboard .grid {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .mh-dashboard :is(button,input,select) {
+    transition: none !important;
+  }
+}
