@@ -4,24 +4,17 @@ import { readFileSync } from 'node:fs';
 
 const codeGs = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
 
-function lastTopLevelFunction(source, name) {
-  const marker = 'function ' + name + '(';
-  const starts = [];
-  let from = 0;
-  while (true) {
-    const at = source.indexOf(marker, from);
-    if (at < 0) break;
-    starts.push(at);
-    from = at + marker.length;
-  }
-  assert.ok(starts.length >= 2, name + ' must have its original function and append-only override');
-  const start = starts[starts.length - 1];
-  const next = source.indexOf('\nfunction ', start + marker.length);
-  return source.slice(start, next < 0 ? source.length : next).trim();
+function lastAppendOnlyAssignment(source, name) {
+  const marker = name + ' = function ' + name + 'AppendOnly(';
+  const start = source.lastIndexOf(marker);
+  assert.ok(start >= 0, name + ' append-only assignment must exist');
+  const end = source.indexOf('\n};', start);
+  assert.ok(end > start, name + ' assignment must close cleanly');
+  return source.slice(start, end + 3);
 }
 
-test('final HOLD staging override writes full original qty only to HOLD history', () => {
-  const stage = lastTopLevelFunction(codeGs, 'stageHoldFromPreflight_');
+test('HOLD stage override writes full original qty only to HOLD history', () => {
+  const stage = lastAppendOnlyAssignment(codeGs, 'stageHoldFromPreflight_');
   assert.match(stage, /LockService\.getScriptLock\(\)/);
   assert.match(stage, /appendHoldMutationEvent_\(/);
   assert.match(stage, /qtyTarget:\s*qty/);
@@ -34,8 +27,8 @@ test('final HOLD staging override writes full original qty only to HOLD history'
   assert.doesNotMatch(stage, /"Barang keluar"/);
 });
 
-test('final bulk writer rejects stock races before ledger reservation or main-sheet writes', () => {
-  const bulk = lastTopLevelFunction(codeGs, 'bulkTransaction');
+test('bulk writer rejects stock races before ledger reservation or main-sheet writes', () => {
+  const bulk = lastAppendOnlyAssignment(codeGs, 'bulkTransaction');
   const shortageAt = bulk.indexOf('STOCK_SHORTAGE_REQUIRES_HOLD_STAGE');
   const ledgerAt = bulk.indexOf('appendIdempotencyRecord_');
   const rowsAt = bulk.indexOf('rowsToWrite.push(');
@@ -48,7 +41,12 @@ test('final bulk writer rejects stock races before ledger reservation or main-sh
   assert.ok(bulk.includes('sendErrorEmailWithCooldown('), 'stock-race fallback must notify through the existing cooldown path');
 });
 
-test('existing Apps Script dispatchers still route to the same public function names', () => {
+test('no duplicate global declarations and existing dispatcher routes stay intact', () => {
+  const declarations = ['stageHoldFromPreflight_', 'bulkTransaction'];
+  for (const name of declarations) {
+    const count = (codeGs.match(new RegExp('function\\\\s+' + name + '\\\\s*\\\\(', 'g')) || []).length;
+    assert.equal(count, 1, name + ' must remain a single global declaration');
+  }
   const doPost = codeGs.slice(codeGs.indexOf('function doPost('), codeGs.indexOf('\nfunction doGet('));
   const doGet = codeGs.slice(codeGs.indexOf('function doGet('), codeGs.indexOf('\nfunction ', codeGs.indexOf('function doGet(') + 20));
   assert.match(doPost, /case "stageHoldFromPreflight":\s*return jsonResponse\(stageHoldFromPreflight_\(body\)\)/);
