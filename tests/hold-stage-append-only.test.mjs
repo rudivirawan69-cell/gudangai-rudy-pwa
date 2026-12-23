@@ -44,7 +44,7 @@ test('bulk writer rejects stock races before ledger reservation or main-sheet wr
 test('no duplicate global declarations and existing dispatcher routes stay intact', () => {
   const declarations = ['stageHoldFromPreflight_', 'bulkTransaction'];
   for (const name of declarations) {
-    const count = (codeGs.match(new RegExp('function\\\\s+' + name + '\\\\s*\\\\(', 'g')) || []).length;
+    const count = codeGs.split('function ' + name + '(').length - 1;
     assert.equal(count, 1, name + ' must remain a single global declaration');
   }
   const doPost = codeGs.slice(codeGs.indexOf('function doPost('), codeGs.indexOf('\nfunction doGet('));
