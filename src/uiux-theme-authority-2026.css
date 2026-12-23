@@ -995,3 +995,242 @@ html[data-theme="graphite_titanium"] :is(.app-content,.page-content) :is(.card,.
   border: 1px solid rgba(224,190,121,.38) !important;
   box-shadow: 0 10px 24px rgba(0,0,0,.36),inset 1px 1px 0 rgba(255,255,255,.075),inset -1px -1px 0 rgba(0,0,0,.5) !important;
 }
+
+
+/* ==========================================================================
+   PAGE-BY-PAGE COMPOSITION — visual-only layer.
+   Each page keeps its existing React tree, handlers, routes and data contracts.
+   ========================================================================== */
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(h1,h2,h3,h4) {
+  color: var(--text-main);
+  text-wrap: pretty;
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(p,small,.subtitle,.description,.text-muted) {
+  color: var(--text-muted);
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(input,select,textarea) {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-main);
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(button,a,[role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(button,input,select,textarea,[role="button"],a):focus-visible {
+  outline: 3px solid var(--focus-visible);
+  outline-offset: 3px;
+}
+html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(button,.btn-primary,.btn-secondary) {
+  min-height: 42px;
+}
+html[data-theme] .dashboard-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+html[data-theme] .dashboard-shell :is(.dashboard-header-card,.dashboard-total-card,.dashboard-po-card,.dashboard-quick-card,.division-status-card,.dashboard-panel) {
+  border: 1px solid var(--surface-line);
+  border-radius: var(--surface-radius);
+  box-shadow: var(--surface-shadow);
+}
+html[data-theme] .dashboard-shell :is(.dashboard-po-layout,.dashboard-stock-composition,.dashboard-quick-actions) {
+  min-width: 0;
+  gap: 12px;
+}
+html[data-theme] .dashboard-shell :is(.dashboard-po-card,.dashboard-po-active,.dashboard-po-status-card) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .sk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme] .sk-page :is(.sk-toolbar,.sk-filter-bar,.sk-summary,.sk-list-head) {
+  min-width: 0;
+  border-color: var(--surface-line);
+}
+html[data-theme] .sk-page .sk-item {
+  min-width: 0;
+  min-height: 64px;
+  border: 1px solid var(--surface-line);
+  border-radius: 15px;
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-main);
+  text-align: left;
+}
+html[data-theme] .sk-page :is(.sk-item-kode,.sk-item-meta,.sk-item-subtitle) {
+  color: var(--text-muted);
+}
+html[data-theme] .input-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+html[data-theme] .input-page :is(.input-cart,.input-item-card,.input-summary,.input-panel,.input-section) {
+  min-width: 0;
+  border: 1px solid var(--surface-line);
+  border-radius: var(--surface-radius);
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-main);
+}
+html[data-theme] .input-page :is(.input-tx-btn,.input-entity-btn,.input-tab) {
+  min-height: 44px;
+  border-radius: 12px;
+}
+html[data-theme] .input-page :is(.input-item-card,.input-cart) :is(input,select,textarea) {
+  min-height: 44px;
+}
+html[data-theme] .po-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+html[data-theme] .po-page :is(.po-hub-card,.po-item-card,.po-summary-card,.po-filter-card,.po-detail-card) {
+  min-width: 0;
+  border: 1px solid var(--surface-line);
+  border-radius: var(--surface-radius);
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-main);
+}
+html[data-theme] .po-page :is(.po-item-card,.po-detail-card) :is(h2,h3,p,small,strong) {
+  overflow-wrap: anywhere;
+}
+html[data-theme] .rw-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme] .rw-page :is(.rw-day,.rw-tx-detail,.rw-row,.rw-filter-panel,.rw-summary) {
+  min-width: 0;
+  border-color: var(--surface-line);
+  color: var(--text-main);
+}
+html[data-theme] .rw-page :is(.rw-day,.rw-row,.rw-tx-detail) {
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+}
+html[data-theme] .settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme] .settings-page :is(.settings-profile-summary,.settings-auth-card,.settings-theme-card,.settings-profile-editor,.settings-menu-row,.menu-group) {
+  min-width: 0;
+  border-color: var(--surface-line);
+  color: var(--text-main);
+}
+html[data-theme] .settings-page .settings-menu-row {
+  min-height: 52px;
+  border-radius: 14px;
+  background: var(--surface-glass-strong);
+}
+html[data-theme] .settings-page .theme-picker-btn {
+  min-height: 44px;
+  border-radius: 12px;
+}
+html[data-theme] .sq-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme] .sq-page :is(.sq-item,.sq-queue-item,.sq-summary,.sq-filter,.sq-batch-panel) {
+  min-width: 0;
+  border-color: var(--surface-line);
+  border-radius: var(--surface-radius);
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-main);
+}
+html[data-theme] .sq-page :is(.sq-item,.sq-queue-item) :is(h2,h3,p,small,strong,span) {
+  overflow-wrap: anywhere;
+}
+html[data-theme] .notifications-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme] .notifications-page :is(article,.notification-item,.notification-row,.notification-card) {
+  min-width: 0;
+  border-color: var(--surface-line);
+  border-radius: 15px;
+  background: var(--surface-glass-strong);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-main);
+}
+html[data-theme] .login-page {
+  color: var(--login-text);
+  background: var(--login-page-bg);
+}
+html[data-theme] .login-page :is(.login-card,.login-panel) {
+  color: var(--login-text);
+  background: var(--login-card-bg);
+  border-color: var(--login-border);
+}
+html[data-theme] .login-page :is(input,select,textarea,.login-input) {
+  min-height: 48px;
+  color: var(--login-field-text);
+  background: var(--login-field-bg);
+  border-color: var(--login-border);
+}
+html[data-theme] .mh-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+html[data-theme] .mh-dashboard :is(section,article) {
+  min-width: 0;
+}
+html[data-theme] .mh-dashboard :is(input,select) {
+  min-height: 44px;
+}
+html[data-theme] .mh-dashboard button {
+  min-height: 44px;
+}
+@media (max-width: 430px) {
+  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) {
+    padding-inline: 12px;
+  }
+  html[data-theme] .dashboard-shell :is(.dashboard-po-layout,.dashboard-stock-composition,.dashboard-quick-actions) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  html[data-theme] .sk-page :is(.sk-toolbar,.sk-filter-bar) {
+    flex-wrap: wrap;
+  }
+  html[data-theme] .input-page :is(.input-cart,.input-item-card) {
+    overflow-wrap: anywhere;
+  }
+  html[data-theme] .po-page :is(.po-hub-card,.po-item-card) {
+    padding-inline: 12px;
+  }
+  html[data-theme] .settings-page .settings-menu-row {
+    min-height: 52px;
+  }
+}
+@media (min-width: 768px) {
+  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) {
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) *,
+  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) *::before,
+  html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
