@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowLeftRight, CheckCheck, CheckCircle2, Clock3, Download, 
 import { computeMutationMetrics, exportMutationHistoryCsv, fetchMutationHistory, updateMutationStatus } from '../data/mutationHistoryApi';
 import { createHoldMutationApi } from '../data/holdMutationApi';
 import MutasiHoldRiwayatPanel from './MutasiHoldRiwayatPanel';
+import './MutationHistoryDashboard.css';
 import { readStoredSession, refreshSupabaseSession, restoreSupabaseSession } from '../data/supabaseAuth';
 import { getPendingQueue, syncPendingQueue } from '../data/api';
 
@@ -131,7 +132,7 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
 
   if (view === 'hold') {
     return (
-      <section className="mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
+      <section className="mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
         <header className="flex items-center gap-3">
           {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
           <div className="min-w-0 flex-1">
@@ -145,7 +146,7 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="mutation-history-title">
+    <section className="mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="mutation-history-title">
       <section className="space-y-3 rounded-xl border border-cyan-200 bg-cyan-50/60 p-3" aria-label="Pasangan mutasi menunggu proses">
         <div><h2 className="text-sm font-extrabold text-slate-900">Pasangan Mutasi Siap Diproses</h2><p className="text-xs leading-relaxed text-slate-600">Qty mengikuti keputusan operator. Proses hanya CV ↔ PT di Gudang Depan; kedua sisi wajib terverifikasi.</p></div>
         {pairActionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{pairActionError}</p>}
