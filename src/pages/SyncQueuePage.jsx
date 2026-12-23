@@ -3,6 +3,8 @@ import {
   getPendingQueue,
   syncPendingQueue,
   resolvePendingItem,
+  verifyPendingItem,
+  updatePendingItemStates,
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
@@ -119,7 +121,8 @@ function summarizeRows(rows) {
 const QUEUE_STATUS_LABEL = {
   HOLD: 'Ditahan — perlu input manual',
   PENDING_VERIFY: 'Perlu verifikasi',
-  PENDING_REVIEW: 'Menunggu kirim',
+  PENDING_REVIEW: 'Menunggu klasifikasi',
+  READY_TO_SEND: 'Lolos preflight — siap kirim',
   FAILED: 'Gagal kirim',
   ERROR: 'Gagal kirim',
   RETRY: 'Perlu kirim ulang',
@@ -135,6 +138,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const serverRec = row.mutationRecommendation || null;
   const statusLabel = QUEUE_STATUS_LABEL[String(row.queueStatus || '').toUpperCase()] || String(row.queueStatus || 'Status belum diketahui').replaceAll('_', ' ');
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
+  const isPairedMutation = !!row.pairedMutationId;
   const requiresVerification = ['PENDING_VERIFY', 'HOLD_STAGING', 'NEEDS_ATTENTION'].includes(normalizedStatus);
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
@@ -144,7 +148,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
             <span className="sq-chip sq-chip--neutral text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TYPE_LABEL[row.type] || row.type}</span>
             <span className="sq-chip sq-chip--accent text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-100">{row.entity || '—'}</span>
             {row.tanggal ? <span className="sq-item-date text-[10px] text-slate-400">{row.tanggal}</span> : null}
-            <span className={`sq-status-chip text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification || normalizedStatus === 'HOLD' ? 'sq-status-chip--warning bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'sq-status-chip--danger bg-red-100 text-red-800' : 'sq-status-chip--neutral bg-slate-100 text-slate-700'}`}>{statusLabel}</span>
+            <span className={`sq-status-chip text-[10px] font-semibold px-1.5 py-0.5 rounded ${requiresVerification || normalizedStatus === 'HOLD' ? 'sq-status-chip--warning bg-amber-100 text-amber-800' : normalizedStatus === 'FAILED' || normalizedStatus === 'ERROR' || normalizedStatus === 'NEEDS_ATTENTION' ? 'sq-status-chip--danger bg-red-100 text-red-800' : 'sq-status-chip--neutral bg-slate-100 text-slate-700'}`}>{isPairedMutation ? 'Proses di menu Mutasi' : statusLabel}</span>
           </div>
           <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
           <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
@@ -171,12 +175,12 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
             </div>
           )}
     <div className={`mt-3 grid gap-2 ${requiresVerification ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-            <button type="button" onClick={verify} disabled={syncing} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
-            {requiresVerification && (
+            <button type="button" onClick={verify} disabled={syncing || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi harus diverifikasi bersama dari menu Mutasi.' : 'Verifikasi transaksi di server.'} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
+            {requiresVerification && !isPairedMutation && (
               <button type="button" onClick={retryItem} disabled={syncing || !row.clientItemId} title="Cek read-back dulu; bila belum tertulis di Spreadsheet, kirim ulang dengan ID yang sama (auto-recovery 6.8.5)." className="sq-action sq-action--primary min-h-14 px-2 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><RefreshCw className="w-4 h-4" />Kirim ulang aman</button>
             )}
-            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId} title="Pastikan transaksi sudah tercatat pada spreadsheet utama." className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
-            <button type="button" onClick={remove} disabled={syncing || requiresVerification} title={requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
+            <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi tidak boleh dikonfirmasi satu sisi dari Sinkronisasi.' : 'Pastikan transaksi sudah tercatat pada spreadsheet utama.'} className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
+            <button type="button" onClick={remove} disabled={syncing || requiresVerification || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi dikelola dari menu Mutasi agar kedua sisi tetap berpasangan.' : requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
           </div>
         </div>
       </div>
@@ -214,6 +218,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [reviewing, setReviewing] = useState(false);
+  const [classification, setClassification] = useState(null);
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
   const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
@@ -305,7 +310,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   const total = rows.length;
   const verifyCandidates = useMemo(
-    () => rows.filter((r) => r.clientItemId),
+    () => rows.filter((r) => r.clientItemId && !r.pairedMutationId),
     [rows]
   );
   const pendingVerifyCount = useMemo(
@@ -423,37 +428,47 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   }, [syncing, refresh]);
 
   const handleRetryItem = useCallback(async (row) => {
-    if (!row?.clientItemId || bulkRunningRef.current || syncing) return;
+    if (!row?.clientItemId || row.pairedMutationId || bulkRunningRef.current || syncing) return;
     setError(null);
     setResult(null);
     setSyncing(true);
     try {
-      // All retries re-enter the queue router. PENDING_REVIEW rows must rerun
-      // live preflight; PENDING_VERIFY rows are reconciled by the same processor.
-      const res = await syncPendingQueue({ clientItemIds: [String(row.clientItemId)] });
-      setRows(flattenQueue(getPendingQueue()));
-      if (res.skipped || flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === String(row.clientItemId))) {
-        setError('Item belum selesai diproses. Status dan alasan tetap tersimpan di antrean.');
-        setResult({ synced: 0, failed: 1, message: 'Belum selesai — item tetap aman di antrean.' });
-      } else {
-        setResult({
-          synced: 1,
-          failed: 0,
-          holdCount: Number(res.holdCount || 0),
-          holdMutasiCount: Number(res.holdMutasiCount || 0),
-          holdIndependenCount: Number(res.holdIndependenCount || 0),
-          message: 'Item diproses ulang melalui preflight, HOLD, dan verifikasi sinkronisasi.',
-        });
+      const verification = await verifyPendingItem(row);
+      if (verification.success === true && verification.readBack?.matched === true) {
+        const finalized = await resolvePendingItem(row);
+        if (!finalized.success) throw new Error(finalized.error || 'Read-back cocok, tetapi penyelesaian antrean belum lengkap.');
+        setRows(flattenQueue(getPendingQueue()));
+        setResult({ synced: 1, failed: 0, message: 'Transaksi sudah tertulis dan terverifikasi. Tidak ada pengiriman ulang.' });
+        return;
       }
+      const id = String(row.clientItemId);
+      const confirmedNotWritten = String(verification.status || '').toUpperCase() === 'NOT_WRITTEN'
+        && verification.confirmedNotWritten === true
+        && verification.readBack?.matched === false
+        && String(verification.transactionId || '') === `TX-${id}`
+        && String(verification.nonce || '') === `NC-${id}`;
+      if (!confirmedNotWritten) throw new Error(verification.error || 'Status belum pasti. Item tetap di antrean dan tidak dikirim ulang.');
+      await updatePendingItemStates([id], 'PENDING_REVIEW', { lastError: '' });
+      const classified = await syncPendingQueue({ clientItemIds: [id], classifyOnly: true });
+      setRows(flattenQueue(getPendingQueue()));
+      setClassification({
+        readyToSend: Number(classified.readyToSend || 0),
+        holdCount: Number(classified.holdCount || 0),
+        holdMutasiCount: Number(classified.holdMutasiCount || 0),
+        holdIndependenCount: Number(classified.holdIndependenCount || 0),
+        failed: Number(classified.failed || 0),
+        at: Date.now(),
+      });
+      setReviewing(true);
+      setResult({ synced: 0, failed: Number(classified.failed || 0), holdCount: Number(classified.holdCount || 0), holdMutasiCount: Number(classified.holdMutasiCount || 0), holdIndependenCount: Number(classified.holdIndependenCount || 0), message: 'Server memastikan transaksi belum tertulis. Item sudah melewati preflight ulang; belum ada penulisan. Konfirmasi tahap 2 hanya untuk item yang siap.' });
     } catch (err) {
-      setError(err?.message || 'Kirim ulang gagal. Item tetap dipertahankan di antrean.');
-    } finally {
-      setSyncing(false);
-    }
+      setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
+      setRows(flattenQueue(getPendingQueue()));
+    } finally { setSyncing(false); }
   }, [syncing]);
 
   const handleMarkSuccess = useCallback(async (row) => {
-    if (!row?.clientItemId || bulkRunningRef.current) return;
+    if (!row?.clientItemId || row.pairedMutationId || bulkRunningRef.current) return;
     setError(null);
     setResult(null);
     setSyncing(true);
@@ -476,7 +491,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
    */
   const handleBulkVerify = useCallback(async () => {
     if (bulkRunningRef.current || syncing) return;
-    const candidates = flattenQueue(getPendingQueue()).filter((r) => r.clientItemId);
+    const candidates = flattenQueue(getPendingQueue()).filter((r) => r.clientItemId && !r.pairedMutationId);
     if (candidates.length === 0) {
       setResult({ synced: 0, failed: 0, message: 'Tidak ada item yang dapat diverifikasi.' });
       return;
@@ -561,28 +576,52 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   const handleSendAll = useCallback(async () => {
     if (total === 0 || syncing || circuit.open || bulkRunningRef.current) return;
-    setReviewing(false);
     setSyncing(true);
     setResult(null);
     setError(null);
     setProgress(null);
     const before = flattenQueue(getPendingQueue());
     try {
-      const res = await syncPendingQueue();
+      if (!classification) {
+        const classified = await syncPendingQueue({ classifyOnly: true });
+        const afterClassify = flattenQueue(getPendingQueue());
+        setRows(afterClassify);
+        setClassification({
+          readyToSend: Number(classified.readyToSend || 0),
+          holdCount: Number(classified.holdCount || 0),
+          holdMutasiCount: Number(classified.holdMutasiCount || 0),
+          holdIndependenCount: Number(classified.holdIndependenCount || 0),
+          failed: Number(classified.failed || 0),
+          at: Date.now(),
+        });
+        setReviewing(true);
+        setResult({
+          synced: 0, failed: Number(classified.failed || 0),
+          holdCount: Number(classified.holdCount || 0),
+          holdMutasiCount: Number(classified.holdMutasiCount || 0),
+          holdIndependenCount: Number(classified.holdIndependenCount || 0),
+          message: `Klasifikasi selesai: ${Number(classified.readyToSend || 0)} siap kirim · ${Number(classified.holdIndependenCount || 0)} HOLD independen · ${Number(classified.holdMutasiCount || 0)} HOLD Mutasi · ${Number(classified.failed || 0)} perlu perhatian. Belum ada transaksi bersih yang dikirim ke Spreadsheet.`,
+        });
+        return;
+      }
+      if (classification.readyToSend <= 0) {
+        setResult({ synced: 0, failed: classification.failed, holdCount: classification.holdCount, holdMutasiCount: classification.holdMutasiCount, holdIndependenCount: classification.holdIndependenCount, message: 'Tidak ada transaksi bersih yang siap dikirim. Selesaikan HOLD/Mutasi atau perbaiki item yang perlu perhatian.' });
+        return;
+      }
+      setReviewing(false);
+      const res = await syncPendingQueue({ commitReadyOnly: true });
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
       const confirmedCount = before.filter((row) => row.clientItemId && !afterIds.has(row.clientItemId)).length;
       setRows(after);
+      setClassification(null);
       setResult({
-        synced: res.synced ?? confirmedCount,
-        failed: res.failed ?? 0,
+        synced: res.synced ?? confirmedCount, failed: res.failed ?? 0,
         holdCount: Number(res.holdCount || 0),
         holdMutasiCount: Number(res.holdMutasiCount || 0),
         holdIndependenCount: Number(res.holdIndependenCount || 0),
         skipped: !!res.skipped,
-        message: res.skipped
-          ? 'Lewati — offline atau sinkronisasi sedang berjalan.'
-          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. Rincian akhir ada di Riwayat.`,
+        message: res.skipped ? 'Pengiriman ditunda — offline atau sinkronisasi sedang berjalan.' : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. HOLD dan Mutasi tetap terpisah.`,
       });
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
@@ -591,7 +630,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setSyncing(false);
       setProgress(null);
     }
-  }, [total, syncing, circuit.open, refresh]);
+  }, [total, syncing, circuit.open, refresh, classification]);
 
   const isBusy = syncing || bulkRunningRef.current;
 
@@ -792,7 +831,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 </div>
                 <div className="overflow-y-auto p-3 space-y-2">
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-                    <b>Belum ada data yang dikirim.</b> Server menerima data setelah tombol konfirmasi ditekan. Jika data sudah tertulis di spreadsheet, gunakan Verifikasi semua.
+                    <b>Tahap 1: klasifikasi, belum menulis transaksi stok ke Spreadsheet utama.</b> Sistem membaca stok live dan memisahkan item siap kirim, HOLD independen, serta HOLD Mutasi. Pasangan CV ↔ PT diproses dari menu Mutasi. Setelah hasil klasifikasi diperiksa, tekan tombol tahap 2 untuk mengirim hanya item bersih.
                   </div>
                   {visibleSummaryRows.map((row) => (
                     <div key={row.key} className="sq-review-row rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -824,7 +863,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                   <button type="button" onClick={handleSendAll} disabled={isBusy || total === 0 || circuit.open}
                     className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
                     {syncing && !bulkVerifyProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    {syncing && !bulkVerifyProgress ? 'Mengirim…' : 'Konfirmasi & Kirim ke Spreadsheet'}
+                    {syncing && !bulkVerifyProgress ? 'Memproses…' : classification ? `Kirim ${classification.readyToSend} item siap ke Spreadsheet` : 'Klasifikasikan antrean terlebih dahulu'}
                   </button>
                   <button type="button" onClick={() => setReviewing(false)} disabled={isBusy}
                     className="sq-action sq-action--secondary w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">

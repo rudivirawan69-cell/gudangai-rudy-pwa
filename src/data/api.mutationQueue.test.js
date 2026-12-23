@@ -121,14 +121,14 @@ describe('paired mutation outbox staging', () => {
     const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     await stagePairedMutationQueue(pair);
-    const first = await syncPendingQueue();
+    const first = await syncPendingQueue({ includePairedMutations: true });
     expect(first).toMatchObject({ synced: 0, failed: 2 });
     expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
     expect(updateAgentMutationExecutionSide).toHaveBeenCalledWith(expect.objectContaining({
       executionId: pair.executionId, side: 'source', sideStatus: 'APPLIED',
     }));
 
-    const second = await syncPendingQueue();
+    const second = await syncPendingQueue({ includePairedMutations: true });
     expect(second).toMatchObject({ synced: 2, failed: 0 });
     expect(getPendingQueue()).toHaveLength(0);
     const executions = calls.filter((call) => call.action === 'executePairedMutation');
@@ -335,7 +335,7 @@ describe('bulk sync recovery of PENDING_VERIFY transactions', () => {
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     updateAgentMutationExecutionSide.mockRejectedValueOnce(new Error('Supabase ledger unavailable'));
     await stagePairedMutationQueue(pair);
-    const result = await syncPendingQueue();
+    const result = await syncPendingQueue({ includePairedMutations: true });
     expect(result.failed).toBe(2);
     expect(getPendingQueue().flatMap((entry) => entry.items)).toHaveLength(2);
     expect(calls.some((call) => call.action === 'executePairedMutation')).toBe(true);
@@ -376,12 +376,19 @@ describe('Sync queue HOLD preflight routing', () => {
         success: true, status: 'OPEN', holdId: 'HOLD-' + body.clientItemId,
         readBack: { matched: true, transactionId: 'HOLD-' + body.clientItemId },
       }), { status: 200 });
-      if (action === 'bulkTransaction') return new Response(JSON.stringify({
-        success: true, successCount: 1, results: [{
-          success: true, clientItemId: cleanId, transactionId: 'TX-' + cleanId,
-          readBack: { matched: true, transactionId: 'TX-' + cleanId, sheet: 'Barang keluar' },
-        }],
-      }), { status: 200 });
+      if (action === 'bulkTransaction') {
+        const transactions = Array.isArray(body.transactions) ? body.transactions : [];
+        return new Response(JSON.stringify({
+          success: true, successCount: transactions.length, results: transactions.map((tx) => {
+            const id = String(tx.clientItemId || tx.requestId || cleanId);
+            const transactionId = String(tx.transactionId || 'TX-' + id);
+            return {
+              success: true, clientItemId: id, transactionId,
+              readBack: { matched: true, transactionId, sheet: 'Barang keluar' },
+            };
+          }),
+        }), { status: 200 });
+      }
       throw new Error('Unexpected API action: ' + action);
     }));
     return calls;
@@ -409,6 +416,47 @@ describe('Sync queue HOLD preflight routing', () => {
     expect(bulk.body.transactions.some((row) => row.requestId === holdId)).toBe(false);
     expect(getPendingQueue()).toHaveLength(0);
     expect(getTransactionHistory().find((row) => row.clientItemId === holdId)).toMatchObject({ status: 'hold' });
+  });
+
+  it('commitReadyOnly excludes unclassified and NEEDS_ATTENTION rows from the main Spreadsheet writer', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([
+      { id: 'Q-UNCLASSIFIED', transactionId: 'TX-UNCLASSIFIED', status: 'PENDING_REVIEW', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-UNCLASSIFIED', kode: 'CV-UNCLASSIFIED', nama: 'Belum Diklasifikasi', qty: 1, satuan: 'Pack' }] },
+      { id: 'Q-READY', transactionId: 'TX-READY', status: 'READY_TO_SEND', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-READY', kode: 'CV-READY', nama: 'Sudah Diklasifikasi', qty: 2, satuan: 'Pack', queueStatus: 'READY_TO_SEND' }] },
+      { id: 'Q-ATTENTION', transactionId: 'TX-ATTENTION', status: 'NEEDS_ATTENTION', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-ATTENTION', kode: 'CV-ATTENTION', nama: 'Perlu Perhatian', qty: 3, satuan: 'Pack', queueStatus: 'NEEDS_ATTENTION' }] },
+      { id: 'Q-VERIFY', transactionId: 'TX-VERIFY', status: 'PENDING_VERIFY', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-VERIFY', kode: 'CV-VERIFY', nama: 'Belum Pasti', qty: 4, satuan: 'Pack', queueStatus: 'PENDING_VERIFY' }] },
+    ]));
+    const { syncPendingQueue } = await import('./api');
+    const result = await syncPendingQueue({ commitReadyOnly: true });
+    const bulk = calls.find((call) => call.action === 'bulkTransaction');
+    expect(result.synced).toBe(1);
+    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual(['CI-READY']);
+  });
+
+  it('classifies first without writing clean rows, then writes only READY_TO_SEND rows on operator confirmation', async () => {
+    const calls = installSyncFetch();
+    localStorage.setItem('gudangai_queue', JSON.stringify([{
+      id: 'Q-SYNC-TWO-PHASE', transactionId: 'TX-BATCH-SYNC-TWO-PHASE',
+      status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
+      items: [
+        { clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2 },
+        { clientItemId: holdId, kode: 'CV-HOLD', nama: 'Barang HOLD', satuan: 'Pack', qty: 5 },
+      ],
+    }]));
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
+    const classified = await syncPendingQueue({ classifyOnly: true });
+    expect(classified).toMatchObject({ classifiedOnly: true, readyToSend: 1, holdCount: 1, holdIndependenCount: 1 });
+    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch')).toBe(true);
+    expect(calls.some((call) => call.action === 'stageHoldFromPreflight')).toBe(true);
+    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
+    expect(getPendingQueue().flatMap((entry) => entry.items).map((item) => item.clientItemId)).toEqual([cleanId]);
+    expect(getPendingQueue()[0].items[0].queueStatus).toBe('READY_TO_SEND');
+
+    const sent = await syncPendingQueue();
+    const bulk = calls.find((call) => call.action === 'bulkTransaction');
+    expect(sent.synced).toBe(1);
+    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual([cleanId]);
+    expect(getPendingQueue()).toHaveLength(0);
   });
 
   it('keeps rejected preflight rows in Sync and blocks direct retry writes', async () => {
@@ -477,7 +525,7 @@ describe('paired mutation sync uses the atomic backend pair action', () => {
     const { stagePairedMutationQueue, syncPendingQueue, getPendingQueue } = await import('./api');
     const { updateAgentMutationExecutionSide } = await import('./mutationDrafts');
     await stagePairedMutationQueue(pair);
-    const result = await syncPendingQueue();
+    const result = await syncPendingQueue({ includePairedMutations: true });
 
     const executeCall = calls.find((call) => call.action === 'executePairedMutation');
     expect(executeCall).toBeDefined();

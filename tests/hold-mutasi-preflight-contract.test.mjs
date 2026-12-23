@@ -182,7 +182,7 @@ test('Input persists the complete transaction and always hands off to Sync witho
   const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
   assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
   assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
-  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
+  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: false/s);
   assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
   assert.match(handleSubmit, /onNavigate\?\.\('sync'\)/);
   assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
@@ -240,13 +240,16 @@ test('Sync result exposes direct destinations for both HOLD lanes', () => {
   assert.match(syncPage, /onNavigate\?\.\('hold'\)/);
 });
 
-test('manual retry re-enters sync routing instead of bypassing preflight', () => {
+test('manual retry requires exact NOT_WRITTEN read-back and returns to classification before any write', () => {
   const start = syncPage.indexOf('const handleRetryItem = useCallback(async (row) => {');
   const end = syncPage.indexOf('const handleMarkSuccess', start);
   const handler = syncPage.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
-  assert.doesNotMatch(handler, /retryUnwrittenPendingItem/);
+  assert.match(handler, /verifyPendingItem\(row\)/);
+  assert.match(handler, /confirmedNotWritten === true/);
+  assert.match(handler, /updatePendingItemStates\(\[id\], 'PENDING_REVIEW'/);
+  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[id\], classifyOnly: true \}\)/);
+  assert.doesNotMatch(handler, /retryUnwrittenPendingItem|syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
 });
 
 test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
@@ -278,4 +281,33 @@ test('HOLD mutation recommendations trust exact H:I pairs without prefix or surp
   assert.match(holdLane, /qtyDisarankan = rawDonorCode \? qtyNeed : 0/);
   assert.match(holdLane, /requiresOperatorQty: true/);
   assert.doesNotMatch(holdLane, /isPureMutationPairCode_|getPairedBlockReason_|donorMin|donorSurplus|hasDonorMin/);
+});
+
+
+test('Sync classification is a no-main-sheet-write phase and paired mutations are isolated to Mutasi', () => {
+  const syncStart = api.indexOf('export async function syncPendingQueue');
+  const syncEnd = api.indexOf('const HISTORY_KEY', syncStart);
+  const sync = api.slice(syncStart, syncEnd);
+  assert.match(sync, /classifyOnly = false/);
+  assert.match(sync, /if \(classifyOnly\) \{/);
+  assert.match(sync, /readyToSend \+= routingItems/);
+  assert.match(sync, /queueStatus: 'READY_TO_SEND'/);
+  assert.match(sync, /includePairedMutations = false/);
+  assert.match(sync, /commitReadyOnly = false/);
+  assert.match(sync, /if \(commitReadyOnly && status !== 'READY_TO_SEND'\) return false/);
+  assert.match(sync, /!classifyOnly && !commitReadyOnly && offset < verificationCandidates\.length/);
+  assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
+  assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
+  assert.match(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
+  assert.match(syncPage, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
+  assert.match(syncPage, /confirmedNotWritten === true/);
+  assert.match(syncPage, /Klasifikasikan antrean terlebih dahulu/);
+  assert.match(syncPage, /Kirim \$\{classification\.readyToSend\} item siap ke Spreadsheet/);
+  assert.match(mutationDashboard, /includePairedMutations: true/);
+  assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
+  assert.match(inputPage, /autoSend: false/);
+  assert.doesNotMatch(app, /claimPendingAutoSend|runAutoSync = async/);
+  assert.match(syncPage, /rows\.filter\(\(r\) => r\.clientItemId && !r\.pairedMutationId\)/);
+  assert.match(syncPage, /disabled=\{syncing \|\| isPairedMutation\}/);
+  assert.match(syncPage, /row\.pairedMutationId \|\| bulkRunningRef\.current/);
 });

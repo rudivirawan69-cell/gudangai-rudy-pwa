@@ -99,7 +99,7 @@ describe('InputPage PR 1', () => {
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: true,
+      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: false,
       items: expect.arrayContaining([expect.objectContaining({ clientItemId: 'one' }), expect.objectContaining({ clientItemId: 'two' })]),
     }));
     expect(api.submitBarangMasuk).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('InputPage PR 1', () => {
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: true,
+      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: false,
       items: expect.arrayContaining([
         expect.objectContaining({ clientItemId: 'clean' }),
         expect.objectContaining({ clientItemId: 'hold' }),
@@ -142,7 +142,7 @@ describe('InputPage PR 1', () => {
 
     await act(async () => { resolveStage(['slow-handoff']); });
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
-    expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: true }));
+    expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: false }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 

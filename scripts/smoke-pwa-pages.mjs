@@ -1172,9 +1172,16 @@ try {
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /Kirim 1 item/i }).click();
   await page.getByText('Sinkronisasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
+  const syncReview = page.locator('.sq-review-dialog');
+  await syncReview.waitFor({ state: 'visible', timeout: 10000 });
+  await syncReview.getByRole('button', { name: /Klasifikasikan antrean terlebih dahulu/ }).click();
+  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(transactionWriteCalls, 0, 'Sync classification must not write transaction rows to the main Spreadsheet.');
+  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).click();
   const writeDeadline = Date.now() + 15000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
-  assert.equal(transactionWriteCalls, 1, 'Input handoff must trigger one background write owned by SyncQueue.');
+  assert.equal(transactionWriteCalls, 1, 'Only the explicit second-stage confirmation may write the clean transaction from SyncQueue.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');

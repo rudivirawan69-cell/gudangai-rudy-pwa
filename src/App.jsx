@@ -10,7 +10,7 @@ import { useSheetUpdate } from './hooks/useSheetUpdate';
 import { formatSpreadsheetTimestamp } from './utils/sheetTimestamp';
 import { useBootstrap } from './hooks/useBootstrap';
 import { startRealtimeSync, syncNow } from './data/realTimeSync';
-import { getPendingQueue, getDashboardData, claimPendingAutoSend, syncPendingQueue, unreadNotificationCount } from './data/api';
+import { getPendingQueue, getDashboardData, unreadNotificationCount } from './data/api';
 import {
   AlertTriangle, Loader2, RefreshCw, Bell, ArrowLeftRight
 } from 'lucide-react';
@@ -63,11 +63,6 @@ class ErrorBoundary extends Component {
 
 const ACTIVE_WAREHOUSE_KEY = 'gudangai_active_warehouse_v1';
 
-function publishAutoSyncStatus(detail) {
-  const snapshot = { ...detail, at: Date.now() };
-  try { localStorage.setItem('gudangai_auto_sync_status_v1', JSON.stringify(snapshot)); } catch (_) {}
-  window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', { detail: snapshot }));
-}
 
 function ConnBanner({ hasUrl, status, message }) {
   if (!hasUrl || status !== 'error') return null;
@@ -157,7 +152,6 @@ function DeltaToast() {
 function AppShell({ onSwitchWarehouse }) {
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
   const [unreadNotifications, setUnreadNotifications] = useState(() => unreadNotificationCount());
-  const autoSyncRunningRef = useRef(false);
 
   useEffect(() => {
     const refreshUnreadNotifications = () => setUnreadNotifications(unreadNotificationCount());
@@ -183,38 +177,9 @@ function AppShell({ onSwitchWarehouse }) {
   useBootstrap();
 
   useEffect(() => {
-    const runAutoSync = async () => {
-      if (!user || autoSyncRunningRef.current || !navigator.onLine) return;
-      const pending = getPendingQueue();
-      const ids = pending.filter((entry) => entry.autoSendRequested)
-        .flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || '')).filter(Boolean));
-      if (!ids.length) return;
-      autoSyncRunningRef.current = true;
-      publishAutoSyncStatus({ state: 'started', count: ids.length });
-      try {
-        const claimed = await claimPendingAutoSend(ids);
-        if (!claimed.length) {
-          publishAutoSyncStatus({ state: 'completed', result: { synced: 0, failed: 0, skipped: true, reason: 'handoff-already-claimed' } });
-          return;
-        }
-        const result = await syncPendingQueue({ clientItemIds: claimed });
-        publishAutoSyncStatus({ state: 'completed', result });
-      } catch (error) {
-        publishAutoSyncStatus({ state: 'failed', error: error?.message || 'Sinkronisasi otomatis gagal.' });
-      } finally {
-        autoSyncRunningRef.current = false;
-        setPendingCount(getPendingQueue().length);
-      }
-    };
-    const onQueue = () => { setPendingCount(getPendingQueue().length); void runAutoSync(); };
-    const onOnline = () => { void runAutoSync(); };
+    const onQueue = () => setPendingCount(getPendingQueue().length);
     window.addEventListener('gudangai-queue-changed', onQueue);
-    window.addEventListener('online', onOnline);
-    void runAutoSync();
-    return () => {
-      window.removeEventListener('gudangai-queue-changed', onQueue);
-      window.removeEventListener('online', onOnline);
-    };
+    return () => window.removeEventListener('gudangai-queue-changed', onQueue);
   }, [user]);
 
   useEffect(() => {
