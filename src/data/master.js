@@ -129,7 +129,6 @@ const MASTER_PT = [
   {kode:"WK-0009",nama:"Bumbu Urap Urap",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0010",nama:"Sambel Bajak",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0012",nama:"Nangka Kupas",satuan:"Pack",divisi:"CS"},
-  {kode:"WK-0013",nama:"Mie Asmara Baru",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0014",nama:"Saos Spesial",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0015",nama:"Sambal Korek",satuan:"Pack",divisi:"CS"},
   {kode:"WK-0016",nama:"Ayam Spesial Asmara",satuan:"Pack",divisi:"CS"},
@@ -168,7 +167,7 @@ function getBootstrapMaster() {
          ['CV','BBCV'].includes(prefix) ? 'CV' : '')
       ).toUpperCase();
       return { kode, nama, satuan, divisi, entity };
-    }).filter((it) => it.kode && it.nama && (it.entity === 'CV' || it.entity === 'PT'));
+    }).filter((it) => it.kode && it.nama && (it.entity === 'CV' || it.entity === 'PT') && it.kode.toUpperCase() !== 'WK-0013');
     const cv = normalized.filter((it) => it.entity === 'CV').map(({ entity, ...it }) => it);
     const pt = normalized.filter((it) => it.entity === 'PT').map(({ entity, ...it }) => it);
     if (cv.length === 0 || pt.length === 0 || (cv.length + pt.length) < 100) return null;
@@ -257,6 +256,12 @@ function containsWholePhrase(text, phrase) {
   return ` ${text} `.includes(` ${phrase} `);
 }
 
+function isExplicitMieAsmaraCanonicalAlias(entity, alias, item) {
+  return String(entity || '').trim().toUpperCase() === 'PT' &&
+    String(item?.kode || '').trim().toUpperCase() === 'WK-0019' &&
+    normalizeAliasText(alias) === 'mie asmara baru';
+}
+
 export function matchByAlias(entity, name) {
   if (!name) return null;
   const normalized = normalizeAliasText(name)
@@ -267,7 +272,7 @@ export function matchByAlias(entity, name) {
   const list = getMasterByEntity(entity);
   if (lookup[normalized] || lookup[compact]) {
     const item = list.find(i => i.kode === (lookup[normalized] || lookup[compact]));
-    if (item && !hasConflictingProductIdentity(normalized, item.nama)) {
+    if (item && (!hasConflictingProductIdentity(normalized, item.nama) || isExplicitMieAsmaraCanonicalAlias(entity, normalized, item))) {
       return { item, matchType: 'alias-exact' };
     }
   }
@@ -276,7 +281,7 @@ export function matchByAlias(entity, name) {
 
   const partialMatches = Object.entries(lookup)
     .map(([alias, kode]) => ({ alias: normalizeAliasText(alias), item: list.find((i) => i.kode === kode) }))
-    .filter(({ alias, item }) => alias && item && !hasConflictingProductIdentity(normalized, item.nama))
+    .filter(({ alias, item }) => alias && item && (!hasConflictingProductIdentity(normalized, item.nama) || isExplicitMieAsmaraCanonicalAlias(entity, alias, item)))
     .filter(({ alias }) => alias === normalized || containsWholePhrase(alias, normalized) || containsWholePhrase(normalized, alias))
     .sort((a, b) => b.alias.length - a.alias.length);
   if (partialMatches.length) return { item: partialMatches[0].item, matchType: 'alias-partial' };
