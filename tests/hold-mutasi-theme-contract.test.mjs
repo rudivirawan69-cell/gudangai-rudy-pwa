@@ -60,7 +60,7 @@ const themeHook = await readFile(new URL('../src/hooks/useTheme.jsx', import.met
 test('three themes match the approved material identities, not legacy palette labels', () => {
   assert.match(themeAuthority, /FINAL APPROVED MATERIAL IDENTITY — SOFT LIGHT \/ SOFT CLAY/);
   assert.match(themeAuthority, /html\[data-theme="soft_light"\][\s\S]*?--surface-shadow:[^;]*inset/s);
-  assert.match(themeAuthority, /html\[data-theme="deep_ocean"\][\s\S]*?Layered/i);
+  assert.match(themeAuthority, /html\[data-theme="deep_ocean"\] :is\(\.app-content,[\s\S]*?background: linear-gradient\(145deg,#15395E/i);
   assert.match(themeAuthority, /html\[data-theme="graphite_titanium"\][\s\S]*?border: 1px solid rgba\(224,190,121/);
   assert.match(themeHook, /label: 'Soft Light'[\s\S]*short: 'Soft Clay'/);
   assert.match(themeHook, /label: 'Deep Ocean'/);
