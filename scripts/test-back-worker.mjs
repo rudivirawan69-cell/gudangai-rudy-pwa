@@ -257,3 +257,29 @@ test('FRONT executePairedMutation remains denied for a Supabase user outside FRO
   });
   assert.equal(upstreamCalls, 0);
 });
+
+test('BACK accepts BBPT as PT and rejects it as BAHAN_BAKU', async () => {
+  let upstreamCalls = 0;
+  await withMockFetch(async (input, init) => {
+    upstreamCalls += 1;
+    const forwarded = JSON.parse(init.body);
+    assert.equal(forwarded.entity, 'PT');
+    assert.equal(forwarded.items[0].kode, 'BBPT-0001');
+    return new Response(JSON.stringify({ success:true, status:'APPLIED' }), { status:200 });
+  }, async () => {
+    const valid = await worker.fetch(request('/api/back', {
+      method:'POST',
+      body:{ action:'submitTransaction', type:'MASUK', entity:'PT', clientTxId:'bbpt-pt-0001', items:[{ kode:'BBPT-0001', qty:2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED:'true' });
+    assert.equal(valid.status, 200);
+    assert.equal((await valid.json()).status, 'APPLIED');
+
+    const invalid = await worker.fetch(request('/api/back', {
+      method:'POST',
+      body:{ action:'submitTransaction', type:'MASUK', entity:'BAHAN_BAKU', clientTxId:'bbpt-raw-0001', items:[{ kode:'BBPT-0001', qty:2 }] },
+    }), { ...BASE_ENV, GUDANGAI_BACK_WRITES_ENABLED:'true' });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).code, 'INVALID_BACK_TRANSACTION');
+    assert.equal(upstreamCalls, 1);
+  });
+});
