@@ -21,16 +21,16 @@ Do not copy another brand's identity. Use external DESIGN.md references only as 
 ### Visual authority
 
 The canonical theme IDs are stable application identifiers:
-- `soft_light` — Blue Pro Glass
-- `deep_ocean` — Navy Blue & White
-- `graphite_titanium` — Black & Gold
+- `soft_light` — Soft Light / Soft Clay (Soft Clay dominant, Neumorphism supporting)
+- `deep_ocean` — Deep Ocean (Layered 3D Depth dominant)
+- `graphite_titanium` — Graphite Titanium (Layered 3D Depth with firm titanium/gold contours)
 
 The intended final visual cascade is defined by `src/css-theme-imports.css`. The canonical authority files are:
 - `src/uiux-design-system-2026.css`
 - `src/uiux-unified-3modes-2026.css`
 - `src/uiux-theme-authority-2026.css`
 
-The theme authority stylesheet is intentionally imported last. When a visual defect is found, inspect the actual cascade, selector specificity, component markup, and computed token usage before adding overrides. Do not create another competing global theme layer.
+The semantic theme authority (`uiux-theme-authority-2026.css`) follows legacy and component styles. The professional page composition layer (`uiux-professional-pages-2026.css`) loads immediately after it and consumes only the semantic tokens. When a visual defect is found, inspect the actual cascade, selector specificity, component markup, and computed token usage before adding overrides. Do not create another competing global theme layer.
 
 Theme names may change for display, but do not rename the theme IDs, local-storage keys, or persisted user preferences without an explicitly approved migration.
 
@@ -48,15 +48,15 @@ For UI-only work:
 
 Use semantic tokens rather than hard-coded colors inside page components.
 
-| Role | Blue Pro Glass | Navy Blue & White | Black & Gold |
+| Role | Soft Light / Soft Clay | Deep Ocean | Graphite Titanium |
 |---|---|---|---|
 | Theme ID | `soft_light` | `deep_ocean` | `graphite_titanium` |
-| App canvas | `#E5EEFA` | `#07182E` | `#0D0E11` |
-| Main surface | `#FFFFFF` | `#102B4B` | `#1B1D23` |
-| Secondary surface | `#E8F0FC` | `#17395D` | `#292C34` |
-| Main text | `#142A45` | `#F5F8FF` | `#FAF6EC` |
-| Muted text | `#425A75` | `#C5D5E8` | `#D0C7B6` |
-| Accent | `#155EEF` | `#8CCBFF` | `#D6A64C` |
+| App canvas | `#F2EEE9` | `#07182E` | `#0D0E12` |
+| Main surface | `#F7F3EE` | `#102B4B` | `#1A1C22` |
+| Secondary surface | `#EAE2D9` | `#17395E` | `#252832` |
+| Main text | `#292B2A` | `#F4F8FF` | `#FAF6EC` |
+| Muted text | `#555B57` | `#C3D7EB` | `#D2C8B6` |
+| Accent | `#A86F58` | `#75BFFF` | `#D6A64C` |
 
 Operational status colors must remain semantically consistent in all themes:
 - Success / Aman / confirmed: green family.
