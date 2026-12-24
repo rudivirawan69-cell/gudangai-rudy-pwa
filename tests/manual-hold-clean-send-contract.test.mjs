@@ -45,6 +45,8 @@ test('Input sends only clean positive-quantity rows and hands off with one-shot 
 
 test('Sync consumes auto-send and has no second classification or HOLD routing stage', () => {
   assert.match(syncPage, /claimPendingAutoSend/);
+  assert.match(syncPage, /addEventListener\('gudangai-queue-changed'/);
+  assert.match(syncPage, /addEventListener\('online'/);
   assert.match(syncPage, /syncPendingQueue\(\{\s*clientItemIds:\s*ids\s*\}\)/);
   assert.doesNotMatch(syncPage, /classifyOnly|commitReadyOnly|Klasifikasikan antrean terlebih dahulu/);
   const sync = extract(api, 'export async function syncPendingQueue', 'const HISTORY_KEY');
