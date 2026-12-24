@@ -92,6 +92,7 @@ test('Dedicated HOLD page lists both paired and independent HOLD lanes', () => {
 test('Backend rejects zero quantity and keeps shortage writes out of the main transaction sheet', () => {
   const validation = extract(codeGs, 'function validateTransactionRequest_(', '\n\n\n');
   assert.match(validation, /qty\s*<=\s*0/);
+  assert.match(validation, /HOLD_MARKER_NOT_ALLOWED/);
   const bulkStart = codeGs.lastIndexOf('bulkTransaction = function bulkTransactionAppendOnly');
   assert.ok(bulkStart >= 0, 'append-only bulk writer must remain active');
   const bulk = codeGs.slice(bulkStart);
