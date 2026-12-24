@@ -103,6 +103,7 @@ export default function InputPage({ onNavigate }) {
   const [showPhotoSource, setShowPhotoSource] = useState(false);
   const [photoCameraOpen, setPhotoCameraOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [holdBusyId, setHoldBusyId] = useState('');
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const filePdfRef = useRef(null);
@@ -844,6 +845,35 @@ export default function InputPage({ onNavigate }) {
     }
   };
 
+  const handleMoveToHold = async (item, requestedQty = item?.qty) => {
+    const id = String(item?.clientItemId || '');
+    const qty = Number(requestedQty);
+    if (!id || txType !== 'keluar' || !Number.isFinite(qty) || qty <= 0 || holdBusyId) return;
+    const stockRow = stockCatalog.find((row) => String(row.kode || row.kodeBarang || '').trim().toUpperCase() === String(item.kode || '').trim().toUpperCase());
+    const rawStock = stockRow?.stockAkhir ?? stockRow?.stok ?? stockRow?.sisa;
+    if (stockCatalogEntity !== entity || stockCatalogIsDemo || rawStock == null || rawStock === '' || !Number.isFinite(Number(rawStock))) {
+      setStatusBanner('Stok live belum terverifikasi. Item tetap berada di keranjang.');
+      return;
+    }
+    if (qty <= Math.max(0, Number(rawStock))) { setStatusBanner('Stok sudah mencukupi. Item tidak perlu dipindahkan ke HOLD.'); return; }
+    setHoldBusyId(id);
+    try {
+      const result = await callBackendAction('stageHoldFromPreflight', { kode: item.kode, entitas: entity, qty, tanggal, clientItemId: id, keterangan: '' });
+      if (result?.success !== true || result?.status !== 'OPEN' || result?.readBack?.matched !== true || result?.mainSheetWrite !== false) {
+        throw new Error(result?.error || result?.code || 'HOLD belum terkonfirmasi. Item tetap di keranjang.');
+      }
+      const remaining = cart.filter((row) => String(row.clientItemId || '') !== id);
+      const nextDraft = { ...(draftSnapshotRef.current || {}), version: 1, savedAt: Date.now(), entity, txType, tanggal, cart: remaining };
+      draftSnapshotRef.current = nextDraft;
+      persistInputDraft(nextDraft);
+      setCart(remaining);
+      setStatusBanner('Seluruh qty ' + qty + ' ' + (item.satuan || '') + ' dipindahkan ke HOLD. Tidak ada transaksi Barang Keluar yang ditulis.');
+      window.dispatchEvent(new CustomEvent('gudangai-hold-changed', { detail: { clientItemId: id, holdId: result.holdId || result.transactionId } }));
+    } catch (error) {
+      setStatusBanner(error?.message || 'HOLD gagal diverifikasi. Item tetap di keranjang.');
+      pushNotification({ type: 'warning', title: 'HOLD belum terkonfirmasi', body: error?.message || 'Item tetap berada di keranjang Input.' });
+    } finally { setHoldBusyId(''); }
+  };
   const handleSubmit = async () => {
     const unresolved = cart.filter((item) => (item.unmatched || !item.kode) && Number(item.qty) > 0);
     if (unresolved.length > 0) {
@@ -865,6 +895,22 @@ export default function InputPage({ onNavigate }) {
       return;
     }
 
+    if (txType === 'keluar') {
+      if (stockCatalogEntity !== entity || stockCatalogIsDemo || !stockCatalog.length) {
+        setStatusBanner('Stok live belum terverifikasi untuk entitas ini. Refresh stok sebelum mengirim.');
+        return;
+      }
+      const insufficient = items.filter((item) => {
+        const row = stockCatalog.find((stock) => String(stock.kode || stock.kodeBarang || '').trim().toUpperCase() === String(item.kode || '').trim().toUpperCase());
+        const rawStock = row?.stockAkhir ?? row?.stok ?? row?.sisa;
+        return rawStock == null || rawStock === '' || !Number.isFinite(Number(rawStock)) || Number(item.qty) > Math.max(0, Number(rawStock));
+      });
+      if (insufficient.length) { setStatusBanner(insufficient.length + ' item belum memenuhi stok. Pindahkan seluruh qty item tersebut ke HOLD. Tidak ada bagian qty yang dikirim.'); return; }
+    }
+    if (items.some((item) => /\\bHOLD\\b/i.test(String(item.keterangan || '')))) {
+      setStatusBanner('Hapus penanda HOLD dari keterangan. Catatan HOLD disimpan terpisah dan tidak ikut transaksi.');
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     try {
@@ -872,7 +918,7 @@ export default function InputPage({ onNavigate }) {
       // Input is a fast, durable handoff only. Live stock preflight and lane
       // classification belong to Sync so every submitted row has one owner.
       const stagedIds = await stagePendingTransaction({
-        type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: false,
+        type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: true,
       });
       const stagedSet = new Set((stagedIds || []).map(String));
       if (items.some((item) => !stagedSet.has(String(item.clientItemId)))) {
@@ -1128,7 +1174,12 @@ export default function InputPage({ onNavigate }) {
             <p className="text-sm font-bold text-slate-900">Keranjang ({cart.length})</p>
             <button type="button" onClick={() => setCart([])} className="input-cart-clear text-xs text-rose-300 font-semibold">Kosongkan</button>
           </div>
-          {cart.map((c) => <CartRow key={c.clientItemId} item={c} onUpdateQty={updateQty} onSetQty={setQtyValue} onRemove={removeCart} onSetKet={setKet} />)}
+          {cart.map((c) => {
+            const stockRow = stockCatalogEntity === entity && !stockCatalogIsDemo
+              ? stockCatalog.find((row) => String(row.kode || row.kodeBarang || '').trim().toUpperCase() === String(c.kode || '').trim().toUpperCase())
+              : null;
+            return <CartRow key={c.clientItemId} item={c} stockRow={stockRow} isOutbound={txType === 'keluar'} holdBusy={holdBusyId === c.clientItemId} onMoveToHold={handleMoveToHold} onUpdateQty={updateQty} onSetQty={setQtyValue} onRemove={removeCart} onSetKet={setKet} />;
+          })}
           <div className="fixed bottom-16 left-0 right-0 px-4 z-20">
             <button type="button" onClick={handleSubmit} disabled={submitting || !cart.some((item) => Number(item.qty) > 0)}
               className="w-full py-3 rounded-2xl bg-cyan-600 text-white font-bold shadow-lg flex items-center justify-center gap-2 disabled:opacity-50">
@@ -1199,7 +1250,7 @@ export default function InputPage({ onNavigate }) {
   );
   }
 
-const CartRow = memo(function CartRow({ item, onUpdateQty, onSetQty, onRemove, onSetKet }) {
+const CartRow = memo(function CartRow({ item, stockRow, isOutbound, holdBusy, onMoveToHold, onUpdateQty, onSetQty, onRemove, onSetKet }) {
   const [value, setValue] = useState(String(item.qty ?? ''));
   useEffect(() => setValue(String(item.qty ?? '')), [item.qty]);
   useEffect(() => {
@@ -1207,9 +1258,24 @@ const CartRow = memo(function CartRow({ item, onUpdateQty, onSetQty, onRemove, o
     return () => clearTimeout(timer);
   }, [value, item.clientItemId, onSetQty]);
   const commit = () => onSetQty(item.clientItemId, value);
+  const rawStock = stockRow?.stockAkhir ?? stockRow?.stok ?? stockRow?.sisa;
+  const hasLiveStock = rawStock != null && rawStock !== '' && Number.isFinite(Number(rawStock));
+  const available = hasLiveStock ? Math.max(0, Number(rawStock)) : null;
+  const requested = Number(value);
+  const shortage = isOutbound && hasLiveStock && Number.isFinite(requested) && requested > available && requested > 0;
   return <div className={`input-cart-row rounded-xl bg-white border shadow-sm p-3 space-y-2 ${item.unmatched ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200'}`}>
     <div className="flex items-start justify-between gap-2"><div><p className="cart-item-name text-sm font-semibold text-slate-800">{item.nama}</p>{item.unmatched ? <p className="cart-item-warning text-[11px] font-bold text-orange-700">Tidak cocok master — pilih master atau abaikan</p> : <p className="cart-item-meta text-[11px] text-slate-500">{item.kode} · {item.satuan}</p>}</div><button type="button" onClick={() => onRemove(item.clientItemId)} className="cart-item-remove min-w-[44px] min-h-[44px] flex items-center justify-center text-rose-500"><Trash2 className="w-4 h-4" /></button></div>
     <div className="flex items-center gap-2"><button type="button" onClick={() => onUpdateQty(item.clientItemId, -1)} className="cart-item-stepper w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-slate-200 text-slate-800 flex items-center justify-center shrink-0"><Minus className="w-4 h-4" /></button><input type="text" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.blur(); } }} className="cart-item-qty w-[4.5rem] text-center rounded-lg border border-slate-300 bg-white py-1.5 text-sm font-extrabold text-slate-900 tabular-nums shadow-sm" /><button type="button" onClick={() => onUpdateQty(item.clientItemId, 1)} className="cart-item-stepper w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-slate-200 text-slate-800 flex items-center justify-center shrink-0"><Plus className="w-4 h-4" /></button><input value={item.keterangan || ''} onChange={(e) => onSetKet(item.clientItemId, e.target.value)} placeholder="Keterangan" className="cart-item-note flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400" /></div>
+    {isOutbound && <div className="flex items-center justify-between gap-2 text-[11px]">
+      <span className={shortage ? 'font-semibold text-rose-700' : 'text-slate-500'}>
+        {hasLiveStock ? `Sisa stok: ${available} ${item.satuan || ''}` : 'Stok live belum terverifikasi'}
+        {shortage ? ` · Kurang: ${(requested - available).toFixed(2)} ${item.satuan || ''}` : ''}
+      </span>
+      {shortage && <button type="button" onClick={() => onMoveToHold?.(item, requested)} disabled={holdBusy}
+        className="min-h-9 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50">
+        {holdBusy ? 'Mencatat HOLD…' : 'Pindahkan ke HOLD'}
+      </button>}
+    </div>}
   </div>;
 });
 
