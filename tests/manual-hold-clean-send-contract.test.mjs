@@ -10,6 +10,7 @@ const input = read('src/pages/InputPage.jsx');
 const api = read('src/data/api.js');
 const syncPage = read('src/pages/SyncQueuePage.jsx');
 const codeGs = read('Code.gs');
+const holdDashboard = read('src/components/MutationHistoryDashboard.jsx');
 
 function extract(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -58,6 +59,14 @@ test('Outbox auto-send marker is consumed once and bulk chunks remain bounded an
   const submit = extract(api, 'async function submitItems(', '\nexport async function');
   assert.match(api, /Number\.isFinite\(qty\) \|\| qty <= 0/);
   assert.match(api, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);\n  assert.match(submit, /for \(let i = 0; i < listSafe.length; i \+= BATCH_CHUNK_SIZE\)/);
+});
+
+
+test('Dedicated HOLD page lists both paired and independent HOLD lanes', () => {
+  const view = extract(holdDashboard, "if (view === 'hold')", "  return (");
+  assert.match(view, /Antrean HOLD/);
+  assert.doesNotMatch(view, /laneFilter="holdIndependen"/);
+  assert.match(view, /Semua item HOLD ditampilkan/);
 });
 
 test('Backend rejects zero quantity and keeps shortage writes out of the main transaction sheet', () => {
