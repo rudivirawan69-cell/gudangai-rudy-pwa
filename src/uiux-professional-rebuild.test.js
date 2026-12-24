@@ -81,6 +81,7 @@ describe('GudangAI professional three-theme contract', () => {
   it('marks every operational page root for scoped layout without changing page behavior', () => {
     const files = [
       ['src/pages/LoginPage.jsx', 'login-page'],
+      ['src/warehouse/WarehouseSelector.jsx', 'warehouse-selector'],
       ['src/pages/DashboardPage.jsx', 'dashboard-shell'],
       ['src/pages/StokPage.jsx', 'sk-page'],
       ['src/pages/InputPage.jsx', 'input-page'],
