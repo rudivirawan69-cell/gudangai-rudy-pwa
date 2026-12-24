@@ -26,7 +26,8 @@ test('Input stages a manual HOLD with the original full quantity and removes it 
   assert.match(handler, /qty,\s*tanggal,\s*clientItemId:\s*id/);
   assert.match(handler, /readBack\?\.matched\s*===\s*true/);
   assert.match(handler, /mainSheetWrite\s*===\s*false/);
-  assert.match(handler, /const remaining = cart\.filter/);\n  assert.match(handler, /setCart\(remaining\)/);
+  assert.match(handler, /const remaining = cart\.filter/);
+  assert.match(handler, /setCart\(remaining\)/);
   assert.match(input, /Sisa stok/);
   assert.match(input, /Pindahkan ke HOLD/);
 });
@@ -53,12 +54,16 @@ test('Sync consumes auto-send and has no second classification or HOLD routing s
 
 test('Outbox auto-send marker is consumed once and bulk chunks remain bounded and sequential', () => {
   assert.match(api, /export async function claimPendingAutoSend\(/);
-  assert.match(api, /completePendingAutoSend/);\n  assert.match(api, /autoSendRequested:\s*false/);\n  assert.match(api, /AUTO_SEND_CLAIM_TTL_MS/);\n  assert.match(api, /releasePendingAutoSend/);
+  assert.match(api, /completePendingAutoSend/);
+  assert.match(api, /autoSendRequested:\s*false/);
+  assert.match(api, /AUTO_SEND_CLAIM_TTL_MS/);
+  assert.match(api, /releasePendingAutoSend/);
   assert.match(api, /let BATCH_CHUNK_SIZE = 25/);
   assert.match(api, /Math\.min\(50/);
   const submit = extract(api, 'async function submitItems(', '\nexport async function');
   assert.match(api, /Number\.isFinite\(qty\) \|\| qty <= 0/);
-  assert.match(api, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);\n  assert.match(submit, /for \(let i = 0; i < listSafe.length; i \+= BATCH_CHUNK_SIZE\)/);
+  assert.match(api, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);
+  assert.match(submit, /for \(let i = 0; i < listSafe.length; i \+= BATCH_CHUNK_SIZE\)/);
 });
 
 
