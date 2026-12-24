@@ -239,7 +239,7 @@ export default function SettingsPage({ onNavigate }) {
 
       <div className="card settings-theme-card p-3 space-y-2">
         <div className="flex items-center gap-2">
-          <span className="settings-theme-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-violet-50 text-violet-600">
+          <span className="settings-theme-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-strong)]">
             <Palette className="w-4.5 h-4.5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -330,8 +330,8 @@ export default function SettingsPage({ onNavigate }) {
 
       {panel === 'pin' && (
         <div className="section-card p-4 space-y-3">
-          <input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="PIN baru (4–6 digit)" />
-          <input type="password" inputMode="numeric" value={confirmPin} onChange={(e) => setConfirmPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="Konfirmasi PIN" />
+          <input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="PIN baru (4–6 digit)" />
+          <input type="password" inputMode="numeric" value={confirmPin} onChange={(e) => setConfirmPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="Konfirmasi PIN" />
           <button type="button" onClick={handleChangePin} className="settings-primary-action w-full py-2.5 rounded-xl text-sm font-semibold">Ubah PIN</button>
           {pinMsg && <p className="text-xs text-emerald-600">{pinMsg}</p>}
         </div>
