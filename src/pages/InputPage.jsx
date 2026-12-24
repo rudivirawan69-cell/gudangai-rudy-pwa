@@ -907,7 +907,7 @@ export default function InputPage({ onNavigate }) {
       });
       if (insufficient.length) { setStatusBanner(insufficient.length + ' item belum memenuhi stok. Pindahkan seluruh qty item tersebut ke HOLD. Tidak ada bagian qty yang dikirim.'); return; }
     }
-    if (items.some((item) => /\\bHOLD\\b/i.test(String(item.keterangan || '')))) {
+    if (items.some((item) => /\bHOLD\b/i.test(String(item.keterangan || '')))) {
       setStatusBanner('Hapus penanda HOLD dari keterangan. Catatan HOLD disimpan terpisah dan tidak ikut transaksi.');
       return;
     }
