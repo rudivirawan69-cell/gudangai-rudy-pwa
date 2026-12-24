@@ -211,7 +211,7 @@ export default function SettingsPage({ onNavigate }) {
   const isSupabaseSession = Boolean(user?.email);
 
   return (
-    <div className="settings-page space-y-3 pb-6">
+    <div className="ui-page-root settings-page space-y-3 pb-6">
       <h1 className="flex items-center gap-2 text-xl font-extrabold text-[var(--text-main)]"><span className="page-title-icon"><SlidersHorizontal className="h-5 w-5" aria-hidden="true" /></span>Pengaturan</h1>
       <div className="settings-profile-summary flex items-center gap-3 rounded-2xl bg-white/95 border border-slate-200 shadow-sm px-3.5 py-3">
         <Avatar name={user?.name || 'Rudi'} photo={user?.photo} size="lg" />
@@ -250,7 +250,7 @@ export default function SettingsPage({ onNavigate }) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-800">Mode Tampilan</p>
-            <p className="text-[11px] text-slate-400 truncate">Aktif: {meta?.label || 'Blue Pro Glass'}</p>
+            <p className="text-[11px] text-slate-400 truncate">Aktif · {meta?.label || 'Soft Light'}</p>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -262,17 +262,12 @@ export default function SettingsPage({ onNavigate }) {
                 key={t.id}
                 type="button"
                 onClick={() => setTheme(t.id)}
-                className={`theme-picker-btn flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 border transition-all active:scale-[0.97] ${
-                  active
-                    ? 'is-active border-blue-600 bg-blue-50 shadow-sm ring-2 ring-blue-500/30'
-                    : 'border-slate-200 bg-slate-50/80 hover:border-slate-300'
-                }`}
+                className={`theme-picker-btn ${active ? 'is-active' : ''}`}
                 aria-pressed={active}
               >
                 <Icon className={`w-5 h-5 ${active ? 'text-blue-700' : 'text-slate-500'}`} />
-                <span className={`text-[10px] font-bold leading-tight text-center ${active ? 'text-blue-800' : 'text-slate-600'}`}>
-                  {t.short}
-                </span>
+                <span className="theme-picker-label">{t.label}</span>
+                <span className="theme-picker-material">{t.short}</span>
 
               </button>
             );
