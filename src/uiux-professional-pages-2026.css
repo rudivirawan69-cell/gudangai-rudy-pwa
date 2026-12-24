@@ -55,6 +55,16 @@ html[data-theme] body {
   background: var(--bg-app-grad) !important;
   color: var(--text-main);
 }
+html[data-theme] #root .app-shell:not(.back-app),
+html[data-theme] #root .app-shell:not(.back-app) :is(.app-content,.page-content) {
+  background: transparent !important;
+}
+html[data-theme] #root .app-shell:not(.back-app) :is(.app-header,.app-topbar,.bottom-nav,.app-sidebar) {
+  color: var(--text-main);
+  background: var(--surface-glass-strong);
+  border-color: var(--surface-line);
+  box-shadow: var(--surface-shadow);
+}
 
 /* One page frame; the application shell and bottom navigation keep their own geometry. */
 .ui-page-root:not(.back-app):not(.back-app *) :is(
@@ -197,9 +207,9 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   border:1px solid var(--surface-line); border-radius:18px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow);
 }
 .dashboard-shell .dashboard-quick-links {
-  display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .dashboard-shell .dashboard-quick-links > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .dashboard-shell .dashboard-quick-card {
@@ -350,7 +360,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .dashboard-shell .dashboard-overview-grid { grid-template-columns:minmax(0,1fr); }
   .dashboard-shell .dashboard-overview-grid > :nth-child(1), .dashboard-shell .dashboard-overview-grid > :nth-child(2), .dashboard-shell .dashboard-overview-grid > :nth-child(3), .dashboard-shell .dashboard-overview-grid > :nth-child(4) { grid-column:1 / -1; }
   .dashboard-shell .dashboard-overview-grid > * { grid-column:1 / -1; }
-  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .dashboard-shell .dashboard-quick-links { gap:8px; }
   .dashboard-shell .dashboard-quick-card { min-height:70px; padding:10px; grid-template-columns:34px minmax(0,1fr) auto; }
   .dashboard-shell .dashboard-po-layout { grid-template-columns:minmax(0,1fr); }
   .sk-page .sk-item-list { grid-template-columns:minmax(0,1fr); }
@@ -373,13 +383,12 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .hm-panel .hm-row { grid-template-columns:minmax(0,1fr); }
 }
 @media (min-width: 431px) and (max-width: 767px) {
-  .dashboard-shell .dashboard-quick-links { grid-template-columns:1fr; }
-  .dashboard-shell .dashboard-quick-links > div { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard-shell .dashboard-quick-links > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .sk-page .sk-item-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .input-page > .input-control-card { grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard-shell .dashboard-quick-links > div { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
