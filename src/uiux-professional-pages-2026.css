@@ -51,6 +51,11 @@
   display: none !important;
 }
 
+html[data-theme] body {
+  background: var(--bg-app-grad) !important;
+  color: var(--text-main);
+}
+
 /* One page frame; the application shell and bottom navigation keep their own geometry. */
 .ui-page-root:not(.back-app):not(.back-app *) :is(
   .dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,
@@ -152,11 +157,12 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   margin-top: 12px;
   border-radius: 14px;
   background: var(--choice-front-cta,var(--accent-strong)) !important;
-  color: var(--choice-cta-text,var(--text-on-accent)) !important;
+  color: var(--choice-front-text,var(--text-on-accent)) !important;
   box-shadow: var(--surface-shadow);
 }
 .warehouse-choice-wrap--back .warehouse-choice__action {
   background: var(--choice-back-cta,var(--accent-strong)) !important;
+  color: var(--choice-back-text,var(--text-on-accent)) !important;
 }
 
 /* DASHBOARD — a deliberate hierarchy: live overview, division/PO, then quick actions. */
@@ -230,15 +236,15 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* PURCHASE ORDER — hub, generator and item rows have separate visual roles. */
 .po-page.ui-page-root { padding:4px 0 30px; }
 .po-page .po-hub-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-.po-page .po-hub-card { min-height:118px; padding:16px; border-radius:18px; }
+.po-page .po-hub-card-btn { min-height:118px; padding:16px; border-radius:18px; }
 .po-page .po-generator-tab { min-height:64px; justify-content:flex-start; }
 .po-page .po-recommendation-panel { padding:16px; border:1px solid var(--surface-line); border-radius:20px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow); }
 .po-page .po-item-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:12px 14px; border-radius:14px; }
 
 /* HISTORY — filter toolbar and date-grouped ledger. */
 .rw-page.ui-page-root { padding:4px 0 30px; }
-.rw-page .rw-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-.rw-page .rw-filter-group { min-width:0; border:0; background:transparent; box-shadow:none; }
+.rw-page .rw-filters-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.rw-page .rw-filters-row .rw-filter-group { min-width:0; border:0; background:transparent; box-shadow:none; }
 .rw-page .rw-day { border:0; border-radius:0; background:transparent; box-shadow:none; }
 .rw-page .rw-day-details { border-top:1px solid var(--surface-line); }
 .rw-page .rw-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--surface-line); border-radius:0; background:transparent; box-shadow:none; }
@@ -276,8 +282,8 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* SYNC — state summary, verification and queue ledger. */
 .sq-page.ui-page-root { padding:4px 0 30px; }
 .sq-page .sq-verify-panel { border-radius:18px; }
-.sq-page .sq-queue-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px; border-radius:16px; }
-.sq-page .sq-queue-item :is(.sq-item-name,.sq-item-qty-label,.sq-item-date) { overflow-wrap:anywhere; }
+.sq-page :is(.sq-queue-item,.sq-item) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px; border-radius:16px; }
+.sq-page :is(.sq-queue-item,.sq-item) :is(.sq-item-name,.sq-item-qty-label,.sq-item-date) { overflow-wrap:anywhere; }
 
 /* NOTIFICATIONS — compact inbox, not an oversized card stack. */
 .notifications-page.ui-page-root { padding:4px 0 30px; }
@@ -310,8 +316,8 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .sk-page .sk-filter-block { gap:6px; }
   .input-page > .input-control-card { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:8px; }
   .po-page .po-hub-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .po-page .po-hub-card { min-height:96px; padding:12px; }
-  .rw-page .rw-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .po-page .po-hub-card-btn { min-height:96px; padding:12px; }
+  .rw-page .rw-filters-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .settings-page .settings-theme-card > .grid { gap:6px; }
   .settings-page .theme-picker-btn { min-height:86px; padding:8px 4px; }
   .settings-page .theme-picker-label { font-size:11px; }
