@@ -812,7 +812,11 @@ export async function stagePendingTransaction({ type, entity, tanggal, items, st
   if (queueStatus === 'PROCESSING') validItems.forEach((item) => _activeSendIds.add(String(item.clientItemId)));
   const stagedIds = new Set(getPendingQueue().flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || ''))));
   if (validItems.some((item) => !stagedIds.has(String(item.clientItemId)))) throw new Error('Verifikasi antrean gagal. Permintaan ke server dibatalkan.');
-  return validItems.map((item) => item.clientItemId);
+  const clientItemIds = validItems.map((item) => String(item.clientItemId));
+  if (autoSend && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('gudangai-auto-sync-request', { detail: { clientItemIds } }));
+  }
+  return clientItemIds;
 }
 
 /**
@@ -923,6 +927,19 @@ export async function stagePairedMutationQueue({
 }
 
 /** Atomically consumes the one-shot auto-send request before processing it. */
+export async function releasePendingAutoSend(clientItemIds = []) {
+  const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
+  if (!wanted.size) return { success: true, released: 0 };
+  let released = 0;
+  await mutateQueueLocal((queue) => queue.map((entry) => {
+    const matches = (entry.items || []).some((item) => wanted.has(String(item.clientItemId || '')));
+    if (!matches) return entry;
+    released += (entry.items || []).filter((item) => wanted.has(String(item.clientItemId || ''))).length;
+    return { ...entry, autoSendRequested: true, status: 'PENDING_REVIEW' };
+  }));
+  return { success: true, released };
+}
+
 export async function claimPendingAutoSend(clientItemIds = []) {
   const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
   const claimed = [];
