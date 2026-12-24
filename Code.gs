@@ -2008,7 +2008,7 @@ function validateTransactionRequest_(tx, options) {
  const qty = Number(tx.qty);
  if (!isFinite(qty) || qty <= 0 || qty > MAX_QTY) return { valid: false, status: "REJECTED", code: "INVALID_QTY", error: "qty harus lebih dari nol dan tidak melebihi batas maksimum" };
  const keterangan = String(tx.keterangan || "");
- if (/\\bHOLD\\b/i.test(keterangan)) return { valid: false, status: "REJECTED", code: "HOLD_MARKER_NOT_ALLOWED", error: "Penanda HOLD harus disimpan melalui alur HOLD terpisah, bukan pada transaksi utama." };
+ if (/\bHOLD\b/i.test(keterangan)) return { valid: false, status: "REJECTED", code: "HOLD_MARKER_NOT_ALLOWED", error: "Penanda HOLD harus disimpan melalui alur HOLD terpisah, bukan pada transaksi utama." };
  if (opts.requireDate && !tx.tanggal) return { valid: false, status: "REJECTED", code: "DATE_REQUIRED", error: "tanggal wajib diisi untuk sinkronisasi outbox." };
  if (tx.tanggal) {
  const dateCheck = validateTransactionDate(tx.tanggal);
