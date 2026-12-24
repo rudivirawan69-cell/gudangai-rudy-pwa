@@ -1276,6 +1276,7 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
     const failureDetails = new Map();
     const ledgerPendingIds = new Set();
     const preflightPendingIds = new Set();
+    const stockShortageIds = new Set();
     let requests = 0;
     let readyToSend = 0;
     for (const group of groups.values()) {
@@ -1380,6 +1381,7 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
         } else if (result.clientItemId) {
           const resultCode = String(result.code || '').toUpperCase();
           if (result.backendRejected === true || DETERMINISTIC_BATCH_REJECTS.has(resultCode)) preflightPendingIds.add(String(result.clientItemId));
+          if (resultCode === 'STOCK_SHORTAGE_REQUIRES_HOLD_STAGE') stockShortageIds.add(String(result.clientItemId));
           failureDetails.set(String(result.clientItemId), result.error || result.code || 'Belum terkonfirmasi oleh server.');
         }
       }
@@ -1568,7 +1570,7 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
             remainingItems.push({
               ...item,
               queueStatus: preflightPendingIds.has(id) ? 'NEEDS_ATTENTION' : 'PENDING_VERIFY',
-              preflightBlocked: preflightPendingIds.has(id) ? true : !!item.preflightBlocked,
+              preflightBlocked: preflightPendingIds.has(id) ? stockShortageIds.has(id) : !!item.preflightBlocked,
               lastError: String(error),
             });
           } else remainingItems.push(item);
