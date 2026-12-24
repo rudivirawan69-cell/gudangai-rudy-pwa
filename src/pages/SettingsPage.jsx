@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   User, Link2, KeyRound, Settings as SettingsIcon, LogOut, Shield, SlidersHorizontal,
-  CheckCircle2, XCircle, ChevronRight, Palette, Sun, Moon, Layers, Mail,
+  CheckCircle2, XCircle, ChevronRight, Palette, Mail,
 } from 'lucide-react';
 import { useAuth, DEFAULT_PROFILE_PHOTO } from '../hooks/useAuth';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -20,12 +20,6 @@ const DECEMBER_BACK_SHEET = {
   id: '1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM',
   url: 'https://docs.google.com/spreadsheets/d/1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM/edit',
   title: "COLSTOR BELAKANG DESEMBER '26",
-};
-
-const THEME_ICONS = {
-  soft_light: Sun,
-  deep_ocean: Moon,
-  graphite_titanium: Layers,
 };
 
 const AVATAR_SRC = DEFAULT_PROFILE_PHOTO;
@@ -255,7 +249,6 @@ export default function SettingsPage({ onNavigate }) {
         </div>
         <div className="grid grid-cols-3 gap-2">
           {themes.map((t) => {
-            const Icon = THEME_ICONS[t.id] || Sun;
             const active = theme === t.id;
             return (
               <button
@@ -265,7 +258,7 @@ export default function SettingsPage({ onNavigate }) {
                 className={`theme-picker-btn ${active ? 'is-active' : ''}`}
                 aria-pressed={active}
               >
-                <Icon className="theme-picker-icon" />
+                <span className={`theme-preview theme-preview--${t.id}`} aria-hidden="true" />
                 <span className="theme-picker-label">{t.label}</span>
                 <span className="theme-picker-material">{t.short}</span>
 
