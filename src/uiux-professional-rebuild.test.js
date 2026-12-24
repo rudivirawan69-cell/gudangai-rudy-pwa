@@ -53,6 +53,8 @@ describe('GudangAI professional three-theme contract', () => {
 
   it('removes the legacy Blue Pro palette from the final theme authority', () => {
     expect(themeCss).not.toMatch(/#E5EEFA|#155EEF|#142A45|#425A75|#174BC8|#F7FAFF/);
+    const legacyTokens = read('src/uiux-design-system-2026.css');
+    expect(legacyTokens).not.toMatch(/#E5EEFA|#155EEF|#142A45|#425A75|#174BC8|#F7FAFF|Blue Pro Glass/);
   });
 
   it('defines all three distinct material recipes in the final theme authority', () => {
