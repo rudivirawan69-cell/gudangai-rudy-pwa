@@ -75,7 +75,7 @@ describe('GudangAI professional three-theme contract', () => {
     expect(pageCss).toContain('data-theme="soft_light"');
     expect(pageCss).toContain('data-theme="deep_ocean"');
     expect(pageCss).toContain('data-theme="graphite_titanium"');
-    expect(pageCss).toContain('.app-shell:not(.back-app):not(:has(.back-app))');
+    expect(pageCss).toContain('.app-shell:not(.back-app):not(.back-app *):not(:has(.back-app))');
   });
 
   it('requires the professional page layer to load after the token authority', () => {
