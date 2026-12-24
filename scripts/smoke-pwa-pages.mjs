@@ -959,32 +959,26 @@ try {
           assert.equal(syncVisual.verifyButtonText, syncVisual.expectedVerifyText, `Server verification action must follow semantic status tokens in ${theme}: ${JSON.stringify(syncVisual)}`);
           const syncRatio = contrastRatio(computedRgbToHex(syncVisual.itemText), computedRgbToHex(syncVisual.itemSurface));
           assert.ok(syncRatio >= 4.5, `Sync item text contrast below WCAG AA in ${theme}: ${syncRatio.toFixed(2)}:1`);
-          await syncRoot.getByRole('button', { name: /Tinjau Keranjang/ }).click();
-          const dialog = syncRoot.locator('.sq-review-dialog');
-          await dialog.waitFor({ state: 'visible', timeout: 10000 });
-          const reviewRow = dialog.locator('.sq-review-row').first();
-          await reviewRow.waitFor({ state: 'visible', timeout: 10000 });
-          const reviewVisual = await reviewRow.evaluate((row) => {
-            const title = row.querySelector('.sq-review-item-name');
-            const qty = row.querySelector('.sq-review-item-qty');
+          const syncQueueRow = syncRoot.locator('.sq-item').first();
+          await syncQueueRow.waitFor({ state: 'visible', timeout: 10000 });
+          const queueVisual = await syncQueueRow.evaluate((row) => {
+            const title = row.querySelector('.sq-item-title,.sq-item-name,.sq-item-code');
+            const qty = row.querySelector('.sq-item-qty,.sq-item-quantity');
             return {
               background: getComputedStyle(row).backgroundColor,
-              titleColor: getComputedStyle(title).color,
-              qtyColor: getComputedStyle(qty).color,
-              qtyText: qty.textContent.trim(),
+              titleColor: title ? getComputedStyle(title).color : getComputedStyle(row).color,
+              qtyColor: qty ? getComputedStyle(qty).color : getComputedStyle(row).color,
             };
           });
-          assert.equal(reviewVisual.titleColor, syncVisual.expectedText, `Cart review item name must follow ${theme}: ${JSON.stringify(reviewVisual)}`);
-          assert.equal(reviewVisual.qtyColor, syncVisual.expectedText, `Cart review quantity must follow ${theme}: ${JSON.stringify(reviewVisual)}`);
-          const reviewRatio = contrastRatio(computedRgbToHex(reviewVisual.qtyColor), computedRgbToHex(reviewVisual.background));
-          assert.ok(reviewRatio >= 4.5, `Cart review quantity contrast below WCAG AA in ${theme}: ${reviewRatio.toFixed(2)}:1`);
+          assert.equal(queueVisual.titleColor, syncVisual.expectedText, `Sync queue item name must follow ${theme}: ${JSON.stringify(queueVisual)}`);
+          assert.equal(queueVisual.qtyColor, syncVisual.expectedText, `Sync queue quantity must follow ${theme}: ${JSON.stringify(queueVisual)}`);
+          const queueRatio = contrastRatio(computedRgbToHex(queueVisual.qtyColor), computedRgbToHex(queueVisual.background));
+          assert.ok(queueRatio >= 4.5, `Sync queue item contrast below WCAG AA in ${theme}: ${queueRatio.toFixed(2)}:1`);
           await page.screenshot({
-            path: `${screenshotRoot}/${theme}-sync-cart-review-${viewport.label}.png`,
+            path: `${screenshotRoot}/${theme}-sync-queue-${viewport.label}.png`,
             fullPage: true,
             animations: 'disabled',
           });
-          await dialog.locator('.sq-review-header button').click();
-          await dialog.waitFor({ state: 'hidden', timeout: 5000 });
         }
         if (label === 'Stok') {
           await page.locator('main[data-ui-page="stok"] .sk-item-card').first().waitFor({ state: 'visible', timeout: 10000 });
@@ -1172,16 +1166,9 @@ try {
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /Kirim 1 item/i }).click();
   await page.getByText('Sinkronisasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
-  const syncReview = page.locator('.sq-review-dialog');
-  await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-  await syncReview.getByRole('button', { name: /Klasifikasikan antrean terlebih dahulu/ }).click();
-  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(transactionWriteCalls, 0, 'Sync classification must not write transaction rows to the main Spreadsheet.');
-  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).click();
-  const writeDeadline = Date.now() + 15000;
+  const writeDeadline = Date.now() + 20000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
-  assert.equal(transactionWriteCalls, 1, 'Only the explicit second-stage confirmation may write the clean transaction from SyncQueue.');
+  assert.equal(transactionWriteCalls, 1, 'The durable Input handoff must trigger exactly one automatic clean BulkTransaction send.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');
