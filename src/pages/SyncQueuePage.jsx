@@ -11,7 +11,8 @@ import {
   removePendingByClientIds,
   saveToHistory,
   getWriteCircuitState,
-fetchStock,
+  fetchStock,
+  callBackendAction,
 } from '../data/api';
 import {
   ArrowLeft,
@@ -450,7 +451,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     const qty = Number(row?.qty);
     const type = String(row?.type || '').toLowerCase();
     const status = String(row?.queueStatus || '').toUpperCase();
-    if (!id || !['keluar', 'barangk eluar', 'barangkeluar'].includes(type.replace(/\\s+/g, ''))
+    if (!id || !['keluar', 'barangkeluar'].includes(type.replace(/\s+/g, ''))
         || status !== 'NEEDS_ATTENTION' || row?.preflightBlocked !== true
         || !Number.isFinite(qty) || qty <= 0 || row?.pairedMutationId
         || syncing || bulkRunningRef.current) return;
