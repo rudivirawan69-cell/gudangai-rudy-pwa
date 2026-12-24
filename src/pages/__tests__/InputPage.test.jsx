@@ -50,7 +50,7 @@ function item(id, qty = 1) {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  api.fetchStock.mockResolvedValue([]);
+  api.fetchStock.mockResolvedValue(['one','two','zero','clean','hold','slow-handoff','retry'].map((id) => ({ kode: `K-${id}`, nama: `Barang ${id}`, satuan: 'Pack', stockAkhir: 100, entitas: 'CV' })));
   api.getPendingQueue.mockReturnValue([]);
   api.callBackendAction.mockReset();
   api.callBackendAction.mockImplementation(async (action, params = {}) => action === 'getPendingAgentDrafts' ? { success:true, count:0, drafts:[] } : action === 'preflightHoldMutationBatch' ? { success:true, maxChunk:50, bersih:(params.items || []).map((row, index) => ({ ...row, index })), holdMutasi:[], holdIndependen:[], rejected:[] } : { success:true, status:'APPLIED' });
@@ -99,7 +99,7 @@ describe('InputPage PR 1', () => {
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: false,
+      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: true,
       items: expect.arrayContaining([expect.objectContaining({ clientItemId: 'one' }), expect.objectContaining({ clientItemId: 'two' })]),
     }));
     expect(api.submitBarangMasuk).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('InputPage PR 1', () => {
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
     expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: false,
+      type: 'barangKeluar', entity: 'CV', status: 'PENDING_REVIEW', autoSend: true,
       items: expect.arrayContaining([
         expect.objectContaining({ clientItemId: 'clean' }),
         expect.objectContaining({ clientItemId: 'hold' }),
@@ -142,7 +142,7 @@ describe('InputPage PR 1', () => {
 
     await act(async () => { resolveStage(['slow-handoff']); });
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
-    expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: false }));
+    expect(api.stagePendingTransaction).toHaveBeenCalledWith(expect.objectContaining({ autoSend: true }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
