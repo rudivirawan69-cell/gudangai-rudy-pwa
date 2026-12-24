@@ -68,7 +68,10 @@ test('Outbox auto-send marker is consumed once and bulk chunks remain bounded an
 
 
 test('Dedicated HOLD page lists both paired and independent HOLD lanes', () => {
-  const view = extract(holdDashboard, "if (view === 'hold')", "  return (");
+  const start = holdDashboard.indexOf("if (view === 'hold')");
+  const end = holdDashboard.indexOf("<MutasiHoldRiwayatPanel", start);
+  assert.ok(start >= 0 && end > start);
+  const view = holdDashboard.slice(start, end);
   assert.match(view, /Antrean HOLD/);
   assert.doesNotMatch(view, /laneFilter="holdIndependen"/);
   assert.match(view, /Semua item HOLD ditampilkan/);
