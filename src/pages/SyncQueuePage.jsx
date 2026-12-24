@@ -667,7 +667,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       {total > 0 && (
         <div className="sq-surface sq-verify-panel rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 space-y-2">
           <p className="sq-verify-copy text-[11px] text-emerald-900 leading-snug">
-            Jika notifikasi sukses sudah muncul dan data sudah tertulis di Spreadsheet utama, gunakan <b>Verifikasi semua</b>. Tidak mengirim ulang — hanya memindahkan item yang sudah terkonfirmasi server ke Riwayat.
+            Verifikasi hanya membaca status server. Tidak mengirim ulang transaksi; item yang sudah terkonfirmasi dipindahkan ke Riwayat.
           </p>
           <button
             type="button"
