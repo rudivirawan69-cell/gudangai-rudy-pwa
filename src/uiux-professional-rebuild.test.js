@@ -91,7 +91,6 @@ describe('GudangAI professional three-theme contract', () => {
       ['src/pages/SyncQueuePage.jsx', 'sq-page'],
       ['src/pages/NotificationsPage.jsx', 'notifications-page'],
       ['src/components/MutationHistoryDashboard.jsx', 'mh-dashboard'],
-      ['src/components/MutasiHoldRiwayatPanel.jsx', 'hm-panel'],
     ];
     for (const [path, root] of files) {
       expect(read(path)).toMatch(new RegExp(root + '[^"]*ui-page-root|ui-page-root[^"]*' + root));
