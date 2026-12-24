@@ -1277,62 +1277,21 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       if (!itemsForRouting.length) continue;
 
       let routingItems = itemsForRouting;
-      if (String(group.type || '').toLowerCase().includes('keluar')) {
-        const ordinaryOutgoingItems = itemsForRouting;
-        let classified = { cleanItems: [], holdItems: [], blockedItems: [] };
-        if (ordinaryOutgoingItems.length) {
-          try {
-            classified = await preflightAndStageHolds({
-              items: ordinaryOutgoingItems,
-              entity: group.entity,
-              tanggal: group.tanggal,
-              requestAction: (action, payload) => postJson({
-                action,
-                ...payload,
-                requestId: action === 'stageHoldFromPreflight'
-                  ? 'HOLD-STAGE-' + String(payload.clientItemId || '')
-                  : newIds().requestId,
-              }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS }),
-              onHoldStagePending: async (original, marker) => {
-                await updatePendingItemStates([original.clientItemId], marker ? 'HOLD_STAGING' : 'PENDING_REVIEW', marker
-                  ? { ...marker, holdStagePending: true }
-                  : { holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null });
-              },
-            });
-          } catch (error) {
-            for (const item of ordinaryOutgoingItems) {
-              const id = String(item.clientItemId || '');
-              preflightPendingIds.add(id);
-              failureDetails.set(id, (error?.message || 'Preflight stok live gagal.') + ' Item tetap berada di antrean.');
-            }
-          }
-        }
-
-        for (const held of classified.holdItems) {
-          const id = String(held.clientItemId || '');
-          if (!id) continue;
-          confirmedIds.add(id);
-          confirmedHoldIds.add(id);
-          if (held.holdLane === 'holdMutasi') confirmedHoldMutasiIds.add(id);
-          else if (held.holdLane === 'holdIndependen') confirmedHoldIndependentIds.add(id);
-          confirmedHistory.set(id, {
-            item: held,
-            type: group.type,
-            entity: group.entity,
-            tanggal: group.tanggal,
-            readBack: held.holdReadBack || null,
-            isHold: true,
-            syncState: held.holdLane === 'holdMutasi' ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN',
-            mutationRecommendation: null,
-          });
-        }
-        for (const blocked of classified.blockedItems) {
-          const id = String(blocked.clientItemId || '');
-          if (!id) continue;
+      // HOLD is explicitly staged from Input. Sync never classifies shortages or writes HOLD rows.
+      // Reject dirty payloads locally; the backend remains the final stock/race guard.
+      const routingItems = [];
+      for (const item of itemsForRouting) {
+        const id = String(item.clientItemId || '');
+        const qty = Number(item.qty);
+        const hasHoldMarker = /\\bHOLD\\b/i.test(String(item.keterangan || ''));
+        if (!Number.isFinite(qty) || qty <= 0 || hasHoldMarker) {
           preflightPendingIds.add(id);
-          failureDetails.set(id, blocked.lastError || blocked.code || 'Preflight belum dapat menyelesaikan item.');
+          failureDetails.set(id, qty <= 0
+            ? 'Qty transaksi harus lebih dari nol. Item tidak dikirim.'
+            : 'Penanda HOLD tidak boleh masuk ke transaksi utama. Pindahkan item melalui halaman HOLD.');
+          continue;
         }
-        routingItems = classified.cleanItems;
+        routingItems.push(item);
       }
 
       if (!routingItems.length) continue;
