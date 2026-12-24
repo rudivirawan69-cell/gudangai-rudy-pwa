@@ -51,6 +51,10 @@ describe('GudangAI professional three-theme contract', () => {
     expect(token(block, 'surface-shadow')).not.toBe(token(themeBlock('deep_ocean'), 'surface-shadow'));
   });
 
+  it('removes the legacy Blue Pro palette from the final theme authority', () => {
+    expect(themeCss).not.toMatch(/#E5EEFA|#155EEF|#142A45|#425A75|#174BC8|#F7FAFF/);
+  });
+
   it('defines all three distinct material recipes in the final theme authority', () => {
     const recipes = ['soft-clay', 'layered-depth', 'graphite-titanium'];
     for (const recipe of recipes) expect(themeCss).toContain(`--material-name: ${recipe};`);
