@@ -302,7 +302,7 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.doesNotMatch(syncPage, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
   assert.match(syncPage, /confirmedNotWritten === true/);
   assert.match(syncPage, /Proses antrean — preflight & verifikasi otomatis/);
-  assert.match(syncPage, /Kirim \$\{classification\.readyToSend\} item siap ke Spreadsheet/);
+  assert.doesNotMatch(syncPage, /classification\.readyToSend/);
   assert.match(mutationDashboard, /includePairedMutations: true/);
   assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
   assert.match(inputPage, /autoSend: true/);
