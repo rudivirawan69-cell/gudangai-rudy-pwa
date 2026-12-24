@@ -121,7 +121,7 @@ function summarizeRows(rows) {
 const QUEUE_STATUS_LABEL = {
   HOLD: 'Ditahan — perlu input manual',
   PENDING_VERIFY: 'Perlu verifikasi',
-  PENDING_REVIEW: 'Menunggu klasifikasi',
+  PENDING_REVIEW: 'Menunggu sinkronisasi',
   READY_TO_SEND: 'Lolos preflight — siap kirim',
   FAILED: 'Gagal kirim',
   ERROR: 'Gagal kirim',
@@ -254,6 +254,10 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           skipped: !!detail.result?.skipped,
           message: detail.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${detail.result?.synced || 0} item terkonfirmasi · ${flattenQueue(getPendingQueue()).length} item masih perlu verifikasi.`,
         });
+      } else if (detail.state === 'deferred') {
+        setSyncing(false);
+        setProgress(null);
+        setResult({ synced: 0, failed: 0, skipped: true, message: 'Sinkronisasi ditunda karena proses lain sedang berjalan. Antrean tetap aman dan akan dicoba kembali.' });
       } else if (detail.state === 'failed') {
         setSyncing(false);
         setError(detail.error || 'Sinkronisasi latar belakang gagal.');
@@ -279,6 +283,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             skipped: !!saved.result?.skipped,
             message: saved.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${saved.result?.synced || 0} item terkonfirmasi. Hasil terbaru sudah diproses.`,
           });
+        } else if (saved.state === 'deferred') {
+          setResult({ synced: 0, failed: 0, skipped: true, message: 'Sinkronisasi ditunda. Antrean tetap aman untuk dicoba kembali.' });
         } else if (saved.state === 'failed') setError(saved.error || 'Sinkronisasi otomatis gagal.');
       }
     } catch (_) {}
