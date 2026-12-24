@@ -132,7 +132,7 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
 
   if (view === 'hold') {
     return (
-      <section className="mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
+      <section className="ui-page-root mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
         <header className="flex items-center gap-3">
           {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
           <div className="min-w-0 flex-1">
