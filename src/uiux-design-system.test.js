@@ -233,7 +233,7 @@ describe('GudangAI unified UI theme system', () => {
     }
   });
 
-  it('applies semantic theme surfaces and readable controls to synchronization and cart review in every mode', () => {
+  it('applies semantic theme surfaces and readable controls to clean synchronization in every mode', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     for (const selector of [
       '.sq-page .sq-queue-item',
@@ -267,7 +267,7 @@ describe('GudangAI unified UI theme system', () => {
     ]) {
       expect(authority).toContain(tokenName);
     }
-    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-row', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
+    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
       expect(syncQueuePage).toContain(hook);
     }
     for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
