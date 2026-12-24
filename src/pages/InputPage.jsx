@@ -872,7 +872,7 @@ export default function InputPage({ onNavigate }) {
       // Input is a fast, durable handoff only. Live stock preflight and lane
       // classification belong to Sync so every submitted row has one owner.
       const stagedIds = await stagePendingTransaction({
-        type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: false,
+        type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: true,
       });
       const stagedSet = new Set((stagedIds || []).map(String));
       if (items.some((item) => !stagedSet.has(String(item.clientItemId)))) {
