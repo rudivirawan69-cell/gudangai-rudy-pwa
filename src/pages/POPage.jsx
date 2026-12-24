@@ -347,7 +347,7 @@ export default function POPage({ onNavigate, initialHub }) {
     { id: 'confirm', title: 'Konfirmasi PO', Icon: ClipboardCheck },
   ];
   return (
-    <div className="pb-28 animate-fade-in po-page">
+    <div className="ui-page-root pb-28 animate-fade-in po-page">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-[22px] leading-7 font-extrabold text-slate-900"><span className="page-title-icon"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></span>Purchase order</h1>
