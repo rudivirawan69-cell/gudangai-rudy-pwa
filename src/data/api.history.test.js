@@ -112,9 +112,9 @@ describe("sync handoff and home success receipt", () => {
     const claimed = await claimPendingAutoSend(["CI-1"]);
     expect(claimed).toEqual(["CI-1"]);
     const stored = JSON.parse(localStorage.getItem("gudangai_queue"));
-    expect(stored[0]).toMatchObject({ autoSendRequested: false, status: "PENDING_REVIEW" });
+    expect(stored[0]).toMatchObject({ autoSendRequested: true, status: "PENDING_REVIEW" });\n    expect(stored[0].autoSendClaimedAt).toBeTruthy();
     expect(stored[0].items[0]).toMatchObject({ clientItemId: "CI-1", kode: "CV-0001", qty: 2 });
-    expect(await claimPendingAutoSend(["CI-1"])).toEqual([]);
+    expect(await claimPendingAutoSend(["CI-1"])).toEqual([]);\n    await releasePendingAutoSend(["CI-1"]);\n    expect(await claimPendingAutoSend(["CI-1"])).toEqual(["CI-1"]);\n    await completePendingAutoSend(["CI-1"]);\n    expect(JSON.parse(localStorage.getItem("gudangai_queue"))[0].autoSendRequested).toBe(false);
   });
 
   it("exposes a durable home success receipt until acknowledged", () => {
