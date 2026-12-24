@@ -31,7 +31,7 @@ import { readStoredSession, restoreSupabaseSession } from '../data/supabaseAuth'
 import { stageAgentMutationDraft } from '../data/mutationDrafts';
 import { recordMutationHistory } from '../data/mutationHistoryApi';
 
-/** UI pagination window only (15 rows); write chunking remains BATCH_CHUNK_SIZE=15 in api.js. */
+/** UI pagination window only (15 rows); API write chunks are sequential and default to 25 (hard cap 50). */
 const BATCH = 15;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
@@ -622,6 +622,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     try {
       const ids = before.map((row) => String(row.clientItemId || '')).filter(Boolean);
       const res = await syncPendingQueue({ clientItemIds: ids });
+      if (res?.skipped) await releasePendingAutoSend(ids);
+      else await completePendingAutoSend(ids);
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
       const confirmedCount = before.filter((row) => row.clientItemId && !afterIds.has(row.clientItemId)).length;
