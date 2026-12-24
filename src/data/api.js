@@ -2,16 +2,16 @@ import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
 import { preflightAndStageHolds } from './holdSyncPreflight.js';
-/** GudangAI RUDY — API layer; serial queue processing, chunk size 15, tanggal YYYY-MM-DD. */
+/** GudangAI RUDY — API layer; serial queue processing, chunk size 25, tanggal YYYY-MM-DD. */
 /** Paired-mutation 6.8.5 contract; preserve CV/PT write path and deterministic transaction identity. */
 const RETRY_COUNT = 2;
 const RETRY_BASE_MS = 400;
 const REQUEST_TIMEOUT_MS = 15000;
-/** Safe fallback is 15; verified backend capability may raise this to 50. */
-let BATCH_CHUNK_SIZE = 15;
+/** Conservative default is 25; verified backend capability may raise this to 50. */
+let BATCH_CHUNK_SIZE = 25;
 export function setBackendBatchMaxItems(value) {
   const n = Number(value);
-  BATCH_CHUNK_SIZE = Number.isFinite(n) && n >= 1 ? Math.min(50, Math.max(1, Math.floor(n))) : 15;
+  BATCH_CHUNK_SIZE = Number.isFinite(n) && n >= 1 ? Math.min(50, Math.max(1, Math.floor(n))) : 25;
   return BATCH_CHUNK_SIZE;
 }
 const BATCH_TIMEOUT_MS = 120000;
