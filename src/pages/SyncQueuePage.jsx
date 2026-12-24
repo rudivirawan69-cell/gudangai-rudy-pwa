@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRe
 import {
   getPendingQueue,
   claimPendingAutoSend,
+  completePendingAutoSend,
+  releasePendingAutoSend,
   syncPendingQueue,
   resolvePendingItem,
   verifyPendingItem,
@@ -238,12 +240,15 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     autoSendRunRef.current = true;
     let cancelled = false;
     (async () => {
+      let claimedIds = [];
       try {
-        const claimedIds = await claimPendingAutoSend(requestedIds);
-        if (!claimedIds.length || cancelled) return;
+        claimedIds = await claimPendingAutoSend(requestedIds);
+        if (!claimedIds.length) return;
         setSyncing(true);
         setResult({ synced: 0, failed: 0, message: `Mengirim otomatis ${claimedIds.length} transaksi bersih melalui BulkTransaction…` });
         const result = await syncPendingQueue({ clientItemIds: claimedIds });
+        if (result?.skipped) await releasePendingAutoSend(claimedIds);
+        else await completePendingAutoSend(claimedIds);
         if (cancelled) return;
         setRows(flattenQueue(getPendingQueue()));
         setResult({
@@ -251,10 +256,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           failed: Number(result.failed || 0),
           skipped: !!result.skipped,
           message: result.skipped
-            ? 'Sinkronisasi tertunda. Transaksi tetap aman di antrean.'
+            ? 'Sinkronisasi tertunda. Transaksi tetap aman di antrean; coba lagi saat koneksi tersedia.'
             : `${Number(result.synced || 0)} transaksi terkonfirmasi · ${flattenQueue(getPendingQueue()).length} masih memerlukan verifikasi.`,
         });
       } catch (error) {
+        if (claimedIds.length) await releasePendingAutoSend(claimedIds);
         if (!cancelled) setError(error?.message || 'Sinkronisasi otomatis gagal. Antrean tetap dipertahankan.');
       } finally {
         if (!cancelled) setSyncing(false);
