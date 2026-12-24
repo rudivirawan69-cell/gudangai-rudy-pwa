@@ -1470,6 +1470,122 @@ try {
   await assertPOListFullyScrollable('PO CS', 250, 'E2E PO CS Item 250');
   await assertPOListFullyScrollable('PO Produksi', 250, 'E2E PO Produksi Item 250');
 
+  // Cross-theme visual acceptance: every operational page is rendered in every material mode.
+  const themeAuditRoot = '/tmp/v0-workspace/browser/screenshots/three-theme-page-audit';
+  await mkdir(themeAuditRoot, { recursive: true });
+  const themeAuditOriginal = await page.evaluate(() => localStorage.getItem('gudangai_theme'));
+  const expectedMaterials = {
+    soft_light: 'soft-clay',
+    deep_ocean: 'layered-depth',
+    graphite_titanium: 'graphite-titanium',
+  };
+  const surfaceSelectors = {
+    Beranda: '.gp-shell',
+    Stok: '.sk-item-card',
+    Input: '.input-tx-btn',
+    Agent: '.ai-rubee-hero',
+    Riwayat: '.rw-day-summary',
+    Mutasi: 'section[aria-label="Ringkasan riwayat mutasi"]',
+    HOLD: '.hm-panel',
+    Sinkronisasi: '.sq-verify-panel',
+    Notifikasi: '.notification-mark-all',
+    Pengaturan: '.settings-menu-row',
+  };
+  const themeFingerprints = Object.fromEntries(Object.keys(surfaceSelectors).map((label) => [label, new Set()]));
+  for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
+    await page.evaluate((value) => localStorage.setItem('gudangai_theme', value), theme);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await waitForNavigationReady();
+    for (const [label, marker] of tabs) {
+      if (label === 'PO') continue; // PO has its own three-theme × three-mobile-width visual contract above.
+      const navLabel = label === 'Agent' ? 'Agent Rubee AI' : label;
+      await openCurvedPage(navLabel, marker);
+      const audit = await page.evaluate(({ selector }) => {
+        const root = document.querySelector('main[data-ui-page] .ui-page-root');
+        const surface = root?.querySelector(selector) || root;
+        if (!root || !surface) return null;
+        const htmlStyle = getComputedStyle(document.documentElement);
+        const surfaceStyle = getComputedStyle(surface);
+        const rootBox = root.getBoundingClientRect();
+        return {
+          theme: document.documentElement.getAttribute('data-theme'),
+          material: htmlStyle.getPropertyValue('--material-name').trim(),
+          app: htmlStyle.getPropertyValue('--bg-app').trim(),
+          elevated: htmlStyle.getPropertyValue('--bg-elevated').trim(),
+          accent: htmlStyle.getPropertyValue('--accent').trim(),
+          shadow: htmlStyle.getPropertyValue('--surface-shadow').trim(),
+          surfaceBackground: surfaceStyle.backgroundColor,
+          surfaceImage: surfaceStyle.backgroundImage,
+          surfaceBorder: surfaceStyle.borderTopWidth,
+          surfaceShadow: surfaceStyle.boxShadow,
+          rootWidth: rootBox.width,
+          rootRight: rootBox.right,
+          documentWidth: document.documentElement.scrollWidth,
+          viewportWidth: window.innerWidth,
+        };
+      }, { selector: surfaceSelectors[label] });
+      assert.ok(audit, `${label} must expose its page root and a material surface in ${theme}.`);
+      assert.equal(audit.theme, theme, `${label} did not apply selected theme ${theme}: ${JSON.stringify(audit)}`);
+      assert.equal(audit.material, expectedMaterials[theme], `${label} material identity mismatch in ${theme}: ${JSON.stringify(audit)}`);
+      assert.ok(audit.app && audit.elevated && audit.accent && audit.shadow, `${label} is missing semantic theme tokens in ${theme}: ${JSON.stringify(audit)}`);
+      assert.ok(audit.documentWidth <= audit.viewportWidth + 2 && audit.rootRight <= audit.viewportWidth + 1,
+        `${label} overflows the 390px viewport in ${theme}: ${JSON.stringify(audit)}`);
+      themeFingerprints[label].add([audit.app,audit.elevated,audit.accent,audit.shadow,audit.surfaceBackground,audit.surfaceImage,audit.surfaceBorder,audit.surfaceShadow].join('|'));
+      const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      await page.screenshot({
+        path: `${themeAuditRoot}/${theme}-${slug}-390.png`,
+        fullPage: true,
+        animations: 'disabled',
+      });
+      console.log(`[THEME PAGE PASS] ${theme} / ${label} / 390px / ${audit.material}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openCurvedPage('Beranda', 'Status per Divisi');
+    await page.screenshot({
+      path: `${themeAuditRoot}/${theme}-beranda-1440.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  for (const [label, fingerprints] of Object.entries(themeFingerprints)) {
+    assert.equal(fingerprints.size, 3, `${label} must have three visibly distinct material fingerprints, got ${fingerprints.size}.`);
+  }
+  await page.evaluate((value) => {
+    if (value) localStorage.setItem('gudangai_theme', value);
+    else localStorage.removeItem('gudangai_theme');
+  }, themeAuditOriginal);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+
+  // Capture the unauthenticated Login stage in all three material identities.
+  const loginThemeOriginal = await loginPage.evaluate(() => localStorage.getItem('gudangai_theme'));
+  for (const theme of ['soft_light', 'deep_ocean', 'graphite_titanium']) {
+    await loginPage.evaluate((value) => localStorage.setItem('gudangai_theme', value), theme);
+    await loginPage.reload({ waitUntil: 'domcontentloaded' });
+    await loginPage.locator('.login-page .login-card').waitFor({ state: 'visible', timeout: 10000 });
+    const loginAudit = await loginPage.evaluate(() => ({
+      theme: document.documentElement.getAttribute('data-theme'),
+      material: getComputedStyle(document.documentElement).getPropertyValue('--material-name').trim(),
+      cardBackground: getComputedStyle(document.querySelector('.login-page .login-card')).backgroundImage,
+      stageBackground: getComputedStyle(document.querySelector('.login-page .login-visual')).backgroundImage,
+    }));
+    assert.equal(loginAudit.theme, theme, `Login theme mismatch: ${JSON.stringify(loginAudit)}`);
+    assert.equal(loginAudit.material, expectedMaterials[theme], `Login material mismatch: ${JSON.stringify(loginAudit)}`);
+    assert.ok(loginAudit.cardBackground !== 'none' && loginAudit.stageBackground !== 'none',
+      `Login stage and card must have material treatments in ${theme}: ${JSON.stringify(loginAudit)}`);
+    await loginPage.screenshot({
+      path: `${themeAuditRoot}/${theme}-login.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  await loginPage.evaluate((value) => {
+    if (value) localStorage.setItem('gudangai_theme', value);
+    else localStorage.removeItem('gudangai_theme');
+  }, loginThemeOriginal);
+  await loginPage.reload({ waitUntil: 'domcontentloaded' });
+
   assert.deepEqual(loginPageErrors, [], 'Uncaught browser errors were detected on the unauthenticated login page.');
   await loginPage.close();
 
