@@ -37,7 +37,8 @@
 @import "./theme-s-skeuomorphism.css";
 @import "./theme-n-arctic-replacement.css";
 
-/* Canonical theme and component authority must remain the final stylesheet. */
+/* Canonical semantic theme authority, then page composition consuming its tokens. */
 @import "./uiux-design-system-2026.css";
 @import "./uiux-unified-3modes-2026.css";
 @import "./uiux-theme-authority-2026.css";
+@import "./uiux-professional-pages-2026.css";
