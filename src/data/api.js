@@ -629,6 +629,30 @@ async function submitItems(action, entity, items, tanggal, options = {}) {
   const originalList = (items || []).map(ensureClientItemId);
   if (!originalList.length) return { success: false, error: 'Tidak ada item' };
 
+  // Final client-side cleanliness gate shared by every transaction type.
+  // The backend repeats quantity validation and stock checks under its write lock.
+  const dirtyItems = originalList.filter((item) => {
+    const qty = Number(item.qty);
+    const hasHoldMarker = /\bHOLD\b/i.test(String(item.keterangan || ''));
+    return !Number.isFinite(qty) || qty <= 0 || hasHoldMarker;
+  });
+  if (dirtyItems.length) {
+    const dirtyIds = new Set(dirtyItems.map((item) => item.clientItemId));
+    return {
+      success: false, count: 0, failed: originalList.length, queuedCount: 0,
+      total: originalList.length, clientElapsedMs: Date.now() - clientStartedAt,
+      results: originalList.map((item) => ({
+        success: false, writeSkipped: true, clientItemId: item.clientItemId,
+        code: dirtyIds.has(item.clientItemId)
+          ? (Number(item.qty) <= 0 || !Number.isFinite(Number(item.qty)) ? 'INVALID_QTY' : 'HOLD_MARKER_NOT_ALLOWED')
+          : 'BATCH_BLOCKED_DIRTY_ITEM',
+        error: dirtyIds.has(item.clientItemId)
+          ? 'Transaksi harus bersih: qty harus lebih dari nol dan keterangan tidak boleh memuat penanda HOLD.'
+          : 'Batch diblokir karena terdapat item transaksi yang tidak bersih.',
+      })),
+    };
+  }
+
   // Revalidate older local APPLIED markers. Only exact server read-back can be treated as confirmed.
   const appliedAtStart = getAppliedMap();
   const alreadyApplied = originalList.filter((it) => !!appliedAtStart[it.clientItemId]);
@@ -1898,10 +1922,11 @@ export async function retryUnwrittenPendingItem(item) {
   const batch = await submitItems(currentItem.type || 'barangKeluar', currentItem.entity || currentItem.entitas, [currentItem], currentItem.tanggal, { fromQueue: true });
   const res = (batch.results || []).find((row) => String(row.clientItemId) === String(currentItem.clientItemId));
   if (!res?.success) {
-    if (String(res?.code || '').toUpperCase() === 'STOCK_SHORTAGE_REQUIRES_HOLD_STAGE') {
+    const rejectCode = String(res?.code || '').toUpperCase();
+    if (DETERMINISTIC_BATCH_REJECTS.has(rejectCode)) {
       await updatePendingItemStates([currentItem.clientItemId], 'NEEDS_ATTENTION', {
-        preflightBlocked: true,
-        lastError: res.error || 'Stok berubah setelah validasi Input. Periksa dan pindahkan seluruh qty ke HOLD bila masih kurang.',
+        preflightBlocked: rejectCode === 'STOCK_SHORTAGE_REQUIRES_HOLD_STAGE',
+        lastError: res.error || 'Transaksi ditolak secara deterministik. Periksa Input sebelum mencoba lagi.',
       });
       return { ...res, success: false, status: 'NEEDS_ATTENTION', writeSkipped: true };
     }
