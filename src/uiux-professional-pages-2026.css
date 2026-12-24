@@ -335,8 +335,21 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* NOTIFICATIONS — compact inbox, not an oversized card stack. */
 .notifications-page.ui-page-root { padding:4px 0 30px; }
 .notifications-page > .space-y-2\.5 { display:grid; gap:8px; }
-.notifications-page button[aria-label^="Buka notifikasi"] { min-height:76px; padding:12px 14px; border-radius:14px; box-shadow:none; }
-.notifications-page button[aria-label^="Buka notifikasi"] > span:first-child { width:36px; height:36px; border-radius:11px; }
+.notifications-page .notification-mark-all {
+  min-height:76px; border-radius:16px; background:var(--surface-glass-strong);
+  border-color:var(--surface-line); color:var(--text-main); box-shadow:var(--surface-shadow);
+}
+.notifications-page .notification-mark-all-icon { background:var(--accent-soft); color:var(--accent-strong); }
+.notifications-page .notification-item {
+  min-height:76px; padding:12px 14px; border-radius:14px;
+  background:var(--surface-glass-strong); border-color:var(--surface-line); box-shadow:none;
+}
+.notifications-page .notification-item[data-read="false"] {
+  border-inline-start:3px solid var(--accent-strong);
+  background:var(--accent-soft);
+}
+.notifications-page .notification-icon { width:36px; height:36px; border-radius:11px; color:var(--accent-strong); }
+.notifications-page .notification-item [aria-label="Belum dibaca"] { color:var(--accent-strong); }
 
 /* HOLD / MUTASI — one workspace, tabs, action form and a ledger list. */
 .mh-dashboard.ui-page-root { width:min(100%,1440px); max-width:1440px; padding:8px clamp(12px,2vw,28px) 30px; }
