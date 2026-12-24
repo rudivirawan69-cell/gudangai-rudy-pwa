@@ -43,6 +43,19 @@ test('Input sends only clean positive-quantity rows and hands off with one-shot 
   assert.match(handler, /HOLD/);
 });
 
+test('Stock-race rows cannot be blindly retried and require explicit live-stock resolution', () => {
+  const retry = extract(syncPage, 'const handleRetryItem = useCallback(async (row) => {', 'const handleResolveAttention = useCallback');
+  assert.match(retry, /queueStatus.*NEEDS_ATTENTION/);
+  assert.doesNotMatch(retry, /syncPendingQueue/);
+  const resolve = extract(syncPage, 'const handleResolveAttention = useCallback', 'const handleMarkSuccess');
+  assert.match(resolve, /fetchStock\(row\.entity\)/);
+  assert.match(resolve, /stageHoldFromPreflight/);
+  assert.match(resolve, /readBack\?\.matched\s*===\s*true/);
+  assert.match(resolve, /mainSheetWrite\s*===\s*false/);
+  assert.match(resolve, /removePendingByClientIds\(\[id\]\)/);
+  assert.match(syncPage, /Periksa Stok/);
+});
+
 test('Sync consumes auto-send and has no second classification or HOLD routing stage', () => {
   assert.match(syncPage, /claimPendingAutoSend/);
   assert.match(syncPage, /addEventListener\('gudangai-queue-changed'/);
