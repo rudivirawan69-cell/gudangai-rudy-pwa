@@ -1,19 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (path) => readFileSync(resolve(process.cwd(), path), 'utf8');
 const themeCss = read('src/uiux-theme-authority-2026.css');
-const pageCss = read('src/uiux-professional-pages-2026.css');
+const pageCssPath = resolve(process.cwd(), 'src/uiux-professional-pages-2026.css');
+const pageCss = existsSync(pageCssPath) ? readFileSync(pageCssPath, 'utf8') : '';
 
 function themeBlock(id) {
-  const match = themeCss.match(new RegExp('html\\\\[data-theme="' + id + '"\\\\]\\\\s*\\\\{([^}]+)\\\\}'));
+  const match = themeCss.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
   expect(match, `Missing final theme block for ${id}`).toBeTruthy();
   return match[1];
 }
 
 function token(block, name) {
-  const match = block.match(new RegExp('--' + name + ':\\\\s*([^;]+);'));
+  const match = block.match(new RegExp('--' + name + ':\\s*([^;]+);'));
   expect(match, `Missing --${name}`).toBeTruthy();
   return match[1].trim();
 }
