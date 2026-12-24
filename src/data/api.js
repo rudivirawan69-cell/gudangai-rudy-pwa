@@ -1345,6 +1345,12 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
       requests += Math.ceil(needsWrite.length / BATCH_CHUNK_SIZE);
       for (const result of res.results || []) {
         if (result.clientItemId && (result.success === true || result.skipped === true)) {
+          const resultId = String(result.clientItemId);
+          if (result.isHold === true || result.shortage === true || String(result.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION') {
+            preflightPendingIds.add(resultId);
+            failureDetails.set(resultId, 'Server mengembalikan status HOLD untuk transaksi utama. Item tidak difinalisasi sebagai transaksi bersih; periksa HOLD dan Mutasi secara terpisah.');
+            continue;
+          }
           const item = items.find((candidate) => String(candidate.clientItemId) === String(result.clientItemId));
           const pairedEntry = queue.find((entry) => (entry.items || []).some((queued) => String(queued.clientItemId) === String(result.clientItemId) && (entry.pairedMutationId || queued.pairedMutationId)));
           if (pairedEntry) {
@@ -1361,19 +1367,13 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
             }
           }
           confirmedIds.add(result.clientItemId);
-          if (result.isHold) {
-            confirmedHoldIds.add(String(result.clientItemId));
-            const holdState = String(result.syncState || '').toUpperCase();
-            if (holdState.includes('MUTASI') || holdState.includes('MUTATION')) confirmedHoldMutasiIds.add(String(result.clientItemId));
-            else confirmedHoldIndependentIds.add(String(result.clientItemId));
-          }
           if (item) confirmedHistory.set(String(result.clientItemId), {
             item,
             type: group.type,
             entity: group.entity,
             tanggal: group.tanggal,
             readBack: result.readBack || null,
-            isHold: !!result.isHold,
+            isHold: false,
             syncState: result.syncState || null,
             mutationRecommendation: result.mutationRecommendation || null,
           });
@@ -1939,6 +1939,12 @@ export async function retryUnwrittenPendingItem(item) {
       error: 'Bulk write retry belum memiliki read-back cocok. Item tetap di antrean.',
     };
   }
+  if (res.isHold === true || res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION') {
+    await updatePendingItemStates([currentItem.clientItemId], 'NEEDS_ATTENTION', {
+      lastError: 'BulkTransaction mengembalikan status HOLD yang tidak diizinkan pada jalur transaksi bersih. Periksa HOLD dan Mutasi secara terpisah.',
+    });
+    return { ...res, success: false, status: 'NEEDS_ATTENTION', code: 'UNEXPECTED_HOLD_FROM_CLEAN_BULK', writeSkipped: false };
+  }
   try {
     await markPairedMutationSideApplied(currentItem, res.readBack);
   } catch (error) {
@@ -1947,28 +1953,26 @@ export async function retryUnwrittenPendingItem(item) {
       error: error?.message || 'Execution ledger belum diperbarui; item tetap di antrean.',
     };
   }
-  const isHold = res.isHold === true || res.shortage === true || String(res.syncState || '').toUpperCase() === 'HOLD_MOVED_TO_MUTATION';
-  const holdLane = isHold ? (/(MUTASI|MUTATION)/.test(String(res.syncState || '').toUpperCase()) ? 'holdMutasi' : 'holdIndependen') : '';
   saveToHistory({
     type: currentItem.type,
     entity: currentItem.entity || currentItem.entitas,
     kode: currentItem.kode,
     nama: currentItem.nama,
-    qty: isHold ? 0 : (res.qty != null ? res.qty : currentItem.qty),
+    qty: res.qty != null ? res.qty : currentItem.qty,
     originalQty: currentItem.qty,
     keterangan: currentItem.keterangan || '',
     tanggal: currentItem.tanggal,
     source: 'queue-auto-recovered',
     clientItemId: currentItem.clientItemId,
-    status: isHold ? 'hold' : 'success',
+    status: 'success',
     syncState: res.syncState || null,
     mutationRecommendation: res.mutationRecommendation || null,
-    transactionId: res.transactionId || (isHold ? 'HOLD-' : 'TX-') + currentItem.clientItemId,
+    transactionId: res.transactionId || 'TX-' + currentItem.clientItemId,
     readBack: res.readBack || null,
-    items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: isHold ? 0 : (res.qty != null ? res.qty : currentItem.qty), satuan: currentItem.satuan || '' }],
+    items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: res.qty != null ? res.qty : currentItem.qty, satuan: currentItem.satuan || '' }],
   });
   await removePendingByClientIds([currentItem.clientItemId]);
-  return { ...res, removed: true, isHold, holdLane };
+  return { ...res, removed: true, isHold: false, holdLane: '' };
 }
 
 export async function submitPO(payload) {
