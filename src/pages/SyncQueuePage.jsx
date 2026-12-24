@@ -635,7 +635,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const isBusy = syncing || bulkRunningRef.current;
 
   return (
-    <div className="sq-page pb-4 animate-fade-in space-y-3.5">
+    <div className="ui-page-root sq-page pb-4 animate-fade-in space-y-3.5">
       <div className="flex items-center gap-3">
         <button type="button" onClick={onBack}
           className="sq-action sq-action--secondary w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-sm"
