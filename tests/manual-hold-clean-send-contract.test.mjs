@@ -65,6 +65,11 @@ test('Outbox auto-send marker is consumed once and bulk chunks remain bounded an
   assert.match(api, /Number\.isFinite\(qty\) \|\| qty <= 0/);
   assert.match(api, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);
   assert.match(submit, /for \(let i = 0; i < listSafe.length; i \+= BATCH_CHUNK_SIZE\)/);
+  assert.match(submit, /const dirtyItems = originalList\.filter/);
+  assert.match(submit, /qty <= 0 \|\| hasHoldMarker/);
+  const retry = extract(api, 'export async function retryUnwrittenPendingItem', 'export async function syncPendingQueue');
+  assert.doesNotMatch(retry, /preflightAndStageHolds|stageHoldFromPreflight/);
+  assert.match(retry, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);
 });
 
 
