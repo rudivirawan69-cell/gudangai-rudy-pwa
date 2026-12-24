@@ -231,43 +231,51 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   }, []);
 
   const autoSendRunRef = useRef(false);
-  useEffect(() => {
+  const runAutoSend = useCallback(async () => {
     if (autoSendRunRef.current) return;
     const requestedIds = getPendingQueue()
       .filter((entry) => entry.autoSendRequested === true)
       .flatMap((entry) => (entry.items || []).map((item) => String(item.clientItemId || '')).filter(Boolean));
     if (!requestedIds.length) return;
     autoSendRunRef.current = true;
-    let cancelled = false;
-    (async () => {
-      let claimedIds = [];
-      try {
-        claimedIds = await claimPendingAutoSend(requestedIds);
-        if (!claimedIds.length) return;
-        setSyncing(true);
-        setResult({ synced: 0, failed: 0, message: `Mengirim otomatis ${claimedIds.length} transaksi bersih melalui BulkTransaction…` });
-        const result = await syncPendingQueue({ clientItemIds: claimedIds });
-        if (result?.skipped) await releasePendingAutoSend(claimedIds);
-        else await completePendingAutoSend(claimedIds);
-        if (cancelled) return;
-        setRows(flattenQueue(getPendingQueue()));
-        setResult({
-          synced: Number(result.synced || 0),
-          failed: Number(result.failed || 0),
-          skipped: !!result.skipped,
-          message: result.skipped
-            ? 'Sinkronisasi tertunda. Transaksi tetap aman di antrean; coba lagi saat koneksi tersedia.'
-            : `${Number(result.synced || 0)} transaksi terkonfirmasi · ${flattenQueue(getPendingQueue()).length} masih memerlukan verifikasi.`,
-        });
-      } catch (error) {
-        if (claimedIds.length) await releasePendingAutoSend(claimedIds);
-        if (!cancelled) setError(error?.message || 'Sinkronisasi otomatis gagal. Antrean tetap dipertahankan.');
-      } finally {
-        if (!cancelled) setSyncing(false);
-      }
-    })();
-    return () => { cancelled = true; };
+    let claimedIds = [];
+    try {
+      claimedIds = await claimPendingAutoSend(requestedIds);
+      if (!claimedIds.length) return;
+      setSyncing(true);
+      setResult({ synced: 0, failed: 0, message: `Mengirim otomatis ${claimedIds.length} transaksi bersih melalui BulkTransaction…` });
+      const result = await syncPendingQueue({ clientItemIds: claimedIds });
+      if (result?.skipped) await releasePendingAutoSend(claimedIds);
+      else await completePendingAutoSend(claimedIds);
+      setRows(flattenQueue(getPendingQueue()));
+      setResult({
+        synced: Number(result.synced || 0),
+        failed: Number(result.failed || 0),
+        skipped: !!result.skipped,
+        message: result.skipped
+          ? 'Sinkronisasi tertunda. Transaksi tetap aman di antrean; akan dicoba kembali saat koneksi tersedia.'
+          : `${Number(result.synced || 0)} transaksi terkonfirmasi · ${flattenQueue(getPendingQueue()).length} masih memerlukan verifikasi.`,
+      });
+    } catch (error) {
+      if (claimedIds.length) await releasePendingAutoSend(claimedIds);
+      setError(error?.message || 'Sinkronisasi otomatis gagal. Antrean tetap dipertahankan.');
+    } finally {
+      setSyncing(false);
+      autoSendRunRef.current = false;
+    }
   }, []);
+
+  useEffect(() => {
+    runAutoSend();
+    const onQueueChanged = () => runAutoSend();
+    const onOnline = () => runAutoSend();
+    window.addEventListener('gudangai-queue-changed', onQueueChanged);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('gudangai-queue-changed', onQueueChanged);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [runAutoSend]);
   useEffect(() => {
     refresh();
     const onQueue = () => refresh();
