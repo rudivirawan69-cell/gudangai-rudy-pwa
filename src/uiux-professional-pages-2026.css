@@ -314,6 +314,28 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 .settings-page .settings-menu-list { display:grid; gap:8px; }
 .settings-page .settings-theme-icon { background:var(--bg-muted) !important; color:var(--accent) !important; }
 .settings-page .settings-menu-row { background:var(--surface-glass-strong); border:1px solid var(--surface-line); box-shadow:var(--surface-shadow); }
+.settings-page .settings-primary-action {
+  min-height:44px; border:1px solid var(--accent-strong);
+  background:var(--accent-strong); color:var(--text-on-accent);
+  box-shadow:var(--surface-shadow);
+}
+.settings-page .settings-secondary-action {
+  min-height:40px; padding:8px 12px; border:1px solid var(--surface-line);
+  border-radius:12px; background:var(--accent-soft); color:var(--accent-strong);
+}
+.settings-page .settings-warning-action {
+  min-height:44px; border:1px solid var(--status-warning-text);
+  background:var(--status-warning-bg); color:var(--status-warning-text);
+}
+.settings-page .settings-cancel-action { min-height:44px; background:var(--bg-muted); color:var(--text-main); }
+.settings-page .settings-connection-card {
+  border:1px solid var(--surface-line); background:var(--bg-muted); color:var(--text-main);
+  border-radius:14px;
+}
+.settings-page .settings-connection-link { color:var(--accent-strong); }
+.settings-page .settings-menu-row.is-danger { border-color:var(--status-danger-text); color:var(--status-danger-text); }
+.settings-page .settings-auth-card { background:var(--accent-soft); border:1px solid var(--surface-line); color:var(--text-main); }
+.settings-page .settings-auth-card :is(p,span,strong) { color:var(--text-main); }
 .settings-page .settings-menu-row { min-height:52px; border-radius:14px; padding:10px 14px; }
 
 /* AGENT — preserve full-height chat, make Rubee the anchor and actions compact. */
