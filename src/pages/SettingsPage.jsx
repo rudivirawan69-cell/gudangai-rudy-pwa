@@ -89,7 +89,7 @@ function Avatar({ name, photo, size = 'md' }) {
   const dim = size === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
   const text = size === 'lg' ? 'text-xl' : 'text-sm';
   const letter = (
-    <div className={`${dim} rounded-2xl bg-gradient-to-br from-cyan-500 to-[#0b2a55] flex items-center justify-center text-white ${text} font-extrabold shadow-md ring-2 ring-white/40 shrink-0`}>
+    <div className={`${dim} rounded-2xl settings-avatar-fallback flex items-center justify-center text-[var(--text-on-accent)] ${text} font-extrabold shadow-md ring-2 ring-white/40 shrink-0`}>
       {(name || 'R').charAt(0).toUpperCase()}
     </div>
   );
@@ -223,7 +223,7 @@ export default function SettingsPage({ onNavigate }) {
           <Shield className="w-4 h-4 text-[var(--accent-strong)] shrink-0" />
           <span className="flex-1 text-xs font-bold text-[var(--text-main)]">Autentikasi akun</span>
           <span className="text-[10px] font-semibold text-[var(--text-muted)]">{showAuthInfo ? 'Tutup' : 'Detail'}</span>
-          <ChevronRight className={showAuthInfo ? "w-4 h-4 text-cyan-700 rotate-90" : "w-4 h-4 text-cyan-700"} />
+          <ChevronRight className={showAuthInfo ? "w-4 h-4 text-[var(--accent-strong)] rotate-90" : "w-4 h-4 text-[var(--accent-strong)]"} />
         </button>
         {showAuthInfo && <div className="px-3.5 pb-3 space-y-1.5">
           <p className="text-[11px] text-[var(--text-main)] leading-relaxed">
@@ -291,7 +291,7 @@ export default function SettingsPage({ onNavigate }) {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-600 mb-1">Nama tampilan</p>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="Nama" />
+            <input value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="Nama" />
           </div>
           <button type="button" onClick={handleSaveProfile} disabled={photoBusy} className="settings-primary-action w-full py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">Simpan Profil</button>
           {profileMsg && <p className="text-xs text-emerald-600">{profileMsg}</p>}
@@ -307,8 +307,8 @@ export default function SettingsPage({ onNavigate }) {
               <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
             </div>
             <div className="border-t border-[var(--surface-line)] pt-2 space-y-1">
-              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
-              <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
+              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
             </div>
             <p className="text-[10px] leading-relaxed text-[var(--text-muted)] ui-secondary-copy">ID target ini adalah konfigurasi periode Desember. Worker menentukan endpoint Apps Script; verifikasi metadata backend sebelum transaksi.</p>
           </div>
