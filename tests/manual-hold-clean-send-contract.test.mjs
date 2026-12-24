@@ -104,3 +104,19 @@ test('Backend rejects zero quantity and keeps shortage writes out of the main tr
   assert.match(hold, /mainSheetWrite:false/);
   assert.match(hold, /qtyTarget:qty/);
 });
+
+test('Sync exposes an explicit full-quantity manual HOLD recovery for stock-race rows', () => {
+  const handler = extract(syncPage, 'const handleStageManualHold = useCallback', 'const handleManualResolve = useCallback');
+  assert.match(handler, /status !== 'NEEDS_ATTENTION'/);
+  assert.match(handler, /row\?\.preflightBlocked !== true/);
+  assert.match(handler, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
+  assert.match(handler, /callBackendAction\('stageHoldFromPreflight'/);
+  assert.match(handler, /qty,\s*tanggal:\s*row\.tanggal,\s*clientItemId:\s*id/);
+  assert.match(handler, /readBack\?\.matched !== true/);
+  assert.match(handler, /mainSheetWrite !== false/);
+  assert.match(handler, /removePendingByClientIds\(\[id\]\)/);
+  assert.match(syncPage, /onStageManualHold=\{handleStageManualHold\}/);
+  assert.match(syncPage, /Pindahkan seluruh qty ke HOLD/);
+  assert.doesNotMatch(handler, /stageAgentMutationDraft|recordMutationHistory/,
+    'Manual HOLD recovery must not be confused with a Supabase Mutasi draft.');
+});
