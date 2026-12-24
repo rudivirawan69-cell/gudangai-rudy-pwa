@@ -10,7 +10,7 @@ import { useSheetUpdate } from './hooks/useSheetUpdate';
 import { formatSpreadsheetTimestamp } from './utils/sheetTimestamp';
 import { useBootstrap } from './hooks/useBootstrap';
 import { startRealtimeSync, syncNow } from './data/realTimeSync';
-import { getPendingQueue, getDashboardData, unreadNotificationCount } from './data/api';
+import { getPendingQueue, getDashboardData, unreadNotificationCount, claimPendingAutoSend, releasePendingAutoSend, syncPendingQueue } from './data/api';
 import {
   AlertTriangle, Loader2, RefreshCw, Bell, ArrowLeftRight
 } from 'lucide-react';
@@ -152,6 +152,7 @@ function DeltaToast() {
 function AppShell({ onSwitchWarehouse }) {
   const [pendingCount, setPendingCount] = useState(() => getPendingQueue().length);
   const [unreadNotifications, setUnreadNotifications] = useState(() => unreadNotificationCount());
+  const autoSyncQueueRef = useRef({ running: false, pendingIds: new Set(), retryCounts: new Map() });
 
   useEffect(() => {
     const refreshUnreadNotifications = () => setUnreadNotifications(unreadNotificationCount());
@@ -180,6 +181,76 @@ function AppShell({ onSwitchWarehouse }) {
     const onQueue = () => setPendingCount(getPendingQueue().length);
     window.addEventListener('gudangai-queue-changed', onQueue);
     return () => window.removeEventListener('gudangai-queue-changed', onQueue);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const state = autoSyncQueueRef.current;
+    const publishAutoSyncStatus = (detail) => {
+      const payload = { ...detail, at: Date.now() };
+      try { localStorage.setItem('gudangai_auto_sync_status_v1', JSON.stringify(payload)); } catch (_) {}
+      window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', { detail: payload }));
+    };
+    const drainAutoSendQueue = async () => {
+      if (state.running || !navigator.onLine) return;
+      state.running = true;
+      let retryAfterLock = [];
+      try {
+        while (state.pendingIds.size && navigator.onLine) {
+          const requestedIds = Array.from(state.pendingIds);
+          state.pendingIds.clear();
+          const claimedIds = await claimPendingAutoSend(requestedIds);
+          if (!claimedIds.length) continue;
+          publishAutoSyncStatus({ state: 'started', count: claimedIds.length });
+          const result = await syncPendingQueue({ clientItemIds: claimedIds });
+          if (result?.skipped) {
+            // Another queue action may own the writer lock. Restore the one-shot
+            // intent and retry later; never bypass the single syncPendingQueue lock.
+            await releasePendingAutoSend(claimedIds);
+            claimedIds.forEach((id) => state.pendingIds.add(String(id)));
+            retryAfterLock = claimedIds;
+            publishAutoSyncStatus({ state: 'deferred', count: claimedIds.length, reason: result.reason || 'sync-busy' });
+            break;
+          }
+          claimedIds.forEach((id) => state.retryCounts.delete(String(id)));
+          publishAutoSyncStatus({ state: 'completed', result });
+        }
+      } catch (error) {
+        publishAutoSyncStatus({ state: 'failed', error: error?.message || 'Sinkronisasi otomatis gagal.' });
+      } finally {
+        state.running = false;
+        if (retryAfterLock.length && navigator.onLine) {
+          const shouldRetry = retryAfterLock.some((id) => {
+            const key = String(id);
+            const count = (state.retryCounts.get(key) || 0) + 1;
+            state.retryCounts.set(key, count);
+            return count <= 4;
+          });
+          if (shouldRetry) window.setTimeout(() => { void drainAutoSendQueue(); }, 1200);
+        }
+      }
+    };
+    const onAutoSyncRequest = (event) => {
+      const ids = Array.isArray(event?.detail?.clientItemIds) ? event.detail.clientItemIds : [];
+      ids.map(String).filter(Boolean).forEach((id) => state.pendingIds.add(id));
+      void drainAutoSendQueue();
+    };
+    const onOnline = () => {
+      for (const entry of getPendingQueue()) {
+        if (!entry.autoSendRequested) continue;
+        for (const item of entry.items || []) {
+          if (item.clientItemId) state.pendingIds.add(String(item.clientItemId));
+        }
+      }
+      void drainAutoSendQueue();
+    };
+    window.addEventListener('gudangai-auto-sync-request', onAutoSyncRequest);
+    window.addEventListener('online', onOnline);
+    onOnline();
+    return () => {
+      window.removeEventListener('gudangai-auto-sync-request', onAutoSyncRequest);
+      window.removeEventListener('online', onOnline);
+    };
   }, [user]);
 
   useEffect(() => {

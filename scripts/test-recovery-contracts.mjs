@@ -151,8 +151,9 @@ assert.doesNotMatch(inputPage, /submitBarang(?:Masuk|Keluar|Rusak)\s*\(/,
 assert.match(validationPage, /stagePendingTransaction/);
 assert.doesNotMatch(validationPage, /submitBarangKeluar\s*\(|saveToHistory\s*\(/,
   'PDF validation must hand off to SyncQueue instead of writing or finalizing directly.');
-assert.match(queueSource, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
-assert.match(queueSource, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
+assert.match(queueSource, /syncPendingQueue\(\)/);
+assert.doesNotMatch(queueSource, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
+assert.doesNotMatch(queueSource, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
 const manualResolveStart = queueSource.indexOf('const handleManualResolve = useCallback');
 const manualResolveEnd = queueSource.indexOf('const handleMarkSuccess', manualResolveStart);
 assert.ok(manualResolveStart >= 0 && manualResolveEnd > manualResolveStart,

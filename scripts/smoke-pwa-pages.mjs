@@ -305,6 +305,12 @@ try {
       data = { success: true, statusPerDivisi: [{ divisi: 'CS', total: 1, aman: 1, waspada: 0, kritis: 0 }, { divisi: 'PRODUKSI', total: 1, aman: 0, waspada: 0, kritis: 1 }] };
     } else if (action === 'getStatusPO') {
       data = { success: true, summary: { totalPO: 0, itemMenunggu: 0, complete: 0, partial: 0, pending: 0 }, mingguIni: [], mingguLalu: [], items: [] };
+    } else if (action === 'getTransactionStatus') {
+      const payload = request.method() === 'POST' ? JSON.parse(request.postData() || '{}') : Object.fromEntries(url.searchParams.entries());
+      const transactionId = String(payload.transactionId || '');
+      data = transactionId === 'TX-CI-QUEUE-SYNC-VERIFY-001'
+        ? { success: true, status: 'APPLIED', transactionId, nonce: 'NC-CI-QUEUE-SYNC-VERIFY-001', readBack: { matched: true, transactionId, sheet: 'Barang masuk' } }
+        : { success: false, status: 'UNKNOWN', transactionId, nonce: payload.nonce || '', readBack: { matched: false } };
     } else if (action === 'getTransactionHistory') {
       data = { success: true, items: [] };
     } else {
@@ -1172,16 +1178,15 @@ try {
   await page.getByText('Draft transaksi dipulihkan', { exact: false }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /Kirim 1 item/i }).click();
   await page.getByText('Sinkronisasi', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  const writeDeadline = Date.now() + 15000;
+  while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
+  assert.equal(transactionWriteCalls, 1, 'A verified Input handoff must dispatch the existing safe sync pipeline automatically.');
   await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
   const syncReview = page.locator('.sq-review-dialog');
   await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-  await syncReview.getByRole('button', { name: /Klasifikasikan antrean terlebih dahulu/ }).click();
-  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(transactionWriteCalls, 0, 'Sync classification must not write transaction rows to the main Spreadsheet.');
-  await syncReview.getByRole('button', { name: /Kirim 1 item siap ke Spreadsheet/ }).click();
-  const writeDeadline = Date.now() + 15000;
-  while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
-  assert.equal(transactionWriteCalls, 1, 'Only the explicit second-stage confirmation may write the clean transaction from SyncQueue.');
+  await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(transactionWriteCalls, 1, 'Recovery of a read-back-confirmed queue item must not create another stock write.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');

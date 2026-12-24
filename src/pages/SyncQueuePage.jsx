@@ -121,7 +121,7 @@ function summarizeRows(rows) {
 const QUEUE_STATUS_LABEL = {
   HOLD: 'Ditahan — perlu input manual',
   PENDING_VERIFY: 'Perlu verifikasi',
-  PENDING_REVIEW: 'Menunggu klasifikasi',
+  PENDING_REVIEW: 'Menunggu sinkronisasi',
   READY_TO_SEND: 'Lolos preflight — siap kirim',
   FAILED: 'Gagal kirim',
   ERROR: 'Gagal kirim',
@@ -218,7 +218,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [reviewing, setReviewing] = useState(false);
-  const [classification, setClassification] = useState(null);
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
   const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
@@ -255,6 +254,10 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           skipped: !!detail.result?.skipped,
           message: detail.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${detail.result?.synced || 0} item terkonfirmasi · ${flattenQueue(getPendingQueue()).length} item masih perlu verifikasi.`,
         });
+      } else if (detail.state === 'deferred') {
+        setSyncing(false);
+        setProgress(null);
+        setResult({ synced: 0, failed: 0, skipped: true, message: 'Sinkronisasi ditunda karena proses lain sedang berjalan. Antrean tetap aman dan akan dicoba kembali.' });
       } else if (detail.state === 'failed') {
         setSyncing(false);
         setError(detail.error || 'Sinkronisasi latar belakang gagal.');
@@ -280,6 +283,8 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
             skipped: !!saved.result?.skipped,
             message: saved.result?.skipped ? 'Sinkronisasi tertunda. Item tetap aman di antrean.' : `${saved.result?.synced || 0} item terkonfirmasi. Hasil terbaru sudah diproses.`,
           });
+        } else if (saved.state === 'deferred') {
+          setResult({ synced: 0, failed: 0, skipped: true, message: 'Sinkronisasi ditunda. Antrean tetap aman untuk dicoba kembali.' });
         } else if (saved.state === 'failed') setError(saved.error || 'Sinkronisasi otomatis gagal.');
       }
     } catch (_) {}
@@ -449,18 +454,19 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         && String(verification.nonce || '') === `NC-${id}`;
       if (!confirmedNotWritten) throw new Error(verification.error || 'Status belum pasti. Item tetap di antrean dan tidak dikirim ulang.');
       await updatePendingItemStates([id], 'PENDING_REVIEW', { lastError: '' });
-      const classified = await syncPendingQueue({ clientItemIds: [id], classifyOnly: true });
+      const sent = await syncPendingQueue({ clientItemIds: [id] });
+      const remaining = flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === id);
       setRows(flattenQueue(getPendingQueue()));
-      setClassification({
-        readyToSend: Number(classified.readyToSend || 0),
-        holdCount: Number(classified.holdCount || 0),
-        holdMutasiCount: Number(classified.holdMutasiCount || 0),
-        holdIndependenCount: Number(classified.holdIndependenCount || 0),
-        failed: Number(classified.failed || 0),
-        at: Date.now(),
+      setResult({
+        synced: remaining ? 0 : Number(sent.synced || 1),
+        failed: remaining ? Number(sent.failed || 1) : 0,
+        holdCount: Number(sent.holdCount || 0),
+        holdMutasiCount: Number(sent.holdMutasiCount || 0),
+        holdIndependenCount: Number(sent.holdIndependenCount || 0),
+        message: remaining
+          ? 'Status server memastikan transaksi belum tertulis, tetapi pengiriman ulang belum terkonfirmasi. Item tetap di antrean.'
+          : 'Transaksi diproses melalui preflight dan read-back server. Item selesai atau masuk jalur HOLD sesuai hasil pemeriksaan.',
       });
-      setReviewing(true);
-      setResult({ synced: 0, failed: Number(classified.failed || 0), holdCount: Number(classified.holdCount || 0), holdMutasiCount: Number(classified.holdMutasiCount || 0), holdIndependenCount: Number(classified.holdIndependenCount || 0), message: 'Server memastikan transaksi belum tertulis. Item sudah melewati preflight ulang; belum ada penulisan. Konfirmasi tahap 2 hanya untuk item yang siap.' });
     } catch (err) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
       setRows(flattenQueue(getPendingQueue()));
@@ -577,51 +583,29 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const handleSendAll = useCallback(async () => {
     if (total === 0 || syncing || circuit.open || bulkRunningRef.current) return;
     setSyncing(true);
+    setReviewing(false);
     setResult(null);
     setError(null);
     setProgress(null);
     const before = flattenQueue(getPendingQueue());
     try {
-      if (!classification) {
-        const classified = await syncPendingQueue({ classifyOnly: true });
-        const afterClassify = flattenQueue(getPendingQueue());
-        setRows(afterClassify);
-        setClassification({
-          readyToSend: Number(classified.readyToSend || 0),
-          holdCount: Number(classified.holdCount || 0),
-          holdMutasiCount: Number(classified.holdMutasiCount || 0),
-          holdIndependenCount: Number(classified.holdIndependenCount || 0),
-          failed: Number(classified.failed || 0),
-          at: Date.now(),
-        });
-        setReviewing(true);
-        setResult({
-          synced: 0, failed: Number(classified.failed || 0),
-          holdCount: Number(classified.holdCount || 0),
-          holdMutasiCount: Number(classified.holdMutasiCount || 0),
-          holdIndependenCount: Number(classified.holdIndependenCount || 0),
-          message: `Klasifikasi selesai: ${Number(classified.readyToSend || 0)} siap kirim · ${Number(classified.holdIndependenCount || 0)} HOLD independen · ${Number(classified.holdMutasiCount || 0)} HOLD Mutasi · ${Number(classified.failed || 0)} perlu perhatian. Belum ada transaksi bersih yang dikirim ke Spreadsheet.`,
-        });
-        return;
-      }
-      if (classification.readyToSend <= 0) {
-        setResult({ synced: 0, failed: classification.failed, holdCount: classification.holdCount, holdMutasiCount: classification.holdMutasiCount, holdIndependenCount: classification.holdIndependenCount, message: 'Tidak ada transaksi bersih yang siap dikirim. Selesaikan HOLD/Mutasi atau perbaiki item yang perlu perhatian.' });
-        return;
-      }
-      setReviewing(false);
-      const res = await syncPendingQueue({ commitReadyOnly: true });
+      // One explicit action runs reconciliation, live outbound preflight,
+      // HOLD staging, and clean-only Spreadsheet writes in the existing API.
+      const res = await syncPendingQueue();
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
       const confirmedCount = before.filter((row) => row.clientItemId && !afterIds.has(row.clientItemId)).length;
       setRows(after);
-      setClassification(null);
       setResult({
-        synced: res.synced ?? confirmedCount, failed: res.failed ?? 0,
+        synced: res.synced ?? confirmedCount,
+        failed: res.failed ?? 0,
         holdCount: Number(res.holdCount || 0),
         holdMutasiCount: Number(res.holdMutasiCount || 0),
         holdIndependenCount: Number(res.holdIndependenCount || 0),
         skipped: !!res.skipped,
-        message: res.skipped ? 'Pengiriman ditunda — offline atau sinkronisasi sedang berjalan.' : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. HOLD dan Mutasi tetap terpisah.`,
+        message: res.skipped
+          ? 'Pengiriman ditunda — perangkat offline atau proses sinkronisasi lain sedang berjalan.'
+          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. HOLD tetap dipisahkan otomatis.`,
       });
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
@@ -630,8 +614,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setSyncing(false);
       setProgress(null);
     }
-  }, [total, syncing, circuit.open, refresh, classification]);
-
+  }, [total, syncing, circuit.open, refresh]);
   const isBusy = syncing || bulkRunningRef.current;
 
   return (
@@ -831,7 +814,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 </div>
                 <div className="overflow-y-auto p-3 space-y-2">
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-                    <b>Tahap 1: klasifikasi, belum menulis transaksi stok ke Spreadsheet utama.</b> Sistem membaca stok live dan memisahkan item siap kirim, HOLD independen, serta HOLD Mutasi. Pasangan CV ↔ PT diproses dari menu Mutasi. Setelah hasil klasifikasi diperiksa, tekan tombol tahap 2 untuk mengirim hanya item bersih.
+                    <b>Satu proses aman.</b> Sistem memverifikasi transaksi yang belum pasti, membaca stok live untuk barang keluar, memisahkan HOLD dan Mutasi, lalu mengirim hanya item yang lolos ke Spreadsheet. Barang masuk tetap memakai jalur tulis yang sudah ada.
                   </div>
                   {visibleSummaryRows.map((row) => (
                     <div key={row.key} className="sq-review-row rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -863,7 +846,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                   <button type="button" onClick={handleSendAll} disabled={isBusy || total === 0 || circuit.open}
                     className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
                     {syncing && !bulkVerifyProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    {syncing && !bulkVerifyProgress ? 'Memproses…' : classification ? `Kirim ${classification.readyToSend} item siap ke Spreadsheet` : 'Klasifikasikan antrean terlebih dahulu'}
+                    {syncing && !bulkVerifyProgress ? 'Memproses…' : 'Proses antrean — preflight & verifikasi otomatis'}
                   </button>
                   <button type="button" onClick={() => setReviewing(false)} disabled={isBusy}
                     className="sq-action sq-action--secondary w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">
