@@ -258,7 +258,7 @@ export default function RiwayatPage({ onNavigate }) {
   }, []);
 
   return (
-    <div className="rw-page">
+    <div className="ui-page-root rw-page">
       <header className="rw-head">
         <div>
           <h1 className="flex items-center gap-2"><span className="page-title-icon"><ClipboardList className="h-5 w-5" aria-hidden="true" /></span>Riwayat Transaksi</h1>
