@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRef } from 'react';
 import {
   getPendingQueue,
+  callBackendAction,
   claimPendingAutoSend,
   completePendingAutoSend,
   releasePendingAutoSend,
@@ -134,7 +135,7 @@ const QUEUE_STATUS_LABEL = {
   HOLD_STAGING: 'Mencatat HOLD — menunggu verifikasi',
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, onStageManualHold, syncing, mutationOption, stockSnapshot, onStageMutation }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onResolveAttention, onRemove, onManualResolve, onStageManualHold, syncing, mutationOption, stockSnapshot, onStageMutation }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
@@ -188,8 +189,15 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
           )}
     <div className={`mt-3 grid gap-2 ${requiresVerification ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             <button type="button" onClick={verify} disabled={syncing || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi harus diverifikasi bersama dari menu Mutasi.' : 'Verifikasi transaksi di server.'} className="sq-action sq-action--verify min-h-14 px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ShieldCheck className="w-4 h-4" />Verifikasi server</button>
-            {requiresVerification && !isPairedMutation && (
-              <button type="button" onClick={retryItem} disabled={syncing || !row.clientItemId} title="Cek read-back dulu; bila belum tertulis di Spreadsheet, kirim ulang dengan ID yang sama (auto-recovery 6.8.5)." className="sq-action sq-action--primary min-h-14 px-2 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><RefreshCw className="w-4 h-4" />Kirim ulang aman</button>
+            {requiresVerification && normalizedStatus !== 'NEEDS_ATTENTION' && !isPairedMutation && (
+              <button type="button" onClick={retryItem} disabled={syncing || !row.clientItemId} title="Cek read-back dulu; bila belum tertulis di Spreadsheet, kirim ulang dengan ID yang sama." className="sq-action sq-action--primary min-h-14 px-2 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><RefreshCw className="w-4 h-4" />Kirim ulang aman</button>
+            )}
+            {normalizedStatus === 'NEEDS_ATTENTION' && ['keluar', 'barangkeluar'].includes(String(row.type || '').toLowerCase()) && !isPairedMutation && (
+              <button type="button" onClick={() => onResolveAttention?.(row)} disabled={syncing || !row.clientItemId}
+                title="Baca stok live. Jika kurang, seluruh qty dipindahkan ke HOLD; jika cukup, transaksi bersih dapat dikirim."
+                className="sq-action sq-action--primary min-h-14 px-2 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50">
+                <RefreshCw className="w-4 h-4" />Periksa Stok
+              </button>
             )}
             <button type="button" onClick={manualResolve} disabled={syncing || !row.clientItemId || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi tidak boleh dikonfirmasi satu sisi dari Sinkronisasi.' : 'Pastikan transaksi sudah tercatat pada spreadsheet utama.'} className="sq-action sq-action--manual min-h-14 px-2 py-2 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:opacity-50"><ClipboardCheck className="w-4 h-4" />Konfirmasi manual</button>
             <button type="button" onClick={remove} disabled={syncing || requiresVerification || isPairedMutation} title={isPairedMutation ? 'Pasangan mutasi dikelola dari menu Mutasi agar kedua sisi tetap berpasangan.' : requiresVerification ? 'Verifikasi server terlebih dahulu sebelum menghapus item dengan status belum pasti.' : 'Hapus item lokal dari antrean.'} className="sq-action sq-action--danger min-h-14 px-2 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold leading-tight flex flex-col items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="w-4 h-4" />Hapus</button>
@@ -534,6 +542,10 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   const handleRetryItem = useCallback(async (row) => {
     if (!row?.clientItemId || row.pairedMutationId || bulkRunningRef.current || syncing) return;
+    if (String(row.queueStatus || '').toUpperCase() === 'NEEDS_ATTENTION' || row.preflightBlocked || row.holdStagePending) {
+      setError('Item ini memerlukan pemeriksaan stok atau data. Gunakan Periksa Stok; jangan kirim ulang langsung.');
+      return;
+    }
     setError(null);
     setResult(null);
     setSyncing(true);
@@ -570,6 +582,73 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
       setRows(flattenQueue(getPendingQueue()));
     } finally { setSyncing(false); }
+  }, [syncing]);
+
+  const handleResolveAttention = useCallback(async (row) => {
+    if (!row?.clientItemId || row.pairedMutationId || bulkRunningRef.current || syncing) return;
+    const type = String(row.type || '').toLowerCase();
+    if (!['keluar', 'barangkeluar'].includes(type)) {
+      setError('Periksa Stok hanya tersedia untuk transaksi Barang Keluar.');
+      return;
+    }
+    const id = String(row.clientItemId);
+    const qty = Number(row.qty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError('Qty tidak valid. Item tetap di antrean dan tidak dikirim.');
+      return;
+    }
+    setSyncing(true);
+    setError(null);
+    setResult(null);
+    try {
+      const stockRows = await fetchStock(row.entity);
+      if (!Array.isArray(stockRows) || stockRows.demo === true) throw new Error('Stok live belum dapat diverifikasi. Item tetap di antrean.');
+      const stockRow = stockRows.find((item) =>
+        String(item.kode || item.kodeBarang || '').trim().toUpperCase() === String(row.kode || '').trim().toUpperCase()
+      );
+      const rawAvailable = stockRow?.stockAkhir ?? stockRow?.stok ?? stockRow?.sisa;
+      if (rawAvailable == null || rawAvailable === '' || !Number.isFinite(Number(rawAvailable))) {
+        throw new Error('Sisa stok live tidak tersedia untuk item ini. Item tetap di antrean.');
+      }
+      const available = Math.max(0, Number(rawAvailable));
+      if (qty > available) {
+        const staged = await callBackendAction('stageHoldFromPreflight', {
+          kode: row.kode,
+          entitas: row.entity,
+          qty,
+          tanggal: row.tanggal,
+          clientItemId: id,
+          keterangan: '',
+        });
+        if (staged?.success !== true || staged?.status !== 'OPEN' ||
+            staged?.readBack?.matched !== true || staged?.mainSheetWrite !== false) {
+          throw new Error(staged?.error || staged?.code || 'HOLD belum terkonfirmasi. Item tetap di antrean.');
+        }
+        await removePendingByClientIds([id]);
+        setRows(flattenQueue(getPendingQueue()));
+        window.dispatchEvent(new CustomEvent('gudangai-hold-changed', { detail: { clientItemId: id, holdId: staged.holdId || staged.transactionId } }));
+        setResult({ synced: 0, failed: 0, message: `Seluruh qty ${qty} ${row.satuan || ''} dipindahkan ke HOLD setelah stok live diverifikasi. Tidak ada transaksi utama yang ditulis.` });
+        return;
+      }
+      await updatePendingItemStates([id], 'PENDING_REVIEW', { preflightBlocked: false, holdStagePending: false, lastError: '' });
+      const result = await syncPendingQueue({ clientItemIds: [id] });
+      setRows(flattenQueue(getPendingQueue()));
+      setResult({
+        synced: Number(result.synced || 0),
+        failed: Number(result.failed || 0),
+        skipped: !!result.skipped,
+        message: result.skipped
+          ? 'Stok cukup, tetapi pengiriman tertunda. Item tetap aman di antrean.'
+          : Number(result.synced || 0) > 0
+            ? 'Stok live cukup. Transaksi bersih berhasil dikirim dan diverifikasi.'
+            : 'Stok live cukup, tetapi transaksi belum terkonfirmasi. Item tetap di antrean.',
+      });
+    } catch (error) {
+      setError(error?.message || 'Pemeriksaan stok gagal. Item tetap di antrean.');
+      setRows(flattenQueue(getPendingQueue()));
+    } finally {
+      setSyncing(false);
+    }
   }, [syncing]);
 
   const handleMarkSuccess = useCallback(async (row) => {
@@ -877,6 +956,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 row={row}
                 onVerify={handleMarkSuccess}
                 onRetry={handleRetryItem}
+                onResolveAttention={handleResolveAttention}
                 onRemove={handleRemove}
                 onManualResolve={handleManualResolve}
                 onStageManualHold={handleStageManualHold}
