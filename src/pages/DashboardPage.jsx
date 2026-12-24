@@ -1271,7 +1271,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   }, [allItems, poData]);
 
   return (
-    <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
+    <div className="ui-page-root dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
       <StockComparison cv={stats.cv} pt={stats.pt} />
       <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
 
