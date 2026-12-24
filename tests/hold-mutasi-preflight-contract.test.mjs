@@ -251,7 +251,7 @@ test('dedicated HOLD page shows both HOLD lanes while Mutasi remains a separate 
   assert.match(nav, /\{ id: 'hold', label: 'HOLD'/);
   assert.match(mutationDashboard, /view === 'hold'/);
   assert.match(mutationDashboard, /Semua item HOLD ditampilkan/);
-  assert.doesNotMatch(mutationDashboard, /laneFilter="holdIndependen"|laneFilter="holdMutasi"/);
+  assert.doesNotMatch(mutationDashboard, /laneFilter="holdIndependen"/);\n  assert.match(mutationDashboard, /laneFilter="holdMutasi"/);
 });
 
 test('independent HOLD action has stable idempotency and preserves ambiguous read-back before retry', () => {
