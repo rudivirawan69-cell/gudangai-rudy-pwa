@@ -182,7 +182,7 @@ test('Input persists the complete transaction and always hands off to Sync witho
   const handleSubmit = inputPage.slice(handleSubmitStart, handleSubmitEnd);
   assert.ok(handleSubmitStart >= 0 && handleSubmitEnd > handleSubmitStart);
   assert.doesNotMatch(handleSubmit, /preflightHoldMutationBatch|stageHoldFromPreflight/);
-  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: false/s);
+  assert.match(handleSubmit, /stagePendingTransaction\(\{[^}]*items, status: 'PENDING_REVIEW', autoSend: true/s);
   assert.doesNotMatch(handleSubmit, /cleanItems|holdMutasiCount|holdIndependenCount|setTimeout/);
   assert.match(handleSubmit, /onNavigate\?\.\('sync'\)/);
   assert.ok(handleSubmit.indexOf('await stagePendingTransaction') < handleSubmit.indexOf("onNavigate?.('sync')"));
@@ -306,8 +306,14 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(mutationDashboard, /includePairedMutations: true/);
   assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
   assert.match(inputPage, /autoSend: false/);
-  assert.doesNotMatch(app, /claimPendingAutoSend|runAutoSync = async/);
+  assert.match(app, /claimPendingAutoSend/);
+  assert.match(app, /syncPendingQueue\(\{ clientItemIds: claimedIds \}\)/);
+  assert.match(app, /gudangai-auto-sync-request/);
+  assert.match(api, /gudangai-auto-sync-request/);
   assert.match(syncPage, /rows\.filter\(\(r\) => r\.clientItemId && !r\.pairedMutationId\)/);
+  assert.match(syncPage, /syncPendingQueue\(\)/);
+  assert.doesNotMatch(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
+  assert.doesNotMatch(syncPage, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
   assert.match(syncPage, /disabled=\{syncing \|\| isPairedMutation\}/);
   assert.match(syncPage, /row\.pairedMutationId \|\| bulkRunningRef\.current/);
 });
