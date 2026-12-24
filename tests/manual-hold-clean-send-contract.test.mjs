@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const input = read('src/pages/InputPage.jsx');
+const api = read('src/data/api.js');
+const syncPage = read('src/pages/SyncQueuePage.jsx');
+const codeGs = read('Code.gs');
+
+function extract(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  assert.ok(start >= 0, `missing marker: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(end > start, `missing end marker: ${endMarker}`);
+  return source.slice(start, end);
+}
+
+test('Input stages a manual HOLD with the original full quantity and removes it only after verified event read-back', () => {
+  const handler = extract(input, 'const handleMoveToHold = async', 'const handleSubmit = async');
+  assert.match(handler, /stageHoldFromPreflight/);
+  assert.match(handler, /qty:\s*Number\(.*qty/);
+  assert.match(handler, /readBack\?\.matched\s*===\s*true/);
+  assert.match(handler, /mainSheetWrite\s*===\s*false/);
+  assert.match(handler, /setCart\(\(prev\)\s*=>\s*prev\.filter/);
+  assert.match(input, /Sisa stok/);
+  assert.match(input, /Pindahkan ke HOLD/);
+});
+
+test('Input sends only clean positive-quantity rows and hands off with one-shot autoSend', () => {
+  const handler = extract(input, 'const handleSubmit = async', '  return (');
+  assert.match(handler, /stockCatalogEntity\s*===?\s*entity|stockCatalogEntity\s*!==\s*entity/);
+  assert.match(handler, /autoSend:\s*true/);
+  assert.match(handler, /onNavigate\?\.\('sync'\)/);
+  assert.doesNotMatch(handler, /preflightHoldMutationBatch|stageHoldFromPreflight/);
+  assert.match(handler, /Number\(item\.qty\)\s*>\s*0/);
+  assert.match(handler, /HOLD/);
+});
+
+test('Sync consumes auto-send and has no second classification or HOLD routing stage', () => {
+  assert.match(syncPage, /claimPendingAutoSend/);
+  assert.match(syncPage, /syncPendingQueue\(\{\s*clientItemIds:\s*ids\s*\}\)/);
+  assert.doesNotMatch(syncPage, /classifyOnly|commitReadyOnly|Klasifikasikan antrean terlebih dahulu/);
+  const sync = extract(api, 'export async function syncPendingQueue', 'const HISTORY_KEY');
+  assert.doesNotMatch(sync, /preflightAndStageHolds|stageHoldFromPreflight|classifyOnly|commitReadyOnly/);
+  assert.match(sync, /submitItems\(group\.type, group\.entity, routingItems/);
+  assert.match(sync, /verifyPendingItem\(source\)/);
+});
+
+test('Outbox auto-send marker is consumed once and bulk chunks remain bounded and sequential', () => {
+  assert.match(api, /export async function claimPendingAutoSend\(/);
+  assert.match(api, /autoSendRequested:\s*false/);
+  assert.match(api, /let BATCH_CHUNK_SIZE = 25/);
+  assert.match(api, /Math\.min\(50/);
+  const submit = extract(api, 'async function submitItems(', '\nexport async function');
+  assert.match(submit, /Number\(item\.qty\)\s*<=\s*0/);
+  assert.match(submit, /HOLD/);
+});
+
+test('Backend rejects zero quantity and keeps shortage writes out of the main transaction sheet', () => {
+  const validation = extract(codeGs, 'function validateTransactionRequest_(', '\n\n\n');
+  assert.match(validation, /qty\s*<=\s*0/);
+  const bulkStart = codeGs.lastIndexOf('bulkTransaction = function bulkTransactionAppendOnly');
+  assert.ok(bulkStart >= 0, 'append-only bulk writer must remain active');
+  const bulk = codeGs.slice(bulkStart);
+  assert.match(bulk, /STOCK_SHORTAGE_REQUIRES_HOLD_STAGE/);
+  assert.match(bulk, /writeOccurred:\s*false/);
+  const holdStart = codeGs.lastIndexOf('stageHoldFromPreflight_ = function stageHoldFromPreflightAppendOnly');
+  assert.ok(holdStart >= 0, 'append-only HOLD stage must remain active');
+  const hold = codeGs.slice(holdStart, holdStart + 12000);
+  assert.match(hold, /mainSheetWrite:false/);
+  assert.match(hold, /qtyTarget:qty/);
+});
