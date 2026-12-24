@@ -265,7 +265,7 @@ export default function SettingsPage({ onNavigate }) {
                 className={`theme-picker-btn ${active ? 'is-active' : ''}`}
                 aria-pressed={active}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-blue-700' : 'text-slate-500'}`} />
+                <Icon className="theme-picker-icon" />
                 <span className="theme-picker-label">{t.label}</span>
                 <span className="theme-picker-material">{t.short}</span>
 
