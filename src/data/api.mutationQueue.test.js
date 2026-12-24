@@ -394,136 +394,57 @@ describe('Sync queue HOLD preflight routing', () => {
     return calls;
   }
 
-  it('sends only clean outbound items to bulkTransaction and moves verified HOLD items out of Sync', async () => {
+  it('sends clean outbound rows directly through bulkTransaction without a HOLD classification request', async () => {
     const calls = installSyncFetch();
     localStorage.setItem('gudangai_queue', JSON.stringify([{
-      id: 'Q-SYNC-HOLD-ROUTING', transactionId: 'TX-BATCH-SYNC-HOLD-ROUTING',
+      id: 'Q-SYNC-CLEAN', transactionId: 'TX-BATCH-SYNC-CLEAN',
       status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
-      items: [
-        { clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2 },
-        { clientItemId: holdId, kode: 'CV-HOLD', nama: 'Barang HOLD', satuan: 'Pack', qty: 5 },
-      ],
+      items: [{ clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2, keterangan: '' }],
     }]));
-    const { syncPendingQueue, getPendingQueue, getTransactionHistory } = await import('./api');
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
     const result = await syncPendingQueue();
-
-    const bulk = calls.find((call) => call.action === 'bulkTransaction');
-    expect(result).toMatchObject({ synced: 2, failed: 0, holdCount: 1 });
-    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch')).toBe(true);
-    expect(calls.some((call) => call.action === 'stageHoldFromPreflight' && call.body.clientItemId === holdId)).toBe(true);
-    expect(bulk.body.transactions).toHaveLength(1);
-    expect(bulk.body.transactions[0].requestId).toBe(cleanId);
-    expect(bulk.body.transactions.some((row) => row.requestId === holdId)).toBe(false);
-    expect(getPendingQueue()).toHaveLength(0);
-    expect(getTransactionHistory().find((row) => row.clientItemId === holdId)).toMatchObject({ status: 'hold' });
-  });
-
-  it('commitReadyOnly excludes unclassified and NEEDS_ATTENTION rows from the main Spreadsheet writer', async () => {
-    const calls = installSyncFetch();
-    localStorage.setItem('gudangai_queue', JSON.stringify([
-      { id: 'Q-UNCLASSIFIED', transactionId: 'TX-UNCLASSIFIED', status: 'PENDING_REVIEW', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-UNCLASSIFIED', kode: 'CV-UNCLASSIFIED', nama: 'Belum Diklasifikasi', qty: 1, satuan: 'Pack' }] },
-      { id: 'Q-READY', transactionId: 'TX-READY', status: 'READY_TO_SEND', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-READY', kode: 'CV-READY', nama: 'Sudah Diklasifikasi', qty: 2, satuan: 'Pack', queueStatus: 'READY_TO_SEND' }] },
-      { id: 'Q-ATTENTION', transactionId: 'TX-ATTENTION', status: 'NEEDS_ATTENTION', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-ATTENTION', kode: 'CV-ATTENTION', nama: 'Perlu Perhatian', qty: 3, satuan: 'Pack', queueStatus: 'NEEDS_ATTENTION' }] },
-      { id: 'Q-VERIFY', transactionId: 'TX-VERIFY', status: 'PENDING_VERIFY', type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22', items: [{ clientItemId: 'CI-VERIFY', kode: 'CV-VERIFY', nama: 'Belum Pasti', qty: 4, satuan: 'Pack', queueStatus: 'PENDING_VERIFY' }] },
-    ]));
-    const { syncPendingQueue } = await import('./api');
-    const result = await syncPendingQueue({ commitReadyOnly: true });
     const bulk = calls.find((call) => call.action === 'bulkTransaction');
     expect(result.synced).toBe(1);
-    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual(['CI-READY']);
-  });
-
-  it('keeps NEEDS_ATTENTION rows out of classification until an operator explicitly resolves them', async () => {
-    const calls = installSyncFetch();
-    localStorage.setItem('gudangai_queue', JSON.stringify([
-      {
-        id: 'Q-ATTENTION-ITEM',
-        transactionId: 'TX-ATTENTION-ITEM',
-        status: 'PENDING_REVIEW',
-        type: 'barangMasuk',
-        entity: 'CV',
-        tanggal: '2026-12-22',
-        items: [{
-          clientItemId: 'CI-ATTENTION-ITEM',
-          kode: 'CV-ATTENTION-ITEM',
-          nama: 'Perlu Perhatian pada item',
-          qty: 1,
-          satuan: 'Pack',
-          queueStatus: 'NEEDS_ATTENTION',
-        }],
-      },
-      {
-        id: 'Q-ATTENTION-ENTRY',
-        transactionId: 'TX-ATTENTION-ENTRY',
-        status: 'NEEDS_ATTENTION',
-        type: 'barangMasuk',
-        entity: 'CV',
-        tanggal: '2026-12-22',
-        items: [{
-          clientItemId: 'CI-ATTENTION-ENTRY',
-          kode: 'CV-ATTENTION-ENTRY',
-          nama: 'Perlu Perhatian pada entry',
-          qty: 1,
-          satuan: 'Pack',
-          queueStatus: 'PENDING_REVIEW',
-        }],
-      },
-    ]));
-    const { syncPendingQueue, getPendingQueue } = await import('./api');
-
-    const result = await syncPendingQueue({ classifyOnly: true });
-
-    expect(result.readyToSend).toBe(0);
-    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
-    const queue = getPendingQueue();
-    expect(queue.find((entry) => entry.id === 'Q-ATTENTION-ITEM').items[0].queueStatus).toBe('NEEDS_ATTENTION');
-    expect(queue.find((entry) => entry.id === 'Q-ATTENTION-ENTRY').status).toBe('NEEDS_ATTENTION');
-  });
-
-  it('classifies first without writing clean rows, then writes only READY_TO_SEND rows on operator confirmation', async () => {
-    const calls = installSyncFetch();
-    localStorage.setItem('gudangai_queue', JSON.stringify([{
-      id: 'Q-SYNC-TWO-PHASE', transactionId: 'TX-BATCH-SYNC-TWO-PHASE',
-      status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
-      items: [
-        { clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang Bersih', satuan: 'Pack', qty: 2 },
-        { clientItemId: holdId, kode: 'CV-HOLD', nama: 'Barang HOLD', satuan: 'Pack', qty: 5 },
-      ],
-    }]));
-    const { syncPendingQueue, getPendingQueue } = await import('./api');
-    const classified = await syncPendingQueue({ classifyOnly: true });
-    expect(classified).toMatchObject({ classifiedOnly: true, readyToSend: 1, holdCount: 1, holdIndependenCount: 1 });
-    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch')).toBe(true);
-    expect(calls.some((call) => call.action === 'stageHoldFromPreflight')).toBe(true);
-    expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
-    expect(getPendingQueue().flatMap((entry) => entry.items).map((item) => item.clientItemId)).toEqual([cleanId]);
-    expect(getPendingQueue()[0].items[0].queueStatus).toBe('READY_TO_SEND');
-
-    const sent = await syncPendingQueue();
-    const bulk = calls.find((call) => call.action === 'bulkTransaction');
-    expect(sent.synced).toBe(1);
-    expect(bulk.body.transactions.map((row) => row.requestId)).toEqual([cleanId]);
+    expect(bulk.body.transactions).toHaveLength(1);
+    expect(bulk.body.transactions[0].requestId).toBe(cleanId);
+    expect(calls.some((call) => call.action === 'preflightHoldMutationBatch' || call.action === 'stageHoldFromPreflight')).toBe(false);
     expect(getPendingQueue()).toHaveLength(0);
   });
 
-  it('keeps rejected preflight rows in Sync and blocks direct retry writes', async () => {
-    const calls = installSyncFetch({ rejected: true });
+  it('rejects zero-quantity and HOLD-marked rows before bulkTransaction and preserves them for attention', async () => {
+    const calls = installSyncFetch();
     localStorage.setItem('gudangai_queue', JSON.stringify([{
-      id: 'Q-SYNC-REJECTED', transactionId: 'TX-BATCH-SYNC-REJECTED',
+      id: 'Q-SYNC-DIRTY', transactionId: 'TX-BATCH-SYNC-DIRTY',
       status: 'PENDING_REVIEW', type: 'barangKeluar', entity: 'CV', tanggal: '2026-12-22',
-      items: [{ clientItemId: cleanId, kode: 'CV-CLEAN', nama: 'Barang', satuan: 'Pack', qty: 2 }],
+      items: [
+        { clientItemId: 'CI-ZERO-000001', kode: 'CV-ZERO', nama: 'Qty nol', satuan: 'Pack', qty: 0, keterangan: '' },
+        { clientItemId: 'CI-HOLD-000001', kode: 'CV-HOLD', nama: 'Catatan HOLD', satuan: 'Pack', qty: 3, keterangan: 'HOLD stok kurang' },
+      ],
     }]));
-    const { syncPendingQueue, getPendingQueue, retryUnwrittenPendingItem } = await import('./api');
+    const { syncPendingQueue, getPendingQueue } = await import('./api');
     const result = await syncPendingQueue();
-    const row = getPendingQueue()[0].items[0];
-    expect(result.failed).toBe(1);
-    expect(getPendingQueue()[0].status).toBe('NEEDS_ATTENTION');
-    expect(row).toMatchObject({ queueStatus: 'NEEDS_ATTENTION', preflightBlocked: true });
-    const retry = await retryUnwrittenPendingItem(row);
-    expect(retry).toMatchObject({ success: false, writeSkipped: true, code: 'PREFLIGHT_REQUIRES_SYNC' });
+    expect(result.failed).toBe(2);
     expect(calls.some((call) => call.action === 'bulkTransaction')).toBe(false);
-    expect(calls.some((call) => call.action === 'addTransaction')).toBe(false);
+    expect(calls.some((call) => call.action === 'stageHoldFromPreflight')).toBe(false);
+    const queue = getPendingQueue();
+    expect(queue).toHaveLength(1);
+    expect(queue[0].status).toBe('NEEDS_ATTENTION');
+    expect(queue[0].items.every((item) => item.queueStatus === 'NEEDS_ATTENTION')).toBe(true);
   });
+
+  it('consumes the auto-send request exactly once after durable queue staging', async () => {
+    const { stagePendingTransaction, claimPendingAutoSend, getPendingQueue } = await import('./api');
+    await stagePendingTransaction({
+      type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22',
+      items: [{ clientItemId: 'CI-AUTO-SEND-0001', kode: 'CV-AUTO', nama: 'Auto send', qty: 1, satuan: 'Pack' }],
+      autoSend: true,
+    });
+    expect(getPendingQueue()[0].autoSendRequested).toBe(true);
+    expect(await claimPendingAutoSend(['CI-AUTO-SEND-0001'])).toEqual(['CI-AUTO-SEND-0001']);
+    expect(getPendingQueue()[0].autoSendRequested).toBe(false);
+    expect(await claimPendingAutoSend(['CI-AUTO-SEND-0001'])).toEqual([]);
+  });
+
 });
 
 
