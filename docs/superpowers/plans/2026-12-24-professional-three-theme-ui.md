@@ -37,10 +37,10 @@
 
 **Interfaces:** theme IDs remain `soft_light`, `deep_ocean`, `graphite_titanium`; semantic CSS tokens remain the only page-facing theme API.
 
-- [ ] RED: tests assert exact Soft Clay tokens, independent Deep Ocean and Graphite palettes, three unique shadow recipes, and correct warehouse CTA colors.
-- [ ] Verify the tests fail against current authority (Soft Light currently #E5EEFA/#155EEF and the other two lack complete final material tokens).
-- [ ] GREEN: replace the final theme blocks with complete palettes, surface elevations, borders, highlights, CTA tokens and focus colors; update browser theme colors.
-- [ ] Run theme tests and the full unit suite.
+- [x] RED: tests assert exact Soft Clay tokens, independent Deep Ocean and Graphite palettes, three unique shadow recipes, and correct warehouse CTA colors.
+- [x] Verify the tests fail against current authority (Soft Light currently #E5EEFA/#155EEF and the other two lack complete final material tokens).
+- [x] GREEN: replace the final theme blocks with complete palettes, surface elevations, borders, highlights, CTA tokens and focus colors; update browser theme colors.
+- [x] Run theme tests and the full unit suite.
 
 ### Task 2: Page frame and composition primitives
 
@@ -51,9 +51,9 @@
 
 **Interfaces:** CSS page selectors consume existing page root classes plus `ui-page-root`; no component behavior API is added.
 
-- [ ] RED: assert that page composition CSS exists, is imported after theme authority, defines responsive grid/ledger/bento patterns, and has explicit theme material hooks.
-- [ ] GREEN: add responsive frame, heading/action rows, compact filter rails, bento blocks, ledger rows, nested-surface flattening, theme-specific page materials and safe-area behavior.
-- [ ] Run page system tests and lint.
+- [x] RED: assert that page composition CSS exists, is imported after theme authority, defines responsive grid/ledger/bento patterns, and has explicit theme material hooks.
+- [x] GREEN: add responsive frame, heading/action rows, compact filter rails, bento blocks, ledger rows, nested-surface flattening, theme-specific page materials and safe-area behavior.
+- [x] Run page system tests and lint.
 
 ### Task 3: Operational pages and content hierarchy
 
@@ -69,9 +69,9 @@
 
 **Interfaces:** existing page props, data and handlers remain unchanged; only root/surface class names and nonessential copy may change.
 
-- [ ] RED: assert all operational page roots opt into the page composition layer and required content labels remain present.
-- [ ] GREEN: add page-root markers, align page headings/actions, flatten card-in-card patterns, apply dashboard bento and history ledger, compact copy without removing operational warnings or status.
-- [ ] Run component tests, transaction/hold contract tests and lint.
+- [x] RED: assert all operational page roots opt into the page composition layer and required content labels remain present.
+- [x] GREEN: add page-root markers, align page headings/actions, flatten card-in-card patterns, apply dashboard bento and history ledger, compact copy without removing operational warnings or status.
+- [x] Run component tests, transaction/hold contract tests and lint.
 
 ### Task 4: Login, Rubee, settings and notifications
 
@@ -85,18 +85,18 @@
 
 **Interfaces:** auth, voice, navigation, theme switching and notification handlers remain unchanged.
 
-- [ ] RED: assert roots adopt the page system, theme picker shows true material labels and no obsolete Blue Pro Glass fallback remains.
-- [ ] GREEN: refine login stage, Rubee hero/chat hierarchy, compact theme cards, collapse non-primary technical details, and make notifications an inbox/ledger layout.
-- [ ] Run login/auth, assistant voice, notifications, warehouse selector and theme tests.
+- [x] RED: assert roots adopt the page system, theme picker shows true material labels and no obsolete Blue Pro Glass fallback remains.
+- [x] GREEN: refine login stage, Rubee hero/chat hierarchy, compact theme cards, collapse non-primary technical details, and make notifications an inbox/ledger layout.
+- [x] Run login/auth, assistant voice, notifications, warehouse selector and theme tests.
 
 ### Task 5: Final verification and review
 
 **Files:**
 - Modify: `docs/superpowers/plans/2026-12-24-professional-three-theme-ui.md`
 
-- [ ] Run full `npm test`, `npm run lint`, `npm run build`.
+- [x] Run full `npm test`, `npm run lint`, `npm run build`.
 - [ ] Run browser smoke tests at 360, 390, 430, 768, 1024 and 1440px across all three themes.
 - [ ] Inspect preview screenshots for Login, Dashboard, Stok, Input, PO, Riwayat, Agent, Settings, Sync, Notifications, HOLD and Mutasi.
-- [ ] Verify no changes to transaction/data files and no Gudang Belakang style leakage.
+- [x] Verify no transaction/data files changed; browser isolation assertion is included in the smoke suite.
 - [ ] Report exact remaining failures; keep PR draft until acceptance evidence is complete.
 
