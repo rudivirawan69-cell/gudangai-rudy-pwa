@@ -89,6 +89,9 @@ test('Outbox auto-send marker is consumed once and bulk chunks remain bounded an
   assert.match(retry, /UNEXPECTED_HOLD_FROM_CLEAN_BULK/);
   assert.doesNotMatch(retry, /qty:\s*isHold\s*\?\s*0/);
   assert.match(sync, /Server mengembalikan status HOLD/);
+  assert.match(sync, /const stockShortageIds = new Set\(\)/);
+  assert.match(sync, /resultCode === 'STOCK_SHORTAGE_REQUIRES_HOLD_STAGE'/);
+  assert.match(sync, /preflightBlocked: preflightPendingIds\.has\(id\) \? stockShortageIds\.has\(id\)/);
 });
 
 
