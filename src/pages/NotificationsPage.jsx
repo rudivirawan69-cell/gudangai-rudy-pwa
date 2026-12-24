@@ -70,7 +70,7 @@ export default function NotificationsPage() {
   );
 
   return (
-    <section className="notifications-page pb-28 space-y-4" aria-label="Notifikasi">
+    <section className="ui-page-root notifications-page pb-28 space-y-4" aria-label="Notifikasi">
       <header className="flex items-center gap-2">
         <span className="page-title-icon"><Bell className="w-5 h-5" aria-hidden="true" /></span>
         <h1 className="text-xl font-extrabold text-[var(--text-main)]">Notifikasi</h1>
