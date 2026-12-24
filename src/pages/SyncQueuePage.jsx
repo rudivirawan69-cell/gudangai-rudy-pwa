@@ -218,8 +218,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const [reviewing, setReviewing] = useState(false);
-  const [classification, setClassification] = useState(null);
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
   const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
@@ -228,7 +226,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   const refresh = useCallback(() => {
     setRows(flattenQueue(getPendingQueue()));
-    setReviewing(false);
   }, []);
 
   const autoSendRunRef = useRef(false);
@@ -623,8 +620,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
       const confirmedCount = before.filter((row) => row.clientItemId && !afterIds.has(row.clientItemId)).length;
       setRows(after);
-      setClassification(null);
-      setReviewing(false);
       setResult({
         synced: res.synced ?? confirmedCount,
         failed: res.failed ?? 0,
@@ -834,72 +829,13 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 ? `Verifikasi ${bulkVerifyProgress.done}/${bulkVerifyProgress.total}…`
                 : `Verifikasi semua di server (${verifyCandidates.length})`}
             </button>
-            <button type="button" onClick={() => setReviewing(true)}
+            <button type="button" onClick={handleSendAll}
               disabled={isBusy || total === 0 || circuit.open}
               className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50">
-              <ClipboardList className="w-4 h-4" />
-              {circuit.open ? 'Dijeda Sementara' : 'Tinjau Keranjang & Sinkronisasi (' + total + ')'}
+              {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {circuit.open ? 'Dijeda Sementara' : syncing ? 'Mengirim transaksi bersih…' : 'Kirim transaksi bersih (' + total + ')'}
             </button>
           </div>
-
-          {reviewing && (
-            <div className="sq-review-overlay fixed inset-0 z-[70] bg-slate-950/70 p-3 flex items-end sm:items-center justify-center">
-              <div className="sq-review-dialog w-full max-w-md max-h-[88vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
-                <div className="sq-review-header px-4 py-3.5 border-b border-slate-200 flex items-center gap-3">
-                  <div className="sq-review-header-icon w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
-                    <ClipboardList className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-base font-bold text-slate-900">Periksa sebelum sinkronisasi</p>
-                    <p className="text-[11px] text-slate-500">{total} item di keranjang</p>
-                  </div>
-                  <button type="button" onClick={() => setReviewing(false)}
-                    className="sq-action sq-action--secondary w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">×</button>
-                </div>
-                <div className="overflow-y-auto p-3 space-y-2">
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-                    <b>Tahap 1: klasifikasi, belum menulis transaksi stok ke Spreadsheet utama.</b> Sistem membaca stok live dan memisahkan item siap kirim, HOLD independen, serta HOLD Mutasi. Pasangan CV ↔ PT diproses dari menu Mutasi. Setelah hasil klasifikasi diperiksa, tekan tombol tahap 2 untuk mengirim hanya item bersih.
-                  </div>
-                  {visibleSummaryRows.map((row) => (
-                    <div key={row.key} className="sq-review-row rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="sq-review-item-name text-sm font-bold text-slate-900 truncate">{row.nama}</p>
-                          <p className="sq-review-item-meta text-[11px] text-slate-500">{TYPE_LABEL[row.type] || row.type} · {row.entity} · {row.tanggal || '—'}</p>
-                          {row.count > 1 && <p className="text-[10px] text-slate-400">{row.count} baris digabung</p>}
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="sq-review-item-qty text-lg font-black text-slate-900 tabular-nums">{row.qty}</p>
-                          <p className="sq-review-item-label text-[10px] text-slate-500">TOTAL QTY</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {summaryRows.length > limit && (
-                    <button type="button" onClick={loadMore} className="sq-action sq-action--secondary w-full py-2.5 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">
-                      Tampilkan ringkasan lainnya ({summaryRows.length - limit} tersisa)
-                    </button>
-                  )}
-                </div>
-                <div className="sq-review-footer p-3 border-t border-slate-200 space-y-2 bg-white">
-                  <button type="button" onClick={handleBulkVerify} disabled={isBusy || verifyCandidates.length === 0}
-                    className="sq-action sq-action--verify-primary w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
-                    <ShieldCheck className="w-4 h-4" />
-                    Verifikasi semua di server dulu
-                  </button>
-                  <button type="button" onClick={handleSendAll} disabled={isBusy || total === 0 || circuit.open}
-                    className="sq-action sq-action--primary w-full py-3.5 rounded-2xl bg-cyan-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-50">
-                    {syncing && !bulkVerifyProgress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    {syncing && !bulkVerifyProgress ? 'Memproses…' : `Kirim ${total} transaksi bersih`}
-                  </button>
-                  <button type="button" onClick={() => setReviewing(false)} disabled={isBusy}
-                    className="sq-action sq-action--secondary w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">
-                    Kembali / Periksa Lagi
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
 
           {result && (
             <div className={`sq-result rounded-2xl border px-3 py-2.5 text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
