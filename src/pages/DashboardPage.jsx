@@ -1271,7 +1271,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   }, [allItems, poData]);
 
   return (
-    <div className="dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
+    <div className="ui-page-root dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
       <StockComparison cv={stats.cv} pt={stats.pt} />
       <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
 
@@ -1363,7 +1363,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
               <span className="text-emerald-600"><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />Aman</span>
               <span className="text-amber-600"><i className="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1" />Waspada</span>
               <span className="text-red-600"><i className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1" />Kritis</span>
-              <span className="text-slate-400">Ring = % kritis</span>
+              <span className="text-slate-400 ui-secondary-copy">Ring = % kritis</span>
             </div>
           </div>
           <DivisionStatus3D sourceRows={dashboardData?.statusPerDivisi} />

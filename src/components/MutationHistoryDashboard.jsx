@@ -132,12 +132,12 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
 
   if (view === 'hold') {
     return (
-      <section className="mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
+      <section className="ui-page-root mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="hold-queue-title">
         <header className="flex items-center gap-3">
           {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
           <div className="min-w-0 flex-1">
             <h1 id="hold-queue-title" className="text-base font-extrabold text-slate-900">Antrean HOLD Independen</h1>
-            <p className="text-xs leading-relaxed text-slate-600">HOLD tanpa pasangan resmi pada kolom H:I. Realisasi hanya berjalan jika stok live cukup dan read-back transaksi terverifikasi.</p>
+            <p className="text-xs leading-relaxed text-slate-600">HOLD independen · realisasi hanya setelah stok live cukup dan read-back terverifikasi.</p>
           </div>
         </header>
         <MutasiHoldRiwayatPanel api={holdApi} operator="" laneFilter="holdIndependen" />
@@ -146,9 +146,9 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
   }
 
   return (
-    <section className="mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="mutation-history-title">
+    <section className="ui-page-root mh-dashboard mx-auto w-full max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-5" aria-labelledby="mutation-history-title">
       <section className="space-y-3 rounded-xl border border-cyan-200 bg-cyan-50/60 p-3" aria-label="Pasangan mutasi menunggu proses">
-        <div><h2 className="text-sm font-extrabold text-slate-900">Pasangan Mutasi Siap Diproses</h2><p className="text-xs leading-relaxed text-slate-600">Qty mengikuti keputusan operator. Proses hanya CV ↔ PT di Gudang Depan; kedua sisi wajib terverifikasi.</p></div>
+        <div><h2 className="text-sm font-extrabold text-slate-900">Pasangan Mutasi Siap Diproses</h2><p className="text-xs leading-relaxed text-slate-600">Qty sesuai keputusan operator; hanya CV ↔ PT, kedua sisi wajib terverifikasi.</p></div>
         {pairActionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{pairActionError}</p>}
         {pendingPairs.length === 0 ? <p className="text-xs text-slate-600">Tidak ada pasangan mutasi lokal yang menunggu proses.</p> : pendingPairs.map((pair) => (
           <article key={pair.pairId} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -161,7 +161,7 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
         {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
         <div className="min-w-0 flex-1">
           <h1 id="mutation-history-title" className="flex items-center gap-2 text-base font-extrabold text-slate-900"><ArrowLeftRight className="page-title-icon h-5 w-5 text-cyan-700" />Riwayat Mutasi</h1>
-          <p className="text-xs leading-relaxed text-slate-600">Catatan per akun dari Supabase. Perubahan status tidak menulis transaksi stok.</p>
+          <p className="text-xs leading-relaxed text-slate-600">Supabase · perubahan status tidak mengubah stok.</p>
         </div>
         <button type="button" onClick={() => exportMutationHistoryCsv(items)} disabled={!items.length} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 disabled:opacity-40"><Download className="h-4 w-4" />CSV</button>
         <button type="button" onClick={() => void mutate()} disabled={isLoading} aria-label="Muat ulang" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} /></button>

@@ -258,7 +258,7 @@ export default function RiwayatPage({ onNavigate }) {
   }, []);
 
   return (
-    <div className="rw-page">
+    <div className="ui-page-root rw-page">
       <header className="rw-head">
         <div>
           <h1 className="flex items-center gap-2"><span className="page-title-icon"><ClipboardList className="h-5 w-5" aria-hidden="true" /></span>Riwayat Transaksi</h1>
@@ -285,7 +285,7 @@ export default function RiwayatPage({ onNavigate }) {
           <div>
             <strong>Riwayat Spreadsheet belum tersinkron</strong>
             <span>{remoteError}</span>
-            <small>Riwayat lokal tetap ditampilkan. Tekan muat ulang untuk mencoba kembali.</small>
+            <small>Riwayat lokal tetap tersedia.</small>
           </div>
           <button type="button" onClick={onRefresh}>Coba lagi</button>
         </div>
@@ -299,7 +299,7 @@ export default function RiwayatPage({ onNavigate }) {
               {cntStatus.gagal > 0 && cntStatus.antrian > 0 ? " · " : ""}
               {cntStatus.antrian > 0 ? `${cntStatus.antrian} antrian` : ""}
             </b>
-            <small>Filter atau buka Antrean Sinkronisasi</small>
+            
           </div>
           <div className="rw-banner-btns">
             {cntStatus.gagal > 0 && (

@@ -237,7 +237,7 @@ export default function StokPage() {
   const kosong = !loading && semua.length === 0;
 
   return (
-    <div className="sk-page">
+    <div className="ui-page-root sk-page">
       <header className="sk-head">
         <h1 className="flex items-center gap-2"><span className="page-title-icon"><PackageSearch className="h-5 w-5" aria-hidden="true" /></span>Stok Barang</h1>
       </header>

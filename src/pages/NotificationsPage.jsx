@@ -70,7 +70,7 @@ export default function NotificationsPage() {
   );
 
   return (
-    <section className="notifications-page pb-28 space-y-4" aria-label="Notifikasi">
+    <section className="ui-page-root notifications-page pb-28 space-y-4" aria-label="Notifikasi">
       <header className="flex items-center gap-2">
         <span className="page-title-icon"><Bell className="w-5 h-5" aria-hidden="true" /></span>
         <h1 className="text-xl font-extrabold text-[var(--text-main)]">Notifikasi</h1>
@@ -88,9 +88,9 @@ export default function NotificationsPage() {
           type="button"
           onClick={markAllRead}
           aria-label={`Tandai semua sudah dibaca, ${unread} notifikasi`}
-          className="w-full min-h-[76px] rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 flex items-center gap-3 text-left transition active:scale-[0.99] hover:border-cyan-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500"
+          className="notification-mark-all w-full min-h-[76px] rounded-2xl border border-[var(--border)] p-4 flex items-center gap-3 text-left transition active:scale-[0.99]"
         >
-          <span className="w-11 h-11 shrink-0 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+          <span className="notification-mark-all-icon w-11 h-11 shrink-0 rounded-xl flex items-center justify-center">
             <CheckCheck className="w-5 h-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
@@ -112,12 +112,12 @@ export default function NotificationsPage() {
             const tab = resolveNotificationTab(notification);
             const canNavigate = !!tab && tab !== 'notifications';
             return (
-              <button key={notification.id} type="button" onClick={() => openNotification(notification)} aria-label={`Buka notifikasi: ${notification.title || 'Notifikasi GudangAI'}`} className={`w-full text-left rounded-2xl border border-[var(--border)] p-3.5 flex gap-3 transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500 ${notification.read ? 'bg-[var(--bg-elevated)]' : 'bg-cyan-500/5'}`}>
-                <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-[var(--bg-muted)] flex items-center justify-center text-cyan-500"><Bell className="w-4 h-4" aria-hidden="true" /></span>
+              <button key={notification.id} type="button" onClick={() => openNotification(notification)} aria-label={`Buka notifikasi: ${notification.title || 'Notifikasi GudangAI'}`} data-read={notification.read ? "true" : "false"} className="notification-item w-full text-left rounded-2xl border border-[var(--border)] p-3.5 flex gap-3 transition active:scale-[0.99]">
+                <span className="notification-icon mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-[var(--bg-muted)] flex items-center justify-center"><Bell className="w-4 h-4" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1 block">
-                  <span className="flex items-start gap-2"><span className="font-bold text-sm text-[var(--text-main)] flex-1">{notification.title || 'Notifikasi GudangAI'}</span>{!notification.read ? <Circle className="w-2.5 h-2.5 mt-1 shrink-0 fill-cyan-500 text-cyan-500" aria-label="Belum dibaca" /> : <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--text-muted)]" aria-label="Sudah dibaca" />}</span>
+                  <span className="flex items-start gap-2"><span className="font-bold text-sm text-[var(--text-main)] flex-1">{notification.title || 'Notifikasi GudangAI'}</span>{!notification.read ? <Circle className="w-2.5 h-2.5 mt-1 shrink-0 fill-[var(--accent)] text-[var(--accent)]" aria-label="Belum dibaca" /> : <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--text-muted)]" aria-label="Sudah dibaca" />}</span>
                   <span className="mt-1 block text-sm text-[var(--text-muted)] whitespace-pre-wrap break-words">{notification.body || notification.message || 'Informasi terbaru.'}</span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1"><Clock3 className="w-3 h-3" aria-hidden="true" />{formatTime(notification.at || notification.createdAt)}</span>{canNavigate && <span className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400"><ArrowUpRight className="w-3 h-3" aria-hidden="true" />Buka {tab === 'sync' ? 'Sinkronisasi' : tab === 'riwayat' ? 'Riwayat' : tab === 'stok' ? 'Stok' : tab === 'po' ? 'PO' : tab === 'settings' ? 'Pengaturan' : 'halaman terkait'}</span>}</span>
+                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1"><Clock3 className="w-3 h-3" aria-hidden="true" />{formatTime(notification.at || notification.createdAt)}</span>{canNavigate && <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)]"><ArrowUpRight className="w-3 h-3" aria-hidden="true" />Buka {tab === 'sync' ? 'Sinkronisasi' : tab === 'riwayat' ? 'Riwayat' : tab === 'stok' ? 'Stok' : tab === 'po' ? 'PO' : tab === 'settings' ? 'Pengaturan' : 'halaman terkait'}</span>}</span>
                 </span>
               </button>
             );

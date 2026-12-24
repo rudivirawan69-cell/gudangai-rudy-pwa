@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   User, Link2, KeyRound, Settings as SettingsIcon, LogOut, Shield, SlidersHorizontal,
-  CheckCircle2, XCircle, ChevronRight, Palette, Sun, Moon, Layers, Mail,
+  CheckCircle2, XCircle, ChevronRight, Palette, Mail,
 } from 'lucide-react';
 import { useAuth, DEFAULT_PROFILE_PHOTO } from '../hooks/useAuth';
 import { useBootstrapRevision } from '../hooks/useBootstrapRevision';
@@ -20,12 +20,6 @@ const DECEMBER_BACK_SHEET = {
   id: '1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM',
   url: 'https://docs.google.com/spreadsheets/d/1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM/edit',
   title: "COLSTOR BELAKANG DESEMBER '26",
-};
-
-const THEME_ICONS = {
-  soft_light: Sun,
-  deep_ocean: Moon,
-  graphite_titanium: Layers,
 };
 
 const AVATAR_SRC = DEFAULT_PROFILE_PHOTO;
@@ -72,13 +66,13 @@ function compressImageFile(file) {
   });
 }
 
-function MenuRow({ icon: Icon, iconBg, title, subtitle, onClick, right, danger }) {
+function MenuRow({ icon: Icon, title, subtitle, onClick, right, danger }) {
   return (
     <button type="button" onClick={onClick}
       className={`menu-row settings-menu-row w-full flex items-center gap-3 px-4 py-3.5 text-left ${
         danger ? 'is-danger' : ''
       }`}>
-      <span className={`settings-menu-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
+      <span className="settings-menu-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
         <Icon className="w-4.5 h-4.5" />
       </span>
       <span className="flex-1 min-w-0">
@@ -95,7 +89,7 @@ function Avatar({ name, photo, size = 'md' }) {
   const dim = size === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
   const text = size === 'lg' ? 'text-xl' : 'text-sm';
   const letter = (
-    <div className={`${dim} rounded-2xl bg-gradient-to-br from-cyan-500 to-[#0b2a55] flex items-center justify-center text-white ${text} font-extrabold shadow-md ring-2 ring-white/40 shrink-0`}>
+    <div className={`${dim} rounded-2xl settings-avatar-fallback flex items-center justify-center text-[var(--text-on-accent)] ${text} font-extrabold shadow-md ring-2 ring-white/40 shrink-0`}>
       {(name || 'R').charAt(0).toUpperCase()}
     </div>
   );
@@ -211,7 +205,7 @@ export default function SettingsPage({ onNavigate }) {
   const isSupabaseSession = Boolean(user?.email);
 
   return (
-    <div className="settings-page space-y-3 pb-6">
+    <div className="ui-page-root settings-page space-y-3 pb-6">
       <h1 className="flex items-center gap-2 text-xl font-extrabold text-[var(--text-main)]"><span className="page-title-icon"><SlidersHorizontal className="h-5 w-5" aria-hidden="true" /></span>Pengaturan</h1>
       <div className="settings-profile-summary flex items-center gap-3 rounded-2xl bg-white/95 border border-slate-200 shadow-sm px-3.5 py-3">
         <Avatar name={user?.name || 'Rudi'} photo={user?.photo} size="lg" />
@@ -222,22 +216,22 @@ export default function SettingsPage({ onNavigate }) {
         <span className="status-pill status-pill-neutral shrink-0">{isSupabaseSession ? 'Supabase' : 'Lokal'}</span>
       </div>
 
-      <div className="settings-auth-card rounded-2xl border border-cyan-200/80 bg-cyan-50/80 overflow-hidden">
+      <div className="settings-auth-card rounded-2xl overflow-hidden">
         <button type="button" onClick={() => setShowAuthInfo((v) => !v)}
           className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left"
           aria-expanded={showAuthInfo}>
-          <Shield className="w-4 h-4 text-cyan-700 shrink-0" />
-          <span className="flex-1 text-xs font-bold text-cyan-900">Dua lapisan autentikasi</span>
-          <span className="text-[10px] font-semibold text-cyan-800">{showAuthInfo ? 'Tutup' : 'Detail'}</span>
-          <ChevronRight className={showAuthInfo ? "w-4 h-4 text-cyan-700 rotate-90" : "w-4 h-4 text-cyan-700"} />
+          <Shield className="w-4 h-4 text-[var(--accent-strong)] shrink-0" />
+          <span className="flex-1 text-xs font-bold text-[var(--text-main)]">Autentikasi akun</span>
+          <span className="text-[10px] font-semibold text-[var(--text-muted)]">{showAuthInfo ? 'Tutup' : 'Detail'}</span>
+          <ChevronRight className={showAuthInfo ? "w-4 h-4 text-[var(--accent-strong)] rotate-90" : "w-4 h-4 text-[var(--accent-strong)]"} />
         </button>
         {showAuthInfo && <div className="px-3.5 pb-3 space-y-1.5">
-          <p className="text-[11px] text-cyan-900/85 leading-relaxed">
+          <p className="text-[11px] text-[var(--text-main)] leading-relaxed">
             <strong>Supabase</strong> memverifikasi identitas operator (login email/password) dan membuka akses Agent AI.
             <strong> PIN lokal</strong> hanya mengunci perangkat ini — tidak dipakai untuk server, spreadsheet, atau AI.
             Secret Apps Script dikelola di Worker dan tidak disimpan pada perangkat operator.
           </p>
-          <p className="text-[10px] text-cyan-800/75">
+          <p className="text-[10px] text-[var(--text-muted)]">
             Sesi aktif: {isSupabaseSession ? 'Supabase (email terverifikasi)' : 'Lokal (kompatibilitas PWA lama)'}
           </p>
         </div>}
@@ -245,34 +239,28 @@ export default function SettingsPage({ onNavigate }) {
 
       <div className="card settings-theme-card p-3 space-y-2">
         <div className="flex items-center gap-2">
-          <span className="settings-theme-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-violet-50 text-violet-600">
+          <span className="settings-theme-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-strong)]">
             <Palette className="w-4.5 h-4.5" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-800">Mode Tampilan</p>
-            <p className="text-[11px] text-slate-400 truncate">Aktif: {meta?.label || 'Blue Pro Glass'}</p>
+            <p className="text-[11px] text-slate-400 truncate">Aktif · {meta?.label || 'Soft Light'}</p>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
           {themes.map((t) => {
-            const Icon = THEME_ICONS[t.id] || Sun;
             const active = theme === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTheme(t.id)}
-                className={`theme-picker-btn flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 border transition-all active:scale-[0.97] ${
-                  active
-                    ? 'is-active border-blue-600 bg-blue-50 shadow-sm ring-2 ring-blue-500/30'
-                    : 'border-slate-200 bg-slate-50/80 hover:border-slate-300'
-                }`}
+                className={`theme-picker-btn ${active ? 'is-active' : ''}`}
                 aria-pressed={active}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-blue-700' : 'text-slate-500'}`} />
-                <span className={`text-[10px] font-bold leading-tight text-center ${active ? 'text-blue-800' : 'text-slate-600'}`}>
-                  {t.short}
-                </span>
+                <span className={`theme-preview theme-preview--${t.id}`} aria-hidden="true" />
+                <span className="theme-picker-label">{t.label}</span>
+                <span className="theme-picker-material">{t.short}</span>
 
               </button>
             );
@@ -281,12 +269,12 @@ export default function SettingsPage({ onNavigate }) {
       </div>
 
       <div className="settings-menu-list">
-        <MenuRow icon={User} iconBg="bg-blue-50 text-blue-600" title="Profil Saya"  onClick={() => setPanel(panel === 'profile' ? null : 'profile')} />
-        <MenuRow icon={Link2} iconBg="bg-cyan-50 text-cyan-700" title="Koneksi Google Sheets" subtitle={connSubtitle}
+        <MenuRow icon={User} title="Profil Saya"  onClick={() => setPanel(panel === 'profile' ? null : 'profile')} />
+        <MenuRow icon={Link2} title="Koneksi Google Sheets" subtitle={connSubtitle}
           onClick={() => setPanel(panel === 'koneksi' ? null : 'koneksi')}
           right={connStatus === 'ok' ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : connStatus === 'fail' ? <XCircle className="w-5 h-5 text-red-500" /> : <ChevronRight className="w-4 h-4 text-slate-300" />} />
-        <MenuRow icon={KeyRound} iconBg="bg-amber-50 text-amber-700" title="PIN Perangkat (Lokal)"  onClick={() => setPanel(panel === 'pin' ? null : 'pin')} />
-        <MenuRow icon={SettingsIcon} iconBg="bg-slate-100 text-slate-600" title="Tentang Aplikasi"  onClick={() => setPanel(panel === 'about' ? null : 'about')} />
+        <MenuRow icon={KeyRound} title="PIN Perangkat (Lokal)"  onClick={() => setPanel(panel === 'pin' ? null : 'pin')} />
+        <MenuRow icon={SettingsIcon} title="Tentang Aplikasi"  onClick={() => setPanel(panel === 'about' ? null : 'about')} />
       </div>
 
       {panel === 'profile' && (
@@ -294,8 +282,8 @@ export default function SettingsPage({ onNavigate }) {
           <div className="flex items-center gap-3">
             <Avatar name={username} photo={photoPreview || user?.photo} size="lg" />
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-slate-500 mb-1.5">Foto profil (dikompresi otomatis, disimpan di perangkat)</p>
-              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-50 text-cyan-700 text-xs font-semibold border border-cyan-200 cursor-pointer ${photoBusy ? 'opacity-60 pointer-events-none' : ''}`}>
+              <p className="text-[11px] text-slate-500 mb-1.5">Foto profil</p>
+              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg settings-secondary-action text-xs font-semibold cursor-pointer ${photoBusy ? 'opacity-60 pointer-events-none' : ''}`}>
                 {photoBusy ? 'Memproses…' : 'Ganti foto'}
                 <input type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} disabled={photoBusy} />
               </label>
@@ -303,37 +291,37 @@ export default function SettingsPage({ onNavigate }) {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-600 mb-1">Nama tampilan</p>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="Nama" />
+            <input value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="Nama" />
           </div>
-          <button type="button" onClick={handleSaveProfile} disabled={photoBusy} className="w-full py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold disabled:opacity-50">Simpan Profil</button>
+          <button type="button" onClick={handleSaveProfile} disabled={photoBusy} className="settings-primary-action w-full py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">Simpan Profil</button>
           {profileMsg && <p className="text-xs text-emerald-600">{profileMsg}</p>}
         </div>
       )}
 
       {panel === 'koneksi' && (
         <div className="settings-connection-layout space-y-3">
-          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2">
-            <p className="text-xs font-bold text-blue-900">Target Spreadsheet · Desember 2026</p>
+          <div className="settings-connection-card rounded-xl p-3 space-y-2">
+            <p className="text-xs font-bold text-[var(--text-main)]">Target Spreadsheet · Desember 2026</p>
             <div className="space-y-1">
-              <a href={DECEMBER_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
-              <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
+              <a href={DECEMBER_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
             </div>
-            <div className="border-t border-blue-200 pt-2 space-y-1">
-              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-blue-800 underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
-              <p className="text-[10px] font-mono text-blue-800 break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
+            <div className="border-t border-[var(--surface-line)] pt-2 space-y-1">
+              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
             </div>
-            <p className="text-[10px] leading-relaxed text-blue-900/80">ID target ini adalah konfigurasi periode Desember. Worker memilih endpoint Apps Script dan menyimpan rahasianya di sisi server; verifikasi metadata backend sebelum transaksi.</p>
+            <p className="text-[10px] leading-relaxed text-[var(--text-muted)] ui-secondary-copy">ID target ini adalah konfigurasi periode Desember. Worker menentukan endpoint Apps Script; verifikasi metadata backend sebelum transaksi.</p>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-sm font-semibold text-emerald-950">Gateway server terlindungi</p>
             <p className="mt-1 text-xs leading-relaxed text-emerald-900">PWA mengirim sesi login ke Worker same-origin. Rahasia Apps Script tidak disimpan atau dikirim dari browser.</p>
           </div>
-          <button type="button" onClick={handleTestConnection} disabled={connStatus === 'testing'} className="w-full min-h-11 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">
+          <button type="button" onClick={handleTestConnection} disabled={connStatus === 'testing'} className="settings-primary-action w-full min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60">
             {connStatus === 'testing' ? 'Menguji koneksi…' : 'Uji koneksi aman'}
           </button>
           {connMessage && <p className={`text-xs ${connStatus === 'ok' ? 'text-emerald-600' : connStatus === 'fail' ? 'text-red-600' : 'text-slate-500'}`}>{connMessage}</p>}
           {pendingCount > 0 && (
-            <button type="button" onClick={() => onNavigate?.('sync')} className="w-full py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold">
+            <button type="button" onClick={() => onNavigate?.('sync')} className="settings-warning-action w-full py-2 rounded-xl text-xs font-semibold">
               Sinkronisasi tertunda: {pendingCount} item
             </button>
           )}
@@ -342,9 +330,9 @@ export default function SettingsPage({ onNavigate }) {
 
       {panel === 'pin' && (
         <div className="section-card p-4 space-y-3">
-          <input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="PIN baru (4–6 digit)" />
-          <input type="password" inputMode="numeric" value={confirmPin} onChange={(e) => setConfirmPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" placeholder="Konfirmasi PIN" />
-          <button type="button" onClick={handleChangePin} className="w-full py-2.5 rounded-xl bg-cyan-700 text-white text-sm font-semibold">Ubah PIN</button>
+          <input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="PIN baru (4–6 digit)" />
+          <input type="password" inputMode="numeric" value={confirmPin} onChange={(e) => setConfirmPin(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--field-bg)] text-sm" placeholder="Konfirmasi PIN" />
+          <button type="button" onClick={handleChangePin} className="settings-primary-action w-full py-2.5 rounded-xl text-sm font-semibold">Ubah PIN</button>
           {pinMsg && <p className="text-xs text-emerald-600">{pinMsg}</p>}
         </div>
       )}
@@ -356,8 +344,8 @@ export default function SettingsPage({ onNavigate }) {
           <p>Frontend PWA · Backend Google Apps Script V6.6.5+BULK-STABLE</p>
           <p>3 mode tampilan: Soft Light · Deep Ocean · Graphite Titanium</p>
           <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80">
-            <Mail className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
-            <a className="text-cyan-700 hover:underline font-medium" href="mailto:rudivirawan69@gmail.com">
+            <Mail className="w-3.5 h-3.5 text-[var(--accent-strong)] shrink-0" />
+            <a className="text-[var(--accent-strong)] hover:underline font-medium" href="mailto:rudivirawan69@gmail.com">
               rudivirawan69@gmail.com
             </a>
           </div>
@@ -365,7 +353,7 @@ export default function SettingsPage({ onNavigate }) {
       )}
 
       <div className="settings-menu-list settings-menu-logout">
-        <MenuRow icon={LogOut} iconBg="bg-red-50 text-red-600" title="Keluar"  onClick={() => setShowLogout(true)} danger />
+        <MenuRow icon={LogOut} title="Keluar"  onClick={() => setShowLogout(true)} danger />
       </div>
 
       {showLogout && (
@@ -374,7 +362,7 @@ export default function SettingsPage({ onNavigate }) {
             <p className="font-semibold text-slate-800">Keluar dari aplikasi?</p>
             <p className="text-xs text-slate-500">Anda perlu masuk kembali dengan metode autentikasi yang aktif.</p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setShowLogout(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Batal</button>
+              <button type="button" onClick={() => setShowLogout(false)} className="settings-cancel-action flex-1 py-2.5 rounded-xl text-sm font-semibold">Batal</button>
               <button type="button" onClick={() => { setShowLogout(false); logout(); }} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold">Keluar</button>
             </div>
           </div>

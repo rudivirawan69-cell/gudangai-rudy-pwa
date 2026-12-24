@@ -69,7 +69,7 @@ describe('LoginPage Rubee visual integration', () => {
     await waitFor(() => expect(mocks.login).toHaveBeenCalledWith('operator@example.com', 'secure-password'));
   });
 
-  it('keeps the Blue Pro Glass Supabase login palette aligned with the active theme', () => {
+  it('keeps the Soft Clay Supabase login palette aligned with the active theme', () => {
     const css = require('node:fs').readFileSync(
       require('node:path').resolve('src/uiux-theme-authority-2026.css'),
       'utf8',
@@ -77,8 +77,8 @@ describe('LoginPage Rubee visual integration', () => {
     const blueTheme = css.split('html[data-theme="soft_light"] {')[1]?.split('\n}')[0] || '';
     expect(blueTheme).toContain('--login-page-bg:');
     expect(blueTheme).toContain('--login-card-bg:');
-    expect(blueTheme).toContain('--login-field-bg: #F7FAFF;');
-    expect(blueTheme).toContain('--login-field-text: #142A45;');
+    expect(blueTheme).toContain('--login-field-bg: #F5F0EA;');
+    expect(blueTheme).toContain('--login-field-text: #292B2A;');
     expect(blueTheme).toContain('--login-cta-text: #FFFFFF;');
     expect(css).toContain('html[data-theme="soft_light"] .login-input::placeholder');
     expect(css).toContain('html[data-theme="soft_light"] .login-submit');

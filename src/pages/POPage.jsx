@@ -176,7 +176,7 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
       <div className="flex items-start justify-between gap-1.5 relative z-[1]">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 mb-0.5">
-            <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${item.entity === 'CV' ? 'bg-blue-100 text-blue-700' : 'bg-violet-100 text-violet-700'}`}>{item.entity}</span>
+            <span data-entity={item.entity} className="po-entity-badge text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0">{item.entity}</span>
             <p className="min-w-0 text-[13px] font-bold text-slate-900 leading-snug whitespace-normal break-words [overflow-wrap:anywhere]">{item.nama}</p>
           </div>
         </div>
@@ -347,13 +347,13 @@ export default function POPage({ onNavigate, initialHub }) {
     { id: 'confirm', title: 'Konfirmasi PO', Icon: ClipboardCheck },
   ];
   return (
-    <div className="pb-28 animate-fade-in po-page">
+    <div className="ui-page-root pb-28 animate-fade-in po-page">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-[22px] leading-7 font-extrabold text-slate-900"><span className="page-title-icon"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></span>Purchase order</h1>
         </div>
         {hub && (
-          <button type="button" onClick={() => setHub(null)} className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm shrink-0 flex items-center gap-1">
+          <button type="button" onClick={() => setHub(null)} className="po-hub-back text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0 flex items-center gap-1">
             <ChevronLeft className="w-3.5 h-3.5" /> Semua kartu
           </button>
         )}
@@ -374,7 +374,7 @@ export default function POPage({ onNavigate, initialHub }) {
             <div className="min-w-0">
               <h3 className="text-sm font-extrabold text-slate-900">PO Generator</h3>
             </div>
-            <button type="button" onClick={() => { const next = density === 'compact' ? 'comfortable' : 'compact'; setDensity(next); try { localStorage.setItem('gudangai_density', next); } catch (_) {} }} className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm">{density === 'compact' ? 'Grid padat' : 'Grid longgar'}</button>
+            <button type="button" onClick={() => { const next = density === 'compact' ? 'comfortable' : 'compact'; setDensity(next); try { localStorage.setItem('gudangai_density', next); } catch (_) {} }} className="po-density-toggle text-[10px] font-bold px-2.5 py-1.5 rounded-lg">{density === 'compact' ? 'Grid padat' : 'Grid longgar'}</button>
           </div>
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button type="button" onClick={() => startTransition(() => setTab('cs'))} className={`po-generator-tab po-generator-tab-cs rounded-xl px-3 py-3 flex items-center gap-2 border-2 ${tab === 'cs' ? 'is-active' : ''}`}>
@@ -404,9 +404,9 @@ export default function POPage({ onNavigate, initialHub }) {
               {loading ? <div className={gapClass}>{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-14 rounded-xl" />)}</div>
               : activeList.length === 0 ? <div className="text-center py-12"><CheckCircle className="w-12 h-12 text-emerald-400 mx-auto mb-3" /><p className="text-slate-600 text-sm">{tab === 'cs' ? 'Stok CS aman!' : 'Tidak ada item produksi kritis'}</p></div>
               : <div className={`po-item-list ${gapClass} mb-2`}>{previewList.slice(0, limit).map((item) => <ItemCard key={`${item.entity}-${item.kode}`} item={item} editable={false} />)}</div>}
-              {previewList.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 mb-2 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({previewList.length - limit} tersisa)</button>}
+              {previewList.length > limit && <button type="button" onClick={loadMore} className="po-action-load-more w-full py-2.5 mb-2 rounded-xl text-xs font-bold">Tampilkan lebih banyak ({previewList.length - limit} tersisa)</button>}
               {activeList.length > 0 && !loading && (
-                <button type="button" onClick={generate} className="w-full py-3 rounded-xl bg-cyan-700 text-white text-sm font-extrabold shadow-md">Generate keranjang PO</button>
+                <button type="button" onClick={generate} className="po-action-generate w-full py-3 rounded-xl text-sm font-extrabold">Generate keranjang PO</button>
               )}
             </>
           ) : (
@@ -416,7 +416,7 @@ export default function POPage({ onNavigate, initialHub }) {
                   <ItemCard key={`${item.entity}-${item.kode}`} item={item} editable onUpdate={onUpdateItem} onRemove={onRemoveItem} />
                 ))}
               </div>
-              {editList.length > limit && <button type="button" onClick={loadMore} className="w-full py-2.5 mb-2 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 text-xs font-bold">Tampilkan lebih banyak ({editList.length - limit} tersisa)</button>}
+              {editList.length > limit && <button type="button" onClick={loadMore} className="po-action-load-more w-full py-2.5 mb-2 rounded-xl text-xs font-bold">Tampilkan lebih banyak ({editList.length - limit} tersisa)</button>}
               {poSaveMessage && (
                 <p className={`text-[11px] text-center mb-2 font-semibold ${poSaveMessage.startsWith('Tersimpan') ? 'text-emerald-700' : 'text-amber-700'}`}>
                   {poSaveMessage}

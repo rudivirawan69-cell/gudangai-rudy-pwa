@@ -9,19 +9,19 @@ export const THEME_META = {
     id: 'soft_light',
     label: 'Soft Light',
     short: 'Soft Clay',
-    description: 'Porcelain hangat · Peach lembut · Sage — Soft Clay dengan Neumorphism pendukung',
+    description: 'Soft Clay · Porcelain hangat',
   },
   deep_ocean: {
     id: 'deep_ocean',
     label: 'Deep Ocean',
     short: 'Layered 3D',
-    description: 'Midnight navy · Ice blue · Kedalaman berlapis — fokus dan tegas',
+    description: 'Midnight navy · Ice blue · Layered 3D',
   },
   graphite_titanium: {
     id: 'graphite_titanium',
     label: 'Graphite Titanium',
     short: 'Titanium · Gold',
-    description: 'Grafit gelap · Titanium · Emas — Layered 3D dengan kontur Neumorphism tegas',
+    description: 'Graphite · Titanium · Gold contour',
   },
 };
 

@@ -905,7 +905,7 @@ export default function InputPage({ onNavigate }) {
 
 
   return (
-    <div className="input-page pb-28 space-y-4 overflow-x-hidden w-full max-w-full box-border">
+    <div className="ui-page-root input-page pb-28 space-y-4 overflow-x-hidden w-full max-w-full box-border">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-extrabold flex items-center gap-2 text-slate-900">
           <span className="page-title-icon"><PackagePlus className="w-5 h-5" aria-hidden="true" /></span> Input

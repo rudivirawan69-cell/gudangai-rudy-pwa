@@ -116,7 +116,7 @@ export default function WarehouseSelector({ onSelect }) {
   const useSvgFallback = useCallback(() => setForceSvgFallback(true), []);
 
   return (
-    <main className="warehouse-selector">
+    <main className="ui-page-root warehouse-selector">
       <section className="warehouse-selector__intro">
         <div className="warehouse-selector__brand-mark">
           <Boxes size={22} aria-hidden="true" />

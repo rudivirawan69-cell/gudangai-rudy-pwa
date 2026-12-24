@@ -84,7 +84,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="login-page">
+    <main className="ui-page-root login-page">
       <div className="login-page__content">
         <div
           className="login-visual"
@@ -114,13 +114,13 @@ export default function LoginPage() {
         </div>
         <header className="login-page__brand">
           <h1>GUDANG69_PRODIS</h1>
-          <p>Cold Storage Control System</p>
+          <p className="ui-secondary-copy">Cold Storage Control System</p>
         </header>
 
         <section className="login-card" aria-labelledby="login-title">
           <p className="login-card__eyebrow">AKSES OPERATOR</p>
           <h2 id="login-title" className="login-card__title">Masuk ke sistem</h2>
-          <p className="login-card__description">
+          <p className="login-card__description ui-secondary-copy">
             Gunakan akun operasional yang terdaftar untuk melanjutkan ke area gudang.
           </p>
 
