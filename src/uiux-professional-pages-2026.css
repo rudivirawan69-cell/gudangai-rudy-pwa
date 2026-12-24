@@ -184,11 +184,24 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 .dashboard-shell .dashboard-overview-grid > .xl\:col-span-2,
 .dashboard-shell .dashboard-overview-grid > .dashboard-panel { grid-column: 1 / -1; }
 .dashboard-shell .dashboard-stock-comparison { margin-block: 0 4px; }
+.dashboard-shell .gp-shell {
+  padding:16px; border:1px solid var(--surface-line); border-radius:22px;
+  background:var(--surface-glass); box-shadow:var(--surface-shadow);
+}
+.dashboard-shell .dashboard-overview-grid > :nth-child(1),
+.dashboard-shell .dashboard-overview-grid > :nth-child(2) { grid-column:span 6; }
+.dashboard-shell .dashboard-overview-grid > :nth-child(3),
+.dashboard-shell .dashboard-overview-grid > :nth-child(4) { grid-column:1 / -1; }
+.dashboard-shell .dashboard-overview-grid .dashboard-po-summary,
+.dashboard-shell .dashboard-overview-grid .dashboard-po-details {
+  border:1px solid var(--surface-line); border-radius:18px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow);
+}
 .dashboard-shell .dashboard-quick-links {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
   gap: 12px;
 }
+.dashboard-shell .dashboard-quick-links > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .dashboard-shell .dashboard-quick-card {
   min-height: 84px;
   display: grid;
@@ -222,6 +235,20 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 
 /* INPUT — transaction rail and two work zones, never a stack of redundant panels. */
 .input-page.ui-page-root { padding: 4px 0 30px; }
+.input-page .input-tx-segmented { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.input-page .input-tx-btn {
+  min-height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; border:1px solid var(--surface-line); border-radius:16px;
+  background:var(--surface-glass-strong); color:var(--text-main); box-shadow:var(--surface-shadow);
+}
+.input-page .input-tx-btn.is-active { border-color:var(--accent-strong); box-shadow:var(--surface-shadow),inset 0 0 0 2px var(--accent-soft); }
+.input-page .input-source-methods { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.input-page .input-method-card {
+  min-width:0; min-height:84px; padding:10px 6px; border:1px solid var(--surface-line);
+  border-radius:16px; background:var(--surface-glass-strong); color:var(--text-main); box-shadow:var(--surface-shadow);
+}
+.input-page .input-method-icon { background:var(--bg-muted) !important; border-color:var(--surface-line) !important; }
+.input-page .input-cart-row { border:1px solid var(--surface-line) !important; background:var(--surface-glass-strong) !important; box-shadow:var(--surface-shadow) !important; }
 .input-page > .input-control-card {
   display:grid; grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); gap:12px;
   padding:14px; border:1px solid var(--surface-line); border-radius:18px;
@@ -247,6 +274,9 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 .rw-page .rw-filters-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .rw-page .rw-filters-row .rw-filter-group { min-width:0; border:0; background:transparent; box-shadow:none; }
 .rw-page .rw-day { border:0; border-radius:0; background:transparent; box-shadow:none; }
+.rw-page .rw-filters-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.rw-page .rw-search { display:flex; align-items:center; gap:8px; }
+.rw-page .rw-search input { flex:1; min-width:0; }
 .rw-page .rw-day-details { border-top:1px solid var(--surface-line); }
 .rw-page .rw-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--surface-line); border-radius:0; background:transparent; box-shadow:none; }
 
@@ -271,11 +301,15 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 .settings-page .theme-picker-label { color:var(--text-main); font-size:12px; font-weight:800; text-align:center; }
 .settings-page .theme-picker-material { color:var(--text-muted); font-size:10px; font-weight:600; text-align:center; }
 .settings-page .settings-menu-list { display:grid; gap:8px; }
+.settings-page .settings-theme-icon { background:var(--bg-muted) !important; color:var(--accent) !important; }
+.settings-page .settings-menu-row { background:var(--surface-glass-strong); border:1px solid var(--surface-line); box-shadow:var(--surface-shadow); }
 .settings-page .settings-menu-row { min-height:52px; border-radius:14px; padding:10px 14px; }
 
 /* AGENT — preserve full-height chat, make Rubee the anchor and actions compact. */
 .ai-page.ui-page-root { width:min(100%,1080px); max-width:1080px; padding:0 12px 24px; gap:10px; }
 .ai-page .ai-rubee-hero { border-radius:22px !important; }
+.ai-page > header { border-radius:18px !important; background:var(--surface-glass-strong) !important; border-color:var(--surface-line) !important; box-shadow:var(--surface-shadow) !important; }
+.ai-page [role="log"] { background:var(--bg-muted) !important; }
 .ai-page [data-testid="agent-quick-actions"] { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .ai-page [data-testid="agent-quick-actions"] > button { min-height:60px; border-radius:14px; }
 .ai-page [role="log"] { border-radius:18px; }
@@ -283,6 +317,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* SYNC — state summary, verification and queue ledger. */
 .sq-page.ui-page-root { padding:4px 0 30px; }
 .sq-page .sq-verify-panel { border-radius:18px; }
+.sq-page .sq-verify-copy { max-width:72ch; line-height:1.45; }
 .sq-page :is(.sq-queue-item,.sq-item) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px; border-radius:16px; }
 .sq-page :is(.sq-queue-item,.sq-item) :is(.sq-item-name,.sq-item-qty-label,.sq-item-date) { overflow-wrap:anywhere; }
 
@@ -295,6 +330,10 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* HOLD / MUTASI — one workspace, tabs, action form and a ledger list. */
 .mh-dashboard.ui-page-root { width:min(100%,1440px); max-width:1440px; padding:8px clamp(12px,2vw,28px) 30px; }
 .mh-dashboard > header { min-height:54px; align-items:center; }
+.mh-dashboard > section[aria-label="Pasangan mutasi menunggu proses"] { border-radius:18px; padding:14px; }
+.hm-panel .hm-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.hm-panel .hm-tab { min-height:44px; padding:10px 14px; border:1px solid var(--surface-line); border-radius:13px; background:var(--bg-muted); color:var(--text-main); font-weight:700; }
+.hm-panel .hm-tab[data-active="true"] { border-color:var(--accent-strong); background:var(--surface-glass-strong); box-shadow:var(--surface-shadow),inset 0 0 0 2px var(--accent-soft); }
 .mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .mh-dashboard > section[aria-label="Filter riwayat mutasi"] { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:12px; border-radius:18px; }
 .mh-dashboard > section[aria-label="Daftar mutasi"] > article { border:0 !important; border-bottom:1px solid var(--surface-line) !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; padding:14px 4px !important; }
@@ -309,6 +348,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .warehouse-selector__grid { grid-template-columns:1fr; }
   .warehouse-choice__art { min-height:160px; }
   .dashboard-shell .dashboard-overview-grid { grid-template-columns:minmax(0,1fr); }
+  .dashboard-shell .dashboard-overview-grid > :nth-child(1), .dashboard-shell .dashboard-overview-grid > :nth-child(2), .dashboard-shell .dashboard-overview-grid > :nth-child(3), .dashboard-shell .dashboard-overview-grid > :nth-child(4) { grid-column:1 / -1; }
   .dashboard-shell .dashboard-overview-grid > * { grid-column:1 / -1; }
   .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .dashboard-shell .dashboard-quick-card { min-height:70px; padding:10px; grid-template-columns:34px minmax(0,1fr) auto; }
@@ -316,12 +356,16 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .sk-page .sk-item-list { grid-template-columns:minmax(0,1fr); }
   .sk-page .sk-filter-block { gap:6px; }
   .input-page > .input-control-card { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:10px; gap:8px; }
+  .input-page .input-source-methods { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .po-page .po-hub-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .po-page .po-hub-card-btn { min-height:96px; padding:12px; }
   .rw-page .rw-filters-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .settings-page .settings-theme-card > .grid { gap:6px; }
   .settings-page .theme-picker-btn { min-height:86px; padding:8px 4px; }
   .settings-page .theme-picker-label { font-size:11px; }
+  .settings-page .settings-theme-card > .grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .settings-page .theme-picker-material { font-size:9px; }
+  .input-page .input-tx-btn { min-height:76px; }
   .ai-page [data-testid="agent-quick-actions"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .mh-dashboard > section[aria-label="Filter riwayat mutasi"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -329,7 +373,8 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .hm-panel .hm-row { grid-template-columns:minmax(0,1fr); }
 }
 @media (min-width: 431px) and (max-width: 767px) {
-  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard-shell .dashboard-quick-links { grid-template-columns:1fr; }
+  .dashboard-shell .dashboard-quick-links > div { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .sk-page .sk-item-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .input-page > .input-control-card { grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); }
 }
