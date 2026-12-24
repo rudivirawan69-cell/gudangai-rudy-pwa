@@ -245,13 +245,13 @@ test('manual retry requires exact NOT_WRITTEN read-back then sends the same iden
   assert.doesNotMatch(handler, /classifyOnly|commitReadyOnly/);
 });
 
-test('dedicated HOLD and Mutasi routes filter their own active queues', () => {
+test('dedicated HOLD page shows both HOLD lanes while Mutasi remains a separate route', () => {
   assert.match(app, /case 'mutasi': page = <MutationHistoryDashboard .*view="mutasi"/);
   assert.match(app, /case 'hold': page = <MutationHistoryDashboard .*view="hold"/);
   assert.match(nav, /\{ id: 'hold', label: 'HOLD'/);
   assert.match(mutationDashboard, /view === 'hold'/);
-  assert.match(mutationDashboard, /laneFilter="holdIndependen"/);
-  assert.match(mutationDashboard, /laneFilter="holdMutasi"/);
+  assert.match(mutationDashboard, /Semua item HOLD ditampilkan/);
+  assert.doesNotMatch(mutationDashboard, /laneFilter="holdIndependen"|laneFilter="holdMutasi"/);
 });
 
 test('independent HOLD action has stable idempotency and preserves ambiguous read-back before retry', () => {
