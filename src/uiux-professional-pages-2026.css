@@ -51,15 +51,14 @@
   display: none !important;
 }
 
-html[data-theme] body {
+html[data-theme] #root .app-shell:not(.back-app):not(.back-app *) {
   background: var(--bg-app-grad) !important;
   color: var(--text-main);
 }
-html[data-theme] #root .app-shell:not(.back-app),
-html[data-theme] #root .app-shell:not(.back-app) :is(.app-content,.page-content) {
+html[data-theme] #root .app-shell:not(.back-app):not(.back-app *) :is(.app-content,.page-content) {
   background: transparent !important;
 }
-html[data-theme] #root .app-shell:not(.back-app) :is(.app-header,.app-topbar,.bottom-nav,.app-sidebar) {
+html[data-theme] #root .app-shell:not(.back-app):not(.back-app *) :is(.app-header,.app-topbar,.bottom-nav,.app-sidebar) {
   color: var(--text-main);
   background: var(--surface-glass-strong);
   border-color: var(--surface-line);
@@ -145,6 +144,8 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   box-shadow: var(--surface-shadow) !important;
 }
 .warehouse-selector.ui-page-root {
+  background: var(--bg-app-grad);
+  color: var(--text-main);
   width: min(100%, 1180px);
   min-height: 100dvh;
   margin-inline: auto;
