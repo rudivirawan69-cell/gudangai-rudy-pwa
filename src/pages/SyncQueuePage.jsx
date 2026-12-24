@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, memo, startTransition, useRef } from 'react';
 import {
   getPendingQueue,
-  callBackendAction,
   claimPendingAutoSend,
   completePendingAutoSend,
   releasePendingAutoSend,
