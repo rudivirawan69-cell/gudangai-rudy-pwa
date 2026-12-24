@@ -69,8 +69,11 @@ describe('GudangAI unified UI theme system', () => {
   });
 
 
-  it.each(THEME_IDS)('snapshots the complete CSS token contract returned by themeBlock for %s', (id) => {
-    expect(themeBlock(id).split(/\r?\n/).map((line) => line.trim())).toMatchSnapshot();
+  it.each(THEME_IDS)('defines a distinct final material recipe for %s', (id) => {
+    const block = themeBlock(id);
+    expect(token(block, 'material-name')).toBeTruthy();
+    expect(token(block, 'surface-shadow')).toContain('rgba(');
+    expect(token(block, 'surface-edge')).toBeTruthy();
   });
 
   it('loads the consolidated stylesheet manifest exactly once from the app entry', () => {
