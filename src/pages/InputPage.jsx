@@ -915,8 +915,8 @@ export default function InputPage({ onNavigate }) {
     setSubmitting(true);
     try {
       const queueType = txType === 'masuk' ? 'barangMasuk' : txType === 'rusak' ? 'barangRusak' : 'barangKeluar';
-      // Input is a fast, durable handoff only. Live stock preflight and lane
-      // classification belong to Sync so every submitted row has one owner.
+      // Input stages only operator-approved clean rows. Sync writes them directly;
+      // HOLD has already been separated into its append-only lane above.
       const stagedIds = await stagePendingTransaction({
         type: queueType, entity, tanggal, items, status: 'PENDING_REVIEW', autoSend: true,
       });
