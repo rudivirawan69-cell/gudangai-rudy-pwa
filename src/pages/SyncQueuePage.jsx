@@ -663,6 +663,23 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         </div>
       </div>
 
+      <section aria-label="Fungsi HOLD dan Mutasi" className="grid grid-cols-2 gap-3">
+        <button type="button" onClick={() => onNavigate?.('hold')}
+          className="sq-tool-card group min-h-[112px] rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-3 text-left shadow-sm transition active:scale-[0.98] hover:border-amber-300"
+          aria-label="Buka halaman HOLD">
+          <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><ClipboardList className="size-5" /></span>
+          <span className="block text-sm font-extrabold text-slate-900">HOLD</span>
+          <span className="mt-1 block text-[10px] leading-snug text-slate-600">Item stok kurang dan penyelesaiannya</span>
+        </button>
+        <button type="button" onClick={() => onNavigate?.('mutasi')}
+          className="sq-tool-card group min-h-[112px] rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-3 text-left shadow-sm transition active:scale-[0.98] hover:border-cyan-300"
+          aria-label="Buka halaman Mutasi">
+          <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700"><ArrowLeftRight className="size-5" /></span>
+          <span className="block text-sm font-extrabold text-slate-900">MUTASI</span>
+          <span className="mt-1 block text-[10px] leading-snug text-slate-600">Transfer stok antar entitas CV ↔ PT</span>
+        </button>
+      </section>
+
       {/* Tombol aksi massal verifikasi — selalu tampil jika ada item */}
       {total > 0 && (
         <div className="sq-surface sq-verify-panel rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-3 space-y-2">
