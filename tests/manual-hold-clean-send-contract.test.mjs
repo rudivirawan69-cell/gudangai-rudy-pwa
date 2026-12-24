@@ -26,7 +26,8 @@ test('Input stages a manual HOLD with the original full quantity and removes it 
   assert.match(handler, /qty,\s*tanggal,\s*clientItemId:\s*id/);
   assert.match(handler, /readBack\?\.matched\s*===\s*true/);
   assert.match(handler, /mainSheetWrite\s*===\s*false/);
-  assert.match(handler, /const latestCart = Array\.isArray\(draftSnapshotRef\.current\?\.cart\)/);\n  assert.match(handler, /const remaining = latestCart\.filter/);
+  assert.match(handler, /const latestCart = Array\.isArray\(draftSnapshotRef\.current\?\.cart\)/);
+  assert.match(handler, /const remaining = latestCart\.filter/);
   assert.match(handler, /setCart\(remaining\)/);
   assert.match(input, /Sisa stok/);
   assert.match(input, /Pindahkan ke HOLD/);
