@@ -248,7 +248,7 @@ test('manual retry requires exact NOT_WRITTEN read-back and returns to classific
   assert.match(handler, /verifyPendingItem\(row\)/);
   assert.match(handler, /confirmedNotWritten === true/);
   assert.match(handler, /updatePendingItemStates\(\[id\], 'PENDING_REVIEW'/);
-  assert.match(handler, /syncPendingQueue\(\{ clientItemIds: \[id\], classifyOnly: true \}\)/);
+  assert.match(handler, /syncPendingQueue\\(\\{ clientItemIds: \\[id\\] \\}\\)/);
   assert.doesNotMatch(handler, /retryUnwrittenPendingItem|syncPendingQueue\(\{ clientItemIds: \[String\(row\.clientItemId\)\] \}\)/);
 });
 
@@ -298,14 +298,14 @@ test('Sync classification is a no-main-sheet-write phase and paired mutations ar
   assert.match(sync, /!classifyOnly && !commitReadyOnly && offset < verificationCandidates\.length/);
   assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
   assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
-  assert.match(syncPage, /syncPendingQueue\(\{ classifyOnly: true \}\)/);
-  assert.match(syncPage, /syncPendingQueue\(\{ commitReadyOnly: true \}\)/);
+  assert.match(syncPage, /syncPendingQueue\\(\\)/);
+  assert.doesNotMatch(syncPage, /syncPendingQueue\\(\\{ commitReadyOnly: true \\}\\)/);
   assert.match(syncPage, /confirmedNotWritten === true/);
-  assert.match(syncPage, /Klasifikasikan antrean terlebih dahulu/);
+  assert.match(syncPage, /Proses antrean — preflight & verifikasi otomatis/);
   assert.match(syncPage, /Kirim \$\{classification\.readyToSend\} item siap ke Spreadsheet/);
   assert.match(mutationDashboard, /includePairedMutations: true/);
   assert.match(mutationDashboard, /Proses Mutasi CV ↔ PT/);
-  assert.match(inputPage, /autoSend: false/);
+  assert.match(inputPage, /autoSend: true/);
   assert.match(app, /claimPendingAutoSend/);
   assert.match(app, /syncPendingQueue\(\{ clientItemIds: claimedIds \}\)/);
   assert.match(app, /gudangai-auto-sync-request/);
