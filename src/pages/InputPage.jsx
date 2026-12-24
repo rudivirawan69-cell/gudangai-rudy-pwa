@@ -862,7 +862,8 @@ export default function InputPage({ onNavigate }) {
       if (result?.success !== true || result?.status !== 'OPEN' || result?.readBack?.matched !== true || result?.mainSheetWrite !== false) {
         throw new Error(result?.error || result?.code || 'HOLD belum terkonfirmasi. Item tetap di keranjang.');
       }
-      const remaining = cart.filter((row) => String(row.clientItemId || '') !== id);
+      const latestCart = Array.isArray(draftSnapshotRef.current?.cart) ? draftSnapshotRef.current.cart : cart;
+      const remaining = latestCart.filter((row) => String(row.clientItemId || '') !== id);
       const nextDraft = { ...(draftSnapshotRef.current || {}), version: 1, savedAt: Date.now(), entity, txType, tanggal, cart: remaining };
       draftSnapshotRef.current = nextDraft;
       persistInputDraft(nextDraft);
@@ -926,7 +927,8 @@ export default function InputPage({ onNavigate }) {
       }
 
       const submittedIds = new Set(items.map((item) => String(item.clientItemId || '')));
-      const remainingCart = cart.filter((item) => !submittedIds.has(String(item.clientItemId || '')) || !(Number(item.qty) > 0));
+      const latestCart = Array.isArray(draftSnapshotRef.current?.cart) ? draftSnapshotRef.current.cart : cart;
+      const remainingCart = latestCart.filter((item) => !submittedIds.has(String(item.clientItemId || '')) || !(Number(item.qty) > 0));
       const nextDraft = {
         ...(draftSnapshotRef.current || {}), version: 1, savedAt: Date.now(), entity, txType, tanggal,
         accuracy: null, cart: remainingCart, pdfReview: [], reviewSourceLabel: 'PDF',
@@ -937,7 +939,7 @@ export default function InputPage({ onNavigate }) {
       setAccuracy(null);
       setPdfReview([]);
       setReviewSourceLabel('PDF');
-      setStatusBanner(`${items.length} item tersimpan di antrean. Sinkronisasi mengambil alih pemeriksaan stok, HOLD, dan penulisan Spreadsheet.`);
+      setStatusBanner(`${items.length} transaksi bersih tersimpan. Sinkronisasi mengirim otomatis melalui BulkTransaction.`);
       onNavigate?.('sync');
     } catch (error) {
       const message = error?.message || 'Antrean tidak tersimpan. Item tetap ada di keranjang.';
