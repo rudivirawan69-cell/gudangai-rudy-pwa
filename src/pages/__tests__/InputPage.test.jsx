@@ -47,6 +47,10 @@ function item(id, qty = 1) {
   return { kode: `K-${id}`, nama: `Barang ${id}`, satuan: 'Pack', qty, keterangan: '', clientItemId: id };
 }
 
+async function waitForLiveStock() {
+  await waitFor(() => expect(screen.getAllByText(/Sisa stok:/).length).toBeGreaterThan(0));
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
@@ -95,6 +99,7 @@ describe('InputPage PR 1', () => {
     const onNavigate = vi.fn();
     render(<InputPage onNavigate={onNavigate} />);
 
+    await waitForLiveStock();
     fireEvent.click(screen.getByRole('button', { name: /Kirim 2 item/i }));
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
@@ -116,6 +121,7 @@ describe('InputPage PR 1', () => {
     const onNavigate = vi.fn();
     render(<InputPage onNavigate={onNavigate} />);
 
+    await waitForLiveStock();
     fireEvent.click(screen.getByRole('button', { name: /Kirim 2 item/i }));
 
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sync'));
@@ -137,6 +143,7 @@ describe('InputPage PR 1', () => {
     const onNavigate = vi.fn();
     render(<InputPage onNavigate={onNavigate} />);
 
+    await waitForLiveStock();
     fireEvent.click(screen.getByRole('button', { name: /Kirim 1 item/i }));
     expect(onNavigate).not.toHaveBeenCalled();
 
@@ -152,6 +159,7 @@ describe('InputPage PR 1', () => {
     const onNavigate = vi.fn();
     render(<InputPage onNavigate={onNavigate} />);
 
+    await waitForLiveStock();
     fireEvent.click(screen.getByRole('button', { name: /Kirim 1 item/i }));
 
     await waitFor(() => expect(screen.getByText(/Penyimpanan antrean gagal/)).toBeInTheDocument());
