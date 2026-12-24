@@ -28,6 +28,10 @@ html[data-theme="soft_light"] {
   --accent: #A86F58;
   --accent-strong: #86533F;
   --accent-soft: rgba(168,111,88,.15);
+  --choice-front-cta: #86533F;
+  --choice-back-cta: #526F5E;
+  --choice-front-text: #FFFFFF;
+  --choice-back-text: #FFFFFF;
   --modal-backdrop: rgba(41,43,42,.42);
   --surface-glass: rgba(247,243,238,.92);
   --surface-glass-strong: #F7F3EE;
@@ -85,6 +89,10 @@ html[data-theme="deep_ocean"] {
   --accent: #75BFFF;
   --accent-strong: #9AD2FF;
   --accent-soft: rgba(117,191,255,.18);
+  --choice-front-cta: #1E5F93;
+  --choice-back-cta: #1D6C75;
+  --choice-front-text: #FFFFFF;
+  --choice-back-text: #FFFFFF;
   --modal-backdrop: rgba(2,10,22,.72);
   --surface-glass: rgba(16,43,75,.86);
   --surface-glass-strong: #102B4B;
@@ -142,6 +150,10 @@ html[data-theme="graphite_titanium"] {
   --accent: #D6A64C;
   --accent-strong: #E4B85B;
   --accent-soft: rgba(214,166,76,.18);
+  --choice-front-cta: #D6A64C;
+  --choice-back-cta: #4B515C;
+  --choice-front-text: #1A1204;
+  --choice-back-text: #FFFFFF;
   --modal-backdrop: rgba(0,0,0,.78);
   --surface-glass: rgba(26,28,34,.90);
   --surface-glass-strong: #1A1C22;
@@ -982,6 +994,11 @@ html[data-theme] body #root .app-shell :is(.app-content,.page-content) .sq-page 
    This deliberately replaces the legacy Blue Pro Glass visual treatment. */
 html[data-theme="soft_light"] {
   color-scheme: light;
+  --material-name: soft-clay;
+  --choice-front-cta: #86533F;
+  --choice-back-cta: #526F5E;
+  --choice-front-text: #FFFFFF;
+  --choice-back-text: #FFFFFF;
   --bg-app: #F2EEE9;
   --bg-app-grad: linear-gradient(145deg,#F8F5F1 0%,#F0EAE3 54%,#E9E1D8 100%);
   --bg-elevated: #F7F3EE;
@@ -1000,6 +1017,7 @@ html[data-theme="soft_light"] {
   --surface-glass: rgba(247,243,238,.92);
   --surface-glass-strong: #F7F3EE;
   --surface-line: #D9CEC3;
+  --surface-edge: rgba(139,112,93,.2);
   --surface-highlight: rgba(255,255,255,.92);
   --surface-shadow: 7px 7px 16px rgba(177,163,149,.28),-7px -7px 16px rgba(255,252,247,.92),inset 1px 1px 0 rgba(255,255,255,.8);
   --status-safe-bg: #E2EEE5;
