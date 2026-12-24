@@ -21,7 +21,7 @@ const DETERMINISTIC_BATCH_REJECTS = new Set([
   'ENTITY_MISMATCH', 'CODE_ENTITY_MISMATCH', 'CODE_REQUIRED', 'INVALID_QTY',
   'SHEET_NOT_ALLOWED', 'SHEET_NOT_FOUND', 'PROTECTED_FIELD', 'UNKNOWN_FIELD',
   'DUPLICATE_MASTER_ITEM', 'DUPLICATE_ITEM', 'QUEUE_APPROVAL_REQUIRED',
-  'CHUNK_TOO_LARGE', 'BLOCKED_IDENTITY_REVIEW', 'NON_PURE_MUTATION_CODE',
+  'CHUNK_TOO_LARGE', 'STOCK_SHORTAGE_REQUIRES_HOLD_STAGE', 'BLOCKED_IDENTITY_REVIEW', 'NON_PURE_MUTATION_CODE',
   'NON_PURE_MUTATION_PAIR', 'SAME_ENTITY_MUTATION', 'INVALID_MUTATION_QTY',
   'MUTATION_QTY_MISMATCH', 'UNREGISTERED_MUTATION_PAIR',
 ]);
@@ -921,20 +921,43 @@ export async function stagePairedMutationQueue({
   return { success: true, staged: 2, status: 'PENDING_REVIEW', clientItemIds: [sourceId, targetId] };
 }
 
-/** Atomically consumes the one-shot auto-send request before processing it. */
+/** Lease-based auto-send claim: a tab crash must not permanently consume the send intent. */
+const AUTO_SEND_CLAIM_TTL_MS = 120000;
 export async function claimPendingAutoSend(clientItemIds = []) {
   const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
   const claimed = [];
-  await mutateQueueLocal((queue) => {
-    const next = queue.map((entry) => {
-      const ids = (entry.items || []).map((item) => String(item.clientItemId || '')).filter((id) => wanted.has(id));
-      if (!entry.autoSendRequested || !ids.length) return entry;
-      claimed.push(...ids);
-      return { ...entry, autoSendRequested: false, autoSendClaimedAt: new Date().toISOString(), status: 'PENDING_REVIEW' };
-    });
-    return claimed.length ? next : queue;
-  });
+  const now = Date.now();
+  await mutateQueueLocal((queue) => queue.map((entry) => {
+    const ids = (entry.items || []).map((item) => String(item.clientItemId || '')).filter((id) => wanted.has(id));
+    if (!entry.autoSendRequested || !ids.length) return entry;
+    const claimedAt = Date.parse(entry.autoSendClaimedAt || '');
+    if (Number.isFinite(claimedAt) && now - claimedAt < AUTO_SEND_CLAIM_TTL_MS) return entry;
+    claimed.push(...ids);
+    return { ...entry, autoSendClaimedAt: new Date(now).toISOString(), status: 'PENDING_REVIEW' };
+  }));
   return claimed;
+}
+
+/** Finalize the one-shot request only after syncPendingQueue has returned. */
+export async function completePendingAutoSend(clientItemIds = []) {
+  const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
+  if (!wanted.size) return;
+  await mutateQueueLocal((queue) => queue.map((entry) => {
+    if (!(entry.items || []).some((item) => wanted.has(String(item.clientItemId || '')))) return entry;
+    return { ...entry, autoSendRequested: false, autoSendClaimedAt: null };
+  }));
+}
+
+/** Release the lease on offline/lock/error so a later online attempt can resume. */
+export async function releasePendingAutoSend(clientItemIds = []) {
+  const wanted = new Set((clientItemIds || []).map(String).filter(Boolean));
+  if (!wanted.size) return;
+  await mutateQueueLocal((queue) => queue.map((entry) => {
+    if (!(entry.items || []).some((item) => wanted.has(String(item.clientItemId || '')))) return entry;
+    return entry.autoSendRequested
+      ? { ...entry, autoSendClaimedAt: null }
+      : entry;
+  }));
 }
 
 export function getPendingHomeSuccessReceipt() {
@@ -1280,7 +1303,7 @@ export async function syncPendingQueue({ clientItemIds = null, includePairedMuta
       for (const item of itemsForRouting) {
         const id = String(item.clientItemId || '');
         const qty = Number(item.qty);
-        const hasHoldMarker = /\\bHOLD\\b/i.test(String(item.keterangan || ''));
+        const hasHoldMarker = /\bHOLD\b/i.test(String(item.keterangan || ''));
         if (!Number.isFinite(qty) || qty <= 0 || hasHoldMarker) {
           preflightPendingIds.add(id);
           failureDetails.set(id, qty <= 0
