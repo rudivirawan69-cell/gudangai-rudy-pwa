@@ -440,6 +440,7 @@ html[data-theme="graphite_titanium"] .warehouse-choice__art :is(svg,canvas) { fi
 .settings-page .settings-menu-list { display:grid; gap:8px; }
 .settings-page .settings-theme-icon { background:var(--bg-muted) !important; color:var(--accent) !important; }
 .settings-page .settings-menu-row { background:var(--surface-glass-strong); border:1px solid var(--surface-line); box-shadow:var(--surface-shadow); }
+.settings-page .settings-menu-sub { display:none !important; }
 .settings-page .settings-primary-action {
   min-height:44px; border:1px solid var(--accent-strong);
   background:var(--accent-strong); color:var(--text-on-accent);
