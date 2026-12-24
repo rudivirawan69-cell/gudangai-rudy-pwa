@@ -7903,7 +7903,7 @@ bulkTransaction = function bulkTransactionAppendOnly(body) {
  var kekurangan = Math.max(0, numericQty - sisa);
  if (kekurangan > 0) {
  // Fail closed on a stock race: never reserve or write a zero-quantity row
- // to "Barang keluar". The next Sync preflight will stage this item in HOLD.
+ // to "Barang keluar". Return the item for operator review; HOLD is staged manually from Input.
  failCount++;
  results.push({
    success: false, status: "REJECTED", code: "STOCK_SHORTAGE_REQUIRES_HOLD_STAGE",
@@ -7914,7 +7914,7 @@ bulkTransaction = function bulkTransactionAppendOnly(body) {
    kode: item.kodeBarang, requestedQty: numericQty,
    availableQty: sisa, shortageQty: kekurangan,
    writeOccurred: false, retryable: true,
-   error: "Stok berubah setelah preflight. Tidak ada baris Barang keluar yang ditulis; ulangi Sync agar item masuk antrean HOLD."
+   error: "Stok berubah setelah validasi Input. Tidak ada baris Barang keluar yang ditulis; periksa stok live lalu pindahkan seluruh qty ke HOLD secara manual bila masih kurang."
  });
  try {
    sendErrorEmailWithCooldown("bulkTransaction_stock_race", new Error("STOCK_SHORTAGE_REQUIRES_HOLD_STAGE"), {
