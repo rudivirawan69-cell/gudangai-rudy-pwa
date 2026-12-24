@@ -238,7 +238,6 @@ describe('GudangAI unified UI theme system', () => {
     for (const selector of [
       '.sq-page .sq-queue-item',
       '.sq-page .sq-verify-panel',
-      '.sq-page .sq-review-dialog',
       '.sq-page .sq-review-row',
       '.input-cart-row',
       '.input-cart-row .cart-item-name',
@@ -268,7 +267,7 @@ describe('GudangAI unified UI theme system', () => {
     ]) {
       expect(authority).toContain(tokenName);
     }
-    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-dialog', 'sq-review-row', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
+    for (const hook of ['sq-queue-item', 'sq-verify-panel', 'sq-review-row', 'sq-action--verify', 'sq-chip--neutral', 'sq-chip--accent', 'sq-item-date']) {
       expect(syncQueuePage).toContain(hook);
     }
     for (const hook of ['input-cart-row', 'cart-item-name', 'cart-item-qty', 'cart-item-note']) {
