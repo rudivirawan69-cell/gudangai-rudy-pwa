@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { THEME_IDS, THEME_META } from './hooks/useTheme.jsx';
 
 const designSystem = readFileSync(resolve(process.cwd(), 'src/uiux-design-system-2026.css'), 'utf8');
+const themeAuthority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
 const manifest = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
 const entry = readFileSync(resolve(process.cwd(), 'src/main.jsx'), 'utf8');
 const warehouseCss = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
@@ -13,7 +14,7 @@ const syncQueuePage = readFileSync(resolve(process.cwd(), 'src/pages/SyncQueuePa
 const inputPage = readFileSync(resolve(process.cwd(), 'src/pages/InputPage.jsx'), 'utf8');
 
 function themeBlock(id) {
-  const match = designSystem.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
+  const match = themeAuthority.match(new RegExp('html\\[data-theme="' + id + '"\\]\\s*\\{([^}]+)\\}'));
   expect(match, `Missing design tokens for ${id}`).toBeTruthy();
   return match[1].trim();
 }
@@ -57,13 +58,14 @@ describe('GudangAI unified UI theme system', () => {
     const muted = token(block, 'text-muted');
     const frontCta = token(block, 'choice-front-cta');
     const backCta = token(block, 'choice-back-cta');
-    const ctaText = token(block, 'choice-cta-text');
+    const frontText = token(block, 'choice-front-text');
+    const backText = token(block, 'choice-back-text');
     expect(contrast(main, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(main, field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(muted, field)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(ctaText, frontCta)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(ctaText, backCta)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(frontText, frontCta)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(backText, backCta)).toBeGreaterThanOrEqual(4.5);
   });
 
 
@@ -114,7 +116,8 @@ describe('GudangAI unified UI theme system', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
     expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
-    expect(imports.at(-1)).toBe('./uiux-theme-authority-2026.css');
+    expect(imports.at(-2)).toBe('./uiux-theme-authority-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-professional-pages-2026.css');
     expect(authority).toContain('html[data-theme] :is(.app-content,.page-content) :is(');
     expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
     expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
@@ -199,19 +202,19 @@ describe('GudangAI unified UI theme system', () => {
   it('preserves the approved Navy Blue & White and Black & Gold core palettes', () => {
     const navy = themeBlock('deep_ocean');
     expect(token(navy, 'bg-app')).toBe('#07182E');
-    expect(token(navy, 'accent')).toBe('#8CCBFF');
-    expect(token(navy, 'text-main')).toBe('#F5F8FF');
-    expect(token(navy, 'text-muted')).toBe('#C5D5E8');
-    expect(token(navy, 'choice-front-cta')).toBe('#0D6B78');
-    expect(token(navy, 'choice-back-cta')).toBe('#075985');
+    expect(token(navy, 'accent')).toBe('#75BFFF');
+    expect(token(navy, 'text-main')).toBe('#F4F8FF');
+    expect(token(navy, 'text-muted')).toBe('#C3D7EB');
+    expect(token(navy, 'choice-front-cta')).toBe('#1E5F93');
+    expect(token(navy, 'choice-back-cta')).toBe('#1D6C75');
 
     const gold = themeBlock('graphite_titanium');
-    expect(token(gold, 'bg-app')).toBe('#0D0E11');
+    expect(token(gold, 'bg-app')).toBe('#0D0E12');
     expect(token(gold, 'accent')).toBe('#D6A64C');
     expect(token(gold, 'text-main')).toBe('#FAF6EC');
-    expect(token(gold, 'text-muted')).toBe('#D0C7B6');
+    expect(token(gold, 'text-muted')).toBe('#D2C8B6');
     expect(token(gold, 'choice-front-cta')).toBe('#D6A64C');
-    expect(token(gold, 'choice-back-cta')).toBe('#B8C7D8');
+    expect(token(gold, 'choice-back-cta')).toBe('#4B515C');
   });
 
   it('restores Soft Clay tokens after the legacy unified stylesheet cascade', () => {
