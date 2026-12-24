@@ -369,10 +369,10 @@ html[data-theme] :is(.modal,.dialog,.popover,.more-sheet) {
   box-shadow: var(--elevation-3) !important;
 }
 
-/* Blue Pro Glass 3D character: layered depth, restrained highlight, consistent motion. */
+/* Soft Clay: warm mineral porcelain with restrained supporting Neumorphism. */
 html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card,.surface,.stat-tile,.stock-card,.dashboard-total-card,.dashboard-quick-card,.po-hub-card,.po-item-card,.ops-card,.sk-item,.rw-row) {
-  background-image: linear-gradient(145deg,rgba(255,255,255,.78),rgba(239,246,254,.38)) !important;
-  box-shadow: 0 2px 5px rgba(36,69,108,.04),0 9px 22px rgba(40,83,135,.075),inset 0 1px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(175,198,225,.18) !important;
+  background-image: linear-gradient(145deg,rgba(255,255,255,.82),rgba(240,233,225,.42)) !important;
+  box-shadow: 7px 7px 16px rgba(114,93,76,.12),-5px -5px 13px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important;
 }
 html[data-theme="soft_light"] :is(.app-content,.page-content) :is(.card-interactive,.pressable,.dashboard-quick-card,.po-shortcut,.ops-card) {
   transform: translateZ(0);
@@ -437,8 +437,8 @@ html[data-theme] :is(button,a,input,select,textarea,[tabindex]):focus-visible {
   }
 }
  
-/* BLUE PRO GLASS — high-definition cobalt surfaces and tactile elevation.
-   This visual treatment is intentionally isolated from Navy Blue & White and Black & Gold. */
+/* SOFT LIGHT / SOFT CLAY — material surfaces and settings.
+   No cobalt, cold-blue fills or Blue Pro Glass overrides remain in this theme. */
 html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
   .card,.surface,.section-card,.stat-tile,.stock-card,.dashboard-total-card,
   .dashboard-quick-card,.dashboard-po-card,.dashboard-header-card,.po-hub-card,
@@ -446,16 +446,11 @@ html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
   .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
   .settings-theme-card,.settings-profile-editor,.info-box
 ) {
-  border: 1px solid #B8CAE1 !important;
+  border: 1px solid #D8CDC2 !important;
   border-radius: 17px !important;
-  background: linear-gradient(145deg,#FFFFFF 0%,#F5F8FF 100%) !important;
-  box-shadow:
-    0 2px 5px rgba(20,48,86,.07),
-    0 9px 18px rgba(27,69,126,.10),
-    0 18px 34px rgba(27,69,126,.08),
-    inset 0 1px 0 rgba(255,255,255,.99),
-    inset 0 -1px 0 rgba(155,183,218,.22) !important;
-  color: #142A45 !important;
+  background: linear-gradient(145deg,#FBF8F3 0%,#F0E9E1 100%) !important;
+  box-shadow: 7px 7px 16px rgba(114,93,76,.12),-5px -5px 13px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important;
+  color: #292B2A !important;
   text-shadow: none !important;
 }
 html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
@@ -473,24 +468,17 @@ html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
     .settings-menu-row,.theme-picker-btn
   ):hover {
     transform: translateY(-2px);
-    box-shadow:
-      0 4px 8px rgba(20,48,86,.09),
-      0 16px 30px rgba(27,69,126,.16),
-      0 24px 44px rgba(27,69,126,.08),
-      inset 0 1px 0 rgba(255,255,255,.99) !important;
+    box-shadow: 9px 10px 20px rgba(114,93,76,.16),-6px -6px 15px rgba(255,255,255,.88),inset 0 1px 0 rgba(255,255,255,.92) !important;
   }
 }
 html[data-theme="soft_light"] :is(.app-content,.page-content) :is(
   button,.btn-primary,.btn-secondary,.theme-picker-btn,.settings-menu-row
 ):active {
   transform: translateY(1px) scale(.99);
-  box-shadow:
-    inset 0 2px 5px rgba(16,47,92,.14),
-    0 1px 2px rgba(16,47,92,.08) !important;
+  box-shadow: inset 0 2px 5px rgba(114,93,76,.14),0 1px 2px rgba(114,93,76,.08) !important;
 }
 
-/* Settings: each information group and each menu action is its own surface.
-   The list wrapper stays transparent; no card is nested inside a shared card. */
+/* Settings: independent groups and a three-way material selector. */
 html[data-theme="soft_light"] .settings-page {
   display: grid;
   gap: 14px !important;
@@ -508,31 +496,27 @@ html[data-theme="soft_light"] .settings-page > .settings-menu-list {
 }
 html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
   display: flex !important;
-  min-height: 58px !important;
+  min-height: 56px !important;
   padding: 10px 14px !important;
-  border: 1px solid #B8CAE1 !important;
+  border: 1px solid #D8CDC2 !important;
   border-radius: 16px !important;
-  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
-  color: #142A45 !important;
-  box-shadow:
-    0 2px 4px rgba(20,48,86,.07),
-    0 9px 18px rgba(27,69,126,.11),
-    inset 0 1px 0 rgba(255,255,255,.99),
-    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+  background: linear-gradient(145deg,#FBF8F3 0%,#F0E9E1 100%) !important;
+  color: #292B2A !important;
+  box-shadow: 6px 7px 16px rgba(114,93,76,.12),-5px -5px 13px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important;
 }
 html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-title {
-  color: #142A45 !important;
-  -webkit-text-fill-color: #142A45 !important;
+  color: #292B2A !important;
+  -webkit-text-fill-color: #292B2A !important;
   font-weight: 800 !important;
 }
 html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-sub {
-  color: #425A75 !important;
-  -webkit-text-fill-color: #425A75 !important;
+  color: #555B57 !important;
+  -webkit-text-fill-color: #555B57 !important;
 }
 html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row .settings-menu-icon {
-  border: 1px solid #C7D8EF;
-  background: #E8F0FC !important;
-  color: #174BC8 !important;
+  border: 1px solid #D8CDC2 !important;
+  background: #EAE2D9 !important;
+  color: #86533F !important;
 }
 html[data-theme="soft_light"] .settings-profile-summary,
 html[data-theme="soft_light"] .settings-auth-card,
@@ -540,67 +524,59 @@ html[data-theme="soft_light"] .settings-theme-card,
 html[data-theme="soft_light"] .settings-profile-editor,
 html[data-theme="soft_light"] .settings-connection-layout > div,
 html[data-theme="soft_light"] .settings-page > .info-box {
-  border: 1px solid #B8CAE1 !important;
+  border: 1px solid #D8CDC2 !important;
   border-radius: 17px !important;
-  background: linear-gradient(145deg,#FFFFFF 0%,#F3F7FF 100%) !important;
-  box-shadow:
-    0 3px 6px rgba(20,48,86,.07),
-    0 12px 24px rgba(27,69,126,.12),
-    inset 0 1px 0 rgba(255,255,255,.99),
-    inset 0 -1px 0 rgba(155,183,218,.18) !important;
+  background: linear-gradient(145deg,#FBF8F3 0%,#F0E9E1 100%) !important;
+  box-shadow: 7px 7px 16px rgba(114,93,76,.12),-5px -5px 13px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important;
 }
-html[data-theme="soft_light"] .settings-auth-card :is(button,p,strong,span,svg) {
-  color: #174BC8 !important;
-}
-html[data-theme="soft_light"] .settings-auth-card p {
-  color: #425A75 !important;
-}
+html[data-theme="soft_light"] .settings-auth-card :is(button,p,strong,span,svg) { color: #86533F !important; }
+html[data-theme="soft_light"] .settings-auth-card p { color: #555B57 !important; }
 html[data-theme="soft_light"] .settings-theme-card :is(p,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-800) {
-  color: #425A75 !important;
-  -webkit-text-fill-color: #425A75 !important;
+  color: #555B57 !important;
+  -webkit-text-fill-color: #555B57 !important;
 }
 html[data-theme="soft_light"] .settings-theme-card p:first-of-type {
-  color: #142A45 !important;
-  -webkit-text-fill-color: #142A45 !important;
+  color: #292B2A !important;
+  -webkit-text-fill-color: #292B2A !important;
   font-weight: 800 !important;
 }
 html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn {
-  min-height: 76px;
-  border: 1px solid #B8CAE1 !important;
-  border-radius: 13px !important;
-  background: #F4F7FC !important;
-  color: #425A75 !important;
-  box-shadow: 0 2px 5px rgba(20,48,86,.07),inset 0 1px 0 #FFFFFF !important;
+  min-height: 84px;
+  border: 1px solid #D8CDC2 !important;
+  border-radius: 14px !important;
+  background: #F5F0EA !important;
+  color: #555B57 !important;
+  box-shadow: 4px 4px 9px rgba(114,93,76,.09),-3px -3px 8px rgba(255,255,255,.8),inset 0 1px 0 rgba(255,255,255,.9) !important;
 }
 html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active {
-  border: 1px solid #174BC8 !important;
-  background: linear-gradient(145deg,#1B65E8,#174BC8) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 5px 12px rgba(23,75,200,.28),inset 0 1px 0 rgba(255,255,255,.28) !important;
+  border: 1px solid #86533F !important;
+  background: linear-gradient(145deg,#F7F3EE,#EAE2D9) !important;
+  color: #292B2A !important;
+  box-shadow: 6px 7px 14px rgba(114,93,76,.12),-4px -4px 10px rgba(255,255,255,.82),inset 0 0 0 2px rgba(168,111,88,.18) !important;
 }
 html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn.is-active :is(svg,span) {
-  color: #FFFFFF !important;
-  -webkit-text-fill-color: #FFFFFF !important;
+  color: #86533F !important;
+  -webkit-text-fill-color: #86533F !important;
 }
 html[data-theme="soft_light"] .settings-theme-card .theme-picker-btn:not(.is-active) :is(svg,span) {
-  color: #425A75 !important;
-  -webkit-text-fill-color: #425A75 !important;
+  color: #555B57 !important;
+  -webkit-text-fill-color: #555B57 !important;
 }
 html[data-theme="soft_light"] .settings-page :is(input,select,textarea) {
-  border-color: #B8CAE1 !important;
-  background: #F7FAFF !important;
-  color: #142A45 !important;
-  box-shadow: inset 0 2px 4px rgba(20,48,86,.055) !important;
+  border-color: #D8CDC2 !important;
+  background: #F5F0EA !important;
+  color: #292B2A !important;
+  box-shadow: inset 3px 3px 7px rgba(114,93,76,.10),inset -3px -3px 7px rgba(255,255,255,.82) !important;
 }
 html[data-theme="soft_light"] .settings-page :is(button,a):focus-visible {
-  outline: 3px solid #155EEF !important;
+  outline: 3px solid #86533F !important;
   outline-offset: 3px !important;
 }
 @media (max-width: 480px) {
   html[data-theme="soft_light"] .settings-page { gap: 12px !important; }
   html[data-theme="soft_light"] .settings-page > .settings-menu-list { gap: 9px !important; }
   html[data-theme="soft_light"] .settings-menu-list > .settings-menu-row {
-    min-height: 56px !important;
+    min-height: 54px !important;
     padding: 9px 12px !important;
   }
 }
@@ -614,6 +590,7 @@ html[data-theme="soft_light"] .settings-page :is(button,a):focus-visible {
   }
 }
 
+/* Synchronization, server verification and cart review — semantic theme contract. */
 /* Synchronization, server verification and cart review — semantic theme contract.
    All three modes use their own surface, text, field and status tokens. */
 html[data-theme] .sq-page {
@@ -870,7 +847,7 @@ html[data-theme] .sq-page .sq-empty-icon {
   color: var(--status-safe-text) !important;
 }
 
-/* Blue Pro Glass login must use its own canonical palette, not legacy shared tokens. */
+/* Soft Light login uses the canonical Soft Clay palette, not legacy shared tokens. */
 html[data-theme="soft_light"] .login-page { color:var(--login-text)!important; background:var(--login-page-bg)!important; }
 html[data-theme="soft_light"] .login-card { color:var(--login-text)!important; background:var(--login-card-bg)!important; border-color:var(--login-border)!important; }
 html[data-theme="soft_light"] .login-reset-modal { color:var(--login-text)!important; background:var(--login-modal-bg)!important; border-color:var(--login-border)!important; }
