@@ -3,7 +3,7 @@
  * BACKEND GudangAI-69 V6.8.8 — Apps Script Unified Dashboard & Operations
  * ============================================================
  * Spreadsheet Target : COLD STORAGE (auto-detect bulan)
- * Versi : 6.8.8+LOCKED-CHUNK50 (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
+ * Versi : 6.8.9+MANUAL-HOLD-CLEAN-BULK (build); BACKEND_VERSION tetap 6.6.6 untuk kompatibilitas PWA
  * Tanggal : 24 September 2026
  *
  * GABUNGAN TERBAIK V6.0 + V6.1 + V6.2:
@@ -88,9 +88,9 @@ const HOLD_MUTASI_HEADERS = [
   "Qty Target", "Qty Realisasi", "Sisa Qty", "Catatan / Operator"
 ];
 const HOLD_CHUNK_SIZE = 50;
-const APP_TITLE = "BACKEND GudangAI-69 V6.8.8 DEPLOY";
+const APP_TITLE = "BACKEND GudangAI-69 V6.8.9 MANUAL-HOLD-CLEAN-BULK";
 const BACKEND_VERSION = "6.6.6+HOLD-SIMPLE+AGENT-KNOWLEDGE"; // JANGAN diubah: PWA memakai string ini sebagai gerbang tulis
-const BACKEND_BUILD = "6.8.8+LOCKED-CHUNK50"; // penanda build, dilaporkan di field terpisah "build"
+const BACKEND_BUILD = "6.8.9+MANUAL-HOLD-CLEAN-BULK"; // penanda build, dilaporkan di field terpisah "build"
 const PO_DATE_ROW = 4;
 const PO_HEADER_ROW = 5;
 const PO_DATA_START_ROW = 6;
