@@ -218,7 +218,6 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [reviewing, setReviewing] = useState(false);
-  const [classification, setClassification] = useState(null);
   const [progress, setProgress] = useState(null);
   const [circuit, setCircuit] = useState(() => getWriteCircuitState());
   const [bulkVerifyProgress, setBulkVerifyProgress] = useState(null);
@@ -449,18 +448,19 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         && String(verification.nonce || '') === `NC-${id}`;
       if (!confirmedNotWritten) throw new Error(verification.error || 'Status belum pasti. Item tetap di antrean dan tidak dikirim ulang.');
       await updatePendingItemStates([id], 'PENDING_REVIEW', { lastError: '' });
-      const classified = await syncPendingQueue({ clientItemIds: [id], classifyOnly: true });
+      const sent = await syncPendingQueue({ clientItemIds: [id] });
+      const remaining = flattenQueue(getPendingQueue()).some((item) => String(item.clientItemId) === id);
       setRows(flattenQueue(getPendingQueue()));
-      setClassification({
-        readyToSend: Number(classified.readyToSend || 0),
-        holdCount: Number(classified.holdCount || 0),
-        holdMutasiCount: Number(classified.holdMutasiCount || 0),
-        holdIndependenCount: Number(classified.holdIndependenCount || 0),
-        failed: Number(classified.failed || 0),
-        at: Date.now(),
+      setResult({
+        synced: remaining ? 0 : Number(sent.synced || 1),
+        failed: remaining ? Number(sent.failed || 1) : 0,
+        holdCount: Number(sent.holdCount || 0),
+        holdMutasiCount: Number(sent.holdMutasiCount || 0),
+        holdIndependenCount: Number(sent.holdIndependenCount || 0),
+        message: remaining
+          ? 'Status server memastikan transaksi belum tertulis, tetapi pengiriman ulang belum terkonfirmasi. Item tetap di antrean.'
+          : 'Transaksi diproses melalui preflight dan read-back server. Item selesai atau masuk jalur HOLD sesuai hasil pemeriksaan.',
       });
-      setReviewing(true);
-      setResult({ synced: 0, failed: Number(classified.failed || 0), holdCount: Number(classified.holdCount || 0), holdMutasiCount: Number(classified.holdMutasiCount || 0), holdIndependenCount: Number(classified.holdIndependenCount || 0), message: 'Server memastikan transaksi belum tertulis. Item sudah melewati preflight ulang; belum ada penulisan. Konfirmasi tahap 2 hanya untuk item yang siap.' });
     } catch (err) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
       setRows(flattenQueue(getPendingQueue()));
