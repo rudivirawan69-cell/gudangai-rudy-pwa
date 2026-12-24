@@ -433,7 +433,7 @@ describe('Sync queue HOLD preflight routing', () => {
   });
 
   it('consumes the auto-send request exactly once after durable queue staging', async () => {
-    const { stagePendingTransaction, claimPendingAutoSend, getPendingQueue } = await import('./api');
+    const { stagePendingTransaction, claimPendingAutoSend, completePendingAutoSend, getPendingQueue } = await import('./api');
     await stagePendingTransaction({
       type: 'barangMasuk', entity: 'CV', tanggal: '2026-12-22',
       items: [{ clientItemId: 'CI-AUTO-SEND-0001', kode: 'CV-AUTO', nama: 'Auto send', qty: 1, satuan: 'Pack' }],
@@ -441,8 +441,11 @@ describe('Sync queue HOLD preflight routing', () => {
     });
     expect(getPendingQueue()[0].autoSendRequested).toBe(true);
     expect(await claimPendingAutoSend(['CI-AUTO-SEND-0001'])).toEqual(['CI-AUTO-SEND-0001']);
-    expect(getPendingQueue()[0].autoSendRequested).toBe(false);
+    expect(getPendingQueue()[0].autoSendRequested).toBe(true);
+    expect(getPendingQueue()[0].autoSendClaimedAt).toBeTruthy();
     expect(await claimPendingAutoSend(['CI-AUTO-SEND-0001'])).toEqual([]);
+    await completePendingAutoSend(['CI-AUTO-SEND-0001']);
+    expect(getPendingQueue()[0].autoSendRequested).toBe(false);
   });
 
 });
