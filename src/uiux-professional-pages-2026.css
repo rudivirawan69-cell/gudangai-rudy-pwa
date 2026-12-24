@@ -1,0 +1,342 @@
+/* GudangAI-69 — professional page composition.
+   Loaded after semantic theme authority. Presentation-only; no behavior selectors. */
+
+.ui-page-root:not(.back-app):not(.back-app *) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-main);
+  font-family: var(--ui-font-body, Inter, ui-sans-serif, system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(h1,h2,h3,h4) {
+  color: var(--text-main);
+  letter-spacing: -.025em;
+  line-height: 1.18;
+  text-wrap: pretty;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(p,small,label,li,dd,dt) {
+  overflow-wrap: anywhere;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(button,input,select,textarea,[role="button"],a) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(button,input,select,textarea,[role="button"],a):focus-visible {
+  outline: 3px solid var(--focus-visible) !important;
+  outline-offset: 3px !important;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(button,[role="button"],input,select,textarea) {
+  min-height: 44px;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) :where(input,select,textarea) {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-main) !important;
+  background: var(--field-bg) !important;
+  border-color: var(--border) !important;
+  border-radius: 12px;
+}
+
+.ui-page-root:not(.back-app):not(.back-app *) .ui-secondary-copy {
+  display: none !important;
+}
+
+/* One page frame; the application shell and bottom navigation keep their own geometry. */
+.ui-page-root:not(.back-app):not(.back-app *) :is(
+  .dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,
+  .sq-page,.notifications-page,.mh-dashboard,.hm-panel
+) {
+  gap: clamp(12px, 1.5vw, 20px);
+  min-width: 0;
+}
+
+html[data-theme] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-header-card,
+  .dashboard-po-card,.dashboard-quick-card,.division-status-card,.po-hub-card,
+  .po-item-card,.stock-card,.sk-item,.rw-row,.rw-day,.sq-item,.sq-queue-item,
+  .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
+  .settings-theme-card,.settings-profile-editor,.mh-dashboard section.rounded-xl.border,
+  .mh-dashboard article.rounded-xl.border,.mh-dashboard article.rounded-lg.border
+) {
+  min-width: 0;
+  color: var(--text-main) !important;
+  background: var(--surface-glass-strong) !important;
+  border-color: var(--surface-line) !important;
+  box-shadow: var(--surface-shadow) !important;
+  text-shadow: none !important;
+}
+
+/* Nested surfaces become content groups, not cards inside cards. */
+.ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-po-card,.po-hub-card,.po-item-card,
+  .stock-card,.rw-day,.sq-queue-item,.settings-profile-summary,.settings-auth-card,
+  .settings-theme-card,.settings-profile-editor,.mh-dashboard section,.mh-dashboard article
+) :is(.card,.section-card,.stat-tile,.surface,.dashboard-panel,.po-item-card,.rw-row,.sq-item) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Material identity is intentionally different, not just a different accent. */
+html[data-theme="soft_light"] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,
+  .dashboard-quick-card,.division-status-card,.po-hub-card,.po-item-card,.sk-item,
+  .rw-row,.sq-queue-item,.input-cart,.input-item-card,.settings-theme-card,.mh-dashboard article
+) {
+  background: linear-gradient(145deg,#FBF8F3 0%,#F0E9E1 100%) !important;
+  border: 1px solid rgba(139,112,93,.22) !important;
+  box-shadow: 7px 7px 16px rgba(114,93,76,.12),-5px -5px 13px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important;
+}
+html[data-theme="deep_ocean"] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,
+  .dashboard-quick-card,.division-status-card,.po-hub-card,.po-item-card,.sk-item,
+  .rw-row,.sq-queue-item,.input-cart,.input-item-card,.settings-theme-card,.mh-dashboard article
+) {
+  background: linear-gradient(145deg,#173D65 0%,#102B4B 54%,#0B223D 100%) !important;
+  border: 1px solid rgba(117,191,255,.32) !important;
+  box-shadow: 0 12px 24px rgba(0,0,0,.30),0 22px 42px rgba(0,0,0,.25),inset 0 1px 0 rgba(180,220,255,.16) !important;
+}
+html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,
+  .dashboard-quick-card,.division-status-card,.po-hub-card,.po-item-card,.sk-item,
+  .rw-row,.sq-queue-item,.input-cart,.input-item-card,.settings-theme-card,.mh-dashboard article
+) {
+  background: linear-gradient(145deg,#292C33 0%,#1A1C22 58%,#121419 100%) !important;
+  border: 1px solid rgba(214,166,76,.48) !important;
+  box-shadow: 0 14px 26px rgba(0,0,0,.45),0 24px 48px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(214,166,76,.18) !important;
+}
+
+/* LOGIN + warehouse selector */
+.ui-page-root.login-page {
+  min-height: 100dvh;
+  padding: clamp(16px,3vw,32px);
+}
+.login-page .login-page__content {
+  width: min(100%, 1120px);
+  margin-inline: auto;
+}
+.login-page .login-card {
+  border-radius: 26px !important;
+  box-shadow: var(--surface-shadow) !important;
+}
+.warehouse-selector.ui-page-root {
+  width: min(100%, 1180px);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: clamp(16px,3vw,32px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px,3vw,32px);
+}
+.warehouse-selector__grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch;
+  gap: clamp(16px,2.4vw,28px);
+}
+.warehouse-choice-wrap { display: flex; flex-direction: column; min-width: 0; }
+.warehouse-choice { flex: 1; min-width: 0; border-radius: 26px !important; box-shadow: var(--surface-shadow) !important; }
+.warehouse-choice__action {
+  min-height: 48px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: var(--choice-front-cta,var(--accent-strong)) !important;
+  color: var(--choice-cta-text,var(--text-on-accent)) !important;
+  box-shadow: var(--surface-shadow);
+}
+.warehouse-choice-wrap--back .warehouse-choice__action {
+  background: var(--choice-back-cta,var(--accent-strong)) !important;
+}
+
+/* DASHBOARD — a deliberate hierarchy: live overview, division/PO, then quick actions. */
+.dashboard-shell.ui-page-root {
+  width: min(100%, 1440px);
+  max-width: 1440px;
+  padding: 12px clamp(12px,2vw,28px) 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.dashboard-shell .dashboard-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(12,minmax(0,1fr));
+  gap: 16px;
+  align-items: start;
+}
+.dashboard-shell .dashboard-overview-grid > * { grid-column: span 6; min-width: 0; }
+.dashboard-shell .dashboard-overview-grid > .xl\:col-span-2,
+.dashboard-shell .dashboard-overview-grid > .dashboard-panel { grid-column: 1 / -1; }
+.dashboard-shell .dashboard-stock-comparison { margin-block: 0 4px; }
+.dashboard-shell .dashboard-quick-links {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+}
+.dashboard-shell .dashboard-quick-card {
+  min-height: 84px;
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+}
+.dashboard-shell .dashboard-po-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 16px; }
+.dashboard-shell .dashboard-greeting-layout { min-width: 0; border: 1px solid var(--surface-line); border-radius: 18px; }
+.dashboard-shell .dashboard-greeting-layout > summary { min-height: 56px; padding: 12px 16px; }
+.dashboard-shell .dashboard-greeting-layout > :not(summary) { padding-inline: 16px; }
+
+/* STOCK — compact filter rail, dense product ledger. */
+.sk-page.ui-page-root { padding: 4px 0 28px; }
+.sk-page .sk-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.sk-page .sk-filter-block {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  padding: 0; border: 0; background: transparent; box-shadow: none;
+}
+.sk-page .sk-filter-block :is(.sk-seg,.sk-div-chips,.sk-chips) { display:flex; flex-wrap:wrap; gap:6px; }
+.sk-page .sk-search { min-width:0; width:100%; }
+.sk-page .sk-item-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.sk-page .sk-item {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:8px 12px; min-height:76px; padding:12px 14px; border-radius:16px;
+}
+.sk-page .sk-item-metrics { grid-column:1 / -1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.sk-page .sk-list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; }
+
+/* INPUT — transaction rail and two work zones, never a stack of redundant panels. */
+.input-page.ui-page-root { padding: 4px 0 30px; }
+.input-page > .input-control-card {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+  padding:14px; border:1px solid var(--surface-line); border-radius:18px;
+  background:var(--surface-glass-strong); box-shadow:var(--surface-shadow);
+}
+.input-page :is(.input-cart,.input-item-card) { border-radius:16px; }
+.input-page .input-cart { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; }
+.input-page :is(.mutation-draft-page,.mutation-review-page) { border-radius:0; }
+.input-page .input-search-results,
+.input-page [data-testid="input-search-results"] { max-height:min(42vh,360px); overflow:auto; }
+
+/* PURCHASE ORDER — hub, generator and item rows have separate visual roles. */
+.po-page.ui-page-root { padding:4px 0 30px; }
+.po-page .po-hub-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.po-page .po-hub-card { min-height:118px; padding:16px; border-radius:18px; }
+.po-page .po-generator-tab { min-height:64px; justify-content:flex-start; }
+.po-page .po-recommendation-panel { padding:16px; border:1px solid var(--surface-line); border-radius:20px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow); }
+.po-page .po-item-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:12px 14px; border-radius:14px; }
+
+/* HISTORY — filter toolbar and date-grouped ledger. */
+.rw-page.ui-page-root { padding:4px 0 30px; }
+.rw-page .rw-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.rw-page .rw-filter-group { min-width:0; border:0; background:transparent; box-shadow:none; }
+.rw-page .rw-day { border:0; border-radius:0; background:transparent; box-shadow:none; }
+.rw-page .rw-day-details { border-top:1px solid var(--surface-line); }
+.rw-page .rw-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--surface-line); border-radius:0; background:transparent; box-shadow:none; }
+
+/* SETTINGS — one identity panel, one three-way theme control, compact setting rows. */
+.settings-page.ui-page-root { padding:4px 0 30px; }
+.settings-page .settings-profile-summary { padding:16px; border-radius:18px; }
+.settings-page .settings-auth-card { border-radius:16px; }
+.settings-page .settings-theme-card { padding:16px; border-radius:20px; }
+.settings-page .settings-theme-card > .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.settings-page .theme-picker-btn {
+  min-width:0; min-height:92px; padding:12px 8px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  border:1px solid var(--surface-line); border-radius:16px;
+  background:var(--bg-muted); color:var(--text-main);
+}
+.settings-page .theme-picker-btn.is-active { border-color:var(--accent-strong); background:var(--surface-glass-strong); box-shadow:var(--surface-shadow),inset 0 0 0 2px var(--accent-soft); }
+.settings-page .theme-picker-icon { width:20px; height:20px; color:var(--accent); }
+.settings-page .theme-preview { width:30px; height:18px; display:block; border-radius:7px; border:1px solid var(--surface-edge); box-shadow:var(--surface-shadow); }
+.settings-page .theme-preview--soft_light { background:linear-gradient(135deg,#F7F3EE,#A86F58); }
+.settings-page .theme-preview--deep_ocean { background:linear-gradient(135deg,#75BFFF,#102B4B); }
+.settings-page .theme-preview--graphite_titanium { background:linear-gradient(135deg,#D6A64C,#1A1C22); }
+.settings-page .theme-picker-label { color:var(--text-main); font-size:12px; font-weight:800; text-align:center; }
+.settings-page .theme-picker-material { color:var(--text-muted); font-size:10px; font-weight:600; text-align:center; }
+.settings-page .settings-menu-list { display:grid; gap:8px; }
+.settings-page .settings-menu-row { min-height:52px; border-radius:14px; padding:10px 14px; }
+
+/* AGENT — preserve full-height chat, make Rubee the anchor and actions compact. */
+.ai-page.ui-page-root { width:min(100%,1080px); max-width:1080px; padding:0 12px 24px; gap:10px; }
+.ai-page .ai-rubee-hero { border-radius:22px !important; }
+.ai-page [data-testid="agent-quick-actions"] { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.ai-page [data-testid="agent-quick-actions"] > button { min-height:60px; border-radius:14px; }
+.ai-page [role="log"] { border-radius:18px; }
+
+/* SYNC — state summary, verification and queue ledger. */
+.sq-page.ui-page-root { padding:4px 0 30px; }
+.sq-page .sq-verify-panel { border-radius:18px; }
+.sq-page .sq-queue-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px; border-radius:16px; }
+.sq-page .sq-queue-item :is(.sq-item-name,.sq-item-qty-label,.sq-item-date) { overflow-wrap:anywhere; }
+
+/* NOTIFICATIONS — compact inbox, not an oversized card stack. */
+.notifications-page.ui-page-root { padding:4px 0 30px; }
+.notifications-page > .space-y-2\.5 { display:grid; gap:8px; }
+.notifications-page button[aria-label^="Buka notifikasi"] { min-height:76px; padding:12px 14px; border-radius:14px; box-shadow:none; }
+.notifications-page button[aria-label^="Buka notifikasi"] > span:first-child { width:36px; height:36px; border-radius:11px; }
+
+/* HOLD / MUTASI — one workspace, tabs, action form and a ledger list. */
+.mh-dashboard.ui-page-root { width:min(100%,1440px); max-width:1440px; padding:8px clamp(12px,2vw,28px) 30px; }
+.mh-dashboard > header { min-height:54px; align-items:center; }
+.mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.mh-dashboard > section[aria-label="Filter riwayat mutasi"] { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:12px; border-radius:18px; }
+.mh-dashboard > section[aria-label="Daftar mutasi"] > article { border:0 !important; border-bottom:1px solid var(--surface-line) !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; padding:14px 4px !important; }
+.hm-panel.ui-page-surface { border-radius:18px; padding:14px; }
+.hm-panel .hm-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.hm-panel .hm-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px 4px; border-bottom:1px solid var(--surface-line); }
+.hm-panel .hm-alert { border-radius:14px; }
+
+/* Breakpoints: 360–430 compact, tablet 2-column, desktop bento. */
+@media (max-width: 430px) {
+  .ui-page-root:not(.back-app):not(.back-app *) { gap:12px; }
+  .warehouse-selector__grid { grid-template-columns:1fr; }
+  .warehouse-choice__art { min-height:160px; }
+  .dashboard-shell .dashboard-overview-grid { grid-template-columns:minmax(0,1fr); }
+  .dashboard-shell .dashboard-overview-grid > * { grid-column:1 / -1; }
+  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .dashboard-shell .dashboard-quick-card { min-height:70px; padding:10px; grid-template-columns:34px minmax(0,1fr) auto; }
+  .dashboard-shell .dashboard-po-layout { grid-template-columns:minmax(0,1fr); }
+  .sk-page .sk-item-list { grid-template-columns:minmax(0,1fr); }
+  .sk-page .sk-filter-block { gap:6px; }
+  .input-page > .input-control-card { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:8px; }
+  .po-page .po-hub-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .po-page .po-hub-card { min-height:96px; padding:12px; }
+  .rw-page .rw-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .settings-page .settings-theme-card > .grid { gap:6px; }
+  .settings-page .theme-picker-btn { min-height:86px; padding:8px 4px; }
+  .settings-page .theme-picker-label { font-size:11px; }
+  .ai-page [data-testid="agent-quick-actions"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mh-dashboard > section[aria-label="Filter riwayat mutasi"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mh-dashboard > section[aria-label="Filter riwayat mutasi"] label:first-child { grid-column:1 / -1; }
+  .hm-panel .hm-row { grid-template-columns:minmax(0,1fr); }
+}
+@media (min-width: 431px) and (max-width: 767px) {
+  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .sk-page .sk-item-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .input-page > .input-control-card { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .mh-dashboard > section[aria-label="Ringkasan riwayat mutasi"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-page-root:not(.back-app):not(.back-app *) *,
+  .ui-page-root:not(.back-app):not(.back-app *) *::before,
+  .ui-page-root:not(.back-app):not(.back-app *) *::after {
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    scroll-behavior:auto !important;
+    transition-duration:.01ms !important;
+  }
+}
