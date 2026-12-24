@@ -2006,7 +2006,7 @@ function validateTransactionRequest_(tx, options) {
  const entitas = entityGroup.valid ? entityGroup.entitas : "";
  if (!kode) return { valid: false, status: "REJECTED", code: "CODE_REQUIRED", error: "kodeBarang wajib diisi" };
  const qty = Number(tx.qty);
- if (isNaN(qty) || qty < 0 || qty > MAX_QTY) return { valid: false, status: "REJECTED", code: "INVALID_QTY", error: "qty tidak valid" };
+ if (!isFinite(qty) || qty <= 0 || qty > MAX_QTY) return { valid: false, status: "REJECTED", code: "INVALID_QTY", error: "qty harus lebih dari nol dan tidak melebihi batas maksimum" };
  if (opts.requireDate && !tx.tanggal) return { valid: false, status: "REJECTED", code: "DATE_REQUIRED", error: "tanggal wajib diisi untuk sinkronisasi outbox." };
  if (tx.tanggal) {
  const dateCheck = validateTransactionDate(tx.tanggal);
