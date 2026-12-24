@@ -67,7 +67,7 @@ html[data-theme] body {
 
 html[data-theme] .ui-page-root:not(.back-app):not(.back-app *) :is(
   .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-header-card,
-  .dashboard-po-card,.dashboard-quick-card,.division-status-card,.po-hub-card,
+  .dashboard-po-card,.dashboard-quick-card,.division-status-card,.po-hub-card,.po-hub-card-btn,
   .po-item-card,.stock-card,.sk-item,.rw-row,.rw-day,.sq-item,.sq-queue-item,
   .input-cart,.input-item-card,.settings-profile-summary,.settings-auth-card,
   .settings-theme-card,.settings-profile-editor,.mh-dashboard section.rounded-xl.border,
@@ -223,7 +223,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* INPUT — transaction rail and two work zones, never a stack of redundant panels. */
 .input-page.ui-page-root { padding: 4px 0 30px; }
 .input-page > .input-control-card {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+  display:grid; grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); gap:12px;
   padding:14px; border:1px solid var(--surface-line); border-radius:18px;
   background:var(--surface-glass-strong); box-shadow:var(--surface-shadow);
 }
@@ -236,6 +236,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 /* PURCHASE ORDER — hub, generator and item rows have separate visual roles. */
 .po-page.ui-page-root { padding:4px 0 30px; }
 .po-page .po-hub-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.po-page .po-hub-card-btn { display:flex; align-items:center; justify-content:center; padding:16px; border:1px solid var(--surface-line); border-radius:18px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow); color:var(--text-main); }
 .po-page .po-hub-card-btn { min-height:118px; padding:16px; border-radius:18px; }
 .po-page .po-generator-tab { min-height:64px; justify-content:flex-start; }
 .po-page .po-recommendation-panel { padding:16px; border:1px solid var(--surface-line); border-radius:20px; background:var(--surface-glass-strong); box-shadow:var(--surface-shadow); }
@@ -314,7 +315,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   .dashboard-shell .dashboard-po-layout { grid-template-columns:minmax(0,1fr); }
   .sk-page .sk-item-list { grid-template-columns:minmax(0,1fr); }
   .sk-page .sk-filter-block { gap:6px; }
-  .input-page > .input-control-card { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:8px; }
+  .input-page > .input-control-card { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:10px; gap:8px; }
   .po-page .po-hub-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .po-page .po-hub-card-btn { min-height:96px; padding:12px; }
   .rw-page .rw-filters-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -330,7 +331,7 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
 @media (min-width: 431px) and (max-width: 767px) {
   .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .sk-page .sk-item-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .input-page > .input-control-card { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .input-page > .input-control-card { grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .dashboard-shell .dashboard-quick-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
