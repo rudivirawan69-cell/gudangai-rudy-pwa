@@ -500,6 +500,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       }
       await removePendingByClientIds([id]);
       setRows((prev) => prev.filter((item) => item.clientItemId !== id));
+      window.dispatchEvent(new CustomEvent('gudangai-hold-changed', { detail: { clientItemId: id, holdId: staged.holdId || staged.transactionId } }));
       setResult({
         synced: 0, failed: 0,
         message: 'HOLD terverifikasi untuk seluruh qty ' + qty + '. Tidak ada penulisan ke sheet transaksi utama.',
