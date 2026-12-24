@@ -484,18 +484,18 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         && String(verification.nonce || '') === `NC-${id}`;
       if (!confirmedNotWritten) throw new Error(verification.error || 'Status belum pasti. Item tetap di antrean dan tidak dikirim ulang.');
       await updatePendingItemStates([id], 'PENDING_REVIEW', { lastError: '' });
-      const classified = await syncPendingQueue({ clientItemIds: [id], classifyOnly: true });
+      const result = await syncPendingQueue({ clientItemIds: [id] });
       setRows(flattenQueue(getPendingQueue()));
-      setClassification({
-        readyToSend: Number(classified.readyToSend || 0),
-        holdCount: Number(classified.holdCount || 0),
-        holdMutasiCount: Number(classified.holdMutasiCount || 0),
-        holdIndependenCount: Number(classified.holdIndependenCount || 0),
-        failed: Number(classified.failed || 0),
-        at: Date.now(),
+      setResult({
+        synced: Number(result.synced || 0),
+        failed: Number(result.failed || 0),
+        skipped: !!result.skipped,
+        message: result.skipped
+          ? 'Pengiriman ulang ditunda. Item tetap aman di antrean.'
+          : Number(result.synced || 0) > 0
+            ? 'Item berhasil dikirim ulang dan terverifikasi melalui BulkTransaction.'
+            : 'Item belum terkonfirmasi. Antrean dipertahankan untuk pemeriksaan berikutnya.',
       });
-      setReviewing(true);
-      setResult({ synced: 0, failed: Number(classified.failed || 0), holdCount: Number(classified.holdCount || 0), holdMutasiCount: Number(classified.holdMutasiCount || 0), holdIndependenCount: Number(classified.holdIndependenCount || 0), message: 'Server memastikan transaksi belum tertulis. Item sudah melewati preflight ulang; belum ada penulisan. Konfirmasi tahap 2 hanya untuk item yang siap.' });
     } catch (err) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
       setRows(flattenQueue(getPendingQueue()));
