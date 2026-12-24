@@ -1,7 +1,6 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
-import { preflightAndStageHolds } from './holdSyncPreflight.js';
 /** GudangAI RUDY — API layer; serial queue processing, chunk size 25, tanggal YYYY-MM-DD. */
 /** Paired-mutation 6.8.5 contract; preserve CV/PT write path and deterministic transaction identity. */
 const RETRY_COUNT = 2;
@@ -1107,7 +1106,7 @@ export async function removePendingByClientIds(ids) {
 }
 export async function clearPendingQueue() { await mutateQueueLocal(() => []); return { success: true }; }
 export async function clearSyncedQueue() { await mutateQueueLocal(() => []); return { success: true }; }
-export async function syncPendingQueue({ clientItemIds = null, classifyOnly = false, includePairedMutations = false, commitReadyOnly = false } = {}) {
+export async function syncPendingQueue({ clientItemIds = null, includePairedMutations = false } = {}) {
   const url = getApiUrl();
   if (!url || !navigator.onLine) return { synced: 0, failed: 0, skipped: true };
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
@@ -1130,12 +1129,12 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     let readBackHoldMutasiCount = 0;
     let readBackHoldIndependenCount = 0;
     let verificationPending = 0;
-    for (let offset = 0; !classifyOnly && !commitReadyOnly && offset < verificationCandidates.length; offset += 4) {
+    for (let offset = 0; offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
       // Retry each uncertain item through the same strict read-back gate used by
       // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
       // with the same TX/nonce; UNKNOWN remains held without a write.
-      const outcomes = classifyOnly ? [] : await Promise.all(batch.map((item) => retryUnwrittenPendingItem(item)));
+      const outcomes = await Promise.all(batch.map((item) => retryUnwrittenPendingItem(item)));
       outcomes.forEach((outcome) => {
         if (outcome?.success === true && outcome?.removed === true) {
           if (outcome.isHold === true) {
@@ -1179,7 +1178,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
       .filter((item) => {
         const paired = !!(entry.pairedMutationId || item.pairedMutationId);
-        if (paired) return includePairedMutations && !classifyOnly;
+        if (paired) return includePairedMutations;
         const itemStatus = String(item.queueStatus || '').toUpperCase();
         const entryStatus = String(entry.status || '').toUpperCase();
         // A blocked state on either level must not be masked by the other.
@@ -1187,7 +1186,6 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         if (itemStatus === 'PENDING_VERIFY' || entryStatus === 'PENDING_VERIFY') return false;
         if (itemStatus === 'NEEDS_ATTENTION' || entryStatus === 'NEEDS_ATTENTION') return false;
         const status = itemStatus || entryStatus;
-        if (commitReadyOnly && status !== 'READY_TO_SEND') return false;
         return true;
       })
       .map((item) => String(item.clientItemId || ''))
@@ -1294,10 +1292,6 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       }
 
       if (!routingItems.length) continue;
-      if (classifyOnly) {
-        readyToSend += routingItems.filter((item) => !getAppliedMap()[String(item.clientItemId || '')]).length;
-        continue;
-      }
       const appliedForWrite = getAppliedMap();
       const needsWrite = routingItems.filter((item) => !appliedForWrite[item.clientItemId]);
       const res = await submitItems(group.type, group.entity, routingItems, group.tanggal, { fromQueue: true });
@@ -1344,7 +1338,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       }
     }
     const pairedGroups = new Map();
-    if (!classifyOnly && includePairedMutations) {
+    if (includePairedMutations) {
     for (const entry of processQueue) {
       for (const item of entry.items || []) {
         const pairId = String(entry.pairedMutationId || item.pairedMutationId || '').trim();
@@ -1514,10 +1508,6 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         for (const item of entry.items || []) {
           const id = String(item.clientItemId || '');
           const owned = eligibleIds.has(id);
-          if (owned && classifyOnly && !preflightPendingIds.has(id) && !confirmedIds.has(id) && !appliedAfterSync[id]) {
-            remainingItems.push({ ...item, queueStatus: 'READY_TO_SEND', lastError: '' });
-            continue;
-          }
           if (owned && ledgerPendingIds.has(id)) {
             failed += 1;
             const error = failureDetails.get(id) || 'Execution ledger belum diperbarui; item tetap ditahan.';
@@ -1540,12 +1530,9 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
           const hasOwnedFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)));
           const hasPreflightFailure = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)) && preflightPendingIds.has(String(item.clientItemId)));
           const failureStatus = hasPreflightFailure ? 'NEEDS_ATTENTION' : 'PENDING_VERIFY';
-          const hasReadyToSend = remainingItems.some((item) => eligibleIds.has(String(item.clientItemId)) && String(item.queueStatus || '').toUpperCase() === 'READY_TO_SEND');
-          const nextStatus = classifyOnly
-            ? (hasReadyToSend ? 'READY_TO_SEND' : hasPreflightFailure ? 'NEEDS_ATTENTION' : entry.status)
-            : hasOwnedFailure && entry.status !== 'PROCESSING'
-              ? failureStatus
-              : entry.status === 'HOLD_STAGING' ? 'PENDING_REVIEW' : entry.status;
+          const nextStatus = hasOwnedFailure && entry.status !== 'PROCESSING'
+            ? failureStatus
+            : entry.status === 'HOLD_STAGING' ? 'PENDING_REVIEW' : entry.status;
           next.push({
             ...entry,
             status: nextStatus,
@@ -1580,8 +1567,6 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       verificationPending,
       groups: groups.size + pairedGroups.size,
       requests,
-      readyToSend,
-      classifiedOnly: !!classifyOnly,
       conflicts: conflictingIds.size,
     };
   } finally {
