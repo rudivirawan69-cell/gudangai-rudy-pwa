@@ -186,6 +186,11 @@ function AppShell({ onSwitchWarehouse }) {
   useEffect(() => {
     if (!user) return undefined;
     const state = autoSyncQueueRef.current;
+    const publishAutoSyncStatus = (detail) => {
+      const payload = { ...detail, at: Date.now() };
+      try { localStorage.setItem('gudangai_auto_sync_status_v1', JSON.stringify(payload)); } catch (_) {}
+      window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', { detail: payload }));
+    };
     const drainAutoSendQueue = async () => {
       if (state.running || !navigator.onLine) return;
       state.running = true;
@@ -196,9 +201,7 @@ function AppShell({ onSwitchWarehouse }) {
           state.pendingIds.clear();
           const claimedIds = await claimPendingAutoSend(requestedIds);
           if (!claimedIds.length) continue;
-          window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', {
-            detail: { state: 'started', count: claimedIds.length },
-          }));
+          publishAutoSyncStatus({ state: 'started', count: claimedIds.length });
           const result = await syncPendingQueue({ clientItemIds: claimedIds });
           if (result?.skipped) {
             // Another queue action may own the writer lock. Restore the one-shot
@@ -206,20 +209,14 @@ function AppShell({ onSwitchWarehouse }) {
             await releasePendingAutoSend(claimedIds);
             claimedIds.forEach((id) => state.pendingIds.add(String(id)));
             retryAfterLock = claimedIds;
-            window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', {
-              detail: { state: 'deferred', count: claimedIds.length, reason: result.reason || 'sync-busy' },
-            }));
+            publishAutoSyncStatus({ state: 'deferred', count: claimedIds.length, reason: result.reason || 'sync-busy' });
             break;
           }
           claimedIds.forEach((id) => state.retryCounts.delete(String(id)));
-          window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', {
-            detail: { state: 'completed', ...result },
-          }));
+          publishAutoSyncStatus({ state: 'completed', result });
         }
       } catch (error) {
-        window.dispatchEvent(new CustomEvent('gudangai-auto-sync-status', {
-          detail: { state: 'failed', error: error?.message || 'Sinkronisasi otomatis gagal.' },
-        }));
+        publishAutoSyncStatus({ state: 'failed', error: error?.message || 'Sinkronisasi otomatis gagal.' });
       } finally {
         state.running = false;
         if (retryAfterLock.length && navigator.onLine) {
