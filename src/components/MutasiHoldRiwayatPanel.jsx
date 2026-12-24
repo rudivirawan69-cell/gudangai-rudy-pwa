@@ -385,7 +385,7 @@ export default function MutasiHoldRiwayatPanel({
   const historyTotalPages = Math.max(1, Math.ceil(historyTotal / HOLD_CHUNK_SIZE));
 
   return (
-    <section className="hm-panel" data-theme={themeMode || undefined}>
+    <section className="hm-panel ui-page-surface" data-theme={themeMode || undefined}>
       <div className="hm-toolbar">
         <div className="hm-tabs" role="tablist" aria-label="Tampilan Hold dan Mutasi">
           <button type="button" className="hm-tab" data-active={tab === 'active'} onClick={() => setTab('active')}>
