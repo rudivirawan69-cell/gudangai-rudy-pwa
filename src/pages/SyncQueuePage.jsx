@@ -133,7 +133,7 @@ const QUEUE_STATUS_LABEL = {
   HOLD_STAGING: 'Mencatat HOLD — menunggu verifikasi',
 };
 
-const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, syncing, mutationOption, stockSnapshot, onStageMutation }) {
+const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, onManualResolve, onStageManualHold, syncing, mutationOption, stockSnapshot, onStageMutation }) {
   const verify = useCallback(() => onVerify(row), [onVerify, row]);
   const remove = useCallback(() => onRemove(row.clientItemId), [onRemove, row.clientItemId]);
   const manualResolve = useCallback(() => onManualResolve(row), [onManualResolve, row]);
@@ -155,6 +155,14 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
           </div>
           <p className="sq-item-name mt-1 text-base font-bold text-slate-900">{row.nama || row.kode}</p>
           <p className="sq-item-qty-label mt-1 text-sm font-semibold text-slate-600">Qty: <span className="sq-item-qty-value text-slate-900 tabular-nums">{row.qty}</span></p>
+                {normalizedStatus === 'NEEDS_ATTENTION' && row.preflightBlocked === true && !isPairedMutation && (
+                  <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-xs text-amber-950" role="status" aria-label="Pemulihan stock race">
+                    <p className="font-extrabold">STOK BERUBAH · PERLU TINDAKAN OPERATOR</p>
+                    <p className="mt-1">Permintaan asli: <b>{row.qty} {row.satuan || ''}</b>. Stok terakhir yang terbaca: <b>{stockSnapshot && Number.isFinite(Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok)) ? Number(stockSnapshot.stockAkhir ?? stockSnapshot.stok) : 'Belum terverifikasi'}</b>.</p>
+                    <p className="mt-1">HOLD hanya dicatat setelah pemeriksaan stok live dan read-back backend. Seluruh qty asli dipindahkan; tidak ada pemecahan qty.</p>
+                    <button type="button" onClick={() => onStageManualHold?.(row)} disabled={syncing || !row.clientItemId} className="sq-action sq-action--primary mt-2 w-full min-h-11 px-3 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold disabled:opacity-50">Pindahkan seluruh qty ke HOLD</button>
+                  </div>
+                )}
                 {normalizedStatus === 'HOLD' && (
             <div className="sq-surface sq-status--warning mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-xs text-amber-950" role="status" aria-label="Laporan transaksi HOLD">
               <p className="font-extrabold">LAPORAN HOLD · STOK TIDAK CUKUP</p>
@@ -432,6 +440,56 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
       setResult({ synced: 0, failed: 0, message: result.created ? 'Draft mutasi berhasil disimpan ke Supabase dan menunggu persetujuan operator.' : 'Draft mutasi dengan identitas yang sama sudah tersimpan. Tidak dibuat duplikat.' });
     } catch (err) {
       setError(err?.message || 'Draft mutasi gagal disimpan. Antrean transaksi asal tetap dipertahankan.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing]);
+
+  const handleStageManualHold = useCallback(async (row) => {
+    const id = String(row?.clientItemId || '');
+    const qty = Number(row?.qty);
+    const type = String(row?.type || '').toLowerCase();
+    const status = String(row?.queueStatus || '').toUpperCase();
+    if (!id || !['keluar', 'barangk eluar', 'barangkeluar'].includes(type.replace(/\\s+/g, ''))
+        || status !== 'NEEDS_ATTENTION' || row?.preflightBlocked !== true
+        || !Number.isFinite(qty) || qty <= 0 || row?.pairedMutationId
+        || syncing || bulkRunningRef.current) return;
+    setSyncing(true);
+    setError(null);
+    setResult(null);
+    try {
+      const freshStock = await fetchStock('ALL', { allowDemo: false });
+      const stockRows = Array.isArray(freshStock) ? freshStock : (freshStock?.items || freshStock?.data || []);
+      if (!Array.isArray(stockRows) || freshStock?.demo === true || stockRows.length === 0) {
+        throw new Error('Stok live tidak tersedia. Item tetap aman di antrean.');
+      }
+      const stockRow = stockRows.find((item) =>
+        String(item.entity || item.entitas || '').trim().toUpperCase() === String(row.entity || '').trim().toUpperCase()
+        && String(item.kode || item.kodeBarang || '').trim().toUpperCase() === String(row.kode || '').trim().toUpperCase()
+      );
+      const rawStock = stockRow?.stockAkhir ?? stockRow?.stok ?? stockRow?.sisa;
+      if (!stockRow || rawStock == null || rawStock === '' || !Number.isFinite(Number(rawStock))) {
+        throw new Error('Stok live untuk SKU dan entitas ini belum terverifikasi. Item tetap di antrean.');
+      }
+      if (Math.max(0, Number(rawStock)) >= qty) {
+        throw new Error('Stok kini sudah mencukupi. Item tidak dipindahkan ke HOLD; lakukan rekonsiliasi dan input ulang melalui Input.');
+      }
+      const staged = await callBackendAction('stageHoldFromPreflight', {
+        kode: row.kode, entitas: row.entity, qty, tanggal: row.tanggal,
+        clientItemId: id, keterangan: 'Pemulihan manual stock-race dari antrean Sinkronisasi',
+      });
+      if (staged?.success !== true || staged?.status !== 'OPEN'
+          || staged?.readBack?.matched !== true || staged?.mainSheetWrite !== false) {
+        throw new Error(staged?.error || staged?.code || 'HOLD belum terkonfirmasi. Item tetap aman di antrean.');
+      }
+      await removePendingByClientIds([id]);
+      setRows((prev) => prev.filter((item) => item.clientItemId !== id));
+      setResult({
+        synced: 0, failed: 0,
+        message: 'HOLD terverifikasi untuk seluruh qty ' + qty + '. Tidak ada penulisan ke sheet transaksi utama.',
+      });
+    } catch (err) {
+      setError(err?.message || 'HOLD manual gagal. Item tetap dipertahankan di antrean.');
     } finally {
       setSyncing(false);
     }
@@ -820,6 +878,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
                 onRetry={handleRetryItem}
                 onRemove={handleRemove}
                 onManualResolve={handleManualResolve}
+                onStageManualHold={handleStageManualHold}
                 syncing={isBusy}
                     mutationOption={buildHoldMutationOption(row, stockItems)}
                     stockSnapshot={stockItems.find((item) => String(item.entity || item.entitas || '').trim().toUpperCase() === String(row.entity || '').trim().toUpperCase() && String(item.kode || item.kodeBarang || '').trim().toUpperCase() === String(row.kode || '').trim().toUpperCase())}
