@@ -1276,7 +1276,6 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       }
       if (!itemsForRouting.length) continue;
 
-      let routingItems = itemsForRouting;
       // HOLD is explicitly staged from Input. Sync never classifies shortages or writes HOLD rows.
       // Reject dirty payloads locally; the backend remains the final stock/race guard.
       const routingItems = [];
