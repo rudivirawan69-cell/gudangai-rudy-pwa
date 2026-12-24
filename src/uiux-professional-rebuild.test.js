@@ -37,7 +37,7 @@ describe('GudangAI professional three-theme contract', () => {
     expect(token(block, 'bg-elevated')).toBe('#102B4B');
     expect(token(block, 'accent')).toBe('#75BFFF');
     expect(token(block, 'material-name')).toBe('layered-depth');
-    expect((token(block, 'surface-shadow').match(/rgba\\(/g) || [])).toHaveLength(3);
+    expect((token(block, 'surface-shadow').match(/rgba\(/g) || [])).toHaveLength(3);
     expect(token(block, 'surface-highlight')).not.toBe(token(themeBlock('soft_light'), 'surface-highlight'));
   });
 
