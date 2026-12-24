@@ -136,11 +136,11 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
         <header className="flex items-center gap-3">
           {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
           <div className="min-w-0 flex-1">
-            <h1 id="hold-queue-title" className="text-base font-extrabold text-slate-900">Antrean HOLD Independen</h1>
-            <p className="text-xs leading-relaxed text-slate-600">HOLD tanpa pasangan resmi pada kolom H:I. Realisasi hanya berjalan jika stok live cukup dan read-back transaksi terverifikasi.</p>
+            <h1 id="hold-queue-title" className="text-base font-extrabold text-slate-900">Antrean HOLD</h1>
+            <p className="text-xs leading-relaxed text-slate-600">Semua item HOLD ditampilkan di sini, termasuk yang memiliki pasangan H:I. Proses Mutasi tetap dilakukan melalui fungsi Mutasi terpisah.</p>
           </div>
         </header>
-        <MutasiHoldRiwayatPanel api={holdApi} operator="" laneFilter="holdIndependen" />
+        <MutasiHoldRiwayatPanel api={holdApi} operator="" />
       </section>
     );
   }
