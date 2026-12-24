@@ -84,7 +84,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="login-page">
+    <main className="ui-page-root login-page">
       <div className="login-page__content">
         <div
           className="login-visual"
