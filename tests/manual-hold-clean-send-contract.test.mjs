@@ -44,16 +44,17 @@ test('Input sends only clean positive-quantity rows and hands off with one-shot 
 });
 
 test('Stock-race rows cannot be blindly retried and require explicit live-stock resolution', () => {
-  const retry = extract(syncPage, 'const handleRetryItem = useCallback(async (row) => {', 'const handleResolveAttention = useCallback');
+  const retry = extract(syncPage, 'const handleRetryItem = useCallback(async (row) => {', 'const handleMarkSuccess');
   assert.match(retry, /queueStatus.*NEEDS_ATTENTION/);
   assert.doesNotMatch(retry, /syncPendingQueue/);
-  const resolve = extract(syncPage, 'const handleResolveAttention = useCallback', 'const handleMarkSuccess');
-  assert.match(resolve, /fetchStock\(row\.entity\)/);
+  const resolve = extract(syncPage, 'const handleStageManualHold = useCallback', 'const handleManualResolve = useCallback');
+  assert.match(resolve, /fetchStock\('ALL', \{ allowDemo: false \}\)/);
   assert.match(resolve, /stageHoldFromPreflight/);
   assert.match(resolve, /readBack\?\.matched\s*===\s*true/);
-  assert.match(resolve, /mainSheetWrite\s*===\s*false/);
+  assert.match(resolve, /mainSheetWrite\s*!==\s*false/);
   assert.match(resolve, /removePendingByClientIds\(\[id\]\)/);
-  assert.match(syncPage, /Periksa Stok/);
+  assert.match(resolve, /syncPendingQueue\(\{ clientItemIds: \[id\] \}\)/);
+  assert.match(syncPage, /Periksa Stok · HOLD jika kurang/);
 });
 
 test('Sync consumes auto-send and has no second classification or HOLD routing stage', () => {
