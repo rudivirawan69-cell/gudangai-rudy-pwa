@@ -162,7 +162,15 @@ html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app 
   gap: clamp(16px,2.4vw,28px);
 }
 .warehouse-choice-wrap { display: flex; flex-direction: column; min-width: 0; }
-.warehouse-choice { flex: 1; min-width: 0; border-radius: 26px !important; box-shadow: var(--surface-shadow) !important; }
+.warehouse-choice { flex: 1; min-width: 0; border-radius: 26px !important; box-shadow: var(--surface-shadow) !important; border:1px solid var(--surface-line); background:var(--surface-glass-strong); overflow:hidden; }
+.warehouse-selector__brand-mark { background:var(--accent-soft); color:var(--accent-strong); border:1px solid var(--surface-edge); box-shadow:var(--surface-shadow); }
+.warehouse-selector__eyebrow { color:var(--text-muted); letter-spacing:.16em; font-size:10px; font-weight:800; }
+html[data-theme="soft_light"] .warehouse-choice { background:linear-gradient(145deg,#FBF8F3,#F0E9E1); border-color:rgba(139,112,93,.28); box-shadow:7px 8px 18px rgba(114,93,76,.14),-6px -6px 14px rgba(255,255,255,.82),inset 0 1px 0 rgba(255,255,255,.9) !important; }
+html[data-theme="deep_ocean"] .warehouse-choice { background:linear-gradient(145deg,#173D65,#102B4B 58%,#0B223D); border-color:rgba(117,191,255,.4); box-shadow:0 14px 28px rgba(0,0,0,.34),0 26px 48px rgba(0,0,0,.28),inset 0 1px 0 rgba(180,220,255,.18) !important; }
+html[data-theme="graphite_titanium"] .warehouse-choice { background:linear-gradient(145deg,#292C33,#1A1C22 58%,#121419); border-color:rgba(214,166,76,.55); box-shadow:0 16px 30px rgba(0,0,0,.48),0 28px 52px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(214,166,76,.2) !important; }
+html[data-theme="soft_light"] .warehouse-choice__art :is(svg,canvas) { filter:sepia(.26) saturate(.78) hue-rotate(340deg); }
+html[data-theme="deep_ocean"] .warehouse-choice__art :is(svg,canvas) { filter:saturate(1.14) contrast(1.04); }
+html[data-theme="graphite_titanium"] .warehouse-choice__art :is(svg,canvas) { filter:grayscale(.72) sepia(.42) saturate(.92) contrast(1.12); }
 .warehouse-choice__action {
   min-height: 48px;
   margin-top: 12px;
