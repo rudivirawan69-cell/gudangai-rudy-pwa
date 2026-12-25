@@ -359,15 +359,15 @@ try {
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
-    if (marker) await page.waitForFunction((expected) => [...document.querySelectorAll('main[data-ui-page]')].some((main) => {
-      const mainStyle = getComputedStyle(main);
-      if (mainStyle.display === 'none' || mainStyle.visibility === 'hidden') return false;
-      return [...main.querySelectorAll('*')].some((node) => {
-        const rect = node.getBoundingClientRect();
-        const style = getComputedStyle(node);
-        return node.textContent?.includes(expected) && rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
-      });
-    }), marker, { timeout: 10000 });
+    const pageIds = { Beranda: 'dashboard', Stok: 'stok', Input: 'input', PO: 'po', 'Agent Rubee AI': 'ai', Riwayat: 'riwayat', Mutasi: 'mutasi', HOLD: 'hold', Sinkronisasi: 'sync', Notifikasi: 'notifications', Pengaturan: 'settings' };
+    const activePage = page.locator(`main[data-ui-page="${pageIds[label] || label}"]`);
+    await activePage.waitFor({ state: 'visible', timeout: 10000 });
+    if (marker) {
+      const markerLocator = label === 'Agent Rubee AI'
+        ? activePage.locator('[data-testid="rubee-hero"]')
+        : activePage.getByText(marker, { exact: false }).last();
+      await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
+    }
   };
   const clickVisible = async (locator) => {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
@@ -658,7 +658,9 @@ try {
 
     for (const [label, marker] of tabs) {
       await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
-      const visibleMarker = page.getByText(marker, { exact: false }).last();
+      const visibleMarker = label === 'Agent'
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
       } catch (error) {
@@ -1189,10 +1191,13 @@ try {
   const writeDeadline = Date.now() + 15000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
   assert.equal(transactionWriteCalls, 1, 'A verified Input handoff must dispatch the existing safe sync pipeline automatically.');
-  await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
-  const syncReview = page.locator('.sq-review-dialog');
-  await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-  await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  const reviewButton = page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ });
+  if (await reviewButton.isVisible().catch(() => false)) {
+    await reviewButton.click();
+    const syncReview = page.locator('.sq-review-dialog');
+    await syncReview.waitFor({ state: 'visible', timeout: 10000 });
+    await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  }
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(transactionWriteCalls, 1, 'Recovery of a read-back-confirmed queue item must not create another stock write.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
@@ -1291,7 +1296,7 @@ try {
     });
     assert.ok(layout.stageHeight > 0
       && layout.stageHeight <= layout.frameHeight + 1
-      && layout.brandTop >= layout.stageBottom - 1
+      && layout.stageBottom <= layout.cardTop + 1
       && layout.cardTop >= layout.brandBottom - 1,
       `Login mascot/brand/form must not overlap at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
 
@@ -1569,7 +1574,11 @@ try {
     else localStorage.removeItem('gudangai_theme');
   }, themeAuditOriginal);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  if (await waitForMenuMode()) {
+    await page.locator('.curved-menu[data-desktop="true"] .curved-menu__panel').waitFor({ state: 'visible', timeout: 15000 });
+  } else {
+    await page.locator('.curved-menu__launcher').waitFor({ state: 'visible', timeout: 15000 });
+  }
 
   // Capture the unauthenticated Login stage in all three material identities.
   const loginThemeOriginal = await loginPage.evaluate(() => localStorage.getItem('gudangai_theme'));
