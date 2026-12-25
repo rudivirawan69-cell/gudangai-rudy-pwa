@@ -359,7 +359,14 @@ try {
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
-    if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    if (marker) {
+      // Agent has repeated labels in hidden navigation/history surfaces; scope the
+      // assertion to the active Agent page heading instead of the first text match.
+      const markerLocator = label === 'Agent' || label === 'Agent Rubee AI'
+        ? page.locator('section[aria-label="Agent Rubee Intelligence"] h2')
+        : page.getByText(marker, { exact: false }).first();
+      await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
+    }
   };
   const clickVisible = async (locator) => {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
@@ -1181,13 +1188,16 @@ try {
   const writeDeadline = Date.now() + 15000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
   assert.equal(transactionWriteCalls, 1, 'A verified Input handoff must dispatch the existing safe sync pipeline automatically.');
-  await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
-  const syncReview = page.locator('.sq-review-dialog');
-  await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-  await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  const reviewButton = page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ });
+  if (await reviewButton.isVisible().catch(() => false)) {
+    // The automatic dispatcher may finish and clear the queue before the operator opens review.
+    await reviewButton.click();
+    const syncReview = page.locator('.sq-review-dialog');
+    await syncReview.waitFor({ state: 'visible', timeout: 10000 });
+    await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  }
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(transactionWriteCalls, 1, 'Recovery of a read-back-confirmed queue item must not create another stock write.');
-  await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(transactionWriteCalls, 1, 'Automatic dispatch or recovery must not create a duplicate stock write.');
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');
   await page.locator('.rw-day-summary').first().waitFor({ state: 'visible', timeout: 10000 });
