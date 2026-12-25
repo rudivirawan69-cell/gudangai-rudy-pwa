@@ -97,3 +97,11 @@ body:has(.nav-bar) { padding-bottom: calc(var(--bottom-nav-height) + env(safe-ar
 @media (prefers-reduced-motion: reduce) {
   .nav-btn, .nav-fab, .nav-label, .nav-underline { transition: none; }
 }
+
+/* Keep the Agent composer above the fixed mobile navigation hit area. */
+@media (max-width: 767px) {
+  .ai-rubee-composer {
+    position: relative;
+    transform: translateY(-24px);
+  }
+}
