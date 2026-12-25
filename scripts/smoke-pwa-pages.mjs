@@ -356,7 +356,7 @@ try {
         await launcher.click();
       }
     }
-    const menuButton = panel.getByRole('button', { name: label, exact: true });
+    const menuButton = panel.locator('.curved-menu__item').filter({ has: panel.locator('.curved-menu__label').getByText(label, { exact: true }) }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
     if (marker) {
