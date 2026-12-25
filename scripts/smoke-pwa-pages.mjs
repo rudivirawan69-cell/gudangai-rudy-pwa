@@ -356,16 +356,33 @@ try {
         await launcher.click();
       }
     }
-    const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
+    const menuButton = panel.getByRole('button', { name: label, exact: true });
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
     if (marker) {
       // Agent has repeated labels in hidden navigation/history surfaces; scope the
-      // assertion to the active Agent page heading instead of the first text match.
-      const markerLocator = label === 'Agent' || label === 'Agent Rubee AI'
-        ? page.locator('section[aria-label="Agent Rubee Intelligence"] h2')
+      // assertion to the active Agent page and report route/layout state on failure.
+      const isAgent = label === 'Agent' || label === 'Agent Rubee AI';
+      const markerLocator = isAgent
+        ? page.locator('main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] h2')
         : page.getByText(marker, { exact: false }).first();
-      await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
+      try {
+        if (isAgent) await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
+        await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
+      } catch (error) {
+        const diagnostic = await page.evaluate(() => {
+          const main = document.querySelector('main[data-ui-page]');
+          const section = document.querySelector('section[aria-label="Agent Rubee Intelligence"]');
+          const chain = [];
+          for (let node = section; node && chain.length < 5; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            const rect = node.getBoundingClientRect();
+            chain.push({ tag: node.tagName, className: String(node.className || '').slice(0, 120), display: style.display, visibility: style.visibility, height: Math.round(rect.height), width: Math.round(rect.width) });
+          }
+          return { activePage: main?.dataset.uiPage || null, agentSectionFound: !!section, chain, menuOpen: document.querySelector('.curved-menu')?.getAttribute('data-open') || null };
+        }).catch(() => null);
+        throw new Error(`Page marker not visible: ${label}; state=${JSON.stringify(diagnostic)}; cause=${error.message}`);
+      }
     }
   };
   const clickVisible = async (locator) => {
