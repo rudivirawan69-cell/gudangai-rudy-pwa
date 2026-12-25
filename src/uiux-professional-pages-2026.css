@@ -467,8 +467,10 @@ html[data-theme="graphite_titanium"] .warehouse-choice__art :is(svg,canvas) { fi
 
 /* AGENT — preserve full-height chat, make Rubee the anchor and actions compact. */
 .ai-page.ui-page-root { width:min(100%,1080px); max-width:1080px; padding:0 12px 24px; }
-/* Let the component's responsive gap utilities control full vs compact Agent spacing. */
-.ai-page.ui-page-root:has(.ai-rubee-hero--compact) { gap:2px; }
+/* Keep the floating navigation clear of the Agent composer on compact screens. */
+@media (max-width: 1099px) {
+  .curved-menu__launcher { bottom: env(safe-area-inset-bottom, 0px); height:58px; }
+}
 .ai-page .ai-rubee-hero { border-radius:22px !important; }
 .ai-page .ai-rubee-hero__controls button,.ai-page .ai-rubee-hero__icon-button {
   min-height:44px; border:1px solid var(--surface-edge); border-radius:13px;
