@@ -359,7 +359,15 @@ try {
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
-    if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    if (marker) await page.waitForFunction((expected) => [...document.querySelectorAll('main[data-ui-page]')].some((main) => {
+      const mainStyle = getComputedStyle(main);
+      if (mainStyle.display === 'none' || mainStyle.visibility === 'hidden') return false;
+      return [...main.querySelectorAll('*')].some((node) => {
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return node.textContent?.includes(expected) && rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+      });
+    }), marker, { timeout: 10000 });
   };
   const clickVisible = async (locator) => {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
