@@ -356,8 +356,10 @@ try {
         await launcher.click();
       }
     }
-    const menuButton = panel.locator('.curved-menu__item').filter({ has: panel.locator('.curved-menu__label').getByText(label, { exact: true }) }).first();
+    const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).filter({ has: page.locator('.curved-menu__label').filter({ hasText: label }) }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
+    const visibleMenuLabel = (await menuButton.locator('.curved-menu__label').innerText()).trim();
+    assert.equal(visibleMenuLabel, label, `Navigation item must match the requested exact label: ${label}`);
     await menuButton.click();
     if (marker) {
       // Agent has repeated labels in hidden navigation/history surfaces; scope the
