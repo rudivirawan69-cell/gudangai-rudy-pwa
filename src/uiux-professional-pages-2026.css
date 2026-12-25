@@ -606,7 +606,3 @@ html[data-theme="graphite_titanium"] .ai-page .ai-rubee-hero {
   }
 }
 
-/* Preserve more readable conversation space on compact mobile Agent layouts. */
-@media (max-width: 430px) {
-  .ai-page.ui-page-root { gap: 6px; }
-}
