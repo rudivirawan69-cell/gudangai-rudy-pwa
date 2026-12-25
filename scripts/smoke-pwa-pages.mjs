@@ -359,7 +359,7 @@ try {
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
-    if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    if (marker) await page.locator('main[data-ui-page]:visible').getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   };
   const clickVisible = async (locator) => {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
