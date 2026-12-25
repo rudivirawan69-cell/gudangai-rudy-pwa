@@ -466,7 +466,7 @@ html[data-theme="graphite_titanium"] .warehouse-choice__art :is(svg,canvas) { fi
 .settings-page .settings-menu-row { min-height:52px; border-radius:14px; padding:10px 14px; }
 
 /* AGENT — preserve full-height chat, make Rubee the anchor and actions compact. */
-.ai-page.ui-page-root { width:min(100%,1080px); max-width:1080px; padding:0 12px 24px; gap:10px; }
+.ai-page.ui-page-root { width:min(100%,1080px); max-width:1080px; padding:0 12px 24px; }
 .ai-page .ai-rubee-hero { border-radius:22px !important; }
 .ai-page .ai-rubee-hero__controls button,.ai-page .ai-rubee-hero__icon-button {
   min-height:44px; border:1px solid var(--surface-edge); border-radius:13px;
@@ -605,3 +605,4 @@ html[data-theme="graphite_titanium"] .ai-page .ai-rubee-hero {
     transition-duration:.01ms !important;
   }
 }
+

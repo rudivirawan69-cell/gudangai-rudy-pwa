@@ -105,7 +105,7 @@ html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graph
 
 /* MENU keeps its established click contract while sharing the same 3D theme and bounce physics. */
 .curved-menu__launcher.gp-menu-physics {
-  width:56px; min-width:56px; height:56px; padding:7px 8px;
+  width:56px; min-width:56px; height:53px; padding:7px 8px;
   border:1px solid var(--gp-menu-border);
   border-radius:16px;
   color:var(--gp-menu-fg);

@@ -4,8 +4,8 @@
   border: 0; background: rgba(2, 8, 23, .28); backdrop-filter: blur(2px);
 }
 .curved-menu__launcher {
-  position: fixed; z-index: 72; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-  display: inline-flex; min-width: 66px; height: 62px; flex-direction: column;
+  position: fixed; z-index: 72; bottom: env(safe-area-inset-bottom, 0px);
+  display: inline-flex; min-width: 66px; height: 55px; flex-direction: column;
   align-items: center; justify-content: center; gap: 2px; padding: 7px 12px;
   border: 1px solid color-mix(in srgb, var(--accent, #0e7490) 45%, white);
   border-radius: 22px; color: #fff; background: linear-gradient(145deg, var(--accent, #0e7490), color-mix(in srgb, var(--accent, #0e7490) 68%, #0b1724));

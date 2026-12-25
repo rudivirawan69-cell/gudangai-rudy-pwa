@@ -356,10 +356,36 @@ try {
         await launcher.click();
       }
     }
-    const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
+    const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).filter({ has: page.locator('.curved-menu__label').filter({ hasText: label }) }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
+    const visibleMenuLabel = (await menuButton.locator('.curved-menu__label').innerText()).trim();
+    assert.equal(visibleMenuLabel, label, `Navigation item must match the requested exact label: ${label}`);
     await menuButton.click();
-    if (marker) await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    if (marker) {
+      // Agent has repeated labels in hidden navigation/history surfaces; scope the
+      // assertion to the active Agent page and report route/layout state on failure.
+      const isAgent = label === 'Agent' || label === 'Agent Rubee AI';
+      const markerLocator = isAgent
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).first();
+      try {
+        if (isAgent) await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
+        await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
+      } catch (error) {
+        const diagnostic = await page.evaluate(() => {
+          const main = document.querySelector('main[data-ui-page]');
+          const section = document.querySelector('section[aria-label="Agent Rubee Intelligence"]');
+          const chain = [];
+          for (let node = section; node && chain.length < 5; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            const rect = node.getBoundingClientRect();
+            chain.push({ tag: node.tagName, className: String(node.className || '').slice(0, 120), display: style.display, visibility: style.visibility, height: Math.round(rect.height), width: Math.round(rect.width) });
+          }
+          return { activePage: main?.dataset.uiPage || null, agentSectionFound: !!section, chain, menuOpen: document.querySelector('.curved-menu')?.getAttribute('data-open') || null };
+        }).catch(() => null);
+        throw new Error(`Page marker not visible: ${label}; state=${JSON.stringify(diagnostic)}; cause=${error.message}`);
+      }
+    }
   };
   const clickVisible = async (locator) => {
     await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }));
@@ -650,7 +676,9 @@ try {
 
     for (const [label, marker] of tabs) {
       await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
-      const visibleMarker = page.getByText(marker, { exact: false }).last();
+      const visibleMarker = label === 'Agent'
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
       } catch (error) {
@@ -798,7 +826,10 @@ try {
         const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
         if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
       } else await openCurvedPage(label, marker);
-      await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+      const themeMarker = label === 'Agent'
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).first();
+      await themeMarker.waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
         surface: getComputedStyle(document.documentElement).getPropertyValue('--bg-elevated').trim(),
@@ -885,7 +916,10 @@ try {
           const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
           if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
         }
-        await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+        const visualMarker = label === 'Agent'
+          ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+          : page.getByText(markerText, { exact: false }).first();
+        await visualMarker.waitFor({ state: 'visible', timeout: 10000 });
         if (label === 'Input') {
           const cart = page.locator('main[data-ui-page="input"] .input-cart-row').first();
           await cart.waitFor({ state: 'visible', timeout: 10000 });
@@ -1181,13 +1215,16 @@ try {
   const writeDeadline = Date.now() + 15000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
   assert.equal(transactionWriteCalls, 1, 'A verified Input handoff must dispatch the existing safe sync pipeline automatically.');
-  await page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ }).click();
-  const syncReview = page.locator('.sq-review-dialog');
-  await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-  await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  const reviewButton = page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ });
+  if (await reviewButton.isVisible().catch(() => false)) {
+    // The automatic dispatcher may finish and clear the queue before the operator opens review.
+    await reviewButton.click();
+    const syncReview = page.locator('.sq-review-dialog');
+    await syncReview.waitFor({ state: 'visible', timeout: 10000 });
+    await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
+  }
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(transactionWriteCalls, 1, 'Recovery of a read-back-confirmed queue item must not create another stock write.');
-  await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(transactionWriteCalls, 1, 'Automatic dispatch or recovery must not create a duplicate stock write.');
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');
   await page.locator('.rw-day-summary').first().waitFor({ state: 'visible', timeout: 10000 });
