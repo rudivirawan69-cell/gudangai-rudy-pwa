@@ -73,7 +73,7 @@ test('operator can review a personal mutation draft and change its audit status 
 
   await expect(page.getByRole('heading', { name: 'Riwayat Mutasi' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ayam Fillet Dada' })).toBeVisible();
-  await expect(page.getByText('Catatan per akun dari Supabase. Perubahan status tidak menulis transaksi stok.')).toBeVisible();
+  await expect(page.getByText('Supabase · perubahan status tidak mengubah stok.')).toBeVisible();
   const stockWritesBeforeStatusChange = stockWrites;
   await page.getByRole('button', { name: 'Setujui draft' }).click();
   await expect(page.getByText('Disetujui', { exact: true })).toBeVisible();
