@@ -161,7 +161,7 @@ export default function MutationHistoryDashboard({ onBack, view = 'mutasi' }) {
         {onBack && <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><ArrowLeft className="h-5 w-5" /></button>}
         <div className="min-w-0 flex-1">
           <h1 id="mutation-history-title" className="flex items-center gap-2 text-base font-extrabold text-slate-900"><ArrowLeftRight className="page-title-icon h-5 w-5 text-cyan-700" />Riwayat Mutasi</h1>
-          <p className="text-xs leading-relaxed text-slate-600">Supabase · perubahan status tidak mengubah stok.</p>
+          <p className="text-xs leading-relaxed text-slate-600">Catatan per akun dari Supabase. Perubahan status tidak menulis transaksi stok.</p>
         </div>
         <button type="button" onClick={() => exportMutationHistoryCsv(items)} disabled={!items.length} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 disabled:opacity-40"><Download className="h-4 w-4" />CSV</button>
         <button type="button" onClick={() => void mutate()} disabled={isLoading} aria-label="Muat ulang" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} /></button>
