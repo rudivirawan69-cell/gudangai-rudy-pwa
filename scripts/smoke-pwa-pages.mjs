@@ -364,7 +364,7 @@ try {
       // assertion to the active Agent page and report route/layout state on failure.
       const isAgent = label === 'Agent' || label === 'Agent Rubee AI';
       const markerLocator = isAgent
-        ? page.locator('main[data-ui-page="ai"] section[aria-label="Agent Rubee Intelligence"] h2')
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
         : page.getByText(marker, { exact: false }).first();
       try {
         if (isAgent) await page.locator('main[data-ui-page="ai"]').waitFor({ state: 'visible', timeout: 10000 });
@@ -674,7 +674,9 @@ try {
 
     for (const [label, marker] of tabs) {
       await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
-      const visibleMarker = page.getByText(marker, { exact: false }).last();
+      const visibleMarker = label === 'Agent'
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
       } catch (error) {
@@ -822,7 +824,10 @@ try {
         const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
         if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
       } else await openCurvedPage(label, marker);
-      await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+      const themeMarker = label === 'Agent'
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        : page.getByText(marker, { exact: false }).first();
+      await themeMarker.waitFor({ state: 'visible', timeout: 10000 });
       const themeState = await page.evaluate(() => ({
         id: document.documentElement.getAttribute('data-theme'),
         surface: getComputedStyle(document.documentElement).getPropertyValue('--bg-elevated').trim(),
@@ -909,7 +914,10 @@ try {
           const openHistory = page.getByRole('button', { name: 'Buka riwayat chat' });
           if (await openHistory.isVisible().catch(() => false)) await openHistory.click();
         }
-        await page.getByText(markerText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+        const visualMarker = label === 'Agent'
+          ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+          : page.getByText(markerText, { exact: false }).first();
+        await visualMarker.waitFor({ state: 'visible', timeout: 10000 });
         if (label === 'Input') {
           const cart = page.locator('main[data-ui-page="input"] .input-cart-row').first();
           await cart.waitFor({ state: 'visible', timeout: 10000 });
