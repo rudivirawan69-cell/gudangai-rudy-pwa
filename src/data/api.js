@@ -1123,7 +1123,7 @@ export async function removePendingByClientIds(ids) {
 }
 export async function clearPendingQueue() { await mutateQueueLocal(() => []); return { success: true }; }
 export async function clearSyncedQueue() { await mutateQueueLocal(() => []); return { success: true }; }
-export async function syncPendingQueue({ clientItemIds = null, classifyOnly = false } = {}) {
+export async function syncPendingQueue({ clientItemIds = null, classifyOnly = false, includePairedMutations = false, commitReadyOnly = false } = {}) {
   const url = getApiUrl();
   if (!url || !navigator.onLine) return { synced: 0, failed: 0, skipped: true };
   if (_syncLock) return { synced: 0, failed: 0, skipped: true, reason: 'sync-in-progress' };
@@ -1146,7 +1146,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     let readBackHoldMutasiCount = 0;
     let readBackHoldIndependenCount = 0;
     let verificationPending = 0;
-    for (let offset = 0; !classifyOnly && offset < verificationCandidates.length; offset += 4) {
+    for (let offset = 0; !classifyOnly && !commitReadyOnly && offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
       // Retry each uncertain item through the same strict read-back gate used by
       // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
@@ -1174,10 +1174,28 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     }));
     const processQueue = queue.filter((entry) => entry.status !== 'PROCESSING');
     const targetIds = clientItemIds ? new Set(clientItemIds.map(String)) : null;
+    if (targetIds) {
+      const selectedPairIds = new Set();
+      for (const entry of queue) {
+        const pairId = String(entry.pairedMutationId || '');
+        if (!pairId) continue;
+        if ((entry.items || []).some((item) => targetIds.has(String(item.clientItemId || '')))) selectedPairIds.add(pairId);
+      }
+      if (selectedPairIds.size) {
+        for (const entry of queue) {
+          if (!selectedPairIds.has(String(entry.pairedMutationId || ''))) continue;
+          for (const item of entry.items || []) {
+            const id = String(item.clientItemId || '');
+            if (id) targetIds.add(id);
+          }
+        }
+      }
+    }
+    // Ambiguous writes require read-back first. Never include PENDING_VERIFY in a bulk resend.
     const eligibleItems = processQueue.flatMap((entry) => (entry.items || [])
       .filter((item) => {
         const paired = !!(entry.pairedMutationId || item.pairedMutationId);
-        if (paired) return false;
+        if (paired) return includePairedMutations && !classifyOnly;
         const itemStatus = String(item.queueStatus || '').toUpperCase();
         const entryStatus = String(entry.status || '').toUpperCase();
         // A blocked state on either level must not be masked by the other.
@@ -1186,6 +1204,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         if (item.holdStagePending || item.preflightBlocked || ['HOLD', 'HOLD_STAGING'].includes(itemStatus) || ['HOLD', 'HOLD_STAGING'].includes(entryStatus)) return false;
         if (itemStatus === 'NEEDS_ATTENTION' || entryStatus === 'NEEDS_ATTENTION') return false;
         const status = itemStatus || entryStatus;
+        if (commitReadyOnly && status !== 'READY_TO_SEND') return false;
         return true;
       })
       .map((item) => String(item.clientItemId || ''))
@@ -1324,6 +1343,138 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         }
       }
     }
+    const pairedGroups = new Map();
+    if (!classifyOnly && includePairedMutations) {
+    for (const entry of processQueue) {
+      for (const item of entry.items || []) {
+        const pairId = String(entry.pairedMutationId || item.pairedMutationId || '').trim();
+        const id = String(item.clientItemId || '');
+        if (!pairId || !id || !eligibleIds.has(id)) continue;
+        if (!pairedGroups.has(pairId)) pairedGroups.set(pairId, new Map());
+        pairedGroups.get(pairId).set(id, {
+          ...item, type: entry.type, entity: entry.entity, tanggal: entry.tanggal,
+          pairedMutationId: pairId,
+        });
+      }
+    }
+
+    for (const [pairId, byId] of pairedGroups.entries()) {
+      const pairItems = Array.from(byId.values());
+      const source = pairItems.find((item) => ['keluar', 'barangkeluar'].includes(String(item.type || '').toLowerCase()));
+      const target = pairItems.find((item) => ['masuk', 'barangmasuk'].includes(String(item.type || '').toLowerCase()));
+      const sourceId = String(source?.clientItemId || '');
+      const targetId = String(target?.clientItemId || '');
+      const validPair = pairItems.length === 2 && source && target
+        && sourceId && targetId && sourceId !== targetId
+        && ['CV', 'PT'].includes(String(source.entity || '').toUpperCase())
+        && ['CV', 'PT'].includes(String(target.entity || '').toUpperCase())
+        && String(source.entity || '').toUpperCase() !== String(target.entity || '').toUpperCase()
+        && Number.isFinite(Number(source.qty)) && Number(source.qty) > 0
+        && Number(source.qty) === Number(target.qty)
+        && !!normalizeTanggal(source.tanggal)
+        && normalizeTanggal(source.tanggal) === normalizeTanggal(target.tanggal)
+        && String(source.satuan || '').trim().toLowerCase() === String(target.satuan || '').trim().toLowerCase()
+        && String(source.kode || '').trim() && String(target.kode || '').trim();
+      if (!validPair) {
+        for (const id of pairItems.map((item) => String(item.clientItemId || '')).filter(Boolean)) {
+          preflightPendingIds.add(id);
+          failureDetails.set(id, 'Pasangan mutasi tidak lengkap atau identitas dua sisi tidak cocok. Tidak ada write yang dikirim.');
+        }
+        continue;
+      }
+
+      const sourceIdentity = queueItemIdentity(source);
+      const targetIdentity = queueItemIdentity(target);
+      const [sourceBefore, targetBefore] = await Promise.all([
+        verifyPendingItem(source),
+        verifyPendingItem(target),
+      ]);
+      const isApplied = (check) => check?.success === true && check?.readBack?.matched === true;
+      const isConfirmedNotWritten = (check, identity) => (
+        String(check?.status || '').toUpperCase() === 'NOT_WRITTEN'
+        && check?.confirmedNotWritten === true
+        && check?.readBack?.matched === false
+        && String(check?.transactionId || '') === identity.transactionId
+        && String(check?.nonce || '') === identity.nonce
+      );
+      const sourceBeforeApplied = isApplied(sourceBefore);
+      const targetBeforeApplied = isApplied(targetBefore);
+      const sourceBeforeNotWritten = isConfirmedNotWritten(sourceBefore, sourceIdentity);
+      const targetBeforeNotWritten = isConfirmedNotWritten(targetBefore, targetIdentity);
+
+      if (!(sourceBeforeApplied || sourceBeforeNotWritten) || !(targetBeforeApplied || targetBeforeNotWritten)) {
+        const message = sourceBefore.error || targetBefore.error || 'Read-back pasangan belum memastikan status kedua sisi.';
+        failureDetails.set(sourceId, message);
+        failureDetails.set(targetId, message);
+        continue;
+      }
+
+      let execution = null;
+      if (!(sourceBeforeApplied && targetBeforeApplied)) {
+        execution = await executePairedMutation({
+          pairId,
+          source: {
+            kode: source.kode, qty: Number(source.qty), tanggal: source.tanggal,
+            keterangan: source.keterangan || '',
+            transactionId: sourceIdentity.transactionId, nonce: sourceIdentity.nonce,
+            requestId: sourceIdentity.transactionId,
+          },
+          target: {
+            kode: target.kode, qty: Number(target.qty), tanggal: target.tanggal,
+            keterangan: target.keterangan || '',
+            transactionId: targetIdentity.transactionId, nonce: targetIdentity.nonce,
+            requestId: targetIdentity.transactionId,
+          },
+        });
+        requests += 1;
+      }
+
+      const [sourceAfter, targetAfter] = sourceBeforeApplied && targetBeforeApplied
+        ? [sourceBefore, targetBefore]
+        : await Promise.all([verifyPendingItem(source), verifyPendingItem(target)]);
+      const sourceApplied = isApplied(sourceAfter);
+      const targetApplied = isApplied(targetAfter);
+      let ledgerError = null;
+      for (const [leg, check] of [[source, sourceAfter], [target, targetAfter]]) {
+        if (!isApplied(check)) continue;
+        try {
+          await markPairedMutationSideApplied(leg, check.readBack || {});
+        } catch (error) {
+          ledgerError = error?.message || 'Execution ledger pasangan belum dapat diperbarui.';
+          break;
+        }
+      }
+      if (ledgerError) {
+        ledgerPendingIds.add(sourceId);
+        ledgerPendingIds.add(targetId);
+        failureDetails.set(sourceId, ledgerError);
+        failureDetails.set(targetId, ledgerError);
+        continue;
+      }
+
+      if (sourceApplied && targetApplied) {
+        for (const [leg, check] of [[source, sourceAfter], [target, targetAfter]]) {
+          const id = String(leg.clientItemId);
+          confirmedIds.add(id);
+          confirmedHistory.set(id, {
+            item: leg, type: leg.type, entity: leg.entity, tanggal: leg.tanggal,
+            readBack: check.readBack || null, isHold: false,
+            syncState: 'MUTATION_COMPLETED',
+          });
+        }
+      } else {
+        const message = execution?.error
+          || (execution?.status === 'REJECTED' ? 'Backend menolak pasangan mutasi; periksa identitas, qty, dan pemetaan H:I.' : 'Dua sisi mutasi belum sama-sama terkonfirmasi melalui read-back.');
+        failureDetails.set(sourceId, message);
+        failureDetails.set(targetId, message);
+        if (execution?.status === 'REJECTED' && execution?.writeOccurred === false) {
+          preflightPendingIds.add(sourceId);
+          preflightPendingIds.add(targetId);
+        }
+      }
+    }
+
+    }
     for (const id of conflictingIds) {
       preflightPendingIds.add(String(id));
       failureDetails.set(String(id), 'ID transaksi digunakan untuk payload yang berbeda. Perlu pemeriksaan manual.');
@@ -1427,7 +1578,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       failed: failed + verificationPending,
       readBackVerified,
       verificationPending,
-      groups: groups.size,
+      groups: groups.size + pairedGroups.size,
       requests,
       readyToSend,
       classifiedOnly: !!classifyOnly,
