@@ -1,7 +1,6 @@
 import { normalisasiRiwayatServer } from "./riwayatAdapter.js";
 import { readStoredSession } from './supabaseAuth';
 import { updateAgentMutationExecutionSide } from './mutationDrafts';
-import { preflightAndStageHolds } from './holdSyncPreflight.js';
 /** GudangAI RUDY — API layer; serial queue processing, chunk size 15, tanggal YYYY-MM-DD. */
 /** Paired-mutation 6.8.5 contract; preserve CV/PT write path and deterministic transaction identity. */
 const RETRY_COUNT = 2;
@@ -1202,6 +1201,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         // A blocked state on either level must not be masked by the other.
         // NEEDS_ATTENTION is released only by an explicit operator recovery action.
         if (itemStatus === 'PENDING_VERIFY' || entryStatus === 'PENDING_VERIFY') return false;
+        if (item.holdStagePending || item.preflightBlocked || ['HOLD', 'HOLD_STAGING'].includes(itemStatus) || ['HOLD', 'HOLD_STAGING'].includes(entryStatus)) return false;
         if (itemStatus === 'NEEDS_ATTENTION' || entryStatus === 'NEEDS_ATTENTION') return false;
         const status = itemStatus || entryStatus;
         if (commitReadyOnly && status !== 'READY_TO_SEND') return false;
@@ -1293,66 +1293,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
       }
       if (!itemsForRouting.length) continue;
 
-      let routingItems = itemsForRouting;
-      if (String(group.type || '').toLowerCase().includes('keluar')) {
-        const ordinaryOutgoingItems = itemsForRouting;
-        let classified = { cleanItems: [], holdItems: [], blockedItems: [] };
-        if (ordinaryOutgoingItems.length) {
-          try {
-            classified = await preflightAndStageHolds({
-              items: ordinaryOutgoingItems,
-              entity: group.entity,
-              tanggal: group.tanggal,
-              requestAction: (action, payload) => postJson({
-                action,
-                ...payload,
-                requestId: action === 'stageHoldFromPreflight'
-                  ? 'HOLD-STAGE-' + String(payload.clientItemId || '')
-                  : newIds().requestId,
-              }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS }),
-              onHoldStagePending: async (original, marker) => {
-                await updatePendingItemStates([original.clientItemId], marker ? 'HOLD_STAGING' : 'PENDING_REVIEW', marker
-                  ? { ...marker, holdStagePending: true }
-                  : { holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null });
-              },
-            });
-          } catch (error) {
-            for (const item of ordinaryOutgoingItems) {
-              const id = String(item.clientItemId || '');
-              preflightPendingIds.add(id);
-              failureDetails.set(id, (error?.message || 'Preflight stok live gagal.') + ' Item tetap berada di antrean.');
-            }
-          }
-        }
-
-        for (const held of classified.holdItems) {
-          const id = String(held.clientItemId || '');
-          if (!id) continue;
-          confirmedIds.add(id);
-          confirmedHoldIds.add(id);
-          if (held.holdLane === 'holdMutasi') confirmedHoldMutasiIds.add(id);
-          else if (held.holdLane === 'holdIndependen') confirmedHoldIndependentIds.add(id);
-          confirmedHistory.set(id, {
-            item: held,
-            type: group.type,
-            entity: group.entity,
-            tanggal: group.tanggal,
-            readBack: held.holdReadBack || null,
-            isHold: true,
-            syncState: held.holdLane === 'holdMutasi' ? 'HOLD_MUTASI' : 'HOLD_INDEPENDEN',
-            mutationRecommendation: null,
-          });
-        }
-        for (const blocked of classified.blockedItems) {
-          const id = String(blocked.clientItemId || '');
-          if (!id) continue;
-          preflightPendingIds.add(id);
-          failureDetails.set(id, blocked.lastError || blocked.code || 'Preflight belum dapat menyelesaikan item.');
-        }
-        routingItems = classified.cleanItems;
-      }
-
-      if (!routingItems.length) continue;
+      const routingItems = itemsForRouting;
       if (classifyOnly) {
         readyToSend += routingItems.filter((item) => !getAppliedMap()[String(item.clientItemId || '')]).length;
         continue;
@@ -1907,51 +1848,13 @@ export async function retryUnwrittenPendingItem(item) {
         };
   }
 
-  // Recover a HOLD stage that crossed the remote write boundary but whose local
-  // queue removal was interrupted. The stable clientItemId makes this replay safe.
-  if (currentItem.holdStagePending) {
-    const staged = await postJson({
-      action: 'stageHoldFromPreflight',
-      kode: currentItem.kode || currentItem.kodeBarang,
-      entitas: currentItem.entity || currentItem.entitas,
-      qty: Number(currentItem.qty),
-      tanggal: currentItem.tanggal,
-      clientItemId: currentItem.clientItemId,
-      keterangan: currentItem.keterangan || 'HOLD otomatis hasil preflight stok kurang',
-      requestId: 'HOLD-STAGE-' + String(currentItem.clientItemId),
-    }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS });
-    if (staged?.success === true && staged.status === 'OPEN' && staged.readBack?.matched === true) {
-      saveToHistory({
-        type: currentItem.type || 'barangKeluar',
-        entity: currentItem.entity || currentItem.entitas,
-        tanggal: currentItem.tanggal,
-        kode: currentItem.kode,
-        nama: currentItem.nama,
-        qty: 0,
-        originalQty: currentItem.qty,
-        keterangan: currentItem.keterangan || '',
-        source: 'queue-hold-recovered',
-        clientItemId: currentItem.clientItemId,
-        transactionId: staged.holdId || staged.transactionId || ('HOLD-' + currentItem.clientItemId),
-        status: 'hold',
-        readBack: staged.readBack,
-        items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: 0, satuan: currentItem.satuan || '' }],
-      });
-      await removePendingByClientIds([currentItem.clientItemId]);
-      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: staged.holdId || staged.transactionId, holdLane: currentItem.holdLane || 'holdIndependen' };
-    }
-    if (staged?.code !== 'STOCK_BECAME_AVAILABLE') {
-      return {
-        success: false, status: 'NEEDS_ATTENTION', code: staged?.code || 'HOLD_STAGE_UNVERIFIED',
-        writeSkipped: true,
-        error: staged?.error || 'Pemulihan HOLD belum terverifikasi. Item tetap di antrean.',
-      };
-    }
-    await updatePendingItemStates([currentItem.clientItemId], 'PENDING_VERIFY', {
-      holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null,
-      preflightBlocked: false, lastError: '',
-    });
-    currentItem = { ...currentItem, holdStagePending: false, preflightBlocked: false, queueStatus: 'PENDING_VERIFY' };
+  // Legacy HOLD-stage queue records are retained for audit and are never replayed as normal transactions.
+  if (currentItem.holdStagePending || String(currentItem.queueStatus || '').toUpperCase() === 'HOLD_STAGING') {
+    return {
+      success: false, status: 'NEEDS_ATTENTION', code: 'LEGACY_HOLD_REQUIRES_RECONCILIATION',
+      writeSkipped: true,
+      error: 'Antrean HOLD lama dipertahankan untuk rekonsiliasi. Tidak ada staging atau penulisan ulang otomatis.',
+    };
   }
 
   if (currentItem.preflightBlocked || String(currentItem.queueStatus || '').toUpperCase() === 'NEEDS_ATTENTION') {
@@ -1985,59 +1888,6 @@ export async function retryUnwrittenPendingItem(item) {
       writeSkipped: true,
       error: check?.error || 'Status server belum memastikan transaksi belum tertulis. Item ditahan untuk rekonsiliasi; tidak ada write ulang.',
     };
-  }
-
-  const isOutbound = ['keluar', 'barangkeluar'].includes(String(currentItem.type || 'barangKeluar').toLowerCase());
-  if (isOutbound && !currentItem.pairedMutationId) {
-    const classified = await preflightAndStageHolds({
-      items: [currentItem],
-      entity: currentItem.entity || currentItem.entitas,
-      tanggal: currentItem.tanggal,
-      requestAction: (action, payload) => postJson({
-        action,
-        ...payload,
-        requestId: action === 'stageHoldFromPreflight'
-          ? 'HOLD-STAGE-' + String(payload.clientItemId || '')
-          : newIds().requestId,
-      }, { retries: 1, timeoutMs: SINGLE_TIMEOUT_MS }),
-      onHoldStagePending: async (original, marker) => {
-        await updatePendingItemStates([original.clientItemId], marker ? 'HOLD_STAGING' : 'PENDING_VERIFY', marker
-          ? { ...marker, holdStagePending: true }
-          : { holdStagePending: false, holdLane: null, partnerCode: null, partnerEntity: null });
-      },
-    });
-    if (classified.holdItems.length) {
-      const held = classified.holdItems[0];
-      saveToHistory({
-        type: currentItem.type || 'barangKeluar',
-        entity: currentItem.entity || currentItem.entitas,
-        tanggal: currentItem.tanggal,
-        kode: currentItem.kode,
-        nama: currentItem.nama,
-        qty: 0,
-        originalQty: currentItem.qty,
-        keterangan: currentItem.keterangan || '',
-        source: 'queue-auto-recovered-hold',
-        clientItemId: currentItem.clientItemId,
-        transactionId: held.holdId || ('HOLD-' + currentItem.clientItemId),
-        status: 'hold',
-        syncState: 'HOLD_STAGED',
-        readBack: held.holdReadBack || null,
-        items: [{ kode: currentItem.kode, nama: currentItem.nama, qty: 0, satuan: currentItem.satuan || '' }],
-      });
-      await removePendingByClientIds([currentItem.clientItemId]);
-      return { success: true, status: 'HOLD', isHold: true, removed: true, holdId: held.holdId, holdLane: held.holdLane };
-    }
-    if (classified.blockedItems.length) {
-      const blocked = classified.blockedItems[0];
-      await updatePendingItemStates([currentItem.clientItemId], 'NEEDS_ATTENTION', {
-        preflightBlocked: true, lastError: blocked.lastError || blocked.code || 'Preflight belum dapat memverifikasi stok.',
-      });
-      return {
-        success: false, status: 'NEEDS_ATTENTION', code: blocked.code || 'PREFLIGHT_REJECTED',
-        writeSkipped: true, error: blocked.lastError || 'Preflight belum dapat memverifikasi stok.',
-      };
-    }
   }
 
   // Keep the same deterministic TX/nonce, but route the retry through the

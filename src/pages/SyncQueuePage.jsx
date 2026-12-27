@@ -32,6 +32,7 @@ import { recordMutationHistory } from '../data/mutationHistoryApi';
 const BATCH = 15;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
+const HOLD_MUTATION_UI_ENABLED = false;
 
 function formatHoldTimestamp(value) {
   if (!value) return '';
@@ -61,6 +62,10 @@ function flattenQueue(queue) {
     const items = entry.items || [];
     for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
       const it = items[itemIndex];
+      const itemStatus = String(it.queueStatus || '').toUpperCase();
+      const entryStatus = String(entry.status || '').toUpperCase();
+      if (entry.pairedMutationId || it.pairedMutationId || it.holdStagePending || it.preflightBlocked
+        || ['HOLD', 'HOLD_STAGING'].includes(itemStatus) || ['HOLD', 'HOLD_STAGING'].includes(entryStatus)) continue;
       const stableFallbackKey = [entryId || type, entity, tanggal, itemIndex, it.kode || 'item'].join('-');
       rows.push({
         key: it.clientItemId || stableFallbackKey,
@@ -122,7 +127,7 @@ const QUEUE_STATUS_LABEL = {
   HOLD: 'Ditahan — perlu input manual',
   PENDING_VERIFY: 'Perlu verifikasi',
   PENDING_REVIEW: 'Menunggu sinkronisasi',
-  READY_TO_SEND: 'Lolos preflight — siap kirim',
+  READY_TO_SEND: 'Siap dikirim',
   FAILED: 'Gagal kirim',
   ERROR: 'Gagal kirim',
   RETRY: 'Perlu kirim ulang',
@@ -140,6 +145,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const isPairedMutation = !!row.pairedMutationId;
   const requiresVerification = ['PENDING_VERIFY', 'HOLD_STAGING', 'NEEDS_ATTENTION'].includes(normalizedStatus);
+  if (!HOLD_MUTATION_UI_ENABLED && (normalizedStatus === 'HOLD' || normalizedStatus === 'HOLD_STAGING' || isPairedMutation || row.holdStagePending)) return null;
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
@@ -300,11 +306,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   useEffect(() => {
     if (stockItems.length > 0) return;
-    const hasHoldOrError = rows.some((r) => {
+    const hasFailureOrAttention = rows.some((r) => {
       const s = String(r.queueStatus || '').toUpperCase();
-      return s === 'HOLD' || s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
+      return s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
     });
-    if (!hasHoldOrError) return;
+    if (!hasFailureOrAttention) return;
     fetchStock('ALL', { allowDemo: false })
       .then((res) => {
         const list = Array.isArray(res) ? res : (res?.items || res?.data || []);
@@ -465,7 +471,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         holdIndependenCount: Number(sent.holdIndependenCount || 0),
         message: remaining
           ? 'Status server memastikan transaksi belum tertulis, tetapi pengiriman ulang belum terkonfirmasi. Item tetap di antrean.'
-          : 'Transaksi diproses melalui preflight dan read-back server. Item selesai atau masuk jalur HOLD sesuai hasil pemeriksaan.',
+          : 'Transaksi diproses melalui validasi per item dan read-back server. Item yang belum terkonfirmasi tetap di antrean.',
       });
     } catch (err) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
@@ -589,8 +595,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setProgress(null);
     const before = flattenQueue(getPendingQueue());
     try {
-      // One explicit action runs reconciliation, live outbound preflight,
-      // HOLD staging, and clean-only Spreadsheet writes in the existing API.
+      // One explicit action reconciles transaction identities and sends normal items through per-item backend validation.
       const res = await syncPendingQueue();
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
@@ -605,7 +610,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         skipped: !!res.skipped,
         message: res.skipped
           ? 'Pengiriman ditunda — perangkat offline atau proses sinkronisasi lain sedang berjalan.'
-          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. HOLD tetap dipisahkan otomatis.`,
+          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi.`,
       });
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
@@ -727,7 +732,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           {result && (
             <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
               <p className="font-semibold">{result.message}</p>
-              {(result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
+              {HOLD_MUTATION_UI_ENABLED && (result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {result.holdMutasiCount > 0 && (
                     <button type="button" onClick={() => onNavigate?.('mutasi')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
