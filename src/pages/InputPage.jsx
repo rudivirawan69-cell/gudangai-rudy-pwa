@@ -696,7 +696,7 @@ export default function InputPage({ onNavigate }) {
   };
 
   useEffect(() => {
-    void loadMutationRecommendations();
+    if (HOLD_MUTATION_UI_ENABLED) void loadMutationRecommendations();
   }, [loadMutationRecommendations, bootstrapRevision]);
 
   const openAgentDraft = (draft) => {
