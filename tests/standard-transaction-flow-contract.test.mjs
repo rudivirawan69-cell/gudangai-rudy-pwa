@@ -8,6 +8,8 @@ const app = read('src/App.jsx');
 const nav = read('src/components/CurvedMenu.jsx');
 const input = read('src/pages/InputPage.jsx');
 const syncPage = read('src/pages/SyncQueuePage.jsx');
+const backWarehouse = read('src/warehouse/BackWarehouseApp.jsx');
+const assistant = read('src/pages/AIAssistantPage.jsx');
 
 function section(source, startToken, endToken) {
   const start = source.indexOf(startToken);
@@ -17,7 +19,7 @@ function section(source, startToken, endToken) {
   return source.slice(start, end);
 }
 
-test('normal queue submission does not classify, stage HOLD, or execute paired Mutasi', () => {
+test('normal queue bypasses HOLD preflight and keeps paired ledger execution explicitly opt-in', () => {
   const sync = section(api, 'export async function syncPendingQueue', 'const HISTORY_KEY');
   assert.doesNotMatch(sync, /preflightAndStageHolds|stageHoldFromPreflight/);
   assert.match(sync, /includePairedMutations = false/);
@@ -52,9 +54,14 @@ test('HOLD and Mutasi are not registered as operator routes or main navigation e
   assert.doesNotMatch(nav, /id: ['"]hold['"]|id: ['"]mutasi['"]|label: ['"]HOLD['"]|label: ['"]Mutasi['"]/);
 });
 
-test('Input and Sync do not expose HOLD or Mutasi controls', () => {
+test('Input, Sync, Gudang Belakang, and Rubee do not expose retired HOLD/Mutasi UI', () => {
   assert.match(input, /const HOLD_MUTATION_UI_ENABLED = false/);
   assert.match(syncPage, /const HOLD_MUTATION_UI_ENABLED = false/);
   assert.match(input, /HOLD_MUTATION_UI_ENABLED &&/);
   assert.match(syncPage, /HOLD_MUTATION_UI_ENABLED &&/);
+  const visibleQueue = section(syncPage, 'function flattenQueue', 'function summarizeRows');
+  assert.match(visibleQueue, /entry\.pairedMutationId \|\| it\.pairedMutationId/);
+  assert.match(visibleQueue, /\['HOLD', 'HOLD_STAGING'\]/);
+  assert.doesNotMatch(backWarehouse, /buildMutationRecommendations|Notifikasi Mutasi CV|recommendationOpen/);
+  assert.doesNotMatch(assistant, /id: 'mutation'/);
 });
