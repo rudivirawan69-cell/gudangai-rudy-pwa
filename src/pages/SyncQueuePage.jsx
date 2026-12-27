@@ -62,6 +62,10 @@ function flattenQueue(queue) {
     const items = entry.items || [];
     for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
       const it = items[itemIndex];
+      const itemStatus = String(it.queueStatus || '').toUpperCase();
+      const entryStatus = String(entry.status || '').toUpperCase();
+      if (entry.pairedMutationId || it.pairedMutationId || it.holdStagePending || it.preflightBlocked
+        || ['HOLD', 'HOLD_STAGING'].includes(itemStatus) || ['HOLD', 'HOLD_STAGING'].includes(entryStatus)) continue;
       const stableFallbackKey = [entryId || type, entity, tanggal, itemIndex, it.kode || 'item'].join('-');
       rows.push({
         key: it.clientItemId || stableFallbackKey,
@@ -123,7 +127,7 @@ const QUEUE_STATUS_LABEL = {
   HOLD: 'Ditahan — perlu input manual',
   PENDING_VERIFY: 'Perlu verifikasi',
   PENDING_REVIEW: 'Menunggu sinkronisasi',
-  READY_TO_SEND: 'Lolos preflight — siap kirim',
+  READY_TO_SEND: 'Siap dikirim',
   FAILED: 'Gagal kirim',
   ERROR: 'Gagal kirim',
   RETRY: 'Perlu kirim ulang',
@@ -302,11 +306,11 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
 
   useEffect(() => {
     if (stockItems.length > 0) return;
-    const hasHoldOrError = rows.some((r) => {
+    const hasFailureOrAttention = rows.some((r) => {
       const s = String(r.queueStatus || '').toUpperCase();
-      return s === 'HOLD' || s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
+      return s === 'FAILED' || s === 'ERROR' || s === 'NEEDS_ATTENTION';
     });
-    if (!hasHoldOrError) return;
+    if (!hasFailureOrAttention) return;
     fetchStock('ALL', { allowDemo: false })
       .then((res) => {
         const list = Array.isArray(res) ? res : (res?.items || res?.data || []);
@@ -467,7 +471,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         holdIndependenCount: Number(sent.holdIndependenCount || 0),
         message: remaining
           ? 'Status server memastikan transaksi belum tertulis, tetapi pengiriman ulang belum terkonfirmasi. Item tetap di antrean.'
-          : 'Transaksi diproses melalui preflight dan read-back server. Item selesai atau masuk jalur HOLD sesuai hasil pemeriksaan.',
+          : 'Transaksi diproses melalui validasi per item dan read-back server. Item yang belum terkonfirmasi tetap di antrean.',
       });
     } catch (err) {
       setError(err?.message || 'Verifikasi ulang gagal. Item tetap dipertahankan di antrean.');
@@ -591,8 +595,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
     setProgress(null);
     const before = flattenQueue(getPendingQueue());
     try {
-      // One explicit action runs reconciliation, live outbound preflight,
-      // HOLD staging, and clean-only Spreadsheet writes in the existing API.
+      // One explicit action reconciles transaction identities and sends normal items through per-item backend validation.
       const res = await syncPendingQueue();
       const after = flattenQueue(getPendingQueue());
       const afterIds = new Set(after.map((row) => row.clientItemId).filter(Boolean));
@@ -607,7 +610,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
         skipped: !!res.skipped,
         message: res.skipped
           ? 'Pengiriman ditunda — perangkat offline atau proses sinkronisasi lain sedang berjalan.'
-          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi. HOLD tetap dipisahkan otomatis.`,
+          : `${res.synced ?? confirmedCount} item terkonfirmasi · ${after.length} item masih perlu verifikasi.`,
       });
     } catch (err) {
       setError(err?.message || 'Gagal mengeksekusi sinkronisasi.');
