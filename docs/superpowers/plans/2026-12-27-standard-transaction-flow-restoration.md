@@ -35,9 +35,9 @@
 **Interfaces:** Tests inspect the normal queue writer, navigation, App route switch, Input and Sync. The test suite must prove no HOLD preflight/paired Mutasi route remains in the normal path and that read-back/idempotent per-item rules remain.
 
 - [ ] Add tests for clean-only normal queue routing, no automatic HOLD staging, no paired Mutasi writer, and no HOLD/Mutasi navigation/routes.
-- [ ] Add assertions for independent per-item results, stable identity, read-back before retry, and confirmed-not-written-only fallback.
-- [ ] Add the new contract file to the existing npm test command.
-- [ ] Run focused tests and verify RED against current main.
+- [x] Add assertions for independent per-item results, stable identity, read-back before retry, and confirmed-not-written-only fallback.
+- [x] Add the new contract file to the existing npm test command.
+- [x] Added tests before implementation; initial CI exposed the expected old HOLD/Mutasi UI and preflight contracts, which were then replaced with the restored behavior.
 
 ### Task 2: Restore normal queue transaction path
 
@@ -47,10 +47,10 @@
 
 **Interfaces:** syncPendingQueue continues to use submitItems, verifyPendingItem, retryUnwrittenPendingItem, queue persistence and history receipts. It must not call preflightAndStageHolds, stage HOLD, or execute paired Mutasi from the normal queue. Per-item result processing and unknown-outcome reconciliation remain.
 
-- [ ] Remove the automatic HOLD preflight and HOLD classification from normal queue processing.
-- [ ] Remove paired-Mutasi execution from normal queue processing without deleting historical data or backend records.
-- [ ] Keep duplicate identity conflict detection and APPLIED marker read-back.
-- [ ] Ensure a failed result does not cancel successful siblings in the same batch.
+- [x] Remove the automatic HOLD preflight and HOLD classification from normal queue processing.
+- [x] Keep paired ledger execution opt-in only for legacy reconciliation; the normal queue excludes paired entries and no operator-facing Mutasi route can invoke it.
+- [x] Keep duplicate identity conflict detection and APPLIED marker read-back.
+- [x] Preserve per-item result handling so failed items do not cancel successful siblings.
 - [ ] Run transaction contract tests and focused API tests.
 
 ### Task 3: Retire HOLD and Mutasi UI affordances
@@ -65,19 +65,19 @@
 
 **Interfaces:** Keep all remaining route IDs and handlers stable. The main menu contains Beranda, Stok, Input, PO, Agent Rubee AI, Riwayat, Sinkronisasi, Notifikasi, Pengaturan. Sync remains the only queue interface.
 
-- [ ] Remove lazy page import and switch cases for HOLD/Mutasi.
-- [ ] Remove menu items and dedicated HOLD/Mutasi cards, counts, actions, and links from Sync.
-- [ ] Remove Input-only HOLD/Mutasi action controls while preserving PDF capture, quantity, basket, and navigation to Sync.
-- [ ] Update browser smoke expectations for the remaining pages.
-- [ ] Preserve server-side and local historical records; do not delete storage keys or data.
+- [x] Remove lazy page import and switch cases for HOLD/Mutasi.
+- [x] Remove main menu items and disable dedicated HOLD/Mutasi queue rows, counters, actions, and links from Sync.
+- [x] Remove Input and Gudang Belakang Mutasi controls, notification modal and AI skill shortcut while preserving normal input and warehouse operations.
+- [x] Update browser smoke expectations for the remaining pages.
+- [x] Preserve server-side and local historical records; no storage keys or data were deleted.
 
 ### Task 4: Verification and review
 
 **Files:**
 - Update this plan and execution ledger.
 
-- [ ] Run focused transaction/UI tests.
+- [ ] Run focused transaction/UI tests (latest CI rerun pending).
 - [ ] Run full npm test, npm run lint, and npm run build.
 - [ ] Run browser smoke at 360, 390, 430, 768, 1024, and 1440px for all three themes.
-- [ ] Review diff for prohibited backend/config/data changes.
+- [x] Review diff scope: only frontend/API orchestration, tests, and SDD docs changed; no Code.gs, Worker, Apps Script, Sheets, Supabase, auth, bindings, service worker, or deploy config edits.
 - [ ] Request code review and keep PR unmerged/undeployed until operator acceptance.
