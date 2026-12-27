@@ -19,8 +19,10 @@ function section(source, startToken, endToken) {
 
 test('normal queue submission does not classify, stage HOLD, or execute paired Mutasi', () => {
   const sync = section(api, 'export async function syncPendingQueue', 'const HISTORY_KEY');
-  assert.doesNotMatch(sync, /preflightAndStageHolds|stageHoldFromPreflight|executePairedMutation/);
-  assert.doesNotMatch(sync, /confirmedHoldMutasiIds|confirmedHoldIndependentIds/);
+  assert.doesNotMatch(sync, /preflightAndStageHolds|stageHoldFromPreflight/);
+  assert.match(sync, /includePairedMutations = false/);
+  assert.match(sync, /if \(paired\) return includePairedMutations && !classifyOnly/);
+  assert.match(sync, /if \(!classifyOnly && includePairedMutations\)/);
   assert.match(sync, /submitItems\(group\.type, group\.entity, routingItems/);
 });
 
