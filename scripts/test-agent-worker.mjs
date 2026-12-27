@@ -1776,14 +1776,12 @@ test('BACK transaction history validates its own items envelope without Front sh
   assert.equal(front.code, 'TRANSACTION_SOURCE_MISMATCH');
 });
 
-test('warehouse-aware UI exposes read-only recommendations and keeps BACK execution disabled', () => {
+test('warehouse-aware UI retires operator-facing Mutasi recommendations and keeps BACK execution disabled', () => {
   assert.match(assistantSource, /warehouseId: String\(warehouseId \|\| 'FRONT'\)/);
-  assert.match(assistantSource, /id: 'mutation'/);
+  assert.doesNotMatch(assistantSource, /id: 'mutation'/);
   assert.match(backWarehouseSource, /warehouseId="BACK"/);
-  assert.match(backWarehouseSource, /buildMutationRecommendations/);
-  assert.match(backWarehouseSource, /Notifikasi Mutasi CV/);
-  assert.match(backWarehouseSource, /Draft dan eksekusi mutasi dua sisi untuk Gudang Belakang belum diaktifkan/);
-  assert.match(inputSource, /callBackendAction\('getAllStock'/);
+  assert.doesNotMatch(backWarehouseSource, /buildMutationRecommendations|Notifikasi Mutasi CV|Draft dan eksekusi mutasi dua sisi/);
+  assert.match(inputSource, /const HOLD_MUTATION_UI_ENABLED = false/);
   assert.match(inputSource, /buildMutationRecommendations/);
   assert.match(inputSource, /stageAgentMutationDraft/);
   assert.match(inputSource, /MutationRecommendationCard/);
