@@ -61,16 +61,14 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('InputPage PR 1', () => {
 
-  it('keeps the Draft Mutasi panel visible without enabling unverified backend writes', async () => {
+  it('does not expose retired Mutasi draft UI or poll mutation recommendations', () => {
     seedCart([]);
     render(<InputPage />);
-    const bell = screen.getByRole('button', { name: 'Notifikasi Mutasi' });
-    fireEvent.click(bell);
-    expect(screen.getByRole('heading', { name: 'Notifikasi Mutasi CV ↔ PT' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText(/Login Supabase diperlukan untuk melihat draft mutasi/)).toBeInTheDocument());
-    expect(api.callBackendAction).toHaveBeenCalledWith('getAllStock', { entitas:'ALL' });
+    expect(screen.queryByRole('button', { name: 'Notifikasi Mutasi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Notifikasi Mutasi CV ↔ PT' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Pemeriksaan draft mutasi' })).not.toBeInTheDocument();
+    expect(api.callBackendAction).not.toHaveBeenCalledWith('getAllStock', { entitas:'ALL' });
     expect(api.stagePendingTransaction).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'KIRIM / APPROVE MUTASI' })).not.toBeInTheDocument();
   });
 
   it('melepas busy saat OCR foto gagal dan mengaktifkan semua tombol input', async () => {
