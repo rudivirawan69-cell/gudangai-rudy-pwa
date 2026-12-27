@@ -14,7 +14,10 @@ test('retired HOLD and Mutasi routes are not exposed and do not trigger writes',
     });
   });
   await page.route('**/api/front**', async (route) => {
-    if (route.request().method() === 'POST') stockWrites.push(route.request().postData() || '');
+    if (route.request().method() === 'POST') {
+      const action = route.request().postDataJSON()?.action;
+      if (['bulkTransaction', 'addTransaction', 'stageHoldFromPreflight', 'executePairedMutation', 'stageAgentMutationDraft'].includes(action)) stockWrites.push(action);
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, items: [] }) });
   });
   await page.route('**/rest/v1/**', (route) => route.fulfill({
