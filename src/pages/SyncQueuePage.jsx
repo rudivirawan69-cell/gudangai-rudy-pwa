@@ -32,6 +32,7 @@ import { recordMutationHistory } from '../data/mutationHistoryApi';
 const BATCH = 15;
 /** Batas konkureni read-back agar tidak membanjiri gateway. */
 const VERIFY_CONCURRENCY = 5;
+const HOLD_MUTATION_UI_ENABLED = false;
 
 function formatHoldTimestamp(value) {
   if (!value) return '';
@@ -140,6 +141,7 @@ const QueueItem = memo(function QueueItem({ row, onVerify, onRetry, onRemove, on
   const normalizedStatus = String(row.queueStatus || '').toUpperCase();
   const isPairedMutation = !!row.pairedMutationId;
   const requiresVerification = ['PENDING_VERIFY', 'HOLD_STAGING', 'NEEDS_ATTENTION'].includes(normalizedStatus);
+  if (!HOLD_MUTATION_UI_ENABLED && (normalizedStatus === 'HOLD' || normalizedStatus === 'HOLD_STAGING' || isPairedMutation || row.holdStagePending)) return null;
   return (
     <div className="sq-item sq-queue-item rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
       <div className="flex flex-col items-center text-center gap-2.5">
@@ -727,7 +729,7 @@ export default function SyncQueuePage({ onBack, onNavigate }) {
           {result && (
             <div className={`sq-result mt-3 rounded-xl border px-3 py-2.5 text-left text-xs ${result.failed > 0 || result.skipped ? 'sq-status--warning border-amber-200 bg-amber-50 text-amber-900' : 'sq-status--success border-emerald-200 bg-emerald-50 text-emerald-900'}`} role="status" aria-live="polite">
               <p className="font-semibold">{result.message}</p>
-              {(result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
+              {HOLD_MUTATION_UI_ENABLED && (result.holdMutasiCount > 0 || result.holdIndependenCount > 0 || result.holdCount > 0) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {result.holdMutasiCount > 0 && (
                     <button type="button" onClick={() => onNavigate?.('mutasi')} className="sq-action rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold text-amber-900">
