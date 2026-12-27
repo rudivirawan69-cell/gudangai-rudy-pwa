@@ -1185,15 +1185,10 @@ try {
   const writeDeadline = Date.now() + 15000;
   while (transactionWriteCalls !== 1 && Date.now() < writeDeadline) await page.waitForTimeout(100);
   assert.equal(transactionWriteCalls, 1, 'A verified Input handoff must dispatch the existing safe sync pipeline automatically.');
-  const reviewButton = page.getByRole('button', { name: /Tinjau Keranjang & Sinkronisasi/ });
-  if (await reviewButton.isVisible().catch(() => false)) {
-    await reviewButton.click();
-    const syncReview = page.locator('.sq-review-dialog');
-    await syncReview.waitFor({ state: 'visible', timeout: 10000 });
-    await syncReview.getByRole('button', { name: /Proses antrean — preflight & verifikasi otomatis/ }).click();
-  }
+  // The standard flow dispatches the verified item directly; no second-stage
+  // preflight/review action is part of the operator transaction path.
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(transactionWriteCalls, 1, 'Recovery of a read-back-confirmed queue item must not create another stock write.');
+  assert.equal(transactionWriteCalls, 1, 'Automatic dispatch must not create a duplicate stock write.');
   await page.getByText('Tidak ada item tertunda', { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await page.locator('.sq-item').count(), 0, 'A successfully confirmed queue item must leave the pending queue.');
   await openCurvedPage('Riwayat', 'Riwayat Transaksi');
