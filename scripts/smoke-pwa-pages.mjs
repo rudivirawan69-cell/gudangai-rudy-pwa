@@ -359,7 +359,7 @@ try {
     const menuButton = panel.locator('.curved-menu__item').filter({ hasText: label }).first();
     await menuButton.waitFor({ state: 'visible', timeout: 10000 });
     await menuButton.click();
-    const pageIds = { Beranda: 'dashboard', Stok: 'stok', Input: 'input', PO: 'po', 'Agent Rubee AI': 'ai', Riwayat: 'riwayat', Mutasi: 'mutasi', HOLD: 'hold', Sinkronisasi: 'sync', Notifikasi: 'notifications', Pengaturan: 'settings' };
+    const pageIds = { Beranda: 'dashboard', Stok: 'stok', Input: 'input', PO: 'po', 'Agent Rubee AI': 'ai', Riwayat: 'riwayat', Sinkronisasi: 'sync', Notifikasi: 'notifications', Pengaturan: 'settings' };
     const activePage = page.locator(`main[data-ui-page="${pageIds[label] || label}"]`);
     await activePage.waitFor({ state: 'visible', timeout: 10000 });
     if (marker) {
@@ -509,8 +509,6 @@ try {
     ['PO', 'Purchase order'],
     ['Agent', 'Agent Rubee Intelligence'],
     ['Riwayat', 'Riwayat Transaksi'],
-    ['Mutasi', 'Riwayat Mutasi'],
-    ['HOLD', 'Antrean HOLD Independen'],
     ['Sinkronisasi', 'Sinkronisasi'],
     ['Notifikasi', 'Notifikasi'],
     ['Pengaturan', 'Pengaturan'],
@@ -1503,8 +1501,6 @@ try {
     Input: '.input-tx-btn',
     Agent: '.ai-rubee-hero',
     Riwayat: '.rw-day-summary',
-    Mutasi: 'section[aria-label="Ringkasan riwayat mutasi"]',
-    HOLD: '.hm-panel',
     Sinkronisasi: '.sq-verify-panel',
     Notifikasi: '.notification-mark-all',
     Pengaturan: '.settings-menu-row',
