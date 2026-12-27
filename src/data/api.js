@@ -1146,7 +1146,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
     let readBackHoldMutasiCount = 0;
     let readBackHoldIndependenCount = 0;
     let verificationPending = 0;
-    for (let offset = 0; !classifyOnly && !commitReadyOnly && offset < verificationCandidates.length; offset += 4) {
+    for (let offset = 0; !classifyOnly && offset < verificationCandidates.length; offset += 4) {
       const batch = verificationCandidates.slice(offset, offset + 4);
       // Retry each uncertain item through the same strict read-back gate used by
       // the per-item Retry action. APPLIED is resolved; NOT_WRITTEN is resent
@@ -1183,6 +1183,7 @@ export async function syncPendingQueue({ clientItemIds = null, classifyOnly = fa
         // A blocked state on either level must not be masked by the other.
         // NEEDS_ATTENTION is released only by an explicit operator recovery action.
         if (itemStatus === 'PENDING_VERIFY' || entryStatus === 'PENDING_VERIFY') return false;
+        if (item.holdStagePending || item.preflightBlocked || ['HOLD', 'HOLD_STAGING'].includes(itemStatus) || ['HOLD', 'HOLD_STAGING'].includes(entryStatus)) return false;
         if (itemStatus === 'NEEDS_ATTENTION' || entryStatus === 'NEEDS_ATTENTION') return false;
         const status = itemStatus || entryStatus;
         return true;
