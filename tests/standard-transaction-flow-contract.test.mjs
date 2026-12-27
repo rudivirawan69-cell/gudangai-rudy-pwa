@@ -10,6 +10,9 @@ const input = read('src/pages/InputPage.jsx');
 const syncPage = read('src/pages/SyncQueuePage.jsx');
 const backWarehouse = read('src/warehouse/BackWarehouseApp.jsx');
 const assistant = read('src/pages/AIAssistantPage.jsx');
+const themeHook = read('src/hooks/useTheme.jsx');
+const themeTokens = read('src/theme-tokens.css');
+const uiuxSkill = read('.agents/skills/ui-ux-pro-max/SKILL.md');
 
 function section(source, startToken, endToken) {
   const start = source.indexOf(startToken);
@@ -64,4 +67,17 @@ test('Input, Sync, Gudang Belakang, and Rubee do not expose retired HOLD/Mutasi 
   assert.match(visibleQueue, /\['HOLD', 'HOLD_STAGING'\]/);
   assert.doesNotMatch(backWarehouse, /buildMutationRecommendations|Notifikasi Mutasi CV|recommendationOpen/);
   assert.doesNotMatch(assistant, /id: 'mutation'/);
+});
+
+test('retains all three theme modes and the repository UI/UX Pro Max skill', () => {
+  assert.match(themeHook, /THEME_IDS = \['soft_light', 'deep_ocean', 'graphite_titanium'\]/);
+  assert.match(themeHook, /label: 'Soft Light'/);
+  assert.match(themeHook, /label: 'Deep Ocean'/);
+  assert.match(themeHook, /label: 'Graphite Titanium'/);
+  assert.match(themeTokens, /data-theme="soft_light"/);
+  assert.match(themeTokens, /data-theme="deep_ocean"/);
+  assert.match(themeTokens, /data-theme="graphite_titanium"/);
+  assert.match(uiuxSkill, /name: ui-ux-pro-max/);
+  assert.match(uiuxSkill, /Accessibility/);
+  assert.match(uiuxSkill, /Layout & Responsive/);
 });
