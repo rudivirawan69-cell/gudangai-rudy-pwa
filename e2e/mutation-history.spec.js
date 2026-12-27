@@ -5,6 +5,16 @@ test('retired HOLD and Mutasi routes are not exposed and do not trigger writes',
   const mutationHistoryMethods = [];
   const stockWrites = [];
 
+  await page.route('**/auth/v1/user', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ id: 'playwright-operator', email: 'operator@example.test', app_metadata: {}, user_metadata: {} }),
+  }));
+  await page.route('**/api/agent/health', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true, primaryConfigured: true, model: 'E2E fixture' }),
+  }));
   await page.route('**/api/mutation-history**', async (route) => {
     mutationHistoryMethods.push(route.request().method());
     await route.fulfill({
