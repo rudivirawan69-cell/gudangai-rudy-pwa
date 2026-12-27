@@ -15,25 +15,24 @@ Extract only independently useful Rubee read-only knowledge/provenance improveme
 - Do not weaken tests or selectors to hide regressions.
 
 ## Task 1 — Source audit and extraction map
-- Inspect PR #399 and #433 diffs against the current main base.
-- Identify exact Rubee knowledge/provenance hunks and Agent mobile spacing/test hunks.
-- Reject all mutation draft/card/InputPage mutation UI and obsolete mutation-history E2E.
-- Record the exact file allowlist and decisions in this plan before source edits.
-- Expected: each proposed hunk maps to an allowed file and a test; no production transaction/backend mutation.
+- Inspected PR #399 and #433 diffs and verified current main Code.gs + Worker source.
+- PR #399's core knowledge modes and provenance validation are already implemented on main; its old worker patch is superseded by current `resolveAgentKnowledgeRequest`, so no duplicate Worker implementation is imported.
+- PR #399 mutation-draft UI/data changes and mutation-specific component tests are explicitly excluded.
+- PR #433's Agent heading scoping and most navigation smoke selectors are already present on main; its old E2E mutation-history change is excluded.
+- Exact implementation allowlist: `tests/agent-mobile-contract.test.mjs`, `package.json`, `scripts/smoke-pwa-pages.mjs`, and `src/pages/AIAssistantPage.jsx`. UI theme CSS, Worker, Code.gs, and database files are not to be modified.
+- Expected: only stale preflight smoke behavior and compact Agent spacing change; Rubee knowledge contract remains untouched and covered by existing tests.
 
 ## Task 2 — Rubee read-only knowledge
-- Add/adjust tests first for schema validation, provenance requirements, read-only knowledge mode, and rejection of mutation/draft actions.
-- Verify RED before implementation.
-- Port only safe Rubee knowledge/handler/documentation changes from PR #399.
-- Preserve blocked action list and ensure no new write action is exposed.
-- Expected: focused tests prove read-only behavior and fail if mutation action is reachable.
+- No runtime knowledge code is needed: main already exposes context/page/search/registry/mutasi through `getAgentKnowledge`, validates canonical UTC `sourceReadAt`, and keeps direct draft actions in `BLOCKED_AGENT_ACTIONS`.
+- Preserve this as a no-op extraction decision; retain existing `tests/agent-knowledge.test.mjs` and Agent Worker tests as the knowledge regression gate.
+- Expected: no Worker/Code.gs changes and no new mutation action is exposed.
 
 ## Task 3 — Agent mobile UX and smoke tests
-- Add/adjust tests first for mobile Agent spacing and heading scoping.
-- Verify RED before implementation.
-- Port only Agent mobile layout and valid page smoke improvements from PR #433.
-- Remove stale expectations only where they assert retired HOLD/Mutasi UI; preserve transaction and accessibility assertions.
-- Expected: mobile layout remains usable at 360–430px and no retired routes are referenced.
+- Added a failing-first contract test for Agent compact spacing, standard queue smoke behavior, and retention of the three-theme/UI-UX Pro Max foundation.
+- Verify RED on the current PR head before implementation.
+- Apply only the compact spacing delta from PR #433 to `AIAssistantPage.jsx`.
+- Remove the stale second-stage preflight click from `scripts/smoke-pwa-pages.mjs`; preserve the one-write assertion and empty-queue assertion.
+- Expected: mobile layout uses compact spacing and smoke validates the PR #436 direct-dispatch flow without retired UI.
 
 ## Task 4 — Full verification and review
 - Run full regression suite, lint, production build, Worker security tests, Agent tests, and browser/responsive smoke.
