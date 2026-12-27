@@ -51,3 +51,15 @@ Extract only independently useful Rubee read-only knowledge/provenance improveme
 - No mutation draft UI, card, route, poll, or action is reintroduced.
 - Mobile changes must not alter Agent conversation behavior or navigation semantics.
 - All three approved themes and responsive widths remain intact.
+
+## Execution ledger — 2026-12-27
+
+- Task 1 complete: PR #399/#433 diffs and main Code.gs/Worker audited. Rubee knowledge support is already present on main; no runtime code copied.
+- Task 2 complete as a no-op extraction: current read-only knowledge modes, provenance validation, and blocked direct mutation/draft actions retained unchanged.
+- Task 3 RED verified on test-only commit `860f86dc8a24c1a434bf3279b8d6b7e6c60d3916`: new contract test failed exactly two expected assertions (missing compact mobile spacing and obsolete preflight label); other 222 tests passed in the Agent Worker suite.
+- Task 3 GREEN implementation: smoke test no longer opens the obsolete second-stage preflight action; Agent page uses 1rem bottom padding and compact/full gaps of 2px/10px.
+- Latest Agent Worker workflow: PASS (`52054624837`). Harness2: PASS (`52054624833`). Supabase Auth: PASS (`52054624817`). Notion adapter: PASS (`52054624841`).
+- Full PWA regression/build/browser smoke (`52054624849`), canonical verification/build/smoke (`52054624877`), and CodeQL (`52054624855`) were still in progress at ledger update.
+- Review range: `6db7385ddb777e7df5b1b5f2b0a3134983bf45d4..44294e15b96a5278316a22ade41b4ff1a55fb436`.
+- Final review: self-review (no subagent tool). Diff limited to plan, package test registration, smoke test, Agent page spacing, and new contract tests. No Worker/Code.gs/backend/schema/auth/binding/deployment config changes. No HOLD/Mutasi operator UI restored.
+- Ruling: do not import PR #399 Worker hunks because current main has newer `resolveAgentKnowledgeRequest` and provenance validation; importing older patch would duplicate behavior and risk regressions. Cost if wrong: a subtle current behavior may be missing; existing knowledge/Agent Worker CI remains the guard.
