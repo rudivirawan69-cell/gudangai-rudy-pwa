@@ -8,7 +8,7 @@ import { createAgentMemory, deleteAgentMemory, listAgentMemories } from '../data
 import { createAgentReminder, deleteAgentReminder, listAgentReminders, parseNaturalReminder, updateAgentReminder } from '../data/agentReminders';
 import { formatAgentAttachmentContext, readAndValidateAgentAttachment } from '../ai/agentAttachmentValidation';
 import { getAgentRealityReply } from '../ai/agentRealityResponses';
-import { AlarmClock, ArrowDown, ArrowRight, ArrowUp, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlarmClock, ArrowDown, ArrowUp, Bell, BookOpen, Bot, Boxes, Camera, ClipboardList, FileCode2, FileSearch, Home, ImagePlus, Mic, PackageCheck, Presentation, Send, Share2, ShieldCheck, Sparkles, Square, MessageSquare, Thermometer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoiceAssistant } from '../ai/useVoiceAssistant';
 import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
