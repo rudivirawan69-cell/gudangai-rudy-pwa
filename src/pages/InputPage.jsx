@@ -20,6 +20,8 @@ import { createAgentMutationExecution, listAgentMutationDrafts, stageAgentMutati
 import { buildMutationRecommendations } from '../../shared/mutationRecommendations.js';
 import MutationRecommendationCard from '../components/MutationRecommendationCard';
 
+const HOLD_MUTATION_UI_ENABLED = false;
+
 const TX = [
   { id: 'masuk', label: 'Masuk', icon: PackagePlus },
   { id: 'keluar', label: 'Keluar', icon: PackageMinus },
@@ -891,7 +893,7 @@ export default function InputPage({ onNavigate }) {
       setAccuracy(null);
       setPdfReview([]);
       setReviewSourceLabel('PDF');
-      setStatusBanner(`${items.length} item tersimpan di antrean. Sinkronisasi mengambil alih pemeriksaan stok, HOLD, dan penulisan Spreadsheet.`);
+      setStatusBanner(`${items.length} item tersimpan di antrean. Sinkronisasi mengirim transaksi melalui validasi backend dan verifikasi hasil.`);
       onNavigate?.('sync');
     } catch (error) {
       const message = error?.message || 'Antrean tidak tersimpan. Item tetap ada di keranjang.';
@@ -910,10 +912,10 @@ export default function InputPage({ onNavigate }) {
         <h1 className="text-xl font-extrabold flex items-center gap-2 text-slate-900">
           <span className="page-title-icon"><PackagePlus className="w-5 h-5" aria-hidden="true" /></span> Input
         </h1>
-        <button type="button" onClick={() => { void loadAgentDrafts(true); void loadMutationRecommendations(); }} aria-label="Notifikasi Mutasi" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
+        {HOLD_MUTATION_UI_ENABLED && <button type="button" onClick={() => { void loadAgentDrafts(true); void loadMutationRecommendations(); }} aria-label="Notifikasi Mutasi" className="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
           <Bell className="size-4" />
           {agentDraftCount + mutationRecommendations.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{agentDraftCount + mutationRecommendations.length}</span>}
-        </button>
+        </button>}
         <button type="button" onClick={() => {
           const next = !dense;
           setDense(next);
@@ -923,7 +925,7 @@ export default function InputPage({ onNavigate }) {
         </button>
       </div>
 
-      {draftPanelOpen && <div className="fixed inset-0 z-[70] flex min-h-[100dvh] w-full items-start justify-center overflow-y-auto bg-[var(--bg-app)] p-0" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
+      {HOLD_MUTATION_UI_ENABLED && draftPanelOpen && <div className="fixed inset-0 z-[70] flex min-h-[100dvh] w-full items-start justify-center overflow-y-auto bg-[var(--bg-app)] p-0" role="dialog" aria-modal="true" aria-label="Draft Agent menunggu persetujuan">
         <section className="mutation-draft-page min-h-[100dvh] w-full max-w-none bg-[var(--bg-elevated)] p-4 shadow-none sm:p-6">
           <div className="flex items-center justify-between gap-3"><h2 className="text-base font-extrabold text-slate-900">Notifikasi Mutasi CV ↔ PT</h2><button type="button" onClick={() => setDraftPanelOpen(false)} aria-label="Tutup draft" className="rounded-lg p-2"><X className="size-4" /></button></div>
           {recommendationLoading && <p className="py-3 text-sm text-slate-500">Memeriksa stok CV dan PT dari sumber live…</p>}
@@ -949,7 +951,7 @@ export default function InputPage({ onNavigate }) {
           </article>)}</div>
         </section>
       </div>}
-      {activeMutationDraft && <section className="mutation-review-page fixed inset-0 z-[75] min-h-[100dvh] w-full overflow-y-auto overscroll-contain bg-[var(--bg-app)] p-4 pb-28 sm:p-6" aria-label="Pemeriksaan draft mutasi">
+      {HOLD_MUTATION_UI_ENABLED && activeMutationDraft && <section className="mutation-review-page fixed inset-0 z-[75] min-h-[100dvh] w-full overflow-y-auto overscroll-contain bg-[var(--bg-app)] p-4 pb-28 sm:p-6" aria-label="Pemeriksaan draft mutasi">
         <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-cyan-950">Pemeriksaan Mutasi CV ↔ PT · Mode Batch</h2><p className="text-xs text-cyan-900">{activeMutationDraft.title || activeMutationDraft.draftId}</p></div><button type="button" onClick={() => { setActiveMutationDraft(null); setMutationRows([]); }} className="rounded-lg p-1" aria-label="Tutup draft"><X className="size-4" /></button></div>
         <label className="mt-3 block text-xs font-bold text-cyan-950">Tanggal transaksi<input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="mt-1 w-full rounded-lg border border-cyan-200 bg-white p-2 text-sm text-slate-900" /></label>
         {mutationRows.map((row, index) => <div key={row.id} className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">
