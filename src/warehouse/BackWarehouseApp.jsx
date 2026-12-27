@@ -108,6 +108,8 @@ function getApi() {
   } });
 }
 
+const MUTATION_UI_ENABLED = false;
+
 export default function BackWarehouseApp({ onBack }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const [tab, setTab] = useState('home');
@@ -338,9 +340,9 @@ export default function BackWarehouseApp({ onBack }) {
   return <div className="back-app">
     <header className="back-topbar">
       <div className="back-brand"><span className="back-brand-icon"><Snowflake size={22}/></span><div><strong>GUDANG BELAKANG</strong><small>{title} · Cold Storage</small></div></div>
-      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Menunggu' : 'Gagal · Coba lagi'}</span><button className="back-icon-btn relative" onClick={() => setRecommendationOpen(true)} aria-label="Notifikasi rekomendasi mutasi"><Bell size={17}/>{mutationRecommendations.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{mutationRecommendations.length}</span>}</button><button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
+      <div className="back-top-actions"><span className={'back-connection ' + status}>{status === 'online' ? <Wifi size={14}/> : status === 'loading' ? <Activity size={14}/> : <WifiOff size={14}/>} {status === 'online' ? 'Terhubung' : status === 'loading' ? 'Menunggu' : 'Gagal · Coba lagi'}</span>{MUTATION_UI_ENABLED && <button className="back-icon-btn relative" onClick={() => setRecommendationOpen(true)} aria-label="Notifikasi rekomendasi mutasi"><Bell size={17}/>{mutationRecommendations.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-4 text-white">{mutationRecommendations.length}</span>}</button>}<button className="back-icon-btn" onClick={() => void load()} disabled={busy || submitting} aria-label="Muat ulang"><RefreshCw size={17} className={busy ? 'back-spin' : ''}/></button></div>
     </header>
-    {recommendationOpen && <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Rekomendasi mutasi CV dan PT">
+    {MUTATION_UI_ENABLED && recommendationOpen && <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Rekomendasi mutasi CV dan PT">
       <section className="my-3 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:my-8 sm:p-6">
         <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-extrabold text-slate-900">Notifikasi Mutasi CV ↔ PT</h2><p className="mt-1 text-xs text-slate-500">Gudang Belakang · berdasarkan stok live</p></div><button type="button" className="back-icon-btn" onClick={() => setRecommendationOpen(false)} aria-label="Tutup notifikasi"><X size={17}/></button></div>
         {recommendationError && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Rekomendasi belum dapat diverifikasi: {recommendationError}</p>}
