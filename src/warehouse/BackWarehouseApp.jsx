@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import {
-  Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Bell, Boxes,
+  Activity, AlertCircle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Boxes,
   CheckCircle2, ChevronDown, Clock3, Database, LayoutDashboard, Package,
   PackagePlus, Plus, RefreshCw, Search, ShieldCheck, Snowflake, Trash2, Wifi, WifiOff, X,
 } from 'lucide-react';
@@ -164,8 +164,6 @@ export default function BackWarehouseApp({ onBack }) {
     } catch (err) {
       setStatus('error');
       setError(safeMessage(err));
-      setMutationRecommendations([]);
-      setRecommendationError(safeMessage(err));
     } finally {
       setBusy(false);
     }
