@@ -1102,7 +1102,7 @@ html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.se
   outline-offset: 3px;
 }
 html[data-theme] :is(.dashboard-shell,.sk-page,.input-page,.po-page,.rw-page,.settings-page,.sq-page,.notifications-page,.mh-dashboard) :is(button,.btn-primary,.btn-secondary) {
-  min-height: 42px;
+  min-height: 44px;
 }
 html[data-theme] .dashboard-shell {
   display: flex;
