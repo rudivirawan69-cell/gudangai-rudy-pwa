@@ -29,7 +29,7 @@
 .curved-menu__panel--right { right: 12px; }
 .curved-menu__panel--left { left: 12px; }
 .curved-menu__panel-head { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; color:var(--text-muted,#64748b); font-size:10px; font-weight:900; letter-spacing:.16em; }
-.curved-menu__panel-head button { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--border,#dbe4ec); border-radius:10px; background:var(--bg-muted,#f1f5f9); color:inherit; }
+.curved-menu__panel-head button { display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--border,#dbe4ec); border-radius:10px; background:var(--bg-muted,#f1f5f9); color:inherit; }
 .curved-menu__grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
 .curved-menu__item {
   position:relative; display:flex; min-width:0; min-height:82px; flex-direction:column;
