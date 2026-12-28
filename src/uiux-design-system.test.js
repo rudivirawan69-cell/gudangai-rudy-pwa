@@ -288,3 +288,12 @@ describe('GudangAI unified UI theme system', () => {
 
 
 });
+
+describe('Theme-wide accessible interaction targets', () => {
+  it('keeps shared page action controls at least 44px high in every theme', () => {
+    const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
+    const rule = authority.match(/html\\[data-theme\\] :is\\(\\.dashboard-shell,\\.sk-page,\\.input-page,\\.po-page,\\.rw-page,\\.settings-page,\\.sq-page,\\.notifications-page,\\.mh-dashboard\\) :is\\(button,\\.btn-primary,\\.btn-secondary\\)\\s*\\{([^}]+)\\}/);
+    expect(rule, 'Shared page action target rule must exist').toBeTruthy();
+    expect(rule[1]).toMatch(/min-height:\\s*(4[4-9]|[5-9][0-9]|[1-9][0-9]{2,})px/);
+  });
+});
