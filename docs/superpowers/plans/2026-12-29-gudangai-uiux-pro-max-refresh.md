@@ -13,6 +13,7 @@
 ## Global Constraints
 
 - Preserve existing authentication, routing, API contracts, Cloudflare Worker, Apps Script, database schemas, sync queue, and transaction behavior.
+- **No HOLD or Mutasi UI/UX anywhere in the PWA:** no navigation entries, routes, pages, panels, cards, buttons, badges, explanatory copy, or visual treatment for HOLD/Mutasi. Preserve backend/data/queue safety mechanisms and existing transaction contracts; do not delete or rewrite those mechanisms as part of a presentation-only task.
 - Preserve Gudang Depan–Gudang Belakang data, theme, storage-key, and transaction-context isolation.
 - Preserve all three approved themes: Soft Light (Soft Clay), Deep Ocean (layered 3D depth), and Graphite Titanium (layered 3D depth with crisp contours).
 - Do not change app header, authentication, API contracts, Worker, Code.gs, spreadsheet IDs, sync queue, or deployment workflows during this UI-only task.
@@ -42,10 +43,11 @@
 - Consumes: existing CSS variables, page roots, React components, theme selector state.
 - Produces: verified file map and design-token usage map; no production-code changes.
 
-- [ ] **Step 1:** Inventory all page roots, shared surfaces, active theme selectors, stylesheet import order, and existing UI tests.
-- [ ] **Step 2:** Run the UI-UX Pro Max design-system and React-stack searches for enterprise warehouse dashboard, accessibility, responsive layout, and CSS patterns; record applicable rules and avoid replacing approved theme identities.
-- [ ] **Step 3:** Inspect open UI PRs #408 and #433 for overlap; do not merge or cherry-pick unverified changes.
-- [ ] **Step 4:** Record baseline test/lint/build results and known failures before edits.
+- [x] **Step 1:** Inventory all page roots, shared surfaces, active theme selectors, stylesheet import order, and existing UI tests.
+- [x] **Step 2:** Review the repository-local UI-UX Pro Max rule set and record applicable accessibility, responsive, CSS, typography, interaction, and performance rules in `docs/superpowers/audits/2026-12-29-uiux-task-1-baseline.md`. The local Python design-search scripts could not be executed in this GitHub-only environment; use the installed skill guidance and existing project token system rather than inventing a new design recipe.
+- [x] **Step 3:** Inspect open UI PRs #408 and #433 for overlap; both are non-mergeable and overlap shared visual/test files. Do not merge or cherry-pick unverified changes.
+- [x] **Step 4:** Record baseline test/lint/build results and known failures before edits. Baseline `81e450d` has a non-UI production deployment failure: `Preflight current canonical runtime before D1 migration` fails in the `Deploy canonical Cloudflare Worker` job after `Verify source and production build` passes. Do not modify deployment workflow or count this as a UI regression.
+- [x] **Step 5:** Confirm retired HOLD/Mutasi routes remain absent using `e2e/mutation-history.spec.js`; explicitly inspect `src/App.jsx`, `src/components/CurvedMenu.jsx`, `src/pages/SyncQueuePage.jsx`, and `src/pages/InputPage.jsx`. No HOLD/Mutasi UI assertions or visual states are to be added; test only that retired routes and menu entries remain absent.
 
 ### Task 2: Theme-token and CSS-cascade integrity
 
@@ -121,9 +123,9 @@
 - Consumes: existing stock data, original transaction quantities, validation outcomes, sync queue states, and history adapters.
 - Produces: more legible operational screens; no transaction payload, quantity, validation, retry, or persistence changes.
 
-- [ ] **Step 1:** Add failing presentation tests for status clarity, form labels, focus order, overflow, and distinct ready/hold/sync states.
+- [ ] **Step 1:** Add failing presentation tests for status clarity, form labels, focus order, overflow, and distinct normal queue states (pending, ready, verifying, failed, synced). Explicitly assert that HOLD/Mutasi labels, cards, panels, and actions are not rendered.
 - [ ] **Step 2:** Verify the tests fail as expected.
-- [ ] **Step 3:** Make scoped visual changes only; preserve all transaction and adapter contracts.
+- [ ] **Step 3:** Make scoped visual changes only; preserve all transaction and adapter contracts. Do not introduce or style HOLD/Mutasi UI; preserve the existing retired-route non-exposure.
 - [ ] **Step 4:** Run page tests and all transaction/queue contract tests.
 - [ ] **Step 5:** Commit the verified operational-page changes.
 
