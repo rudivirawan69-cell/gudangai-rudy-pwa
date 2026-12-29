@@ -110,7 +110,7 @@ html[data-theme="graphite_titanium"] .warehouse-choice__art { color:#e9bd61; }
 
 @media (min-width: 760px) {
   html[data-theme] .warehouse-selector__grid {
-    grid-template-columns: repeat(2,minmax(0,1fr))!important;
+    grid-template-columns: minmax(0,1fr)!important;
     align-items: stretch;
     gap: 22px;
   }
