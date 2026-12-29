@@ -113,6 +113,41 @@ function DonutPO({ complete, progress, pending, size = 140 }) {
   );
 }
 
+function ArrivalQuantityDonut({ items = [] }) {
+  const totals = items.reduce((acc, item) => {
+    const ordered = Math.max(0, Number(item.qtyPO) || 0);
+    const arrived = Math.min(ordered, Math.max(0, Number(item.qtyDatang) || 0));
+    acc.ordered += ordered;
+    acc.arrived += arrived;
+    return acc;
+  }, { ordered: 0, arrived: 0 });
+  const remaining = Math.max(0, totals.ordered - totals.arrived);
+  const pct = totals.ordered > 0 ? Math.round((totals.arrived / totals.ordered) * 100) : 0;
+  const radius = 48;
+  const circumference = 2 * Math.PI * radius;
+  const arrivedLength = totals.ordered > 0 ? (totals.arrived / totals.ordered) * circumference : 0;
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-cyan-50/70 p-3" aria-label="Grafik kuantitas kedatangan barang PO">
+      <p className="text-xs font-extrabold text-slate-800 text-center">Realisasi kedatangan barang</p>
+      <div className="relative mx-auto mt-2 h-36 w-36">
+        <svg viewBox="0 0 120 120" className="-rotate-90" role="img" aria-label={`Barang datang ${totals.arrived} dari ${totals.ordered} unit`}>
+          <circle cx="60" cy="60" r={radius} fill="none" stroke="#dbeafe" strokeWidth="13" />
+          {totals.ordered > 0 && <circle cx="60" cy="60" r={radius} fill="none" stroke="#06b6d4" strokeWidth="13" strokeLinecap="round" strokeDasharray={`${arrivedLength} ${circumference-arrivedLength}`} />}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <strong className="text-3xl font-black tabular-nums text-slate-900">{totals.ordered > 0 ? pct + '%' : '—'}</strong>
+          <span className="text-[10px] font-semibold text-slate-500">sudah datang</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-cyan-100/80 px-3 py-2 text-center"><p className="text-[10px] font-bold text-cyan-800">Barang datang</p><p className="text-lg font-black tabular-nums text-cyan-950">{totals.arrived.toLocaleString('id-ID')}</p><p className="text-[9px] text-cyan-800">unit aktual</p></div>
+        <div className="rounded-xl bg-amber-100/80 px-3 py-2 text-center"><p className="text-[10px] font-bold text-amber-800">Belum datang</p><p className="text-lg font-black tabular-nums text-amber-950">{remaining.toLocaleString('id-ID')}</p><p className="text-[9px] text-amber-800">unit tersisa</p></div>
+      </div>
+      {totals.ordered === 0 && <p className="mt-2 text-center text-[10px] text-slate-500">Kuantitas PO belum tersedia dari sumber aktif.</p>}
+    </section>
+  );
+}
+
 function DivisionStatus3D({ sourceRows }) {
   const rows = useMemo(() => {
     // Dashboard Live adalah satu-satunya sumber angka total/status per divisi.
@@ -1346,19 +1381,27 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
 
             {activeTriangleCard === 'ops' && (
               <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: 'Koneksi API', value: connectionOnline ? 'Online' : connection.status === 'error' ? 'Gangguan' : 'Memeriksa' },
-                    { label: 'Autentikasi', value: authLabel },
-                    { label: 'Realtime', value: realtimeLabel },
-                    { label: 'Pemeriksaan terakhir', value: connectionLastCheck },
-                  ].map((item) => (
-                    <div key={item.label} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
-                      <p className="mt-1 break-words text-xs font-bold text-slate-900">{item.value}</p>
-                    </div>
-                  ))}
+                <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 p-3 text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-cyan-200">Live service monitor</p><p className="mt-1 text-base font-extrabold">Jaringan layanan PWA</p></div>
+                    <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${connectionOnline ? 'bg-emerald-400/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>{connectionOnline ? 'API ONLINE' : 'PERLU CEK'}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Koneksi layanan PWA">
+                    {[
+                      { label: 'API Spreadsheet', state: connectionOnline ? 'Online' : connection.status === 'error' ? 'Error' : 'Checking', ok: connectionOnline },
+                      { label: 'Supabase Auth', state: authLabel, ok: authState === 'authenticated' || String(authLabel).toLowerCase() === 'aktif' },
+                      { label: 'Realtime', state: realtimeLabel, ok: realtimeStatus?.state === 'online' },
+                    ].map((item) => (
+                      <div key={item.label} className="rounded-xl border border-white/10 bg-white/10 p-2">
+                        <div className={`mb-2 h-1.5 rounded-full ${item.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                        <p className="text-[9px] font-semibold text-slate-200">{item.label}</p>
+                        <p className="mt-1 text-[11px] font-extrabold">{item.state}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] text-cyan-100/80">Pemeriksaan terakhir: {connectionLastCheck}</p>
                 </div>
+                <OperationalConnectionManager authStatus={typeof authState === 'string' ? authState : (authState?.status || authState?.state || 'unknown')} connection={connection} realtimeStatus={realtimeStatus} onCheckSpreadsheet={operationalStatus?.onCheckSpreadsheet} onNavigate={onNavigate} />
                 {connection.message && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{connection.message}</p>}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => operationalStatus?.onCheckSpreadsheet?.()} className="inline-flex min-h-[44px] items-center rounded-xl border border-cyan-700 px-4 text-xs font-semibold text-cyan-800 hover:bg-cyan-50">Periksa koneksi</button>
@@ -1368,23 +1411,34 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
             )}
 
             {activeTriangleCard === 'divisi' && (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 space-y-3">
                 {divisionRows.length ? (
-                  <ul className="space-y-2">
-                    {divisionRows.map((row, idx) => (
-                      <li key={row.divisi || row.nama || row.name || idx} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-slate-900">{row.divisi || row.nama || row.name || '-'}</span>
-                          <span className="text-[11px] font-bold text-slate-700">{(Number(row.total ?? row.totalItem) || 0).toLocaleString('id-ID')} SKU</span>
-                        </div>
-                        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                          <div className="rounded-lg bg-emerald-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-emerald-800">Aman</p><p className="text-sm font-black tabular-nums text-emerald-900">{(Number(row.aman) || 0).toLocaleString('id-ID')}</p></div>
-                          <div className="rounded-lg bg-amber-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-amber-800">Waspada</p><p className="text-sm font-black tabular-nums text-amber-900">{(Number(row.waspada) || 0).toLocaleString('id-ID')}</p></div>
-                          <div className="rounded-lg bg-rose-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-rose-800">Kritis</p><p className="text-sm font-black tabular-nums text-rose-900">{(Number(row.kritis) || 0).toLocaleString('id-ID')}</p></div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="space-y-3" aria-label="Grafik batang horizontal status divisi">
+                    {divisionRows.map((row, idx) => {
+                      const total = Math.max(0, Number(row.total ?? row.totalItem) || 0);
+                      const aman = Math.max(0, Number(row.aman) || 0);
+                      const waspada = Math.max(0, Number(row.waspada) || 0);
+                      const kritis = Math.max(0, Number(row.kritis) || 0);
+                      const safePct = total ? aman / total * 100 : 0;
+                      const warnPct = total ? waspada / total * 100 : 0;
+                      const criticalPct = total ? kritis / total * 100 : 0;
+                      return (
+                        <section key={row.divisi || row.nama || row.name || idx} className="rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-extrabold text-slate-900">{row.divisi || row.nama || row.name || '-'}</h4><span className="text-[11px] font-bold tabular-nums text-slate-700">{total.toLocaleString('id-ID')} SKU</span></div>
+                          <div className="division-horizontal-bar mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`Aman ${aman}, Waspada ${waspada}, Kritis ${kritis}`}>
+                            <span className="bg-emerald-500" style={{ width: `${safePct}%` }} />
+                            <span className="bg-amber-400" style={{ width: `${warnPct}%` }} />
+                            <span className="bg-rose-500" style={{ width: `${criticalPct}%` }} />
+                          </div>
+                          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                            <div><p className="text-[10px] font-semibold text-emerald-700">Aman</p><p className="text-sm font-black tabular-nums text-emerald-900">{aman.toLocaleString('id-ID')}</p></div>
+                            <div><p className="text-[10px] font-semibold text-amber-700">Waspada</p><p className="text-sm font-black tabular-nums text-amber-900">{waspada.toLocaleString('id-ID')}</p></div>
+                            <div><p className="text-[10px] font-semibold text-rose-700">Kritis</p><p className="text-sm font-black tabular-nums text-rose-900">{kritis.toLocaleString('id-ID')}</p></div>
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
                 ) : <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600">Data status per divisi belum tersedia dari Dashboard Live. Angka tidak dibuat dari stok lokal.</p>}
                 <button type="button" onClick={() => onNavigate?.('stok')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Stok</button>
               </div>
@@ -1392,6 +1446,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
 
             {activeTriangleCard === 'po' && (
               <div className="mt-3 space-y-3">
+                <ArrivalQuantityDonut items={poData?.items || []} />
                 <div className="grid grid-cols-3 gap-2 text-center">
                   {[
                     { label: 'Menunggu', value: poData?.summary?.itemMenunggu ?? 0, tone: 'bg-slate-100 text-slate-800' },

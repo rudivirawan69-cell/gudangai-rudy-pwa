@@ -44,12 +44,22 @@ it('wires all triangle cards to their matching live detail content and preserves
   expect(source).not.toContain('document.getElementById(targets[id])');
   expect(source).toContain('activeTriangleCard');
   expect(source).toContain('data-testid="triangle-detail-panel"');
-  expect(source).toContain('label: \'Koneksi API\'');
-  expect(source).toContain('label: \'Autentikasi\'');
-  expect(source).toContain('label: \'Aman\'');
-  expect(source).toContain('label: \'Waspada\'');
-  expect(source).toContain('label: \'Kritis\'');
+  expect(source).toContain('API Spreadsheet');
+  expect(source).toContain('Supabase Auth');
+  expect(source).toContain('Realtime');
+  expect(source).toContain('division-horizontal-bar');
   expect(source).toContain('Daftar PO aktif');
   expect(source).toContain('item.qtyDatang');
   expect(source).toContain("backgroundColor: '#06b6d4'");
+});
+
+it('renders the requested data-backed triangle visualizations', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+  expect(source).toContain('function ArrivalQuantityDonut');
+  expect(source).toContain('Grafik kuantitas kedatangan barang PO');
+  expect(source).toContain('aria-label="Koneksi layanan PWA"');
+  expect(source).toContain('OperationalConnectionManager');
+  expect(source).toContain('division-horizontal-bar');
+  expect(source).toContain('Grafik batang horizontal status divisi');
+  expect(source).toContain('poData?.items || []');
 });
