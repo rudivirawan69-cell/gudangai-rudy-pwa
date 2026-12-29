@@ -497,8 +497,8 @@ export function normalizeSourceReadAt(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   // BACK legacy timestamp uses Jakarta wall time without an offset. Interpret it explicitly as +07:00.
-  const legacy = /^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})$/.exec(trimmed);
-  const iso = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|[+-]\\d{2}:\\d{2})$/.exec(trimmed);
+  const legacy = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(trimmed);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})$/.exec(trimmed);
   const match = legacy || iso;
   if (!match) return null;
   const [, year, month, day, hour, minute, second] = match;
@@ -737,13 +737,21 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     const raw = await callAgentDataRead(env, action, params, warehouseId);
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
-    logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
+    const normalizedSourceReadAt = action === 'getAgentKnowledge'
+      ? normalizeSourceReadAt(raw?.sourceReadAt)
+      : raw?.sourceReadAt || null;
+    logAgentAction({
+      action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt,
+      ...(!validation.ok && action === 'getAgentKnowledge'
+        ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
+        : {}),
+    });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
       error: ok?undefined:validation.error,
       source: source||'Apps Script read-only gateway',
-      sourceReadAt: validation.ok ? sourceReadAt : null,
+      sourceReadAt: validation.ok ? normalizedSourceReadAt : null,
       gatewayReceivedAt: gatewayReceivedAt || null,
       data: ok?data:undefined,
       query: query||undefined,
