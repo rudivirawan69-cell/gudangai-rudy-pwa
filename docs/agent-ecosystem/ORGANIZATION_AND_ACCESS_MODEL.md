@@ -111,6 +111,16 @@ No specialist may silently convert an estimate into fact. Missing timestamps, st
 
 ## 7. Skill and command structure
 
+Separate shared knowledge from specialist expertise:
+- Shared core pack: warehouse glossary, entity/SKU rules, timestamp semantics, source-of-truth hierarchy, privacy, and escalation policy.
+- Role pack: only the procedures, action schemas, examples, failure modes, and tests needed by that specialist.
+- Handoff pack: a typed result, evidence references, correlation ID, freshness, unknowns, and next owner.
+
+A specialist should understand the common GudangAI operating model, but should load deep domain instructions progressively rather than receive every tool and every document on every request. This reduces prompt bloat, accidental cross-domain assumptions, and tool misuse.
+
+When a specialist discovers a new pitfall or correction, record it as a proposed role-specific skill change with a regression test and reviewer approval. Do not let live memory or autonomous self-editing silently rewrite the production skill catalog. Memory stores durable user/project context; skills store repeatable task procedures; conversation history stores what happened in a particular task.
+
+
 Use the pattern:
 
 `User request → Rubee command/router → specialist role → scoped skill → verified action → independent review → Rubee response`
