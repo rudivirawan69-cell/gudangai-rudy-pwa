@@ -1,0 +1,30 @@
+name: Apply warehouse z-fighting patch
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/warehouse-3d-zfighting-lighting-v2]
+    paths:
+      - 'patches/warehouse-zfighting-lighting.patch'
+      - '.github/workflows/apply-warehouse-zfighting-patch.yml'
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/warehouse-3d-zfighting-lighting-v2
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch if not already applied
+        run: |
+          if grep -q isDarkTheme src/warehouse/Warehouse3DScene.jsx; then
+            echo "Already applied"
+            exit 0
+          fi
+          patch -p1 < patches/warehouse-zfighting-lighting.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/warehouse/Warehouse3DScene.jsx
+          git commit -m "fix(warehouse): apply z-fighting and graphite lighting patch"
+          git push
