@@ -5,9 +5,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  transform: translateZ(0);
-  -webkit-overflow-scrolling: touch;
-  will-change: contents;
+  min-width: 0;
+  overflow-anchor: auto;
+  contain: layout style;
 }
 .po-item-list > * + * {
   margin-top: 0 !important;
@@ -18,7 +18,8 @@
   position: relative;
   overflow: hidden;
   contain: layout style paint;
-  content-visibility: visible;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 112px;
   transition: border-color 0.12s ease, background-color 0.12s ease;
   box-shadow: 0 1px 3px rgba(15, 50, 58, 0.06) !important;
   padding: 0.7rem 0.75rem !important;
@@ -191,3 +192,13 @@ html[data-theme="ocean_glass"] .po-item-card {
 .po-page {
   padding-bottom: 6.5rem;
 }
+
+/* Compact stock context and browser-managed offscreen rendering for long PO lists. */
+.po-item-stockline { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:7px; padding:6px 8px; border:1px solid rgba(100,116,139,.18); border-radius:9px; background:rgba(100,116,139,.07); color:#475569; font-size:10px; line-height:1.25; }
+.po-item-stockline strong { color:#172033; font-size:11px; font-weight:850; font-variant-numeric:tabular-nums; }
+.po-item-stock-separator { opacity:.5; }
+html[data-theme="deep_ocean"] .po-item-stockline { color:#c5d7e9; border-color:rgba(125,190,235,.25); background:rgba(7,24,44,.52); }
+html[data-theme="deep_ocean"] .po-item-stockline strong { color:#f3f8ff; }
+html[data-theme="graphite_titanium"] .po-item-stockline { color:#d5d1c8; border-color:rgba(214,166,76,.24); background:rgba(8,10,14,.38); }
+html[data-theme="graphite_titanium"] .po-item-stockline strong { color:#fff4d9; }
+@media (prefers-reduced-motion: reduce) { .po-item-card { transition:none; } }

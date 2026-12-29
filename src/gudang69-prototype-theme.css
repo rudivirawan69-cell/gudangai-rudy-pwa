@@ -9,10 +9,10 @@
   --gp-tri-base: rgba(180,110,10,.2); --gp-tri-inner: rgba(23,36,58,.14);
   --gp-gold-1:#f59e0b; --gp-gold-2:#d97706; --gp-gold-3:#e59a18; --gp-gold-glow:rgba(217,119,6,.34);
   --gp-cyan-1:#0ea5e9; --gp-cyan-2:#0d9488; --gp-cyan-3:#2563eb; --gp-cyan-glow:rgba(14,165,233,.3);
-  --gp-ops-border:rgba(37,99,235,.35); --gp-ops-bg:rgba(37,99,235,.1); --gp-ops-fg:#1d4ed8;
-  --gp-ok-bg:rgba(22,163,106,.12); --gp-ok-border:rgba(22,163,106,.34); --gp-ok-fg:#0f7a4f;
-  --gp-div-border:rgba(13,148,136,.35); --gp-div-bg:rgba(13,148,136,.1); --gp-div-fg:#0f766e;
-  --gp-po-border:rgba(217,119,6,.36); --gp-po-bg:rgba(229,154,24,.12); --gp-po-fg:#92400e;
+  --gp-ops-border:rgba(29,78,216,.52); --gp-ops-bg:rgba(37,99,235,.14); --gp-ops-fg:#1746ad;
+  --gp-ok-bg:rgba(22,163,106,.16); --gp-ok-border:rgba(15,122,79,.48); --gp-ok-fg:#075b3b;
+  --gp-div-border:rgba(13,116,110,.5); --gp-div-bg:rgba(13,148,136,.15); --gp-div-fg:#075e59;
+  --gp-po-border:rgba(180,83,9,.52); --gp-po-bg:rgba(217,119,6,.16); --gp-po-fg:#78350f;
   --gp-card-shadow:0 10px 24px -6px rgba(30,55,90,.14),inset 0 1px 0 rgba(255,255,255,.92);
   --gp-card-shadow-drag:0 18px 32px -6px rgba(30,55,90,.22),0 0 16px rgba(229,154,24,.16);
   --gp-bot-bg:linear-gradient(145deg,#0e7490,#155e75); --gp-bot-fg:#ecfeff; --gp-bot-border:rgba(14,116,144,.45);
@@ -113,3 +113,9 @@ html[data-theme="deep_ocean"] .gp-triangle-toolbar button,html[data-theme="graph
   box-shadow:var(--gp-menu-shadow);
 }
 .curved-menu__launcher.gp-menu-physics.is-open { width:58px; min-width:58px; height:58px; border-radius:50%; }
+
+/* Three home status cards: clearer hierarchy and stronger Soft Light contrast. */
+html[data-theme="soft_light"] .gp-status-card { border-width:1.5px; background:linear-gradient(145deg,#fffefa 0%,#f3eee7 100%); box-shadow:0 12px 24px rgba(73,55,42,.16),inset 0 1px 0 rgba(255,255,255,.98); }
+html[data-theme="soft_light"] .gp-status-title { color:#292b2a; text-shadow:none; }
+html[data-theme="soft_light"] .gp-status-badge { font-weight:850; }
+@media (prefers-reduced-motion: reduce) { .gp-status-card,.gp-triangle-3d-inner,.gp-triangle-glow-gold,.gp-triangle-glow-cyan { animation:none; transition:none; } }

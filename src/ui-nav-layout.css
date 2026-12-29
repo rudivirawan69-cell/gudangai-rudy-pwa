@@ -2,8 +2,9 @@
 :root { --bottom-nav-height: 68px; }
 html[data-theme="soft_light"] {
   --nav-bg: #ffffff;
-  --nav-active: #0b7070;
-  --nav-idle: #526c6d;
+  --nav-active: #713f2d;
+  --nav-idle: #3f5148;
+  --nav-fab-bg: #86533f;
   --nav-fab-bg: var(--accent-strong);
 }
 html[data-theme="deep_ocean"] {
@@ -105,3 +106,9 @@ body:has(.nav-bar) { padding-bottom: calc(var(--bottom-nav-height) + env(safe-ar
     transform: translateY(-24px);
   }
 }
+
+/* Soft Light: deepen inactive labels/icons and active state for reliable contrast. */
+html[data-theme="soft_light"] .nav-btn, html[data-theme="soft_light"] .nav-fab { color:#3f5148; }
+html[data-theme="soft_light"] .nav-btn.is-active, html[data-theme="soft_light"] .nav-fab:has(.nav-fab-btn.is-active) { color:#713f2d; }
+html[data-theme="soft_light"] .nav-label { font-weight:750; }
+html[data-theme="soft_light"] .nav-btn:focus-visible, html[data-theme="soft_light"] .nav-fab:focus-visible { outline:2px solid #713f2d; outline-offset:-3px; }
