@@ -9,7 +9,7 @@ describe('Task 8: Agent Rubee sticky composer and mobile visibility', () => {
     expect(source).toMatch(/ai-rubee-composer[^`"]*sticky bottom-0/);
     expect(source).toContain('overflow-x-hidden overflow-y-auto');
     expect(source).not.toContain('flex-col overflow-hidden');
-    expect(source).toContain('paddingBottom: \'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)\'');
+    expect(source).toContain('paddingBottom: \'1rem\'');
     expect(source).toContain('capture="environment"');
     expect(source).toContain('accept="image/*,application/pdf"');
     expect(source).toContain('aria-label="Kirim ke Rubee"');
