@@ -141,7 +141,6 @@ export function TriangleStatusStage({
     el?.classList.remove('dragging');
     drag.active = false;
     if (drag.moved) savePositions();
-    else onCardClick?.(id);
   };
 
   const renderCard = (id, className, data, badgeClass) => (
@@ -160,11 +159,13 @@ export function TriangleStatusStage({
         drag.active = false;
         cardRefs.current[id]?.classList.remove('dragging');
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onCardClick?.(id);
+      onClick={() => {
+        const drag = dragRefs.current[id];
+        if (drag?.moved) {
+          drag.moved = false;
+          return;
         }
+        onCardClick?.(id);
       }}
       aria-label={`${data.title}: ${data.badge}. Geser untuk memindahkan, ketuk untuk detail.`}
     >
