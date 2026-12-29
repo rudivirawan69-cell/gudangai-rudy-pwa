@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,8 +35,8 @@ describe('LoginRobot3D', () => {
   });
 
   it('guards against 3D overlap glitch and rim intensity mismatch', () => {
-    const jsxSource = readFileSync(new URL('./LoginRobot3D.jsx', import.meta.url), 'utf8');
-    const cssSource = readFileSync(new URL('./login-robot.css', import.meta.url), 'utf8');
+    const jsxSource = readFileSync(resolve(process.cwd(), 'src/pages/login/LoginRobot3D.jsx'), 'utf8');
+    const cssSource = readFileSync(resolve(process.cwd(), 'src/pages/login/login-robot.css'), 'utf8');
 
     expect(jsxSource).toContain("opacity = '0'");
     expect(jsxSource).toMatch(/rim[\s\S]{0,120}1\.0\s*:\s*0\.55/);
