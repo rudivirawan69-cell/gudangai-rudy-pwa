@@ -95,3 +95,17 @@ Supporting services:
 - Do not duplicate the warehouse database or transaction engine.
 - Do not enable autonomous purchasing, stock mutation, PO creation, or spreadsheet writes.
 - Do not install plugins or external messaging adapters merely because upstream supports them.
+
+
+## Phase B–D implementation contracts (development-only)
+
+The current repository already has user-scoped Supabase memory persistence and D1 conversation history in Worker. Do not create duplicate stores. The new modules are deliberately not imported by worker.js:
+
+- dev/agent-ecosystem/memory-policy.v1.mjs: category allowlist, explicit approval, sensitive-data and operational-data rejection. It is a policy gate for future reviewed integration, not a persistence implementation.
+- dev/agent-ecosystem/skills.registry.v1.mjs: versioned skills mapped to existing verified read-only actions. Skill plans are validated only; no tool dispatch or model autonomy is enabled.
+- dev/agent-ecosystem/mcp-readonly-contract.v1.mjs: MCP-compatible tool metadata and argument validation for seven allowlisted read actions. It does not expose a network endpoint or execute a tool call.
+- tests/agent-ecosystem-extensions.test.mjs: checks skill/action mapping, MCP allowlisting, no-dispatch semantics, and memory rejection rules.
+
+The current Worker memory implementation is in worker.js (loadAgentMemories/saveAgentMemory) and the existing schema extension is supabase/migrations/20261217000000_add_worker_agent_memory_columns.sql. Existing conversation history is managed by cloudflare/agentHistory.js and D1. These are the authoritative components to extend after review; no additional storage table is introduced by this phase.
+
+Before production integration, add runtime-level validation in Worker, verify Supabase RLS and migration state, add explicit user-approved memory categories and TTL/deletion handling, and expose MCP only through authenticated Worker authorization. Do not assume a migration file in GitHub has been applied to the linked Supabase project.
