@@ -122,7 +122,8 @@ describe('GudangAI Metode C UI contract', () => {
     expect(dashboard).not.toContain('Status Stok · per Divisi');
     expect(dashboard).not.toContain('Status PO · Purchase Order');
     expect(dashboard).toContain('Status per Divisi');
-    expect(dashboard).toContain('Status PO</span>');
+    expect(dashboard).toContain('<TriangleStatusStage');
+    expect(dashboard).not.toContain('id="po-status-detail"');
     expect(dashboard).toContain("target: 'input'");
     expect(dashboard).toContain("target: 'sync'");
     expect(dashboard).toContain("title: 'PO Aktif'");
@@ -304,8 +305,10 @@ describe('Independent card surface contract', () => {
   it('keeps collapsible Dashboard groups as layout wrappers when they contain independent cards', () => {
     const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
     const css = readFileSync(cssPath, 'utf8');
-    expect(dashboard).toContain('className="dashboard-greeting-layout group"');
-    expect(dashboard).toContain('className="dashboard-greeting-layout group scroll-mt-4"');
+    expect(dashboard).not.toContain('id="system-status-detail"');
+    expect(dashboard).not.toContain('id="division-status-detail"');
+    expect(dashboard).not.toContain('id="po-status-detail"');
+    expect(dashboard).toContain('<TriangleStatusStage');
     expect(css).toContain('.dashboard-greeting-layout {');
   });
 

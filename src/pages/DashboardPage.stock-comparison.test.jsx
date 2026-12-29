@@ -14,9 +14,7 @@ describe('Dashboard StockComparison', () => {
 
   it('renders the centered CV/PT composition heading and balanced cards with formatted quantities', () => {
     const { container } = render(<StockComparison cv={{ unit: 1234567890 }} pt={{ unit: 987654321 }} />);
-    const heading = within(container).getByRole('heading', { level: 2, name: 'Komposisi stok CV dan PT' });
-    expect(heading).toBeInTheDocument();
-    expect(heading.parentElement).toHaveClass('text-center');
+    expect(within(container).queryByRole('heading', { level: 2, name: 'Komposisi stok CV dan PT' })).not.toBeInTheDocument();
     expect(within(container).queryByText('Perbandingan Stok')).not.toBeInTheDocument();
     expect(within(container).getByRole('region', { name: 'Komposisi stok CV dan PT' })).toBeInTheDocument();
     expect(container.textContent).toContain('1.234.567.890 unit');

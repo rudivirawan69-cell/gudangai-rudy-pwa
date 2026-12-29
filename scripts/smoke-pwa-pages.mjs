@@ -468,23 +468,16 @@ try {
   await clickVisible(page.locator('main[data-ui-page="dashboard"] .dashboard-quick-card').filter({ hasText: 'Sinkronisasi' }));
   await page.locator('main[data-ui-page="sync"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
   await openCurvedPage('Beranda', 'Status per Divisi');
-  const dashboardPOSection = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
-  if (!(await dashboardPOSection.evaluate((element) => element.open))) await dashboardPOSection.locator('summary').click();
-  await dashboardPOSection.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
-  const poShortcuts = page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button');
-  assert.equal(await poShortcuts.count(), 2, 'Beranda must show exactly two PO shortcut cards.');
-  const activePOShortcut = poShortcuts.filter({ hasText: 'PO Aktif' });
-  assert.match(await activePOShortcut.innerText(), /\d+\s*PO Aktif/, 'PO Aktif card must expose the live active-PO count.');
-  await clickVisible(activePOShortcut);
-  await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
-  await openCurvedPage('Beranda', 'Status per Divisi');
-  const secondDashboardPO = page.locator('main[data-ui-page="dashboard"] details').filter({ hasText: 'Status PO' }).first();
-  if (!(await secondDashboardPO.evaluate((element) => element.open))) await secondDashboardPO.locator('summary').click();
-  await secondDashboardPO.locator('.po-shortcuts-grid').waitFor({ state: 'visible', timeout: 10000 });
-  await clickVisible(page.locator('main[data-ui-page="dashboard"] .po-shortcuts-grid button').filter({ hasText: 'Minggu ini' }));
-  await page.locator('main[data-ui-page="po"] .page-title-icon').waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByText('Status PO Minggu Ini', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-
+const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-stage');
+ await triangleStage.waitFor({ state: 'visible', timeout: 10000 });
+ assert.equal(await page.locator('main[data-ui-page="dashboard"] details').count(), 0, 'Beranda must not render removed duplicate status accordions.');
+  const statusCards = triangleStage.locator('.gp-status-card');
+  assert.equal(await statusCards.count(), 3, 'Beranda must show exactly three TriangleStatusStage cards.');
+  const poStatusCard = triangleStage.locator('[data-card-id="po"]');
+  await poStatusCard.waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await poStatusCard.innerText(), /Status PO/, 'Status PO card must be visible in TriangleStatusStage.');
+  assert.match(await poStatusCard.innerText(), /(\d[\d.]*\s*aktif|Memuat PO|Data belum tersedia)/i, 'Status PO card must expose live PO count or loading/empty state.');
+  
   // Android/browser Back: non-root page -> Beranda, open menu -> close menu,
   // and root -> explicit exit confirmation that can be safely canceled.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -815,9 +808,9 @@ try {
         assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
-          const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
+          const agentCardCount = await page.locator('[data-ui-page="dashboard"] .home-agent-card').count();
           assert.ok(!fabBackground.includes('16, 185, 129'), 'Graphite Input FAB must not retain the green legacy gradient.');
-          assert.notEqual(agentBorder, 'rgb(214, 154, 72)', 'Graphite Agent shortcut border must not remain amber.');
+          assert.equal(agentCardCount, 0, 'HomeAgentAssistant card (.home-agent-card) must not render on Beranda after replacement by floating Rubee FAB.');
         }
       }
       if (label === 'Agent' && theme !== 'soft_light') {
