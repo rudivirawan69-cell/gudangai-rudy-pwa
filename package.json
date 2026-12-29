@@ -21,10 +21,12 @@
     "pretest": "node scripts/ensure-app-jsx.mjs",
     "prebuild": "node scripts/ensure-app-jsx.mjs",
     "test:notion": "node --test tests/notion-read-only-adapter.test.mjs",
-    "smoke:endpoint": "node scripts/smoke-endpoint.mjs"
+    "smoke:endpoint": "node scripts/smoke-endpoint.mjs",
+    "ai:example": "node --env-file=.env.local index.ts"
   },
   "dependencies": {
     "@vercel/speed-insights": "^2.0.0",
+    "ai": "^7.1.22",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.8",
