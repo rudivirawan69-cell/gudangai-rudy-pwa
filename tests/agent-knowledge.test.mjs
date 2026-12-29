@@ -294,3 +294,13 @@ test('Agent observability records only a bounded raw timestamp diagnostic', () =
   assert.equal(record.sourceReadAtRaw.length, 64);
   assert.equal(record.code, 'SOURCE_TIMESTAMP_INVALID');
 });
+
+
+test('stock reads accept offset timestamps and preserve fail-closed timestamp validation', () => {
+  const payload = { success:true, count:0, items:[], sourceReadAt:'2026-12-29T19:59:05+07:00' };
+  assert.deepEqual(validateLivePayload('getAllStock', payload), { ok:true });
+  assert.equal(validateLivePayload('getAllStock', { ...payload, sourceReadAt:'2026-12-29 19:59:05' }).ok, true);
+  const invalid = validateLivePayload('getAllStock', { ...payload, sourceReadAt:'29/12/2026 19:59:05' });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.code, 'SOURCE_TIMESTAMP_INVALID');
+});
