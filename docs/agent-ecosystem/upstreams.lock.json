@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14",
+  "generatedAt": "2026-12-30",
   "integrationStatus": "foundation-only-runtime-disabled",
   "upstreams": [
     {
@@ -21,6 +21,24 @@
       "license": "MIT",
       "role": "development-agent-long-term-memory",
       "integrationMode": "separate-rust-cli-mcp-service-not-cloudflare-worker-embedded"
+    },
+    {
+      "id": "hermes-agent",
+      "repository": "NousResearch/hermes-agent",
+      "url": "https://github.com/NousResearch/hermes-agent",
+      "commit": "38ba3c9c8016441a58eef20b706d7e0a3a3e95d6",
+      "license": "MIT",
+      "role": "agent-memory-skills-subagents-and-scheduled-automation-reference",
+      "integrationMode": "selective-pattern-adoption-separate-runtime-not-cloudflare-worker-embedded"
+    },
+    {
+      "id": "langbot",
+      "repository": "langbot-app/LangBot",
+      "url": "https://github.com/langbot-app/LangBot",
+      "commit": "9612c87478e7477acd4243e2feb863c519c33d95",
+      "license": "Apache-2.0",
+      "role": "mcp-plugin-workflow-and-messaging-orchestration-reference",
+      "integrationMode": "selective-protocol-adoption-optional-separately-hosted-service"
     }
   ],
   "safety": {
@@ -28,6 +46,8 @@
     "productionDeploymentAuthorized": false,
     "operationalDataIngestion": false,
     "rubeeMemoryWriteToolsAllowed": false,
-    "autonomousProductionCodeEdits": false
+    "autonomousProductionCodeEdits": false,
+    "transactionWriteToolsAllowed": false,
+    "externalMessagingEnabled": false
   }
 }
