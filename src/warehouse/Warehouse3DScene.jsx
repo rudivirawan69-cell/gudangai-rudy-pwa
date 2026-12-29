@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadThree } from '../three/loadThree.js';
+import { useTheme } from '../hooks/useTheme';
 
 /**
  * Warehouse3DScene — scene Three.js ringan untuk kartu pemilihan gudang.
@@ -61,14 +62,14 @@ function disposeObject(obj) {
 }
 
 
-function createOperator(THREE, type, activity, x, z, phase) {
+function createOperator(THREE, type, activity, x, z, phase, palette) {
   const worker = new THREE.Group();
   const cold = type === 'back';
-  const uniform = new THREE.MeshStandardMaterial({ color: cold ? 0x1e40af : 0x0f766e, roughness: 0.72 });
-  const vest = new THREE.MeshStandardMaterial({ color: cold ? 0x7dd3fc : 0xf59e0b, roughness: 0.82, metalness: 0.01 });
+  const uniform = new THREE.MeshStandardMaterial({ color: palette.uniform, roughness: 0.58, metalness: 0.08 });
+  const vest = new THREE.MeshStandardMaterial({ color: palette.vest, roughness: 0.56, metalness: 0.04 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xd7a27d, roughness: 0.82 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x263548, roughness: 0.9, metalness: 0.01 });
-  const helmet = new THREE.MeshStandardMaterial({ color: cold ? 0x93c5fd : 0xf8fafc, roughness: 0.82, metalness: 0.02 });
+  const dark = new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.72, metalness: 0.04 });
+  const helmet = new THREE.MeshStandardMaterial({ color: cold ? palette.coldLight : palette.floor, roughness: 0.52, metalness: 0.12 });
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.43, 0.22), uniform);
   torso.position.y = 0.69; torso.castShadow = true; worker.add(torso);
   const safetyVest = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.25, 0.232), vest);
@@ -105,7 +106,7 @@ function createOperator(THREE, type, activity, x, z, phase) {
   return worker;
 }
 
-function addOperators(THREE, root, type) {
+function addOperators(THREE, root, type, palette) {
   const operators = new THREE.Group();
   const jobs = type === 'front'
     ? [
@@ -118,7 +119,7 @@ function addOperators(THREE, root, type) {
       { activity: 'check', x: -0.48, z: 2.2, phase: 2.8 },
       { activity: 'move', x: 0.58, z: 2.12, phase: 4.8 },
     ];
-  jobs.forEach((job) => operators.add(createOperator(THREE, type, job.activity, job.x, job.z, job.phase)));
+  jobs.forEach((job) => operators.add(createOperator(THREE, type, job.activity, job.x, job.z, job.phase, palette)));
   root.add(operators);
   return operators;
 }
@@ -152,7 +153,19 @@ function animateOperators(operators, time) {
   });
 }
 
-function buildScene(type, container, THREE, reducedMotion = false, onFallback = null) {
+function getWarehouseScenePalette(type, theme) {
+  const themes = {
+    soft_light: { page: 0xfff7f0, wall: 0xfff5ec, roof: 0x0f8a7c, frontTrim: 0x08796f, backTrim: 0x2476b8, frontVest: 0xff9b42, backVest: 0x4aa8ef, frontGlow: 0x16b99f, backGlow: 0x4ba9f5, platform: 0xc8d5d4, floor: 0xf3e6d8, line: '#19bba6', frontBg: '#073f3b', backBg: '#103b68', dark: 0x29434a, frame: 0x90aeb1, cargo: 0xd86b37, cargoLight: 0xf28b42, coldBox: 0x2b83d8, coldLight: 0x77c6ff, mist: 0x8edbff },
+    deep_ocean: { page: 0x0a2542, wall: 0x16466d, roof: 0x2b8ed1, frontTrim: 0x12a99a, backTrim: 0x279ce2, frontVest: 0xffb34d, backVest: 0x64d4ff, frontGlow: 0x4be0c5, backGlow: 0x7ad9ff, platform: 0x315a7a, floor: 0x1b4c70, line: '#6de7ff', frontBg: '#073b48', backBg: '#082f58', dark: 0x102c49, frame: 0x4b9bd1, cargo: 0xf0783d, cargoLight: 0xffa24f, coldBox: 0x258bd8, coldLight: 0x8adfff, mist: 0x8de7ff },
+    graphite_titanium: { page: 0x20252e, wall: 0x424b58, roof: 0xc9953e, frontTrim: 0xd5a33f, backTrim: 0x8ba5b7, frontVest: 0xf2bd5c, backVest: 0x8eb6cf, frontGlow: 0xf0c15c, backGlow: 0x9ac5dd, platform: 0x626e7b, floor: 0x323b47, line: '#f3cb72', frontBg: '#493313', backBg: '#263c4c', dark: 0x202b37, frame: 0x9aa8b7, cargo: 0xb96a3d, cargoLight: 0xd88b4e, coldBox: 0x668da9, coldLight: 0xa9c7d9, mist: 0xb5d9eb },
+  };
+  const palette = themes[theme] || themes.soft_light;
+  const cold = type === 'back';
+  return { ...palette, uniform: cold ? palette.backTrim : palette.frontTrim, vest: cold ? palette.backVest : palette.frontVest, accent: cold ? palette.backGlow : palette.frontGlow, trim: cold ? palette.backTrim : palette.frontTrim, signAccent: palette.line, signBg: cold ? palette.backBg : palette.frontBg };
+}
+
+function buildScene(type, container, THREE, reducedMotion = false, onFallback = null, theme = 'soft_light') {
+  const palette = getWarehouseScenePalette(type, theme);
   const width = container.clientWidth || 320;
   const height = container.clientHeight || 200;
   const scene = new THREE.Scene();
@@ -169,27 +182,27 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  const ambient = new THREE.AmbientLight(0xf1f5f9, 0.72);
+  const ambient = new THREE.AmbientLight(palette.floor, 0.9);
   scene.add(ambient);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.95);
+  const hemi = new THREE.HemisphereLight(0xffffff, palette.dark, 1.05);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xfffaf0, 1.35);
+  const dir = new THREE.DirectionalLight(palette.floor, 1.55);
   dir.position.set(type === 'front' ? 5 : -5, 8.5, 6.5);
   dir.castShadow = true;
   dir.shadow.mapSize.width = 512;
   dir.shadow.mapSize.height = 512;
   scene.add(dir);
-  const rim = new THREE.DirectionalLight(type === 'front' ? 0x5eead4 : 0x7dd3fc, 0.55);
+  const rim = new THREE.DirectionalLight(palette.accent, 0.82);
   rim.position.set(type === 'front' ? -5 : 5, 4, -4);
   scene.add(rim);
 
   const root = new THREE.Group();
   scene.add(root);
-  const operators = addOperators(THREE, root, type);
+  const operators = addOperators(THREE, root, type, palette);
 
   const platform = new THREE.Mesh(
     new THREE.CylinderGeometry(3.4, 3.55, 0.2, 32),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88, metalness: 0.01 })
+    new THREE.MeshStandardMaterial({ color: palette.platform, roughness: 0.72, metalness: 0.12 })
   );
   platform.position.y = -0.1;
   platform.receiveShadow = true;
@@ -197,13 +210,13 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
 
   const innerFloor = new THREE.Mesh(
     new THREE.CylinderGeometry(3.32, 3.32, 0.04, 32),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: palette.floor, roughness: 0.7 })
   );
   innerFloor.position.y = 0.01;
   innerFloor.receiveShadow = true;
   root.add(innerFloor);
 
-  const wallColor = type === 'front' ? 0xe2e8f0 : 0xdbe6f6;
+  const wallColor = palette.wall;
   const wall = new THREE.Mesh(
     new THREE.BoxGeometry(4.4, 2.05, 2.7),
     new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82, metalness: 0.01 })
@@ -213,7 +226,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   wall.receiveShadow = true;
   root.add(wall);
 
-  const trimColor = type === 'front' ? 0x0f766e : 0x1d4ed8;
+  const trimColor = palette.trim;
   const baseTrim = new THREE.Mesh(
     new THREE.BoxGeometry(4.48, 0.18, 2.78),
     new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.45 })
@@ -221,14 +234,14 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   baseTrim.position.set(0, 0.09, 0);
   root.add(baseTrim);
 
-  const roofColor = type === 'front' ? 0xdbe4ee : 0xd4e0f4;
+  const roofColor = palette.roof;
   const roof = createGableRoof(THREE, 4.36, 0.95, 2.68, roofColor);
   roof.position.set(0, 2.52, 0);
   root.add(roof);
 
   const signText = type === 'front' ? 'GUDANG PUSAT 69 DEPAN' : 'GUDANG PUSAT 69 BELAKANG';
-  const accent = type === 'front' ? '#2dd4bf' : '#60a5fa';
-  const bg = type === 'front' ? '#0b252a' : '#172554';
+  const accent = palette.signAccent;
+  const bg = palette.signBg;
   const signTex = createWallSignTexture(THREE, signText, accent, bg);
   const signMat = [
     new THREE.MeshStandardMaterial({ color: trimColor }),
@@ -236,7 +249,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     new THREE.MeshStandardMaterial({ color: trimColor }),
     new THREE.MeshStandardMaterial({ color: trimColor }),
     signTex ? new THREE.MeshBasicMaterial({ map: signTex }) : new THREE.MeshStandardMaterial({ color: trimColor }),
-    new THREE.MeshStandardMaterial({ color: type === 'front' ? 0x0b252a : 0x172554 }),
+    new THREE.MeshStandardMaterial({ color: palette.signBg }),
   ];
   const sign = new THREE.Mesh(new THREE.BoxGeometry(type === 'front' ? 3.85 : 3.95, 0.62, 0.14), signMat);
   sign.position.set(0, 1.98, 1.46);
@@ -245,13 +258,13 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
   let trolleyGroup = null, shutterGroup = null, beacon = null;
 
   if (type === 'front') {
-    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.84, metalness: 0.02 });
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: palette.frame, roughness: 0.72, metalness: 0.12 });
     const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
     leftFrame.position.set(-1.05, 0.78, 1.33);
     root.add(leftFrame);
     shutterGroup = new THREE.Group();
     shutterGroup.position.set(-1.05, 0.78, 1.36);
-    const shutterMat = new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.78, metalness: 0.03 });
+    const shutterMat = new THREE.MeshStandardMaterial({ color: palette.frontTrim, roughness: 0.62, metalness: 0.08 });
     for (let i = 0; i < 6; i++) {
       const slat = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.05), shutterMat);
       slat.position.y = -0.52 + i * 0.21;
@@ -261,19 +274,19 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
     rightFrame.position.set(1.05, 0.78, 1.33);
     root.add(rightFrame);
-    const rightDoorInner = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.34, 0.06), new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.6 }));
+    const rightDoorInner = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.34, 0.06), new THREE.MeshStandardMaterial({ color: palette.floor, roughness: 0.58 }));
     rightDoorInner.position.set(1.05, 0.74, 1.35);
     root.add(rightDoorInner);
-    const boxMat1 = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.65 });
-    const boxMat2 = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 });
+    const boxMat1 = new THREE.MeshStandardMaterial({ color: palette.cargo, roughness: 0.58 });
+    const boxMat2 = new THREE.MeshStandardMaterial({ color: palette.cargoLight, roughness: 0.58 });
     const cargo1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.48), boxMat1);
     cargo1.position.set(-1.18, 0.26, 1.72); cargo1.castShadow = true; root.add(cargo1);
     const cargo2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.46), boxMat2);
     cargo2.position.set(-0.62, 0.24, 1.74); cargo2.castShadow = true; root.add(cargo2);
     trolleyGroup = new THREE.Group();
-    const trolleyBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x0d9488, metalness: 0.06, roughness: 0.82 }));
+    const trolleyBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: palette.frontGlow, metalness: 0.16, roughness: 0.62 }));
     trolleyBase.position.y = 0.12; trolleyGroup.add(trolleyBase);
-    const trolleyHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.36), new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.5 }));
+    const trolleyHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.36), new THREE.MeshStandardMaterial({ color: palette.frontTrim, metalness: 0.5 }));
     trolleyHandle.position.set(0.22, 0.44, 0); trolleyGroup.add(trolleyHandle);
     const trolleyBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.34), boxMat2);
     trolleyBox.position.set(-0.04, 0.32, 0); trolleyBox.castShadow = true; trolleyGroup.add(trolleyBox);
@@ -286,23 +299,23 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
     beacon.position.set(-1.95, 1.75, 1.38); root.add(beacon);
   } else {
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.82, metalness: 0.04 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: palette.frame, roughness: 0.62, metalness: 0.1 });
     const leftChamber = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.48, 0.12), frameMat);
     leftChamber.position.set(-1.05, 0.78, 1.33); root.add(leftChamber);
-    const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b82f6, emissiveIntensity: 0.06, roughness: 0.78 }));
+    const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: palette.coldLight, emissive: palette.backGlow, emissiveIntensity: 0.16, roughness: 0.62 }));
     coldGlass.position.set(-1.05, 0.78, 1.36); root.add(coldGlass);
-    const coldBoxMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+    const coldBoxMat = new THREE.MeshStandardMaterial({ color: palette.coldBox, roughness: 0.42, metalness: 0.08 });
     [[-1.28, 0.55], [-0.82, 0.55], [-1.28, 0.98], [-0.82, 0.98]].forEach(([bx, by]) => {
       const pkg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.12), coldBoxMat);
       pkg.position.set(bx, by, 1.38); root.add(pkg);
     });
     const rackGroup = new THREE.Group(); rackGroup.position.set(1.05, 0.76, 1.42);
-    const rackBarMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.06, roughness: 0.82 });
+    const rackBarMat = new THREE.MeshStandardMaterial({ color: palette.backTrim, metalness: 0.18, roughness: 0.62 });
     [-0.58, 0, 0.58].forEach((rx) => {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.42, 0.24), rackBarMat);
       post.position.set(rx, 0, 0); rackGroup.add(post);
     });
-    const chillPackMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.35 });
+    const chillPackMat = new THREE.MeshStandardMaterial({ color: palette.coldLight, roughness: 0.42, metalness: 0.06 });
     [-0.42, 0.04, 0.48].forEach((ry, idx) => {
       const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.05, 0.28), rackBarMat);
       shelf.position.set(0, ry, 0); rackGroup.add(shelf);
@@ -315,7 +328,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     });
     root.add(rackGroup);
     const snowflakeGroup = new THREE.Group(); snowflakeGroup.position.set(1.62, 3.05, 1.45);
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 0.08, roughness: 0.76 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: palette.backGlow, emissive: palette.backGlow, emissiveIntensity: 0.2, roughness: 0.58 });
     for (let a = 0; a < 3; a++) {
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), snowMat);
       blade.rotation.z = (a * Math.PI) / 3; snowflakeGroup.add(blade);
@@ -323,7 +336,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     root.add(snowflakeGroup); root.userData.snowflakeGroup = snowflakeGroup;
     const mistParticles = [];
     const mistGeo = new THREE.SphereGeometry(0.04, 6, 6);
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.22, depthWrite: false });
+    const mistMat = new THREE.MeshBasicMaterial({ color: palette.mist, transparent: true, opacity: 0.28, depthWrite: false });
     for (let i = 0; i < 8; i++) {
       const p = new THREE.Mesh(mistGeo, mistMat);
       p.position.set((Math.random() - 0.5) * 3.4, 0.3 + Math.random() * 1.3, 1.45 + Math.random() * 0.4);
@@ -496,6 +509,7 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
   const onFallbackRef = useRef(onFallback);
   onFallbackRef.current = onFallback;
   const [failed, setFailed] = useState(false);
+  const { theme } = useTheme();
 
   useEffect(() => {
     const container = containerRef.current;
@@ -516,12 +530,12 @@ export default function Warehouse3DScene({ type = 'front', className = '', onFal
           cleanup?.();
           cleanup = null;
           if (!cancelled) { setFailed(true); onFallbackRef.current?.(); }
-        });
+        }, theme);
       })
       .catch(() => { if (!cancelled) { setFailed(true); onFallbackRef.current?.(); } });
 
     return () => { cancelled = true; if (cleanup) cleanup(); };
-  }, [type]);
+  }, [type, theme]);
 
   if (failed) {
     return (
