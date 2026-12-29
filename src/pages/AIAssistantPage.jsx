@@ -380,7 +380,7 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
 
   return (
     <section
-      className={`ui-page-root ai-page mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-hidden ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
+      className={`ui-page-root ai-page mx-auto flex w-full min-h-0 max-w-4xl flex-col overflow-x-hidden overflow-y-auto ${heroCompact ? 'gap-0.5' : 'gap-2.5'}`}
       // Tinggi halaman mengikuti layar; area pesan menggulir sendiri di dalamnya.
       // Sesuaikan --app-chrome (tinggi header + navigasi bawah aplikasi) bila perlu.
       style={{ height: 'calc(100dvh - var(--app-chrome, 9.5rem))', minHeight: 0, boxSizing: 'border-box', paddingBottom: '1rem', gap: heroCompact ? '2px' : '10px' }}
@@ -516,7 +516,7 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
       </div>
       {!chatHistoryOpen && <div className="min-h-0 flex-1" data-testid="rubee-composer-spacer" aria-hidden="true" />}
 
-      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
+      <form onSubmit={(event) => { event.preventDefault(); sendMessage(draft); }} className={`ai-rubee-composer sticky bottom-0 z-20 shrink-0 rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 ${heroCompact ? 'ai-rubee-composer--compact p-1.5' : 'p-2'}`} data-testid="rubee-composer">
         <label htmlFor="rubee-message" className="sr-only">Instruksi untuk Rubee</label>
         <input ref={(node) => { cameraInputRef.current = node; }} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Ambil foto dengan kamera" onChange={(event) => { setAttachmentValidation(null); setAttachmentReviewChoices({}); setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
         <input ref={(node) => { fileInputRef.current = node; }} type="file" accept="image/*,application/pdf" multiple className="sr-only" aria-label="Pilih foto atau PDF" onChange={(event) => { setAttachmentFiles((current) => [...current, ...Array.from(event.target.files || [])].slice(0, 4)); event.target.value = ''; }} />
@@ -544,7 +544,7 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
           {attachmentFiles.map((file, index) => <span key={`${file.name}-${index}`} className="inline-flex max-w-44 items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1 text-[11px] text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100"><span className="truncate">{file.name}</span><button type="button" onClick={() => { setAttachmentValidation(null); setAttachmentReviewChoices({}); setAttachmentFiles((current) => current.filter((_, currentIndex) => currentIndex !== index)); }} aria-label={`Hapus lampiran ${file.name}`}><X className="size-3" /></button></span>)}
           {attachmentBusy && <span role="status" className="text-[11px] text-slate-500">Membaca lampiran…</span>}
         </div>}
-        <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 ${heroCompact ? 'min-h-10' : 'min-h-11'} w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
+        <textarea ref={composerRef} id="rubee-message" rows={1} maxLength={4000} value={draft} onChange={(event) => { setDraft(event.target.value); resizeComposer(event.currentTarget); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { if (event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); sendMessage(draft); } }} placeholder="Tulis kebutuhan operasional…" disabled={loading || !online} className={`max-h-28 min-h-11 w-full resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-300 disabled:opacity-50 dark:bg-slate-800 dark:text-white`} />
         <div className="ai-rubee-composer__controls mt-2 flex items-center justify-between gap-2" role="group" aria-label="Kontrol pesan">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || !online || attachmentFiles.length >= 4} className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200" aria-label="Ambil foto dokumen atau barang"><Camera className="size-4" /></button>
