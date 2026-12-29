@@ -39,4 +39,17 @@ describe('Dashboard StockComparison', () => {
    expect(css).toContain('.home-critical-banner button:focus-visible');
    });
   });
-it('wires TriangleStatusStage cards to inline detail panel and syncs Masuk bar color', () => { const source = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8'); expect(source).not.toContain('document.getElementById(targets[id])'); expect(source).toContain('activeTriangleCard'); expect(source).toContain('data-testid="triangle-detail-panel"'); expect(source).toContain("backgroundColor: '#06b6d4'"); });
+it('wires all triangle cards to their matching live detail content and preserves the Masuk bar color', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+  expect(source).not.toContain('document.getElementById(targets[id])');
+  expect(source).toContain('activeTriangleCard');
+  expect(source).toContain('data-testid="triangle-detail-panel"');
+  expect(source).toContain('label: \'Koneksi API\'');
+  expect(source).toContain('label: \'Autentikasi\'');
+  expect(source).toContain('label: \'Aman\'');
+  expect(source).toContain('label: \'Waspada\'');
+  expect(source).toContain('label: \'Kritis\'');
+  expect(source).toContain('Daftar PO aktif');
+  expect(source).toContain('item.qtyDatang');
+  expect(source).toContain("backgroundColor: '#06b6d4'");
+});
