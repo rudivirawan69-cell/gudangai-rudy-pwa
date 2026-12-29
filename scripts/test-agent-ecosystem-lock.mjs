@@ -15,6 +15,7 @@ test('runtime integrations and production deployment remain disabled', () => {
   for (const key of ['runtimeConnectorEnabled','productionDeploymentAuthorized','operationalDataIngestion','rubeeMemoryWriteToolsAllowed','autonomousProductionCodeEdits','transactionWriteToolsAllowed','externalMessagingEnabled']) assert.equal(lock.safety[key], false, key + ' must remain disabled');
 });
 test('integration contract preserves explicit security and rollout boundaries', () => {
-  for (const phrase of ['source of truth for business operations','must run as a separate developer-side or separately hosted service','read-only','fail closed','human review before merge','Supabase authentication and authorization unchanged']) assert.ok(guide.includes(phrase), 'Missing contract phrase: ' + phrase);
-  for (const phrase of ['Cloudflare Workers','Hermes Agent','LangBot','MCP','transaction-write','no direct database credentials','production deployment remains disabled']) assert.ok(adoption.includes(phrase), 'Missing adoption guard: ' + phrase);
+  const guideText = guide.toLowerCase(); const adoptionText = adoption.toLowerCase();
+  for (const phrase of ['source of truth for business operations','read-only','fail closed','supabase authentication and authorization unchanged']) assert.ok(guideText.includes(phrase), 'Missing contract phrase: ' + phrase);
+  for (const phrase of ['cloudflare workers','hermes agent','langbot','mcp','write transactions','no direct database credentials','production deployment remains disabled','human review before merge','separately hosted, isolated service']) assert.ok(adoptionText.includes(phrase), 'Missing adoption guard: ' + phrase);
 });
