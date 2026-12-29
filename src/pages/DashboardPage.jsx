@@ -750,7 +750,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
   if (loading) {
     return (
       <div className="space-y-4">
-        <section aria-label="Status PO Aktif" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4" aria-label="Status PO Aktif">
         <div className="flex items-center gap-2 mb-3">
           <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
             <FileText className="w-4 h-4 text-violet-600" />
@@ -770,7 +770,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
   if (error || !data?.success) {
     return (
       <div className="space-y-4">
-        <section aria-label="Status PO Aktif" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4" aria-label="Status PO Aktif">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
@@ -805,7 +805,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
   return (
     <div className="dashboard-po-layout space-y-4">
-      <section aria-label="Status PO Minggu Ini" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4">
+      <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4" aria-label="Status PO Minggu Ini">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shrink-0">
@@ -863,7 +863,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         confirmCount={items.filter((it) => it.status !== 'Selesai').length}
       />
 
-      <section id="po-detail-list" aria-label="Daftar detail Purchase Order" className="dashboard-po-details rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3 scroll-mt-24">
+      <section id="po-detail-list" className="dashboard-po-details rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3 scroll-mt-24" aria-label="Daftar detail Purchase Order">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h4 className="text-sm font-extrabold text-slate-900">
