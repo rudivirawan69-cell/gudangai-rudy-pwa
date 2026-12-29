@@ -263,3 +263,34 @@ test('action logs use an allowlist and never serialize payload fields', () => {
   assert.equal(captured[0].includes('SECRET_SKU'), false);
   assert.equal(captured[0].includes('secret-token'), false);
 });
+
+
+test('sourceReadAt accepts strict ISO timestamps with offsets and canonicalizes to UTC', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29T19:59:05+07:00'), '2026-12-29T12:59:05.000Z');
+  assert.equal(normalizeSourceReadAt('2026-12-29T12:59:05.373Z'), '2026-12-29T12:59:05.373Z');
+});
+
+test('sourceReadAt interprets legacy BACK wall-clock timestamps as Jakarta time, not UTC', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29 19:59:05'), '2026-12-29T12:59:05.000Z');
+});
+
+test('sourceReadAt rejects missing timezone, ambiguous date strings, and invalid calendar values', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29T19:59:05'), null);
+  assert.equal(normalizeSourceReadAt('29/12/2026 19:59:05'), null);
+  assert.equal(normalizeSourceReadAt('2026-02-31T19:59:05Z'), null);
+  assert.equal(normalizeSourceReadAt(null), null);
+});
+
+test('Agent observability records only a bounded raw timestamp diagnostic', () => {
+  const originalLog = console.log;
+  let record;
+  console.log = (value) => { record = JSON.parse(value); };
+  try {
+    logAgentAction({ action:'getAgentKnowledge', ok:false, code:'SOURCE_TIMESTAMP_INVALID',
+      sourceReadAtRaw:'2026-12-29 19:59:05' + 'x'.repeat(100) });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.equal(record.sourceReadAtRaw.length, 64);
+  assert.equal(record.code, 'SOURCE_TIMESTAMP_INVALID');
+});
