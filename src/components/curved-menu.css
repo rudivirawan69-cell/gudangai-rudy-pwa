@@ -53,3 +53,13 @@
 @media (prefers-reduced-motion:reduce) {
   .curved-menu__panel,.curved-menu__item,.curved-menu__launcher { animation:none; transition:none; }
 }
+
+html[data-theme="soft_light"] .curved-menu__panel {
+  background: rgba(244, 239, 232, 0.94);
+  border-color: rgba(120, 113, 108, 0.22);
+  box-shadow: 0 18px 40px rgba(68, 64, 60, 0.14);
+}
+html[data-theme="soft_light"] .curved-menu__item {
+  background: rgba(255, 252, 247, 0.72);
+  border-color: rgba(120, 113, 108, 0.18);
+}
