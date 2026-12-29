@@ -132,17 +132,19 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSupabaseSubmit} noValidate>
-            <label className="login-field">
+            <label htmlFor="login-email" className="login-field">
               <span className="login-field__label">Email operator</span>
               <span className="login-field__control">
                 <Mail className="login-field__icon" aria-hidden="true" />
                 <input
+                  id="login-email"
                   type="email"
                   autoComplete="username"
                   inputMode="email"
                   autoCapitalize="none"
                   spellCheck="false"
                   required
+                  disabled={submitting}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="nama@perusahaan.com"
@@ -151,14 +153,16 @@ export default function LoginPage() {
               </span>
             </label>
 
-            <label className="login-field">
+            <label htmlFor="login-password" className="login-field">
               <span className="login-field__label">Password</span>
               <span className="login-field__control">
                 <LockKeyhole className="login-field__icon" aria-hidden="true" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
+                  disabled={submitting}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Masukkan password akun"
@@ -167,6 +171,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
+                  disabled={submitting}
                   aria-pressed={showPassword}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                   className="login-password-toggle"
@@ -189,7 +194,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => { setResetError(''); setResetModalOpen(true); }}
-              disabled={!configured || resetState === 'sending' || resetCooldown > 0}
+              disabled={submitting || !configured || resetState === 'sending' || resetCooldown > 0}
               className="login-reset"
             >
               {resetState === 'sending'
@@ -220,9 +225,10 @@ export default function LoginPage() {
               <div className="login-reset-modal__mark"><Mail size={19} aria-hidden="true" /></div>
               <h2 id="reset-modal-title">Atur ulang password</h2>
               <p>Masukkan email operator yang terdaftar. Kami akan mengirimkan tautan pengaturan ulang password ke email operator Anda.</p>
-              <label className="login-field">
+              <label htmlFor="reset-email" className="login-field">
                 <span className="login-field__label">Email operator</span>
                 <input
+                  id="reset-email"
                   type="email"
                   autoComplete="email"
                   autoFocus
