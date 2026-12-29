@@ -1389,7 +1389,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
                   <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Koneksi layanan PWA">
                     {[
                       { label: 'API Spreadsheet', state: connectionOnline ? 'Online' : connection.status === 'error' ? 'Error' : 'Checking', ok: connectionOnline },
-                      { label: 'Supabase Auth', state: authLabel, ok: authState === 'authenticated' || authLabel.toLowerCase() === 'aktif' },
+                      { label: 'Supabase Auth', state: authLabel, ok: authState === 'authenticated' || String(authLabel).toLowerCase() === 'aktif' },
                       { label: 'Realtime', state: realtimeLabel, ok: realtimeStatus?.state === 'online' },
                     ].map((item) => (
                       <div key={item.label} className="rounded-xl border border-white/10 bg-white/10 p-2">
@@ -1401,7 +1401,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
                   </div>
                   <p className="mt-2 text-[10px] text-cyan-100/80">Pemeriksaan terakhir: {connectionLastCheck}</p>
                 </div>
-                <OperationalConnectionManager authStatus={authState} connection={connection} realtimeStatus={realtimeStatus} onCheckSpreadsheet={operationalStatus?.onCheckSpreadsheet} onNavigate={onNavigate} />
+                <OperationalConnectionManager authStatus={typeof authState === 'string' ? authState : (authState?.status || authState?.state || 'unknown')} connection={connection} realtimeStatus={realtimeStatus} onCheckSpreadsheet={operationalStatus?.onCheckSpreadsheet} onNavigate={onNavigate} />
                 {connection.message && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{connection.message}</p>}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => operationalStatus?.onCheckSpreadsheet?.()} className="inline-flex min-h-[44px] items-center rounded-xl border border-cyan-700 px-4 text-xs font-semibold text-cyan-800 hover:bg-cyan-50">Periksa koneksi</button>
