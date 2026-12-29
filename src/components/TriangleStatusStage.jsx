@@ -113,7 +113,7 @@ export function TriangleStatusStage({
     if (!el) return;
     el.setPointerCapture?.(event.pointerId);
     dragRefs.current[id] = {
-      pointerId: event.pointerId, active: true, moved: false,
+      pointerId: event.pointerId, active: true, moved: false, suppressClick: false,
       startX: event.clientX, startY: event.clientY,
       left: el.offsetLeft, top: el.offsetTop,
     };
@@ -140,8 +140,13 @@ export function TriangleStatusStage({
     el?.releasePointerCapture?.(event.pointerId);
     el?.classList.remove('dragging');
     drag.active = false;
-    if (drag.moved) savePositions();
-    else onCardClick?.(id);
+    if (drag.moved) {
+      savePositions();
+      // A completed drag must not activate the button's follow-up click.
+      drag.suppressClick = true;
+    } else {
+      drag.suppressClick = false;
+    }
   };
 
   const renderCard = (id, className, data, badgeClass) => (
@@ -158,13 +163,17 @@ export function TriangleStatusStage({
         const drag = dragRefs.current[id];
         if (!drag || drag.pointerId !== event.pointerId) return;
         drag.active = false;
+        drag.suppressClick = false;
         cardRefs.current[id]?.classList.remove('dragging');
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
+      onClick={(event) => {
+        const drag = dragRefs.current[id];
+        if (drag?.suppressClick) {
+          drag.suppressClick = false;
           event.preventDefault();
-          onCardClick?.(id);
+          return;
         }
+        onCardClick?.(id);
       }}
       aria-label={`${data.title}: ${data.badge}. Geser untuk memindahkan, ketuk untuk detail.`}
     >
