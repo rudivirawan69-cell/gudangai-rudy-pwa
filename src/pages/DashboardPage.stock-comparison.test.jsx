@@ -53,3 +53,14 @@ it('wires all triangle cards to their matching live detail content and preserves
   expect(source).toContain('item.qtyDatang');
   expect(source).toContain("backgroundColor: '#06b6d4'");
 });
+
+it('renders the requested data-backed triangle visualizations', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
+  expect(source).toContain('function ArrivalQuantityDonut');
+  expect(source).toContain('Grafik kuantitas kedatangan barang PO');
+  expect(source).toContain('aria-label="Koneksi layanan PWA"');
+  expect(source).toContain('OperationalConnectionManager');
+  expect(source).toContain('division-horizontal-bar');
+  expect(source).toContain('Grafik batang horizontal status divisi');
+  expect(source).toContain('poData?.items || []');
+});
