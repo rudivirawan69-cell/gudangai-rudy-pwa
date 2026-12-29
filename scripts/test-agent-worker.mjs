@@ -892,7 +892,7 @@ test('required live read failures bypass the language model and return a determi
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].action, 'getDashboardData');
   assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(aiCalls, 0);
 });
 
@@ -907,7 +907,7 @@ test('invalid live source timestamp bypasses the language model and withholds so
   assert.equal(payload.success, false);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(aiCalls, 0);
   assert.equal(JSON.stringify(payload).includes('987654'), false);
 });
@@ -960,7 +960,7 @@ test('agent rejects malformed or impossible source timestamps and withholds unve
     assert.equal(payload.success, false);
     assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
     assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-    assert.equal(payload.reply, undefined);
+    assert.match(payload.reply, /Data live belum dapat diverifikasi/);
     assert.equal(aiCalls, 0);
     assert.equal(JSON.stringify(payload).includes('987654'), false);
   }
@@ -1028,7 +1028,7 @@ test('unsupported bare BB prefix fails closed without fuzzy or server lookup', a
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'UNSUPPORTED_STOCK_PREFIX');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1073,7 +1073,7 @@ test('ambiguous transaction history fails closed and does not guess a sheet', as
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'TRANSACTION_TYPE_REQUIRED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1085,7 +1085,7 @@ test('malformed success envelope fails closed before any model response', async 
   assert.equal(response.status, 502);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'LIVE_DATA_UNVERIFIED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
   assert.equal(JSON.stringify(payload).includes('"stockAkhir":999'), false);
@@ -1191,7 +1191,7 @@ test('unconfigured gateway fails closed and bypasses the language model', async 
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1201,7 +1201,7 @@ test('non-JSON upstream response fails closed before any model response', async 
   assert.equal(response.status, 502);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1421,7 +1421,7 @@ test('duplicate sheet names are rejected and never returned in deterministic man
   assert.equal(sheetCalls[0].action, 'getAgentKnowledge');
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'MANIFEST_NAMES_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
 });
 
