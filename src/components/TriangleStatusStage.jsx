@@ -170,8 +170,11 @@ export function TriangleStatusStage({
         const drag = dragRefs.current[id];
         if (drag?.suppressClick) {
           drag.suppressClick = false;
-          event.preventDefault();
-          return;
+          // detail === 0 is a keyboard-generated native button activation.
+          if (event.detail !== 0) {
+            event.preventDefault();
+            return;
+          }
         }
         onCardClick?.(id);
       }}
