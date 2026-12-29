@@ -345,3 +345,27 @@ html[data-theme] .app-content .sk-page .sk-entity-block .sk-seg button.on {
   .sk-page .sk-entity-block .sk-seg { gap:8px !important; }
   .sk-page .sk-entity-block .sk-seg button { min-height:48px; font-size:12px; }
 }
+/* Task 6: aksesibilitas focus-visible dan target klik 44px */
+.sk-search input:focus-visible,
+.sk-refresh:focus-visible,
+.sk-search button:focus-visible,
+.sk-seg button:focus-visible,
+.sk-chips button:focus-visible,
+.sk-div-chips button:focus-visible,
+.sk-status-chips button:focus-visible,
+.sk-share-outline:focus-visible {
+  outline: 3px solid var(--sk-brand, var(--accent, #0e7490));
+  outline-offset: 2px;
+}
+
+.sk-refresh,
+.sk-search button,
+.sk-share-outline,
+.sk-seg button {
+  min-height: 44px;
+}
+
+.sk-refresh,
+.sk-search button {
+  min-width: 44px;
+}
