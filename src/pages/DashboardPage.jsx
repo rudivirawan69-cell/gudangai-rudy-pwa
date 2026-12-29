@@ -10,7 +10,6 @@ import {
 import { readStoredSession } from '../data/supabaseAuth';
 import { classifyStockLevel } from '../data/stockStatus';
 import { formatStockComparisonValue } from './dashboardHelpersA';
-import HomeAgentAssistant from '../components/HomeAgentAssistant';
 import { TriangleStatusStage } from '../components/TriangleStatusStage';
 import OperationalConnectionManager from '../components/OperationalConnectionManager';
 import {
@@ -558,9 +557,6 @@ export function StockComparison({ cv, pt }) {
   ];
   return (
     <section className="dashboard-stock-comparison" data-testid="stock-comparison" aria-label="Komposisi stok CV dan PT">
-      <div className="mb-3 text-center">
-        <h2 className="text-base font-extrabold tracking-tight text-slate-900">Komposisi stok CV dan PT</h2>
-      </div>
       <div className="dashboard-stock-comparison-grid">
         {entities.map((entity) => (
           <div
@@ -1272,22 +1268,8 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
 
   return (
     <div className="ui-page-root dashboard-shell w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-7 pt-4 pb-24 space-y-4">
-      <StockComparison cv={stats.cv} pt={stats.pt} />
-      <div className="mb-3"><HomeAgentAssistant onNavigate={onNavigate} /></div>
 
-      <div className="gp-shell rounded-2xl px-3 py-3 sm:px-4">
-        <div className="gp-triangle-toolbar">
-          <h2>Ringkasan Status Operasional</h2>
-          <button type="button" onClick={() => setTriangleResetSignal((value) => value + 1)} aria-label="Reset posisi kartu status">Reset posisi</button>
-        </div>
-        <TriangleStatusStage
-          opsCard={{ title: 'Sistem Operasional', badge: opsBadge, icon: <ShieldAlert size={20} aria-hidden="true" /> }}
-          divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
-          poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
-          onCardClick={openStatusDetail}
-          resetSignal={triangleResetSignal}
-        />
-      </div>
+     
 
       {confirmMsg && (
         <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">{confirmMsg}</p>
@@ -1322,81 +1304,25 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
         <div className="xl:col-span-2">
           <DashboardStatusSummary data={dashboardData} loading={dashboardLoading} />
         </div>
+        <div className="xl:col-span-2"><StockComparison cv={stats.cv} pt={stats.pt} /></div>
         <div className="xl:col-span-2 dashboard-panel min-w-0">
           <Movement7Days history={history} />
         </div>
-        <div className="xl:col-span-2">
-          <details id="system-status-detail" className="dashboard-greeting-card group rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <summary className="list-none cursor-pointer select-none px-3.5 py-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
-                  <Network className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-extrabold text-slate-900 truncate">Status sistem operasional</span>
-                </span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
-              </div>
-            </summary>
-            <div className="border-t border-slate-100 px-3.5 py-3 sm:px-4 sm:py-4">
-              <OperationalConnectionManager {...operationalStatus} onNavigate={onNavigate} />
-            </div>
-          </details>
-        </div>
+     
       </section>
-
-      <details id="division-status-detail" className="dashboard-greeting-layout group">
-        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="dashboard-icon-badge dashboard-icon-cyan h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
-              <Layers3 className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-extrabold text-slate-900 truncate">Status per Divisi</span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
-          </div>
-        </summary>
-        <div className="pt-2">
-          <div className="mb-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-semibold">
-              <span className="text-emerald-600"><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />Aman</span>
-              <span className="text-amber-600"><i className="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1" />Waspada</span>
-              <span className="text-red-600"><i className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1" />Kritis</span>
-              <span className="text-slate-400 ui-secondary-copy">Ring = % kritis</span>
-            </div>
-          </div>
-          <DivisionStatus3D sourceRows={dashboardData?.statusPerDivisi} />
+ <div className="gp-shell rounded-2xl px-3 py-3 sm:px-4">
+        <div className="gp-triangle-toolbar">
+          <h2>Ringkasan Status Operasional</h2>
+          <button type="button" onClick={() => setTriangleResetSignal((value) => value + 1)} aria-label="Reset posisi kartu status">Reset posisi</button>
         </div>
-      </details>
-
-      <details id="po-status-detail" className="dashboard-greeting-layout group scroll-mt-4">
-        <summary className="list-none cursor-pointer select-none py-3 [&::-webkit-details-marker]:hidden">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="dashboard-icon-badge dashboard-icon-orange h-10 w-10 shrink-0 rounded-xl flex items-center justify-center">
-              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-extrabold text-slate-900 truncate">Status PO</span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
-          </div>
-        </summary>
-        <div className="pt-2">
-          <section aria-label="Purchase Order">
-            <StatusPOCard
-              data={poData}
-              loading={poLoading}
-              error={poError}
-              onRefresh={loadPO}
-              onConfirm={handleConfirm}
-              confirmingId={confirmingId}
-              onNavigate={onNavigate}
-            />
-          </section>
-        </div>
-      </details>
-
+        <TriangleStatusStage
+          opsCard={{ title: 'Sistem Operasional', badge: opsBadge, icon: <ShieldAlert size={20} aria-hidden="true" /> }}
+          divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
+          poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
+          onCardClick={openStatusDetail}
+          resetSignal={triangleResetSignal}
+        />
+      </div>
       {pending > 0 && (
         <div className="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2.5 text-[12px] text-amber-800 font-medium">
           {pending} item menunggu sinkronisasi di Antrian.
