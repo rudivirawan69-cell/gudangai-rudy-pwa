@@ -245,7 +245,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
       if (disposed || !renderer || !scene) return;
       const seconds = time * .001;
       if (robotParts) {
-        robotParts.robot.rotation.y += (robotParts.targetYaw - robotParts.robot.rotation.y) * .075;
+        robotParts.robot.rotation.y += (robotParts.targetYaw + (!reducedMotion ? Math.sin(seconds * .42) * .055 : 0) - robotParts.robot.rotation.y) * .075;
         robotParts.robot.rotation.x += (robotParts.targetPitch - robotParts.robot.rotation.x) * .075;
         if (!reducedMotion) {
           const speaking = stateRef.current === 'speaking';
