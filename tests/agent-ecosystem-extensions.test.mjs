@@ -11,7 +11,10 @@ test('skills registry is versioned, bounded, and uses only verified read-only Wo
     assert.match(skill.version, /^\d+\.\d+\.\d+$/);
     assert.equal(skill.requiresLiveData, true);
     for (const action of skill.actions) {
-      assert.ok(['read_only', 'supabase_bearer_required'].includes('read_only'));
+      assert.ok(RUBEE_ACTIONS[action], 'Unknown action: ' + action);
+      assert.equal(RUBEE_ACTIONS[action].security.effect, 'read_only');
+      assert.equal(RUBEE_ACTIONS[action].security.authentication, 'supabase_bearer_required');
+      assert.equal(RUBEE_ACTIONS[action].security.backendVerified, true);
       assert.ok(action);
     }
   }
