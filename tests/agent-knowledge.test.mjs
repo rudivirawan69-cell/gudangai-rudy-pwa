@@ -86,10 +86,10 @@ test('empty or duplicate sheet names are rejected', () => {
   })).code, 'MANIFEST_NAMES_INVALID');
 });
 
-test('non-canonical WIB offset timestamp is rejected', () => {
-  assert.equal(validateLivePayload('getAgentKnowledge', validManifest({
-    sourceReadAt: '2026-12-15T20:30:00+07:00',
-  })).code, 'SOURCE_TIMESTAMP_INVALID');
+test('WIB offset timestamp is accepted and canonicalized to UTC', () => {
+  const sourceReadAt = '2026-12-15T20:30:00+07:00';
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', validManifest({ sourceReadAt })), { ok:true, code:'OK' });
+  assert.equal(normalizeSourceReadAt(sourceReadAt), '2026-12-15T13:30:00.000Z');
 });
 
 test('missing sourceReadAt is rejected', () => {
@@ -120,7 +120,7 @@ test('page, search, and registry payloads are accepted with canonical sourceRead
   }), { ok: true, code: 'OK' });
 });
 
-test('malformed mode schemas and non-canonical sourceReadAt are rejected', () => {
+test('malformed mode schemas and timezone-less sourceReadAt are rejected', () => {
   const sourceReadAt = '2026-12-15T14:00:00.000Z';
   assert.equal(validateLivePayload('getAgentKnowledge', {
     success: true, mode: 'page', sheetName: ' ', rows: [], sourceReadAt,
@@ -132,7 +132,7 @@ test('malformed mode schemas and non-canonical sourceReadAt are rejected', () =>
     success: true, mode: 'registry', knowledgeModes: [], readActions: [], sourceReadAt,
   }).code, 'REGISTRY_SCHEMA_INVALID');
   assert.equal(validateLivePayload('getAgentKnowledge', validManifest({
-    sourceReadAt: '2026-12-15T20:30:00+07:00',
+    sourceReadAt: '2026-12-15T20:30:00',
   })).code, 'SOURCE_TIMESTAMP_INVALID');
 });
 
