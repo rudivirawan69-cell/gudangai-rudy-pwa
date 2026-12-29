@@ -125,4 +125,8 @@ html[data-theme="graphite_titanium"] .ot-add-btn { background:#d69a48;color:#171
 .home-critical-banner .critical-copy { color:var(--text-main);font-size:11px; }
 .home-critical-banner button { color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent);border:1px solid color-mix(in srgb,var(--danger) 35%,var(--border));border-radius:.65rem;padding:.4rem .65rem;font-size:10px;font-weight:800; }
 @media(max-width:360px){.stock-stat-card{min-height:92px;padding:.65rem}.stock-stat-value{font-size:1.35rem}.stock-division-head{gap:.55rem;padding:.7rem}.stock-division-meta{gap:.35rem}.ot-module-content{padding:.7rem}.ot-form{padding:.65rem}}
-@media(prefers-reduced-motion:reduce){.stock-division-card,.stock-stat-card{transition:none}}
+.home-critical-banner { flex-wrap: wrap; }
+.home-critical-banner > * { min-width: 0; }
+.home-critical-banner button { min-height: 44px; }
+.home-critical-banner button:focus-visible { outline: 3px solid var(--accent, #0e7490); outline-offset: 2px; }
+@media(prefers-reduced-motion:reduce){.stock-division-card,.stock-stat-card,.stock-skeleton,.home-critical-banner button{transition:none;animation:none}}

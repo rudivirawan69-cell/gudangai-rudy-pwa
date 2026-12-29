@@ -1,4 +1,6 @@
 import React from 'react';
+import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { render, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { StockComparison } from './DashboardPage';
@@ -25,4 +27,17 @@ describe('Dashboard StockComparison', () => {
     expect(grid.children[0]).toHaveClass('dashboard-stock-entity');
     expect(grid.children[1]).toHaveClass('dashboard-stock-entity');
   });
-});
+  it('defines focus-visible and reduced-motion rules for .dashboard-quick-card', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/uiux-beranda-workflow-2026.css'), 'utf8');
+    expect(css).toContain('.dashboard-quick-card:focus-visible');
+    const reducedMotionMatch = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\}\s*\}/);
+    expect(reducedMotionMatch).not.toBeNull();
+    expect(reducedMotionMatch[0]).toContain('.dashboard-quick-card');
+    });
+ it('defines flex-wrap, 44px min-height, and focus-visible rules for .home-critical-banner', () => {
+   const css = readFileSync(resolve(process.cwd(), 'src/ui-beranda-stock-refresh.css'), 'utf8');
+   expect(css).toMatch(/\.home-critical-banner\s*\{[^}]*flex-wrap:\s*wrap/);
+   expect(css).toMatch(/\.home-critical-banner button\s*\{[^}]*min-height:\s*44px/);
+   expect(css).toContain('.home-critical-banner button:focus-visible');
+   });
+  });
