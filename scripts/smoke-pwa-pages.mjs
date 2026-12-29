@@ -364,7 +364,7 @@ try {
     await activePage.waitFor({ state: 'visible', timeout: 10000 });
     if (marker) {
       const markerLocator = label === 'Agent Rubee AI'
-        ? activePage.locator('[data-testid="rubee-hero"]')
+        ? activePage.locator('[data-testid="rubee-composer"]')
         : activePage.getByText(marker, { exact: false }).last();
       await markerLocator.waitFor({ state: 'visible', timeout: 10000 });
     }
@@ -650,7 +650,7 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
     for (const [label, marker] of tabs) {
       await openCurvedPage(label === 'Agent' ? 'Agent Rubee AI' : label, marker);
       const visibleMarker = label === 'Agent'
-        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-hero"]')
+        ? page.locator('main[data-ui-page="ai"] [data-testid="rubee-composer"]')
         : page.getByText(marker, { exact: false }).last();
       try {
         await visibleMarker.waitFor({ state: 'visible', timeout: 10000 });
@@ -1483,7 +1483,7 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
     Beranda: '.gp-shell',
     Stok: '.sk-item-card',
     Input: '.input-tx-btn',
-    Agent: '.ai-rubee-hero',
+    Agent: '.ai-rubee-composer',
     Riwayat: '.rw-day-summary',
     Sinkronisasi: '.sq-verify-panel',
     Notifikasi: '.notification-mark-all',
