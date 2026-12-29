@@ -124,3 +124,12 @@
 @media (max-width:380px) {
   .login-robot-stage{height:clamp(202px, 30vh, 248px);min-height:202px}
 }
+
+/* Match the mascot stage to the reserved desktop/tablet frame. */
+@media (min-width:760px) {
+  .login-robot-stage {
+    height:min(28dvh,236px);
+    min-height:0;
+    max-height:236px;
+  }
+}
