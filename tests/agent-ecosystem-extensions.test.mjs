@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RUBEE_SKILLS, listRubeeSkills, validateRubeeSkillPlan } from '../dev/agent-ecosystem/skills.registry.v1.mjs';
 import { GUDANGAI_MCP_TOOLS, listGudangaiMcpTools, validateGudangaiMcpToolCall } from '../dev/agent-ecosystem/mcp-readonly-contract.v1.mjs';
+import { RUBEE_ACTIONS } from '../dev/agent-ecosystem/rubee-actions.v1.mjs';
 import { validateRubeeMemoryCandidate } from '../dev/agent-ecosystem/memory-policy.v1.mjs';
 
 test('skills registry is versioned, bounded, and uses only verified read-only Worker actions', () => {
