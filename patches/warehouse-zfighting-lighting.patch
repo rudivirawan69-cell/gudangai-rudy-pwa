@@ -1,0 +1,91 @@
+--- a/src/warehouse/Warehouse3DScene.jsx
++++ b/src/warehouse/Warehouse3DScene.jsx
+@@ -176,25 +176,36 @@
+   renderer.setSize(width, height);
+   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+-  renderer.toneMappingExposure = 1.22;
++  // graphite_titanium needs higher exposure so walls stay readable
++  const isDarkTheme = theme === 'graphite_titanium';
++  renderer.toneMappingExposure = isDarkTheme ? 1.42 : 1.22;
+   renderer.outputColorSpace = THREE.SRGBColorSpace;
+   renderer.shadowMap.enabled = true;
+   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+   container.appendChild(renderer.domElement);
+ 
+-  const ambient = new THREE.AmbientLight(palette.floor, 0.9);
++  // Avoid using the dark floor color as ambient in graphite (was too dim)
++  const ambientColor = isDarkTheme ? 0x6b7585 : palette.floor;
++  const ambientIntensity = isDarkTheme ? 1.18 : 0.9;
++  const ambient = new THREE.AmbientLight(ambientColor, ambientIntensity);
+   scene.add(ambient);
+-  const hemi = new THREE.HemisphereLight(0xffffff, palette.dark, 1.05);
++  const hemi = new THREE.HemisphereLight(0xffffff, palette.dark, isDarkTheme ? 1.22 : 1.05);
+   scene.add(hemi);
+-  const dir = new THREE.DirectionalLight(palette.floor, 1.55);
++  const dir = new THREE.DirectionalLight(isDarkTheme ? 0xc8d0dc : palette.floor, isDarkTheme ? 1.72 : 1.55);
+   dir.position.set(type === 'front' ? 5 : -5, 8.5, 6.5);
+   dir.castShadow = true;
+   dir.shadow.mapSize.width = 512;
+   dir.shadow.mapSize.height = 512;
+   scene.add(dir);
+-  const rim = new THREE.DirectionalLight(palette.accent, 0.82);
++  const rim = new THREE.DirectionalLight(palette.accent, isDarkTheme ? 0.95 : 0.82);
+   rim.position.set(type === 'front' ? -5 : 5, 4, -4);
+   scene.add(rim);
++  // Soft front fill so wall faces stay visible in dark theme
++  if (isDarkTheme) {
++    const fill = new THREE.DirectionalLight(0xb0bac8, 0.55);
++    fill.position.set(0, 3.2, 7.5);
++    scene.add(fill);
++  }
+ 
+   const root = new THREE.Group();
+   scene.add(root);
+@@ -259,11 +270,12 @@
+ 
+   if (type === 'front') {
+     const doorFrameMat = new THREE.MeshStandardMaterial({ color: palette.frame, roughness: 0.72, metalness: 0.12 });
++    // Z pushed forward past wall front face (z≈1.35) to eliminate z-fighting
+     const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
+-    leftFrame.position.set(-1.05, 0.78, 1.33);
++    leftFrame.position.set(-1.05, 0.78, 1.40);
+     root.add(leftFrame);
+     shutterGroup = new THREE.Group();
+-    shutterGroup.position.set(-1.05, 0.78, 1.36);
++    shutterGroup.position.set(-1.05, 0.78, 1.43);
+     const shutterMat = new THREE.MeshStandardMaterial({ color: palette.frontTrim, roughness: 0.62, metalness: 0.08 });
+     for (let i = 0; i < 6; i++) {
+       const slat = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.05), shutterMat);
+@@ -272,10 +284,14 @@
+     }
+     root.add(shutterGroup);
+     const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.48, 0.1), doorFrameMat);
+-    rightFrame.position.set(1.05, 0.78, 1.33);
++    rightFrame.position.set(1.05, 0.78, 1.40);
+     root.add(rightFrame);
+-    const rightDoorInner = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.34, 0.06), new THREE.MeshStandardMaterial({ color: palette.floor, roughness: 0.58 }));
+-    rightDoorInner.position.set(1.05, 0.74, 1.35);
++    const rightDoorInnerMat = new THREE.MeshStandardMaterial({ color: palette.floor, roughness: 0.58 });
++    rightDoorInnerMat.polygonOffset = true;
++    rightDoorInnerMat.polygonOffsetFactor = -1;
++    rightDoorInnerMat.polygonOffsetUnits = -1;
++    const rightDoorInner = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.34, 0.08), rightDoorInnerMat);
++    rightDoorInner.position.set(1.05, 0.74, 1.44);
+     root.add(rightDoorInner);
+     const boxMat1 = new THREE.MeshStandardMaterial({ color: palette.cargo, roughness: 0.58 });
+     const boxMat2 = new THREE.MeshStandardMaterial({ color: palette.cargoLight, roughness: 0.58 });
+@@ -300,10 +316,11 @@
+     beacon.position.set(-1.95, 1.75, 1.38); root.add(beacon);
+   } else {
+     const frameMat = new THREE.MeshStandardMaterial({ color: palette.frame, roughness: 0.62, metalness: 0.1 });
++    // Z pushed forward past wall front face to avoid z-fighting
+     const leftChamber = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.48, 0.12), frameMat);
+-    leftChamber.position.set(-1.05, 0.78, 1.33); root.add(leftChamber);
++    leftChamber.position.set(-1.05, 0.78, 1.40); root.add(leftChamber);
+     const coldGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.32, 0.08), new THREE.MeshStandardMaterial({ color: palette.coldLight, emissive: palette.backGlow, emissiveIntensity: 0.16, roughness: 0.62 }));
+-    coldGlass.position.set(-1.05, 0.78, 1.36); root.add(coldGlass);
++    coldGlass.position.set(-1.05, 0.78, 1.43); root.add(coldGlass);
+     const coldBoxMat = new THREE.MeshStandardMaterial({ color: palette.coldBox, roughness: 0.42, metalness: 0.08 });
+     [[-1.28, 0.55], [-0.82, 0.55], [-1.28, 0.98], [-0.82, 0.98]].forEach(([bx, by]) => {
+       const pkg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.12), coldBoxMat);
