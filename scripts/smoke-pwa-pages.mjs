@@ -808,9 +808,9 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
         assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
-          const agentBorder = await page.locator('[data-ui-page="dashboard"] .home-agent-card').evaluate((el) => getComputedStyle(el).borderTopColor);
+          const agentCardCount = await page.locator('[data-ui-page="dashboard"] .home-agent-card').count();
           assert.ok(!fabBackground.includes('16, 185, 129'), 'Graphite Input FAB must not retain the green legacy gradient.');
-          assert.notEqual(agentBorder, 'rgb(214, 154, 72)', 'Graphite Agent shortcut border must not remain amber.');
+          assert.equal(agentCardCount, 0, 'HomeAgentAssistant card (.home-agent-card) must not render on Beranda after replacement by floating Rubee FAB.');
         }
       }
       if (label === 'Agent' && theme !== 'soft_light') {
