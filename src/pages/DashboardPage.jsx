@@ -750,7 +750,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
   if (loading) {
     return (
       <div className="space-y-4">
-        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+        <section aria-label="Status PO Aktif" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
         <div className="flex items-center gap-2 mb-3">
           <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
             <FileText className="w-4 h-4 text-violet-600" />
@@ -770,7 +770,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
   if (error || !data?.success) {
     return (
       <div className="space-y-4">
-        <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
+        <section aria-label="Status PO Aktif" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
@@ -778,7 +778,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
             </div>
             <h3 className="text-sm font-bold text-slate-800">Status PO Aktif</h3>
           </div>
-          <button type="button" onClick={onRefresh} className="text-[11px] text-cyan-700 font-semibold">Muat ulang</button>
+          <button type="button" onClick={onRefresh} className="text-[11px] text-cyan-700 font-semibold min-w-[44px] min-h-[44px]">Muat ulang</button>
         </div>
         <p className="text-[12px] text-slate-500">{error || 'Belum ada data PO aktif. Pastikan API Secret di Atur.'}</p>
         </section>
@@ -805,7 +805,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
   return (
     <div className="dashboard-po-layout space-y-4">
-      <section className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4">
+      <section aria-label="Status PO Minggu Ini" className="dashboard-po-summary rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shrink-0">
@@ -821,7 +821,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         <button
           type="button"
           onClick={onRefresh}
-          className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500"
+          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500"
           aria-label="Refresh"
         >
           <RefreshCw className="w-4 h-4" />
@@ -863,7 +863,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
         confirmCount={items.filter((it) => it.status !== 'Selesai').length}
       />
 
-      <section id="po-detail-list" className="dashboard-po-details rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3 scroll-mt-24">
+      <section id="po-detail-list" aria-label="Daftar detail Purchase Order" className="dashboard-po-details rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3 scroll-mt-24">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h4 className="text-sm font-extrabold text-slate-900">
@@ -925,7 +925,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                         type="button"
                         disabled={isBusy || Number(it.qtyPO) <= Number(it.qtyDatang)}
                         onClick={() => openArrivalCart(it, targetNoPO)}
-                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-[10px] font-bold text-emerald-800 disabled:opacity-40"
+                        className="min-w-[44px] min-h-[44px] rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-[10px] font-bold text-emerald-800 disabled:opacity-40"
                       >
                         Catat datang
                       </button>
@@ -933,7 +933,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                         type="button"
                         disabled={isBusy || Number(it.qtyPO) <= Number(it.qtyDatang)}
                         onClick={() => openArrivalCart(it, targetNoPO)}
-                        className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-bold text-amber-800 disabled:opacity-40"
+                        className="min-w-[44px] min-h-[44px] rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-bold text-amber-800 disabled:opacity-40"
                       >
                         Sebagian
                       </button>
@@ -963,7 +963,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
                 <h3 id="po-arrival-title" className="text-base font-extrabold text-slate-900">Konfirmasi kedatangan</h3>
                 <p className="mt-1 text-[11px] text-slate-500">{arrivalItem.nama} · PO {arrivalTargetNoPO || 'tidak tersedia'}</p>
               </div>
-              <button type="button" onClick={closeArrivalCart} disabled={arrivalSaving} className="rounded-lg border border-slate-200 p-2 text-slate-500 disabled:opacity-50" aria-label="Tutup formulir">
+              <button type="button" onClick={closeArrivalCart} disabled={arrivalSaving} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-500 disabled:opacity-50" aria-label="Tutup formulir">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1308,7 +1308,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
               <p className="mt-1 text-[11px] leading-relaxed text-emerald-800">Antrean sukses telah dicatat di Riwayat. Beranda sedang memperbarui Dashboard Live, stok, dan Status PO.</p>
               {homeSuccessReceipt.items?.length ? <p className="mt-1 text-[10px] text-emerald-800">{homeSuccessReceipt.items.slice(0, 3).map((item) => item.nama || item.kode).filter(Boolean).join(' · ')}{homeSuccessReceipt.items.length > 3 ? ' …' : ''}</p> : null}
             </div>
-            <button type="button" onClick={() => { acknowledgeHomeSuccessReceipt(homeSuccessReceipt.id); setHomeSuccessReceipt(null); }} aria-label="Tutup konfirmasi sukses" className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100">
+            <button type="button" onClick={() => { acknowledgeHomeSuccessReceipt(homeSuccessReceipt.id); setHomeSuccessReceipt(null); }} aria-label="Tutup konfirmasi sukses" className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg p-1 text-emerald-700 hover:bg-emerald-100">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
