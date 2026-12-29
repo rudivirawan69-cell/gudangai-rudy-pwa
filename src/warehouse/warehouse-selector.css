@@ -166,3 +166,9 @@
 @media(prefers-reduced-motion:reduce) {
   .warehouse-choice__action { transition:none!important; }
 }
+
+html[data-theme="graphite_titanium"] .warehouse-choice--back .warehouse-choice__action {
+  background: #334155 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(226, 232, 240, 0.35) !important;
+}
