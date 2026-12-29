@@ -52,7 +52,10 @@ export default function CurvedMenu({
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        launcherRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -188,7 +191,7 @@ export default function CurvedMenu({
         style={launcherStyle}
         aria-expanded={panelOpen}
         aria-controls="curved-menu-panel"
-        aria-label={open ? 'Tutup navigasi' : 'Buka navigasi'}
+        aria-label={panelOpen ? 'Tutup navigasi' : 'Buka navigasi'}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -201,7 +204,7 @@ export default function CurvedMenu({
       >
         {open ? <X size={23} /> : <Menu size={23} />}
         <span>{open ? 'TUTUP' : 'MENU'}</span>
-        {!open && pendingCount > 0 && <i className="curved-menu__launcher-dot" aria-label={`${pendingCount} antrean tertunda`} />}
+        {!open && pendingCount > 0 && <i className="curved-menu__launcher-dot" role="status" aria-label={`${pendingCount} antrean tertunda`} />}
       </button>
     </div>
   );

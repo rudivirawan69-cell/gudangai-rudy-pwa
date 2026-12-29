@@ -302,3 +302,30 @@ describe('Theme-wide accessible interaction targets', () => {
     expect(Number(minHeight[1])).toBeGreaterThanOrEqual(44);
   });
 });
+describe('Task 3 shared navigation and selector accessibility', () => {
+  it('keeps curved menu close button at least 44x44px', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/components/curved-menu.css'), 'utf8');
+    const marker = '.curved-menu__panel-head button {';
+    const start = css.indexOf(marker);
+    expect(start, 'CurvedMenu close button rule must exist').toBeGreaterThanOrEqual(0);
+    const rule = css.slice(start, css.indexOf('}', start));
+    const widthMatch = rule.match(/(?:min-)?width:\s*(\d+)px/);
+    const heightMatch = rule.match(/(?:min-)?height:\s*(\d+)px/);
+    expect(widthMatch, 'CurvedMenu close button must declare width').toBeTruthy();
+    expect(heightMatch, 'CurvedMenu close button must declare height').toBeTruthy();
+    expect(Number(widthMatch[1])).toBeGreaterThanOrEqual(44);
+    expect(Number(heightMatch[1])).toBeGreaterThanOrEqual(44);
+  });
+
+  it('provides focus-visible styling for warehouse unavailable recovery button', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/warehouse/warehouse-selector.css'), 'utf8');
+    expect(css).toContain('.back-warehouse-unavailable button:focus-visible');
+  });
+
+  it('keeps CurvedMenu launcher aria-label synced, status role explicit, and restores focus on Escape', () => {
+    const jsx = readFileSync(resolve(process.cwd(), 'src/components/CurvedMenu.jsx'), 'utf8');
+    expect(jsx).toContain("aria-label={panelOpen ? 'Tutup navigasi' : 'Buka navigasi'}");
+    expect(jsx).toContain('role="status"');
+    expect(jsx).toContain('launcherRef.current?.focus()');
+  });
+});
