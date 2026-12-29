@@ -64,6 +64,8 @@ export function validateRubeeSkillPlan(skillId, paramsByAction = {}) {
   if (!paramsByAction || typeof paramsByAction !== 'object' || Array.isArray(paramsByAction)) {
     return { ok: false, code: 'SKILL_PARAMS_INVALID', steps: [] };
   }
+  const unknownActions = Object.keys(paramsByAction).filter((action) => !skill.actions.includes(action));
+  if (unknownActions.length) return { ok: false, code: 'SKILL_ACTION_NOT_IN_PLAN', unknownActions, steps: [] };
   const steps = [];
   for (const action of skill.actions) {
     const definition = RUBEE_ACTIONS[action];
@@ -85,8 +87,6 @@ export function validateRubeeSkillPlan(skillId, paramsByAction = {}) {
       authentication: 'supabase_bearer_required',
     }));
   }
-  const unknownActions = Object.keys(paramsByAction).filter((action) => !skill.actions.includes(action));
-  if (unknownActions.length) return { ok: false, code: 'SKILL_ACTION_NOT_IN_PLAN', unknownActions, steps: [] };
   return {
     ok: true, code: 'SKILL_PLAN_VALIDATED_NOT_EXECUTED',
     skillId, version: skill.version, requiresLiveData: skill.requiresLiveData,
