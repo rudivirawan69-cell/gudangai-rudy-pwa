@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import worker, { getSkillLiveActions, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
+import worker, { getSkillLiveActions, normalizeSourceReadAt, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
@@ -86,10 +86,10 @@ test('empty or duplicate sheet names are rejected', () => {
   })).code, 'MANIFEST_NAMES_INVALID');
 });
 
-test('non-canonical WIB offset timestamp is rejected', () => {
-  assert.equal(validateLivePayload('getAgentKnowledge', validManifest({
-    sourceReadAt: '2026-12-15T20:30:00+07:00',
-  })).code, 'SOURCE_TIMESTAMP_INVALID');
+test('WIB offset timestamp is accepted and canonicalized to UTC', () => {
+  const sourceReadAt = '2026-12-15T20:30:00+07:00';
+  assert.deepEqual(validateLivePayload('getAgentKnowledge', validManifest({ sourceReadAt })), { ok:true, code:'OK' });
+  assert.equal(normalizeSourceReadAt(sourceReadAt), '2026-12-15T13:30:00.000Z');
 });
 
 test('missing sourceReadAt is rejected', () => {
@@ -120,7 +120,7 @@ test('page, search, and registry payloads are accepted with canonical sourceRead
   }), { ok: true, code: 'OK' });
 });
 
-test('malformed mode schemas and non-canonical sourceReadAt are rejected', () => {
+test('malformed mode schemas and timezone-less sourceReadAt are rejected', () => {
   const sourceReadAt = '2026-12-15T14:00:00.000Z';
   assert.equal(validateLivePayload('getAgentKnowledge', {
     success: true, mode: 'page', sheetName: ' ', rows: [], sourceReadAt,
@@ -132,7 +132,7 @@ test('malformed mode schemas and non-canonical sourceReadAt are rejected', () =>
     success: true, mode: 'registry', knowledgeModes: [], readActions: [], sourceReadAt,
   }).code, 'REGISTRY_SCHEMA_INVALID');
   assert.equal(validateLivePayload('getAgentKnowledge', validManifest({
-    sourceReadAt: '2026-12-15T20:30:00+07:00',
+    sourceReadAt: '2026-12-15T20:30:00',
   })).code, 'SOURCE_TIMESTAMP_INVALID');
 });
 
@@ -262,4 +262,45 @@ test('action logs use an allowlist and never serialize payload fields', () => {
   for (const forbidden of ['raw', 'data', 'items', 'rows', 'params']) assert.equal(parsed[forbidden], undefined);
   assert.equal(captured[0].includes('SECRET_SKU'), false);
   assert.equal(captured[0].includes('secret-token'), false);
+});
+
+
+test('sourceReadAt accepts strict ISO timestamps with offsets and canonicalizes to UTC', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29T19:59:05+07:00'), '2026-12-29T12:59:05.000Z');
+  assert.equal(normalizeSourceReadAt('2026-12-29T12:59:05.373Z'), '2026-12-29T12:59:05.373Z');
+});
+
+test('sourceReadAt interprets legacy BACK wall-clock timestamps as Jakarta time, not UTC', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29 19:59:05'), '2026-12-29T12:59:05.000Z');
+});
+
+test('sourceReadAt rejects missing timezone, ambiguous date strings, and invalid calendar values', () => {
+  assert.equal(normalizeSourceReadAt('2026-12-29T19:59:05'), null);
+  assert.equal(normalizeSourceReadAt('29/12/2026 19:59:05'), null);
+  assert.equal(normalizeSourceReadAt('2026-02-31T19:59:05Z'), null);
+  assert.equal(normalizeSourceReadAt(null), null);
+});
+
+test('Agent observability records only a bounded raw timestamp diagnostic', () => {
+  const originalLog = console.log;
+  let record;
+  console.log = (value) => { record = JSON.parse(value); };
+  try {
+    logAgentAction({ action:'getAgentKnowledge', ok:false, code:'SOURCE_TIMESTAMP_INVALID',
+      sourceReadAtRaw:'2026-12-29 19:59:05' + 'x'.repeat(100) });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.equal(record.sourceReadAtRaw.length, 64);
+  assert.equal(record.code, 'SOURCE_TIMESTAMP_INVALID');
+});
+
+
+test('stock reads accept offset timestamps and preserve fail-closed timestamp validation', () => {
+  const payload = { success:true, count:0, items:[], sourceReadAt:'2026-12-29T19:59:05+07:00' };
+  assert.deepEqual(validateLivePayload('getAllStock', payload), { ok:true });
+  assert.equal(validateLivePayload('getAllStock', { ...payload, sourceReadAt:'2026-12-29 19:59:05' }).ok, true);
+  const invalid = validateLivePayload('getAllStock', { ...payload, sourceReadAt:'29/12/2026 19:59:05' });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.code, 'SOURCE_TIMESTAMP_INVALID');
 });

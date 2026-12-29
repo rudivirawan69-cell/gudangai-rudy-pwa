@@ -731,7 +731,7 @@ test('rejects empty messages after session validation', async () => {
 const SHEETS_URL = 'https://sheets.example/exec';
 const liveEnv = { ...validEnv, GUDANGAI_SHEETS_API_URL: SHEETS_URL, GUDANGAI_SHEETS_API_SECRET: 'server-secret' };
 
-async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general', warehouseId = 'FRONT' } = {}) {
+async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'general', warehouseId = 'FRONT', DB, pending = [] } = {}) {
   const originalFetch = globalThis.fetch;
   const sheetCalls = [];
   let systemText = '';
@@ -764,9 +764,9 @@ async function runLive(message, { env = liveEnv, sheetsResponse, skill = 'genera
   };
   try {
     const response = await worker.fetch(makeRequest('/api/agent', { method: 'POST', body: { message, context: { skill, warehouseId } } }), {
-      ...env, AI: { run: async (_model, { messages }) => { aiCalls += 1; systemText = messages[0].content; return { response: 'ok' }; } },
-    });
-    return { response, payload: await response.json(), sheetCalls, systemText, aiCalls };
+      ...env, ...(DB ? { DB } : {}), AI: { run: async (_model, { messages }) => { aiCalls += 1; systemText = messages[0].content; return { response: 'ok' }; } },
+    }, { waitUntil: (promise) => pending.push(promise) });
+    return { response, payload: await response.json(), sheetCalls, systemText, aiCalls, pending };
   } finally { globalThis.fetch = originalFetch; }
 }
 
@@ -892,7 +892,7 @@ test('required live read failures bypass the language model and return a determi
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].action, 'getDashboardData');
   assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(aiCalls, 0);
 });
 
@@ -907,7 +907,7 @@ test('invalid live source timestamp bypasses the language model and withholds so
   assert.equal(payload.success, false);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(aiCalls, 0);
   assert.equal(JSON.stringify(payload).includes('987654'), false);
 });
@@ -960,7 +960,7 @@ test('agent rejects malformed or impossible source timestamps and withholds unve
     assert.equal(payload.success, false);
     assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
     assert.equal(payload.dataSources[0].code, 'SOURCE_TIMESTAMP_INVALID');
-    assert.equal(payload.reply, undefined);
+    assert.match(payload.reply, /Data live belum dapat diverifikasi/);
     assert.equal(aiCalls, 0);
     assert.equal(JSON.stringify(payload).includes('987654'), false);
   }
@@ -1028,7 +1028,7 @@ test('unsupported bare BB prefix fails closed without fuzzy or server lookup', a
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'UNSUPPORTED_STOCK_PREFIX');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1073,7 +1073,7 @@ test('ambiguous transaction history fails closed and does not guess a sheet', as
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'TRANSACTION_TYPE_REQUIRED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1085,7 +1085,7 @@ test('malformed success envelope fails closed before any model response', async 
   assert.equal(response.status, 502);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'LIVE_DATA_UNVERIFIED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
   assert.equal(JSON.stringify(payload).includes('"stockAkhir":999'), false);
@@ -1191,7 +1191,7 @@ test('unconfigured gateway fails closed and bypasses the language model', async 
   assert.equal(sheetCalls.length, 0);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'DATA_TOOLS_NOT_CONFIGURED');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1201,7 +1201,7 @@ test('non-JSON upstream response fails closed before any model response', async 
   assert.equal(response.status, 502);
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'SHEETS_NON_JSON');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
   assert.equal(aiCalls, 0);
 });
@@ -1421,7 +1421,7 @@ test('duplicate sheet names are rejected and never returned in deterministic man
   assert.equal(sheetCalls[0].action, 'getAgentKnowledge');
   assert.equal(payload.code, 'LIVE_DATA_UNVERIFIED');
   assert.equal(payload.dataSources[0].code, 'MANIFEST_NAMES_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(systemText, '');
 });
 
@@ -2008,8 +2008,26 @@ test('Code.gs skill still routes live dashboard questions to Apps Script', async
 
 
 
-test('required live read failure bypasses the language model and returns a deterministic error', async () => {
+test('required live read failure preserves HTTP 502 and persists the failed exchange to D1', async () => {
+  const statements = [];
+  const pending = [];
+  const DB = {
+    prepare(query) {
+      return {
+        query,
+        bind(...values) {
+          return { query, values, first: async () => null };
+        },
+      };
+    },
+    async batch(batchStatements) {
+      statements.push(...batchStatements);
+      return batchStatements.map(() => ({ meta:{ changes:1 } }));
+    },
+  };
   const { response, payload, aiCalls } = await runLive('Tolong ringkasan dashboard hari ini', {
+    DB,
+    pending,
     sheetsResponse: () => new Response(JSON.stringify({
       success:false,
       code:'DASHBOARD_LIVE_SUMMARY_INVALID',
@@ -2022,8 +2040,14 @@ test('required live read failure bypasses the language model and returns a deter
   assert.equal(payload.dataSources[0].action, 'getDashboardData');
   assert.equal(payload.dataSources[0].ok, false);
   assert.equal(payload.dataSources[0].code, 'DASHBOARD_LIVE_SUMMARY_INVALID');
-  assert.equal(payload.reply, undefined);
+  assert.match(payload.reply, /Data live belum dapat diverifikasi/);
   assert.equal(aiCalls, 0);
+  assert.equal(pending.length, 1);
+  await Promise.all(pending);
+  assert.equal(statements.length, 3);
+  assert.equal(statements.filter((statement) => statement.query.includes("'user'")).length, 1);
+  assert.equal(statements.filter((statement) => statement.query.includes("'assistant'")).length, 1);
+  assert.equal(statements.find((statement) => statement.query.includes("'assistant'")).values[2], payload.reply);
 });
 
 

@@ -493,10 +493,25 @@ function resolveTransactionSheet(message) {
   if (/\bbarang\s+rusak(?:\s*\/\s*lo)?\b/.test(text)) found.push('Barang Rusak');
   return found.length === 1 ? found[0] : '';
 }
+export function normalizeSourceReadAt(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  // BACK legacy timestamp uses Jakarta wall time without an offset. Interpret it explicitly as +07:00.
+  const legacy = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(trimmed);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})$/.exec(trimmed);
+  const match = legacy || iso;
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second] = match;
+  const y = Number(year), m = Number(month), d = Number(day);
+  const hh = Number(hour), mm = Number(minute), ss = Number(second);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (m < 1 || m > 12 || d < 1 || d > daysInMonth || hh > 23 || mm > 59 || ss > 59) return null;
+  const normalized = legacy ? trimmed.replace(' ', 'T') + '+07:00' : trimmed;
+  const timestamp = Date.parse(normalized);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
 function isValidSourceReadAt(value) {
-  if (typeof value !== 'string') return false;
-  const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+  return normalizeSourceReadAt(value) !== null;
 }
 
 export function validateLivePayload(action, raw, expected = {}) {
@@ -722,13 +737,19 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     const raw = await callAgentDataRead(env, action, params, warehouseId);
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
-    logAgentAction({ action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt });
+    const normalizedSourceReadAt = normalizeSourceReadAt(raw?.sourceReadAt);
+    logAgentAction({
+      action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt,
+      ...(!validation.ok && String(validation.code || '').startsWith('SOURCE_TIMESTAMP_')
+        ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
+        : {}),
+    });
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
       error: ok?undefined:validation.error,
       source: source||'Apps Script read-only gateway',
-      sourceReadAt: validation.ok ? sourceReadAt : null,
+      sourceReadAt: validation.ok ? normalizedSourceReadAt : null,
       gatewayReceivedAt: gatewayReceivedAt || null,
       data: ok?data:undefined,
       query: query||undefined,
@@ -968,7 +989,7 @@ async function loadActiveAgentReminders(env, accessToken) {
     clearTimeout(timer);
   }
 }
-function respondWithAgentHistory(ctx, env, auth, message, payload, origin, historyContext = {}) {
+function respondWithAgentHistory(ctx, env, auth, message, payload, origin, historyContext = {}, status = 200) {
   const conversationId = historyContext.conversationId || payload?.conversationId || null;
   const actionName = payload?.actionName ||
     payload?.dataSources?.find((source) => source?.ok && source?.action)?.action || null;
@@ -996,7 +1017,7 @@ function respondWithAgentHistory(ctx, env, auth, message, payload, origin, histo
     if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(persistence);
     else void persistence;
   }
-  return json({ ...payload, ...(conversationId ? { conversationId } : {}) }, 200, origin);
+  return json({ ...payload, ...(conversationId ? { conversationId } : {}) }, status, origin);
 }
 async function handleAgent(request, env, origin, ctx) {
   const requestStartedAt = Date.now();
@@ -1040,7 +1061,7 @@ async function handleAgent(request, env, origin, ctx) {
       && Boolean(agentKnowledge.movement7Days)
       && Boolean(agentKnowledge.poStatus);
     if (!validContext) delete context.agentKnowledge;
-    else context.agentKnowledge = { ...agentKnowledge, topKritis };
+    else context.agentKnowledge = { ...agentKnowledge, sourceReadAt:normalizeSourceReadAt(agentKnowledge.sourceReadAt), topKritis };
   }
   const skill = typeof context.skill === 'string' && Object.hasOwn(SKILL_LIVE_ACTIONS, context.skill) ? context.skill : 'general';
   context.skill = skill;
@@ -1129,13 +1150,16 @@ async function handleAgent(request, env, origin, ctx) {
     }));
     const failureCodes = failedLiveReads.map((item) => `${item.action}: ${item.code || 'LIVE_DATA_UNVERIFIED'}`).join('; ');
     logAgentAction({ action:'live-read-failed', ok:false, code:'LIVE_DATA_UNVERIFIED', correlationId:agentRequestCorrelationId, warehouseId, failedActions:failedLiveReads.length, failureCodes });
-    return json({
+    return respondWithAgentHistory(ctx, env, auth, message, {
       success:false,
       code:'LIVE_DATA_UNVERIFIED',
       error:`Data live belum dapat diverifikasi (${failureCodes}). Rubee tidak akan membuat kesimpulan dari data yang gagal dibaca.`,
+      reply:`Data live belum dapat diverifikasi (${failureCodes}). Rubee tidak akan membuat kesimpulan dari data yang gagal dibaca.`,
+      provider:'live-data-gateway',
+      model:'deterministic-live-read-failure',
       correlationId:agentRequestCorrelationId,
       dataSources,
-    }, 502, origin);
+    }, origin, historyContext, 502);
   }
   // Only explicit enumeration requests qualify; mentions of sheet names or structure do not.
   const ENUM_RE = /^\s*(?:(?:(?:tolong|mohon|bisa)\s+)?(?:tampilkan|sebutkan|daftarkan|daftar|list)\s+(?:(?:daftar|semua|seluruh|nama)\s+)*(?:tab|sheet)\b|(?:berapa\s+(?:jumlah|banyak)|ada\s+berapa)\s+(?:jumlah\s+)?(?:tab|sheet)\b|apa\s+saja\s+(?:nama\s+)?(?:tab|sheet)\b)/i;
@@ -1486,6 +1510,7 @@ async function handleFrontApi(request, env, origin, url) {
           error:validation.error || 'Payload Agent Knowledge tidak lolos validasi.',
           actor:auth.userId, permissions:'read_only' }, 502, origin);
       }
+      safePayload.sourceReadAt = normalizeSourceReadAt(safePayload.sourceReadAt);
       if (String(safePayload.mode || '').trim().toLowerCase() !== params.mode) {
         return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_MISMATCH',
           error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.',
