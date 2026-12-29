@@ -39,7 +39,7 @@ RUBEE — CENTRAL COORDINATOR (existing /api/agent entrypoint)
 
 ## 3. Role ownership and verified runtime routes
 
-The machine-readable source of truth is `organization.registry.v1.mjs`. The runtime skill names below are taken from `worker.js::SKILL_LIVE_ACTIONS`; allowed actions are checked against the development-only verified read-only action contract.
+The registry defines 13 roles: 10 operational roles (including Rubee) and 3 development roles. The machine-readable source of truth is `organization.registry.v1.mjs`. The runtime skill names below are taken from `worker.js::SKILL_LIVE_ACTIONS`; allowed actions are checked against the development-only verified read-only action contract.
 
 | Role | Existing Worker skill | Verified action scope | Boundary |
 |---|---|---|---|
