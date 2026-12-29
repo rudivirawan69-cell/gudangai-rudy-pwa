@@ -15,8 +15,8 @@ describe('Task 8: Agent Rubee sticky composer and mobile visibility', () => {
     expect(source).toContain('aria-label="Kirim ke Rubee"');
   });
 
-  it('maintains min-h-11 on #rubee-message and size-11 on Camera, ImagePlus, and Send buttons', () => {
-    expect(source).toMatch(/id="rubee-message"[\s\S]*?min-h-11/);
+  it('maintains min-h-14 on #rubee-message and size-11 on Camera, ImagePlus, and Send buttons', () => {
+    expect(source).toMatch(/id="rubee-message"[\s\S]*?min-h-14/);
     expect(source).toMatch(/className="flex size-11[^"]*"[^>]*aria-label="Ambil foto dokumen atau barang"><Camera/);
     expect(source).toMatch(/className="flex size-11[^"]*"[^>]*aria-label="Lampirkan foto atau PDF"><ImagePlus/);
     expect(source).toMatch(/className="flex size-11[^"]*"[^>]*aria-label="Kirim ke Rubee">[\s\S]*?<Send/);
