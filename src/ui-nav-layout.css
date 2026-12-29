@@ -5,7 +5,6 @@ html[data-theme="soft_light"] {
   --nav-active: #713f2d;
   --nav-idle: #3f5148;
   --nav-fab-bg: #86533f;
-  --nav-fab-bg: var(--accent-strong);
 }
 html[data-theme="deep_ocean"] {
   --nav-bg: #0a1a2f;
