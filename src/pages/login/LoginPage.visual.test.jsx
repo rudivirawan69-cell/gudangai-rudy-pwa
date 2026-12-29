@@ -56,9 +56,10 @@ describe('LoginPage Rubee visual integration', () => {
     expect(unifiedCss).toContain('--accent:#d6a64c;');
     const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
     const finalStageRule = stageRules.at(-1) || '';
-    expect(finalStageRule).toMatch(/height\s*:\s*100%/);
-    expect(finalStageRule).toMatch(/min-height\s*:\s*0/);
-    expect(finalStageRule).not.toMatch(/min-height\s*:\s*218px/);
+    expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*height:\s*clamp\(218px/);
+    expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*min-height:\s*218px/);
+    expect(finalStageRule).toMatch(/height\s*:\s*clamp\(202px/);
+    expect(finalStageRule).toMatch(/min-height\s*:\s*202px/);
   });
 
   it('preserves the existing Supabase login submit contract', async () => {
