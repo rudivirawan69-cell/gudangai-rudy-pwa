@@ -249,7 +249,7 @@ function buildScene(type, container, THREE, reducedMotion = false, onFallback = 
     new THREE.MeshStandardMaterial({ color: trimColor }),
     new THREE.MeshStandardMaterial({ color: trimColor }),
     signTex ? new THREE.MeshBasicMaterial({ map: signTex }) : new THREE.MeshStandardMaterial({ color: trimColor }),
-    new THREE.MeshStandardMaterial({ color: type === 'front' ? 0x0b252a : 0x172554 }),
+    new THREE.MeshStandardMaterial({ color: palette.signBg }),
   ];
   const sign = new THREE.Mesh(new THREE.BoxGeometry(type === 'front' ? 3.85 : 3.95, 0.62, 0.14), signMat);
   sign.position.set(0, 1.98, 1.46);
