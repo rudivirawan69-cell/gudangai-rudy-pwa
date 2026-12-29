@@ -158,7 +158,9 @@ describe('GudangAI unified UI theme system', () => {
   });
 
   it('keeps login layout responsive and reduced-motion aware', () => {
-    expect(loginCss).toContain('height:clamp(148px,28dvh,236px)');
+    expect(loginCss).toContain('height:clamp(218px,34vh,294px)');
+    expect(loginCss).toContain('min-height:218px');
+    expect(loginCss).toContain('background:transparent; border:0; border-radius:0; box-shadow:none;');
     expect(loginCss).toContain('@media(prefers-reduced-motion:reduce)');
     expect(designSystem).toContain('html[data-theme] .login-page');
     expect(designSystem).toContain('html[data-theme] .login-submit');
