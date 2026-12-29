@@ -32,3 +32,31 @@ function createWallSignTexture(THREE, text, accentColor, bgColor) {
   texture.anisotropy = 4;
   return texture;
 }
+
+function createGableRoof(THREE, width, height, depth, color) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(0, height);
+  shape.lineTo(width / 2, 0);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    steps: 1, depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1,
+  });
+  geometry.center();
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02 });
+  return new THREE.Mesh(geometry, material);
+}
+
+function disposeObject(obj) {
+  if (!obj) return;
+  if (obj.geometry) obj.geometry.dispose();
+  if (obj.material) {
+    if (Array.isArray(obj.material)) {
+      obj.material.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    } else {
+      if (obj.material.map) obj.material.map.dispose();
+      obj.material.dispose();
+    }
+  }
+  if (obj.children) obj.children.forEach(disposeObject);
+}
