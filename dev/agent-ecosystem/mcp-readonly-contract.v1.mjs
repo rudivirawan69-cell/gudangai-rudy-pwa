@@ -22,6 +22,7 @@ export const GUDANGAI_MCP_TOOLS = Object.freeze(Object.fromEntries(mappings.map(
     inputSchema: Object.freeze({
       type: 'object',
       additionalProperties: false,
+      ...(required.length ? { required: [...required] } : {}),
       properties: Object.freeze({ ...definition.input.properties }),
     }),
     security: Object.freeze({
@@ -45,7 +46,9 @@ export function validateGudangaiMcpToolCall(name, args = {}) {
   if (name === 'gudangai_spreadsheet_manifest') {
     args = { ...args, mode: 'manifest' };
   }
-  const missing = (tool.inputSchema.required || []).filter((key) => args[key] === undefined || args[key] === null || args[key] === '');\n  if (missing.length) return { ok: false, code: 'MCP_REQUIRED_ARGUMENT_MISSING', executable: false, missing };\n  const validation = validateRubeeActionRequest({ action: tool.action, params: args });
+  const missing = (tool.inputSchema.required || []).filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
+  if (missing.length) return { ok: false, code: 'MCP_REQUIRED_ARGUMENT_MISSING', executable: false, missing };
+  const validation = validateRubeeActionRequest({ action: tool.action, params: args });
   if (!validation.valid || !validation.executable) {
     return {
       ok: false, code: validation.blockedReason || validation.errors?.[0] || 'MCP_ARGUMENTS_INVALID',
