@@ -258,3 +258,6 @@
 .login-visual > div:first-child { position:absolute; inset:0; }
 .login-robot-stage { background:transparent; border:0; box-shadow:none; }
 @media (max-width:380px) { .login-visual { height:clamp(202px,30vh,248px); min-height:202px; max-height:248px; } }
+
+/* Pin the mascot stage to the transparent reserved frame (no inherited lift/offset). */
+.login-visual .login-robot-stage { position:relative; top:auto; right:auto; bottom:auto; left:auto; transform:none; margin:0 auto; }
