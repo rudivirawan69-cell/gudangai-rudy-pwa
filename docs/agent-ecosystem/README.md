@@ -9,7 +9,7 @@ This directory tracks safe, incremental adoption of external agent patterns. Ups
 - NousResearch/hermes-agent: memory, reusable skills, delegated subagents, and scheduled automation patterns.
 - langbot-app/LangBot: MCP, plugin contracts, workflow orchestration, message policy, and optional messaging adapters.
 
-See HERMES_LANGBOT_ADOPTION.md for runtime boundaries, security invariants, phases, and acceptance gates.
+See HERMES_LANGBOT_ADOPTION.md for runtime boundaries, security invariants, phases, and acceptance gates.\nSee ORGANIZATION_AND_ACCESS_MODEL.md for the proposed role hierarchy, ownership, shared context, least-privilege access matrix, delegation rules, and rollout phases.
 
 ## Architecture and invariants
 
@@ -24,9 +24,9 @@ The existing GudangAI Worker/API and Apps Script spreadsheet remain the source o
 
 - dev/agent-ecosystem/rubee-actions.v1.mjs: strict development-only map of current Worker read actions.
 - dev/agent-ecosystem/rubee-actions.test.mjs: permission, schema, bounds, and mutation-denial tests.
-- scripts/test-agent-ecosystem-lock.mjs: upstream pin, license, and rollout guard tests.
+- dev/agent-ecosystem/organization.registry.v1.mjs: versioned specialist role registry, action scopes, delegation graph, and explicit denials.\n- tests/agent-organization.test.mjs: validates role uniqueness, delegation targets, verified read-only actions, and separation of runtime/development roles.\n- scripts/test-agent-ecosystem-lock.mjs: upstream pin, license, and rollout guard tests.
 
-Every mapped action requires an authenticated Supabase bearer session, declares a narrow permission label, and is read-only. Only actions with a verified Apps Script handler are executable through the existing Worker gateway. Unverified knowledge modes and draft actions remain blocked. Unknown actions, mutation actions, unknown parameters, credential-shaped parameters, invalid enums, invalid dates, and out-of-range values fail closed. The contract does not implement dispatch and does not grant new runtime capability.
+Every mapped action requires an authenticated Supabase bearer session, declares a narrow permission label, and is read-only. Only actions with a verified Apps Script handler are executable through the existing Worker gateway. Unverified knowledge modes and draft actions remain blocked. Unknown actions, mutation actions, unknown parameters, credential-shaped parameters, invalid enums, invalid dates, and out-of-range values fail closed. The contracts do not implement dispatch, create agent processes, grant account access, or grant new runtime capability. Organization metadata is not proof that a role is active in production.
 
 ## Memory privacy boundary
 
