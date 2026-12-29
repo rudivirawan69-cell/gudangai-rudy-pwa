@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agentCorrelationId, logAgentAction } from '../cloudflare/agentObservability.js';
-import worker, { getSkillLiveActions, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
+import worker, { getSkillLiveActions, normalizeSourceReadAt, resolveAgentKnowledgeRequest, validateLivePayload } from '../worker.js';
 
 function validManifest(overrides = {}) {
   return {
