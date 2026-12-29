@@ -17,5 +17,5 @@ test('runtime integrations and production deployment remain disabled', () => {
 test('integration contract preserves explicit security and rollout boundaries', () => {
   const guideText = guide.toLowerCase(); const adoptionText = adoption.toLowerCase();
   for (const phrase of ['source of truth for business operations','read-only','fail closed','supabase authentication and authorization unchanged']) assert.ok(guideText.includes(phrase), 'Missing contract phrase: ' + phrase);
-  for (const phrase of ['cloudflare workers','hermes agent','langbot','mcp','write transactions','no direct database credentials','production deployment remains disabled','human review before merge','separately hosted, isolated service']) assert.ok(adoptionText.includes(phrase), 'Missing adoption guard: ' + phrase);
+  for (const phrase of ['cloudflare workers','hermes agent','langbot','mcp','write transactions','no direct database credentials','production deployment remains disabled','reviewable branch/pr and mandatory ci','separately hosted, isolated service']) assert.ok(adoptionText.includes(phrase), 'Missing adoption guard: ' + phrase);
 });
