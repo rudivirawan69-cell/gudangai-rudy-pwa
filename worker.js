@@ -737,12 +737,10 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     const raw = await callAgentDataRead(env, action, params, warehouseId);
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
-    const normalizedSourceReadAt = action === 'getAgentKnowledge'
-      ? normalizeSourceReadAt(raw?.sourceReadAt)
-      : raw?.sourceReadAt || null;
+    const normalizedSourceReadAt = normalizeSourceReadAt(raw?.sourceReadAt);
     logAgentAction({
       action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt,
-      ...(!validation.ok && action === 'getAgentKnowledge'
+      ...(!validation.ok && String(validation.code || '').startsWith('SOURCE_TIMESTAMP_')
         ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
         : {}),
     });
@@ -1063,7 +1061,7 @@ async function handleAgent(request, env, origin, ctx) {
       && Boolean(agentKnowledge.movement7Days)
       && Boolean(agentKnowledge.poStatus);
     if (!validContext) delete context.agentKnowledge;
-    else context.agentKnowledge = { ...agentKnowledge, topKritis };
+    else context.agentKnowledge = { ...agentKnowledge, sourceReadAt:normalizeSourceReadAt(agentKnowledge.sourceReadAt), topKritis };
   }
   const skill = typeof context.skill === 'string' && Object.hasOwn(SKILL_LIVE_ACTIONS, context.skill) ? context.skill : 'general';
   context.skill = skill;
@@ -1512,6 +1510,7 @@ async function handleFrontApi(request, env, origin, url) {
           error:validation.error || 'Payload Agent Knowledge tidak lolos validasi.',
           actor:auth.userId, permissions:'read_only' }, 502, origin);
       }
+      safePayload.sourceReadAt = normalizeSourceReadAt(safePayload.sourceReadAt);
       if (String(safePayload.mode || '').trim().toLowerCase() !== params.mode) {
         return json({ success:false, code:'AGENT_KNOWLEDGE_MODE_MISMATCH',
           error:'Mode yang dikembalikan Apps Script tidak sama dengan mode yang diminta.',
