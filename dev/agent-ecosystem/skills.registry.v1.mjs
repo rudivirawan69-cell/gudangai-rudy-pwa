@@ -5,7 +5,7 @@ const definitions = [
     id: 'stock-overview', version: '1.0.0', title: 'Ringkasan Stok',
     description: 'Membaca ringkasan dan stok berdasarkan entitas dari sumber live.',
     category: 'inventory', requiresLiveData: true,
-    actions: ['getDashboardData', 'getAllStock'],
+    actions: ['getDashboardData', 'getAllStock'],\n    requiredParams: { getAllStock: ['entitas'] },
     constraints: ['Bedakan CV dan PT.', 'Jangan menggabungkan SKU berbeda.', 'Sertakan waktu baca sumber jika tersedia.'],
   },
   {
@@ -19,7 +19,7 @@ const definitions = [
     id: 'stockout-risk', version: '1.0.0', title: 'Risiko Stok Habis',
     description: 'Menghitung estimasi risiko dari arus keluar aktual.',
     category: 'inventory-risk', requiresLiveData: true,
-    actions: ['getStockoutRisk', 'getStatusPO'],
+    actions: ['getStockoutRisk', 'getStatusPO'],\n    requiredParams: { getStockoutRisk: ['windowDays', 'thresholdDays'] },
     constraints: ['Hasil adalah estimasi, bukan kepastian.', 'Gunakan data live dan jendela analisis yang dinyatakan.', 'Bandingkan dengan PO aktif.'],
   },
   {
@@ -45,7 +45,7 @@ export const RUBEE_SKILLS = Object.freeze(Object.fromEntries(definitions.map((it
     ...item,
     actions: Object.freeze([...item.actions]),
     constraints: Object.freeze([...item.constraints]),
-    fixedParams: Object.freeze({ ...(item.fixedParams || {}) }),
+    fixedParams: Object.freeze({ ...(item.fixedParams || {}) }),\n    requiredParams: Object.freeze(Object.fromEntries(Object.entries(item.requiredParams || {}).map(([action, fields]) => [action, Object.freeze([...fields])]))),
   }),
 ])));
 
