@@ -47,9 +47,13 @@ describe('TriangleStatusStage interactions', () => {
     fireEvent.pointerDown(card, { pointerId: 2, button: 0, clientX: 80, clientY: 80 });
     fireEvent.pointerMove(card, { pointerId: 2, clientX: 100, clientY: 80 });
     fireEvent.pointerUp(card, { pointerId: 2, clientX: 100, clientY: 80 });
-    fireEvent.click(card);
-
+    fireEvent.click(card, { detail: 1 });
     expect(onCardClick).not.toHaveBeenCalled();
+
+    // A browser may omit the post-drag click; keyboard activation must still work.
+    fireEvent.click(card, { detail: 0 });
+    expect(onCardClick).toHaveBeenCalledTimes(1);
+    expect(onCardClick).toHaveBeenCalledWith('po');
   });
 
   it('keeps keyboard/native button activation available', () => {
