@@ -201,3 +201,17 @@ html[data-theme] .more-row.is-active {
   html[data-theme] .settings-page { gap:10px !important; }
   html[data-theme] .settings-menu-list { gap:8px !important; }
 }
+/* Task 6: aksesibilitas focus-visible dan reduced-motion */
+.input-date-field:focus-visible,
+.input-notification-btn:focus-visible,
+.input-date-field:focus-within {
+  outline: 3px solid var(--tx-accent, var(--accent, #0e7490));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input-notification-btn,
+  .input-date-field {
+    transition: none !important;
+  }
+}
