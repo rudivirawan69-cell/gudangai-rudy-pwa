@@ -247,7 +247,7 @@
   .login-visual { height:min(28dvh,236px); }
 }
 @media(prefers-reduced-motion:reduce) {
-  .login-input,.login-submit,.login-reset-modal,.login-spin { animation:none!important; transition:none!important; }
+  .login-input,.login-submit,.login-password-toggle,.login-reset,.login-reset-modal,.login-spin { animation:none!important; transition:none!important; }
   .login-visual > div { transition:none!important; }
   .login-page * { scroll-behavior:auto!important; }
 }
