@@ -61,6 +61,8 @@ test('MCP calls are validated but never dispatched; manifest mode is fixed', () 
 test('MCP rejects unknown tools, malformed args, and mutation-shaped tools', () => {
   assert.equal(validateGudangaiMcpToolCall('gudangai_shell_exec').code, 'MCP_TOOL_NOT_ALLOWLISTED');
   assert.equal(validateGudangaiMcpToolCall('gudangai_stock_list', { entitas: 'PT', force: true }).ok, false);
+  assert.equal(validateGudangaiMcpToolCall('gudangai_stock_list').code, 'MCP_REQUIRED_ARGUMENT_MISSING');
+  assert.equal(validateGudangaiMcpToolCall('gudangai_stockout_risk').code, 'MCP_REQUIRED_ARGUMENT_MISSING');
 });
 
 test('memory policy requires approved non-sensitive non-operational notes', () => {
