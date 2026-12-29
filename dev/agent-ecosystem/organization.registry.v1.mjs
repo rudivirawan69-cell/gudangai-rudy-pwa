@@ -12,6 +12,7 @@ const roles = [
     kind: 'runtime', workerSkill: 'general', status: 'existing-entrypoint',
     purpose: 'Memahami permintaan, memilih spesialis, menggabungkan hasil, menyatakan ketidakpastian, dan meminta persetujuan manusia.',
     allowedActions: ['getDashboardData', 'getAllStock', 'getStatusPO', 'getPOAnalysis', 'getStockoutRisk', 'getSyncMetrics', 'getLastUpdate', 'getAgentKnowledge', 'getTransactionHistory'],
+    fixedParams: { getAgentKnowledge: { mode: 'manifest' } },
     dataScope: ['live-read-results-required-for-current-operational-facts', 'user-scoped-conversation-context'],
     mayDelegate: ['stock-analyst', 'procurement-analyst', 'stockout-analyst', 'transaction-control', 'spreadsheet-auditor', 'sync-sre', 'report-analyst'],
     approvalRequired: ['any-write', 'production-deploy', 'secret-or-permission-change', 'external-message'],
