@@ -1251,6 +1251,16 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   const connectionOnline = operationalStatus?.connection?.online === true && operationalStatus?.connection?.status !== 'error';
   const opsBadge = connectionOnline ? 'Koneksi online' : (operationalStatus?.connection?.status === 'error' ? 'Perlu pemeriksaan' : 'Memeriksa koneksi');
   const poActiveCount = Number(poData?.summary?.totalAktif ?? ((Number(poData?.summary?.itemMenunggu) || 0) + (Number(poData?.summary?.itemSebagian) || 0)));
+  const connection = operationalStatus?.connection || {};
+  const realtimeStatus = operationalStatus?.realtimeStatus || {};
+  const authState = operationalStatus?.authStatus;
+  const authLabel = typeof authState === 'string'
+    ? authState
+    : (authState?.status || authState?.state || (authState?.user ? 'Aktif' : 'Tidak tersedia'));
+  const realtimeLabel = realtimeStatus?.state || 'Memeriksa';
+  const connectionLastCheck = connection.lastCheck
+    ? formatSpreadsheetTimestamp(connection.lastCheck)
+    : 'Belum diperiksa';
   const openStatusDetail = (id) => {
     setActiveTriangleCard((current) => (current === id ? null : id));
   };
@@ -1316,7 +1326,118 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
           divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
           poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
           onCardClick={openStatusDetail}
-          resetSignal={triangleResetSignal} /> {activeTriangleCard && (<div data-testid="triangle-detail-panel" role="region" aria-label="Detail status terpilih" className="mt-3 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-slate-900">{activeTriangleCard === 'ops' ? 'Sistem Operasional' : activeTriangleCard === 'divisi' ? 'Status per Divisi' : 'Status PO'}</h3><button type="button" aria-label="Tutup detail" onClick={() => setActiveTriangleCard(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button></div>{activeTriangleCard === 'ops' && (<div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-700">{opsBadge}</p><button type="button" onClick={() => onNavigate?.('sync')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Sinkronisasi</button></div>)}{activeTriangleCard === 'divisi' && (<div className="mt-3 space-y-2">{divisionRows.length ? (<ul className="space-y-1.5 text-xs text-slate-700">{divisionRows.map((row, idx) => (<li key={row.divisi || row.nama || row.name || idx} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"><span className="font-semibold text-slate-900">{row.divisi || row.nama || row.name || '-'}</span><span>{(Number(row.total ?? row.totalItem) || 0).toLocaleString('id-ID')} SKU • {(Number(row.kritis) || 0).toLocaleString('id-ID')} kritis</span></li>))}</ul>) : (<p className="text-xs text-slate-600">Data divisi belum tersedia</p>)}<button type="button" onClick={() => onNavigate?.('stok')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Stok</button></div>)}{activeTriangleCard === 'po' && (<div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-700">{poLoading ? 'Memuat PO...' : (poActiveCount.toLocaleString('id-ID') + ' PO aktif')}</p><button type="button" onClick={() => onNavigate?.('po')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka PO</button></div>)}</div>)}
+          resetSignal={triangleResetSignal}
+        />
+        {activeTriangleCard && (
+          <section
+            id="triangle-detail-panel"
+            data-testid="triangle-detail-panel"
+            role="region"
+            aria-live="polite"
+            aria-label="Detail status terpilih"
+            className="mt-3 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                {activeTriangleCard === 'ops' ? 'Sistem Operasional' : activeTriangleCard === 'divisi' ? 'Status per Divisi' : 'Status PO'}
+              </h3>
+              <button type="button" aria-label="Tutup detail" onClick={() => setActiveTriangleCard(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button>
+            </div>
+
+            {activeTriangleCard === 'ops' && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: 'Koneksi API', value: connectionOnline ? 'Online' : connection.status === 'error' ? 'Gangguan' : 'Memeriksa' },
+                    { label: 'Autentikasi', value: authLabel },
+                    { label: 'Realtime', value: realtimeLabel },
+                    { label: 'Pemeriksaan terakhir', value: connectionLastCheck },
+                  ].map((item) => (
+                    <div key={item.label} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
+                      <p className="mt-1 break-words text-xs font-bold text-slate-900">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+                {connection.message && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{connection.message}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => operationalStatus?.onCheckSpreadsheet?.()} className="inline-flex min-h-[44px] items-center rounded-xl border border-cyan-700 px-4 text-xs font-semibold text-cyan-800 hover:bg-cyan-50">Periksa koneksi</button>
+                  <button type="button" onClick={() => onNavigate?.('sync')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Sinkronisasi</button>
+                </div>
+              </div>
+            )}
+
+            {activeTriangleCard === 'divisi' && (
+              <div className="mt-3 space-y-2">
+                {divisionRows.length ? (
+                  <ul className="space-y-2">
+                    {divisionRows.map((row, idx) => (
+                      <li key={row.divisi || row.nama || row.name || idx} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">{row.divisi || row.nama || row.name || '-'}</span>
+                          <span className="text-[11px] font-bold text-slate-700">{(Number(row.total ?? row.totalItem) || 0).toLocaleString('id-ID')} SKU</span>
+                        </div>
+                        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-lg bg-emerald-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-emerald-800">Aman</p><p className="text-sm font-black tabular-nums text-emerald-900">{(Number(row.aman) || 0).toLocaleString('id-ID')}</p></div>
+                          <div className="rounded-lg bg-amber-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-amber-800">Waspada</p><p className="text-sm font-black tabular-nums text-amber-900">{(Number(row.waspada) || 0).toLocaleString('id-ID')}</p></div>
+                          <div className="rounded-lg bg-rose-100 px-1.5 py-2"><p className="text-[10px] font-semibold text-rose-800">Kritis</p><p className="text-sm font-black tabular-nums text-rose-900">{(Number(row.kritis) || 0).toLocaleString('id-ID')}</p></div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600">Data status per divisi belum tersedia dari Dashboard Live. Angka tidak dibuat dari stok lokal.</p>}
+                <button type="button" onClick={() => onNavigate?.('stok')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Stok</button>
+              </div>
+            )}
+
+            {activeTriangleCard === 'po' && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    { label: 'Menunggu', value: poData?.summary?.itemMenunggu ?? 0, tone: 'bg-slate-100 text-slate-800' },
+                    { label: 'Sebagian', value: poData?.summary?.itemSebagian ?? 0, tone: 'bg-amber-100 text-amber-900' },
+                    { label: 'Selesai', value: poData?.summary?.itemSelesai ?? 0, tone: 'bg-emerald-100 text-emerald-900' },
+                  ].map((item) => (
+                    <div key={item.label} className={`rounded-xl px-2 py-2 ${item.tone}`}>
+                      <p className="text-[10px] font-semibold">{item.label}</p>
+                      <p className="text-lg font-black tabular-nums">{Number(item.value) || 0}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">
+                  <div><p className="text-[10px] text-slate-500">Qty PO</p><p className="text-xs font-bold text-slate-900">{(Number(poData?.summary?.totalPOQty) || 0).toLocaleString('id-ID')}</p></div>
+                  <div><p className="text-[10px] text-slate-500">Datang</p><p className="text-xs font-bold text-emerald-700">{(Number(poData?.summary?.totalKonfirmasiQty) || 0).toLocaleString('id-ID')}</p></div>
+                  <div><p className="text-[10px] text-slate-500">Sisa</p><p className="text-xs font-bold text-amber-700">{(Number(poData?.summary?.totalSisaQty) || 0).toLocaleString('id-ID')}</p></div>
+                </div>
+                {poLoading && !poData && <p className="text-xs text-slate-600">Memuat data PO dari Spreadsheet...</p>}
+                {poError && !poData && <p role="status" className="text-xs text-rose-700">{poError}</p>}
+                {poData?.items?.length ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-slate-800">Daftar PO aktif ({poData.items.length} item)</p>
+                    <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                      {poData.items.slice(0, 12).map((item) => (
+                        <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-slate-900">{item.nama}</p>
+                            <p className="mt-0.5 text-[10px] text-slate-500">{item.status} · {item.tglRencana || 'Tanggal belum tersedia'}</p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="text-xs font-bold tabular-nums text-slate-900">{(Number(item.qtyDatang) || 0).toLocaleString('id-ID')} / {(Number(item.qtyPO) || 0).toLocaleString('id-ID')}</p>
+                            <p className="text-[10px] text-slate-500">Datang / PO</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    {poData.items.length > 12 && <p className="text-[10px] text-slate-500">Menampilkan 12 dari {poData.items.length} item. Buka halaman PO untuk daftar lengkap.</p>}
+                  </div>
+                ) : (
+                  !poLoading && !poError && <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600">Tidak ada item PO aktif yang dikirim oleh sumber Status PO.</p>
+                )}
+                <button type="button" onClick={() => onNavigate?.('po')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Halaman PO</button>
+              </div>
+            )}
+          </section>
+        )}
       </div>
       {pending > 0 && (
         <div className="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2.5 text-[12px] text-amber-800 font-medium">

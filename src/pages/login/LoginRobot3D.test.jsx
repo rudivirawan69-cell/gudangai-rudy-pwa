@@ -41,6 +41,8 @@ describe('LoginRobot3D', () => {
     expect(jsxSource).toContain("opacity = '0'");
     expect(jsxSource).toMatch(/rim[\s\S]{0,120}1\.0\s*:\s*0\.55/);
     expect(cssSource).toMatch(/\.login-robot-canvas[\s\S]*?position:\s*absolute/);
+    expect(cssSource).toMatch(/\.login-robot-stage__canvas\s*\{[^}]*position:\s*absolute/);
+    expect(cssSource).toMatch(/\.login-robot-stage__canvas\s*\{[^}]*height:\s*100%/);
     expect(cssSource).toMatch(/\.login-robot-fallback[\s\S]*?position:\s*absolute/);
   });
 });
