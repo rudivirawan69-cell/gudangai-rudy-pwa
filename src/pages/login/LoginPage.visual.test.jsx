@@ -89,4 +89,70 @@ describe('LoginPage Rubee visual integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lupa password?' }));
     expect(screen.getByRole('dialog', { name: 'Atur ulang password' })).toBeInTheDocument();
   });
+
+  it('links email, password, and reset modal email inputs with explicit htmlFor and id pairs', () => {
+    render(<LoginPage />);
+    const emailInput = screen.getByLabelText('Email operator');
+    const passwordInput = screen.getByLabelText('Password');
+    expect(emailInput).toHaveAttribute('id', 'login-email');
+    expect(emailInput.closest('label')).toHaveAttribute('for', 'login-email');
+    expect(passwordInput).toHaveAttribute('id', 'login-password');
+    expect(passwordInput.closest('label')).toHaveAttribute('for', 'login-password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lupa password?' }));
+    const resetDialog = screen.getByRole('dialog', { name: 'Atur ulang password' });
+    const resetEmailInput = resetDialog.querySelector('input[type="email"]');
+    expect(resetEmailInput).toHaveAttribute('id', 'reset-email');
+    expect(resetEmailInput?.closest('label')).toHaveAttribute('for', 'reset-email');
+  });
+
+  it('disables login inputs, password toggle, and reset button while submitting', async () => {
+    let resolveLogin;
+    mocks.login.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveLogin = resolve;
+    }));
+    render(<LoginPage />);
+    const emailInput = screen.getByLabelText('Email operator');
+    const passwordInput = screen.getByLabelText('Password');
+    const toggleButton = screen.getByRole('button', { name: 'Tampilkan password' });
+    const resetButton = screen.getByRole('button', { name: 'Lupa password?' });
+
+    fireEvent.change(emailInput, { target: { value: 'operator@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'secure-password' } });
+    fireEvent.click(screen.getByRole('button', { name: /Masuk ke GudangAI/i }));
+
+    await waitFor(() => {
+      expect(emailInput).toBeDisabled();
+      expect(passwordInput).toBeDisabled();
+      expect(toggleButton).toBeDisabled();
+      expect(resetButton).toBeDisabled();
+    });
+
+    resolveLogin();
+    await waitFor(() => expect(resetButton).not.toBeDisabled());
+  });
+
+  it('updates password toggle aria-label and aria-pressed when clicked', () => {
+    render(<LoginPage />);
+    const toggleButton = screen.getByRole('button', { name: 'Tampilkan password' });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-label', 'Sembunyikan password');
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-label', 'Tampilkan password');
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('covers password toggle and reset button in login reduced-motion CSS rules', () => {
+    const css = require('node:fs').readFileSync(
+      require('node:path').resolve('src/pages/login-page.css'),
+      'utf8',
+    );
+    const reducedMotionBlock = css.split(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{/)[1]?.split(/\n\}/)[0] || '';
+    expect(reducedMotionBlock).toContain('.login-password-toggle');
+    expect(reducedMotionBlock).toContain('.login-reset');
+  });
 });
