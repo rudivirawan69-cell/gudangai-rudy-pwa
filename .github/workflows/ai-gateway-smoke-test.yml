@@ -1,0 +1,49 @@
+name: AI Gateway Smoke Test
+
+on:
+  push:
+    branches:
+      - feat/vercel-ai-gateway-ai-sdk
+    paths:
+      - "index.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ai-gateway-smoke-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gemini-smoke-test:
+    name: Gemini 2.5 Flash Lite live generation
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: Production
+    env:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run live AI Gateway example without exposing the key
+        shell: bash
+        run: |
+          set +x
+          if [ -z "${AI_GATEWAY_API_KEY:-}" ]; then
+            echo "::error::AI_GATEWAY_API_KEY is missing from the Production environment."
+            exit 1
+          fi
+          umask 077
+          trap 'rm -f .env.local' EXIT
+          printf 'AI_GATEWAY_API_KEY=%s\n' "$AI_GATEWAY_API_KEY" > .env.local
+          unset AI_GATEWAY_API_KEY
+          npm run ai:example
