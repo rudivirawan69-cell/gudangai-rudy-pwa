@@ -233,8 +233,21 @@ html[data-theme] .more-row:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+html[data-theme] [data-ui-page="dashboard"] .dashboard-quick-card:focus-visible,
+html[data-theme] [data-ui-page="dashboard"] .dashboard-greeting-card > summary:focus-visible,
+html[data-theme] [data-ui-page="dashboard"] .po-shortcut:focus-visible,
+html[data-theme] [data-ui-page="dashboard"] .dashboard-po-summary button:focus-visible,
+html[data-theme] [data-ui-page="dashboard"] .dashboard-po-details button:focus-visible {
+  outline: 3px solid var(--accent, #0e7490);
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme] .nav-btn,
   html[data-theme] .nav-fab,
-  html[data-theme] .nav-label { transition: none !important; }
+  html[data-theme] .nav-label,
+  html[data-theme] [data-ui-page="dashboard"] .dashboard-quick-card,
+  html[data-theme] [data-ui-page="dashboard"] .dashboard-panel,
+  html[data-theme] [data-ui-page="dashboard"] .ops-status-card,
+  html[data-theme] [data-ui-page="dashboard"] .dashboard-greeting-card,
+  html[data-theme] [data-ui-page="dashboard"] .po-shortcut { transition: none !important; }
 }
