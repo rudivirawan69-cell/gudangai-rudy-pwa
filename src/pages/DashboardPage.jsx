@@ -528,7 +528,7 @@ function Movement7Days({ history }) {
             return (
               <div key={d.label} className="flex-1 h-full flex flex-col justify-end items-center gap-1">
                 <div className="w-full flex items-end justify-center gap-0.5 h-24">
-                  <div className="w-2.5 max-w-[38%] rounded-t-md bg-cyan-500/85" style={{ height: hIn }} title={`Masuk ${d.masuk}`} />
+                  <div className="w-2.5 max-w-[38%] rounded-t-md bg-cyan-500/85" style={{ height: hIn, backgroundColor: '#06b6d4' }} title={`Masuk ${d.masuk}`} />
                   <div className="w-2.5 max-w-[38%] rounded-t-md bg-orange-400/90" style={{ height: hOut }} title={`Keluar ${d.keluar}`} />
                 </div>
                 <span className="text-[9px] font-semibold text-slate-500 uppercase">{d.label}</span>
@@ -1005,7 +1005,7 @@ function StatusPOCard({ data, loading, error, onRefresh, onConfirm, confirmingId
 
 export default function DashboardPage({ onNavigate, operationalStatus }) {
   const [triangleResetSignal, setTriangleResetSignal] = useState(0);
-
+  const [activeTriangleCard, setActiveTriangleCard] = useState(null);
   // DASHBOARD MASTER SOURCE:
   // Ringkasan total/status/divisi hanya berasal dari Dashboard Live.
   // ALL membaca Stock CV + Stock PT + Stock Bahan Baku untuk daftar item.
@@ -1252,11 +1252,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
   const opsBadge = connectionOnline ? 'Koneksi online' : (operationalStatus?.connection?.status === 'error' ? 'Perlu pemeriksaan' : 'Memeriksa koneksi');
   const poActiveCount = Number(poData?.summary?.totalAktif ?? ((Number(poData?.summary?.itemMenunggu) || 0) + (Number(poData?.summary?.itemSebagian) || 0)));
   const openStatusDetail = (id) => {
-    const targets = { ops: 'system-status-detail', divisi: 'division-status-detail', po: 'po-status-detail' };
-    const target = document.getElementById(targets[id]);
-    if (!target) return;
-    target.open = true;
-    window.requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    setActiveTriangleCard((current) => (current === id ? null : id));
   };
 
   const pending = useMemo(() => {
@@ -1320,8 +1316,7 @@ export default function DashboardPage({ onNavigate, operationalStatus }) {
           divisiCard={{ title: 'Status per Divisi', badge: divisionRows.length ? `${divisionSummary.total.toLocaleString('id-ID')} SKU · ${divisionSummary.kritis.toLocaleString('id-ID')} kritis` : 'Data belum tersedia', icon: <Boxes size={20} aria-hidden="true" /> }}
           poCard={{ title: 'Status PO', badge: poData?.success ? `${poActiveCount.toLocaleString('id-ID')} aktif` : (poLoading ? 'Memuat PO' : 'Data belum tersedia'), icon: <FileText size={20} aria-hidden="true" /> }}
           onCardClick={openStatusDetail}
-          resetSignal={triangleResetSignal}
-        />
+          resetSignal={triangleResetSignal} /> {activeTriangleCard && (<div data-testid="triangle-detail-panel" role="region" aria-label="Detail status terpilih" className="mt-3 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-slate-900">{activeTriangleCard === 'ops' ? 'Sistem Operasional' : activeTriangleCard === 'divisi' ? 'Status per Divisi' : 'Status PO'}</h3><button type="button" aria-label="Tutup detail" onClick={() => setActiveTriangleCard(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button></div>{activeTriangleCard === 'ops' && (<div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-700">{opsBadge}</p><button type="button" onClick={() => onNavigate?.('sync')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Sinkronisasi</button></div>)}{activeTriangleCard === 'divisi' && (<div className="mt-3 space-y-2">{divisionRows.length ? (<ul className="space-y-1.5 text-xs text-slate-700">{divisionRows.map((row, idx) => (<li key={row.divisi || row.nama || row.name || idx} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"><span className="font-semibold text-slate-900">{row.divisi || row.nama || row.name || '-'}</span><span>{(Number(row.total ?? row.totalItem) || 0).toLocaleString('id-ID')} SKU • {(Number(row.kritis) || 0).toLocaleString('id-ID')} kritis</span></li>))}</ul>) : (<p className="text-xs text-slate-600">Data divisi belum tersedia</p>)}<button type="button" onClick={() => onNavigate?.('stok')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka Stok</button></div>)}{activeTriangleCard === 'po' && (<div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-700">{poLoading ? 'Memuat PO...' : (poActiveCount.toLocaleString('id-ID') + ' PO aktif')}</p><button type="button" onClick={() => onNavigate?.('po')} className="inline-flex min-h-[44px] items-center rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700">Buka PO</button></div>)}</div>)}
       </div>
       {pending > 0 && (
         <div className="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2.5 text-[12px] text-amber-800 font-medium">
