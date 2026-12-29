@@ -157,6 +157,7 @@ export function TriangleStatusStage({
         const drag = dragRefs.current[id];
         if (!drag || drag.pointerId !== event.pointerId) return;
         drag.active = false;
+        drag.moved = false;
         cardRefs.current[id]?.classList.remove('dragging');
       }}
       onClick={() => {
