@@ -5,6 +5,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const scene = read('../src/warehouse/Warehouse3DScene.jsx');
 const themeCss = read('../src/uiux-design-system-2026.css');
 const importMap = read('../src/css-theme-imports.css');
+const professionalCss = read('../src/uiux-professional-pages-2026.css');
 const selectorCss = read('../src/warehouse/warehouse-selector.css');
 
 describe('warehouse selector three-theme visual contract', () => {
@@ -17,9 +18,8 @@ describe('warehouse selector three-theme visual contract', () => {
   });
 
   it('loads the final warehouse visual authority after the legacy theme cascade', () => {
-    expect(importMap).toContain('@import "./uiux-warehouse-hd-2026.css";');
-    expect(importMap.indexOf('@import "./uiux-warehouse-hd-2026.css";'))
-      .toBeGreaterThan(importMap.indexOf('@import "./uiux-professional-pages-2026.css";'));
+    expect(importMap.trim().endsWith('@import "./uiux-professional-pages-2026.css";')).toBe(true);
+    expect(professionalCss.startsWith('@import "./uiux-warehouse-hd-2026.css";')).toBe(true);
   });
 
   it('rebuilds the WebGL warehouse scene when the selected theme changes', () => {
