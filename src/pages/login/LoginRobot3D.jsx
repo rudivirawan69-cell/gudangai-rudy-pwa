@@ -303,6 +303,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
         renderer.domElement.setAttribute('role', 'application');
         renderer.domElement.setAttribute('aria-label', 'Putar Rubee 69. Gunakan tombol panah atau geser untuk melihat robot dari berbagai sisi.');
         renderer.domElement.setAttribute('tabindex', '0');
+        renderer.domElement.style.opacity = '0';
         container.appendChild(renderer.domElement);
 
         scene = new THREE.Scene();
@@ -321,7 +322,7 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
         const frontKey = new THREE.DirectionalLight(0xffffff, lampOnRef.current ? 2.4 : 1.8);
         frontKey.position.set(1.5, 3.2, 5.5);
         scene.add(frontKey);
-        const rim = new THREE.PointLight(0x55d9d0, lampOnRef.current ? 1.6 : 1.25, 9);
+        const rim = new THREE.PointLight(0x55d9d0, lampOnRef.current ? 1.0 : 0.55, 9);
         rim.position.set(-2.5, .2, -1.5);
         scene.add(rim);
         const coneMaterial = new THREE.MeshBasicMaterial({
@@ -393,7 +394,6 @@ export default function LoginRobot3D({ lampOn = true, state = 'idle', speechAmpl
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
           renderer.setSize(width, height);
-          canvas.style.opacity = '1';
           renderFrame();
           // Non-zero layout is not proof that the GPU produced a visible frame.
           const visibleFrame = hasVisibleWebGLFrame();
