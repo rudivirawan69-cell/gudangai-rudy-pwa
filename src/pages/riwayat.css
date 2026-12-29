@@ -175,3 +175,26 @@
 }
 
 .rw-source-note{margin:0 0 8px;padding:0 2px;color:var(--rw-mut);font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+/* Task 6: aksesibilitas focus-visible, reduced-motion, dan target klik 44px */
+.rw-btn-ghost:focus-visible,
+.rw-btn-queue:focus-visible,
+.rw-btn-export:focus-visible,
+.rw-chips button:focus-visible,
+.rw-day-head:focus-visible {
+  outline: 3px solid var(--accent, #0e7490);
+  outline-offset: 2px;
+}
+
+.rw-btn-ghost,
+.rw-btn-queue,
+.rw-btn-export {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-day-chevron,
+  .rw-page * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
