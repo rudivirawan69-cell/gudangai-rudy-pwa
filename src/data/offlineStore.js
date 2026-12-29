@@ -131,3 +131,56 @@ export async function hydrateQueueBackup(readLocalState, writeLocalState) {
     };
   }
 }
+export function normalizeWarehouseScope(warehouse) {
+  const scope = String(warehouse ?? '').trim().toLowerCase();
+  if (scope !== 'front' && scope !== 'back') {
+    throw new Error('Scope gudang tidak valid untuk cache offline.');
+  }
+  return scope;
+}
+
+function stockSnapshotKey(warehouse) {
+  return `stockSnapshot:v1:${normalizeWarehouseScope(warehouse)}`;
+}
+
+export async function saveStockSnapshot(warehouse, snapshot, { syncedAt } = {}) {
+  const scope = normalizeWarehouseScope(warehouse);
+  const db = await openDb();
+  const key = stockSnapshotKey(scope);
+  const resolvedSyncedAt = syncedAt || new Date().toISOString();
+  const payload = {
+    warehouse: scope,
+    syncedAt: resolvedSyncedAt,
+    isOfficialSource: false,
+    snapshot,
+  };
+
+  await new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = db.transaction(STORE_NAME, 'readwrite');
+      transaction.objectStore(STORE_NAME).put(payload, key);
+    } catch (error) { reject(error); return; }
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error || new Error('Transaksi IndexedDB gagal.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Transaksi IndexedDB dibatalkan.'));
+  });
+
+  const verified = await readKey(db, key);
+  if (!verified || verified.warehouse !== scope ||
+      verified.syncedAt !== resolvedSyncedAt ||
+      JSON.stringify(verified.snapshot) !== JSON.stringify(snapshot)) {
+    throw new Error('Verifikasi snapshot stok gagal; data belum boleh dianggap tersimpan.');
+  }
+  return { ok: true, warehouse: scope, syncedAt: resolvedSyncedAt };
+}
+
+export async function getStockSnapshot(warehouse) {
+  const scope = normalizeWarehouseScope(warehouse);
+  const db = await openDb();
+  const value = await readKey(db, stockSnapshotKey(scope));
+  if (!value || value.warehouse !== scope) {
+    return null;
+  }
+  return value;
+}
