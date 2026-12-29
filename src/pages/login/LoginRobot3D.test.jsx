@@ -45,4 +45,12 @@ describe('LoginRobot3D', () => {
     expect(cssSource).toMatch(/\.login-robot-stage__canvas\s*\{[^}]*height:\s*100%/);
     expect(cssSource).toMatch(/\.login-robot-fallback[\s\S]*?position:\s*absolute/);
   });
+
+  it('keeps a non-collapsing measurable stage on the Supabase login page', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/pages/login/login-robot.css'), 'utf8');
+    expect(css).toMatch(/\.login-robot-stage\s*\{[^}]*height:\s*clamp\(218px/);
+    expect(css).toMatch(/\.login-robot-stage\s*\{[^}]*min-height:\s*218px/);
+    expect(css).not.toMatch(/\.login-robot-stage\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0/);
+  });
+
 });
