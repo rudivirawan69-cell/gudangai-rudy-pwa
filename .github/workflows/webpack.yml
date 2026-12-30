@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: gudangai-cloudflare-production-${{ github.ref }}
-  cancel-in-progress: true
+  group: gudangai-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   verify:
