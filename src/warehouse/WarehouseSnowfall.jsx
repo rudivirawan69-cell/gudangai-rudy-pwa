@@ -23,6 +23,7 @@ export default function WarehouseSnowfall() {
     let onVisibilityChange;
     let onContextLost;
     let onContextRestored;
+    let resizeHandler;
     let lastTime = 0;
     let elapsed = 0;
     let positions;
@@ -37,6 +38,7 @@ export default function WarehouseSnowfall() {
     const cleanup = () => {
       cancelAnimationFrame(frameId);
       if (resizeObserver) resizeObserver.disconnect();
+      if (resizeHandler) window.removeEventListener('resize', resizeHandler);
       if (onVisibilityChange) document.removeEventListener('visibilitychange', onVisibilityChange);
       if (renderer?.domElement && onContextLost) renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       if (renderer?.domElement && onContextRestored) renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
@@ -135,7 +137,8 @@ export default function WarehouseSnowfall() {
         };
         resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
         resizeObserver?.observe(host);
-        window.addEventListener('resize', resize, { passive: true });
+        resizeHandler = resize;
+        window.addEventListener('resize', resizeHandler, { passive: true });
 
         onVisibilityChange = () => {
           lastTime = 0;
@@ -178,14 +181,7 @@ export default function WarehouseSnowfall() {
         };
         frameId = requestAnimationFrame(animate);
 
-        // Remove the fallback resize listener through the same lifecycle.
-        const previousCleanup = cleanup;
-        const originalCleanup = () => {
-          window.removeEventListener('resize', resize);
-          previousCleanup();
-        };
         host.dataset.snowReady = 'true';
-        host.__snowCleanup = originalCleanup;
       } catch {
         // Decorative effect must never block the warehouse selector if WebGL/CDN fails.
         cleanup();
@@ -195,9 +191,8 @@ export default function WarehouseSnowfall() {
     start();
     return () => {
       disposed = true;
-      host.__snowCleanup?.();
-      delete host.__snowCleanup;
       cleanup();
+      delete host.dataset.snowReady;
     };
   }, []);
 
