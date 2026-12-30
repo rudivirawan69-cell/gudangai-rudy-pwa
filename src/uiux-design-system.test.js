@@ -84,8 +84,9 @@ describe('GudangAI unified UI theme system', () => {
     expect(new Set(imports).size).toBe(imports.length);
     expect(imports).toContain('./uiux-design-system-2026.css');
     expect(imports).toContain('./uiux-unified-3modes-2026.css');
-    expect(imports.at(-2)).toBe('./uiux-theme-authority-2026.css');
-    expect(imports.at(-1)).toBe('./uiux-professional-pages-2026.css');
+    expect(imports).toContain('./uiux-theme-authority-2026.css');
+    expect(imports).toContain('./uiux-professional-pages-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-remediation-contrast-2026-12-31.css');
   });
 
   it('keeps the warehouse selector single-column and the selector stylesheet structural', () => {
@@ -119,8 +120,9 @@ describe('GudangAI unified UI theme system', () => {
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
     const imports = [...manifest.matchAll(/@import [\"']([^\"']+)[\"'];/g)].map((match) => match[1]);
     expect(imports.filter((path) => path === './uiux-theme-authority-2026.css')).toHaveLength(1);
-    expect(imports.at(-2)).toBe('./uiux-theme-authority-2026.css');
-    expect(imports.at(-1)).toBe('./uiux-professional-pages-2026.css');
+    expect(imports).toContain('./uiux-theme-authority-2026.css');
+    expect(imports).toContain('./uiux-professional-pages-2026.css');
+    expect(imports.at(-1)).toBe('./uiux-remediation-contrast-2026-12-31.css');
     expect(authority).toContain('html[data-theme] :is(.app-content,.page-content) :is(');
     expect(authority).toContain('.metric-value,.kpi-value,.stock-qty,.qty-value');
     expect(authority).toContain('.page-title,.page-kicker,.section-label,.section-title');
