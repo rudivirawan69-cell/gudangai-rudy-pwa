@@ -456,16 +456,15 @@ async function handleBackApi(request, env, origin, url) {
   } finally { clearTimeout(timer); }
 }
 const OFFICIAL_ALLOWED_ORIGINS = Object.freeze([
-  'https://nasgor69.com',
-  'https://app.nasgor69.com',
-  'https://www.nasgor69.com',
+  'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev',
+  'https://gudangai-rudy-pwa-live.vercel.app',
 ]);
 function allowedOrigins(request, env) {
   const requestOrigin = new URL(request.url).origin;
   const configured = String(env.ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);
   const baseOrigins = configured.length ? configured : [requestOrigin];
-  // keep_vars=true preserves dashboard variables; union the explicitly approved
-  // public domains so a stale dashboard ALLOWED_ORIGINS value cannot block them.
+  // keep_vars=true preserves dashboard variables; union only current approved
+  // public origins so retired domains cannot remain implicitly trusted.
   return new Set([...baseOrigins, ...OFFICIAL_ALLOWED_ORIGINS]);
 }
 function json(data, status=200, origin='') {
