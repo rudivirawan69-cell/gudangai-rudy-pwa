@@ -805,7 +805,7 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
       assert.equal(themeState.id, theme, `Theme mismatch on ${label}: ${JSON.stringify(themeState)}`);
       assert.ok(themeState.surface && themeState.text, `Theme tokens missing on ${label} in ${theme}`);
       if (theme === 'graphite_titanium') {
-        assert.equal(themeState.accent, '#d6a64c', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
+        assert.equal(themeState.accent, '#e0b65e', `Black & Gold theme accent must match the approved metallic-gold token on ${label}.`);
         if (label === 'Beranda') {
           const fabBackground = await page.locator('.curved-menu__launcher').evaluate((el) => getComputedStyle(el).backgroundImage);
           const agentCardCount = await page.locator('[data-ui-page="dashboard"] .home-agent-card').count();
