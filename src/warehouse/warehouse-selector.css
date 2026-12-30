@@ -179,7 +179,7 @@ html[data-theme="graphite_titanium"] .warehouse-choice--back .warehouse-choice__
 .warehouse-snowfall {
   position:absolute;
   inset:0;
-  z-index:1;
+  z-index:3;
   overflow:hidden;
   pointer-events:none;
   contain:strict;
