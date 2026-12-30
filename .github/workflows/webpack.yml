@@ -73,6 +73,9 @@ jobs:
 
   deploy:
     name: Deploy canonical Cloudflare Worker
+    concurrency:
+      group: gudangai-canonical-production-deploy
+      cancel-in-progress: false
     needs: verify
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main'
