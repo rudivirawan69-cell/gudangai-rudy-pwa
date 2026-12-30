@@ -42,7 +42,7 @@ describe('theme refinement contract', () => {
     expect(professionalCss).toContain('--bg-app:#10263D');
     expect(professionalCss).toContain('--accent:#67D5E7');
     expect(professionalCss).toContain('--bg-app:#202A35');
-    expect(professionalCss).toContain('--accent:#E0B65E');
+    expect(professionalCss).toContain('--accent:#D6A64C');
     expect(professionalCss).toContain('linear-gradient(145deg,#435463 0%,#303E4C 58%,#293744 100%)');
     expect(professionalCss).toContain('linear-gradient(145deg,#28516F 0%,#1D3D59 58%,#17344E 100%)');
   });
