@@ -54,11 +54,15 @@ describe('LoginPage Rubee visual integration', () => {
     expect(unifiedCss).toContain('border:0!important;');
     expect(unifiedCss).toContain('box-shadow:none!important;');
     expect(unifiedCss).toContain('--accent:#d6a64c;');
-    const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
-    const finalStageRule = stageRules.at(-1) || '';
+    // Base stage sizing (mobile-first)
     expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*height:\s*clamp\(218px/);
     expect(robotCss).toMatch(/\.login-robot-stage\s*\{[^}]*min-height:\s*218px/);
-    expect(finalStageRule).toMatch(/height\s*:\s*min\(28dvh,236px\)/);
+    // Narrow mobile override
+    expect(robotCss).toMatch(/@media\s*\(\s*max-width:\s*380px\s*\)[\s\S]*?\.login-robot-stage\s*\{[^}]*height:\s*clamp\(202px/);
+    // Final desktop/tablet rule must keep the stage inside the reserved frame
+    const stageRules = [...robotCss.matchAll(/\.login-robot-stage\s*\{([^}]*)\}/g)].map((match) => match[1]);
+    const finalStageRule = stageRules.at(-1) || '';
+    expect(finalStageRule).toMatch(/height\s*:\s*min\(\s*28dvh\s*,\s*236px\s*\)/);
     expect(finalStageRule).toMatch(/min-height\s*:\s*0/);
     expect(finalStageRule).toMatch(/max-height\s*:\s*236px/);
   });
