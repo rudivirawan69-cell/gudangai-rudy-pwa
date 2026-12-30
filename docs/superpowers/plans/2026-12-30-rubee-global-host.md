@@ -41,10 +41,12 @@
 - Modify: `src/components/RubeeMiniFab.jsx` only if its current interface cannot support controlled open state.
 
 **Interfaces:**
-- `GlobalRubeeHost({ warehouseId, onNavigate, userId })`
+- `GlobalRubeeHost({ warehouseId, onNavigate, userId, openRequest })`
   - `warehouseId`: `'FRONT' | 'BACK' | null`
-  - `onNavigate`: optional callback to the currently active branch navigation function; omit when unavailable.
+  - `onNavigate`: callback passed to `AIAssistantPage` so navigation closes the overlay.
   - `userId`: authenticated Supabase user ID used to bind host lifecycle.
+  - `openRequest`: optional boolean/event nonce or stable open callback controlled by `WarehouseGate`; implementation must choose one explicit, testable contract and keep it single-source.
+- `WarehouseGate` creates the single open callback and passes it to the active branch. `AppShell.goTab('ai')` invokes that callback and remains on its current page; `BackWarehouseApp` FAB/menu action invokes the same callback. The host itself owns the actual panel open state.
 - Host owns one open state and renders existing `AIAssistantPage` only while open.
 - Warehouse selector state passes `null`; operational conversation is disabled until a warehouse is selected.
 
@@ -82,8 +84,10 @@
 
 **Interfaces:**
 - `WarehouseGate` owns the host and passes the active warehouse derived from its own state.
+- `WarehouseGate` also passes one `onOpenRubee` callback to `AppShell` and `BackWarehouseApp`.
+- `AppShell.goTab('ai')` opens the global host without changing the active content tab or mounting a second `AIAssistantPage`.
+- `BackWarehouseApp` calls `onOpenRubee` instead of maintaining `agentOpen` and a second assistant overlay.
 - `AppShell` and `BackWarehouseApp` no longer mount their own `RubeeMiniFab`.
-- Existing AI tab navigation opens the global host; it must not mount a second assistant page.
 - Existing Back assistant open state is removed only after the global host is mounted and covered by tests.
 
 - [ ] **Step 1: Add failing integration tests**
@@ -103,7 +107,8 @@
 
 - [ ] **Step 4: Remove duplicate FAB ownership**
   - Remove FRONT and BACK branch FABs only after global host is present.
-  - Route the existing AI menu action to the global host open callback.
+  - Route the existing AI menu action and Back assistant trigger to `onOpenRubee`.
+  - Ensure the `ai` tab never renders its own `AIAssistantPage`; it opens the global host and leaves the current content tab intact.
   - Do not alter page content, data loaders, or transaction controls.
 
 - [ ] **Step 5: Run focused tests and verify GREEN**
