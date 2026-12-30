@@ -210,8 +210,8 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
         <label className="flex items-center gap-1 shrink-0" aria-label="Tanggal kedatangan PO">
           <input type="date" aria-label="Tanggal kedatangan PO" value={item.tglKedatangan || defaultTglISO()} onChange={handleDate} disabled={!editable} className="text-[11px] font-semibold text-slate-800 border border-slate-200 rounded-lg px-1.5 py-1 bg-white max-w-[8.5rem]" />
         </label>
-      {!editable && <p className="mt-1 text-[11px] font-semibold text-slate-500 meta">Kebutuhan: {qty} {item.satuan || 'Pack'}{item.size ? ` · ${item.size}` : ''}</p>}
       </div>
+      {!editable && <p className="mt-1 text-[11px] font-semibold text-slate-500 meta">Kebutuhan: {qty} {item.satuan || 'Pack'}{item.size ? ` · ${item.size}` : ''}</p>}
     </div>
   );
 });
