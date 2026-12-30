@@ -124,9 +124,6 @@
       "SUPABASE_URL": "https://preview-disabled.invalid",
       "ALLOWED_ORIGINS": "",
       "CACHE_VERSI": "preview"
-    },
-    "ai": {
-      "binding": "AI"
     }
   }
 }
