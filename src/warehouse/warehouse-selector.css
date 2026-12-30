@@ -172,3 +172,35 @@ html[data-theme="graphite_titanium"] .warehouse-choice--back .warehouse-choice__
   color: #f8fafc !important;
   border: 1px solid rgba(226, 232, 240, 0.35) !important;
 }
+
+
+/* Decorative snowfall: confined to the warehouse-entry screen and click-through. */
+.warehouse-selector { position:relative; isolation:isolate; }
+.warehouse-snowfall {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  overflow:hidden;
+  pointer-events:none;
+  contain:strict;
+}
+.warehouse-snowfall__canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.warehouse-selector__intro,
+.warehouse-selector__grid {
+  position:relative;
+  z-index:2;
+}
+.warehouse-choice-wrap,
+.warehouse-choice,
+.warehouse-choice__action {
+  position:relative;
+  z-index:2;
+}
+@media (prefers-reduced-motion:reduce) {
+  .warehouse-snowfall { display:none; }
+}
