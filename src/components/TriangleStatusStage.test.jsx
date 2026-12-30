@@ -16,6 +16,20 @@ function renderStage(onCardClick = vi.fn()) {
 
 describe('TriangleStatusStage interactions', () => {
   beforeEach(() => {
+    // jsdom versions without native PointerEvent otherwise drop pointerId,
+    // causing drag tests to exercise the click path instead of pointer tracking.
+    if (typeof window.PointerEvent === 'undefined') {
+      class TestPointerEvent extends MouseEvent {
+        constructor(type, init = {}) {
+          super(type, init);
+          Object.defineProperty(this, 'pointerId', { value: init.pointerId ?? 1 });
+          Object.defineProperty(this, 'pointerType', { value: init.pointerType ?? 'mouse' });
+          Object.defineProperty(this, 'isPrimary', { value: init.isPrimary ?? true });
+        }
+      }
+      vi.stubGlobal('PointerEvent', TestPointerEvent);
+      window.PointerEvent = TestPointerEvent;
+    }
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       disconnect() {}
