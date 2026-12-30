@@ -16,7 +16,6 @@ export default function WarehouseSnowfall() {
     let frameId = 0;
     let renderer;
     let geometry;
-    let material;
     let texture;
     let points;
     let resizeObserver;
@@ -110,7 +109,7 @@ export default function WarehouseSnowfall() {
 
         geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        material = new THREE.PointsMaterial({
+        const material = new THREE.PointsMaterial({
           map: texture,
           color: 0xe0f2fe,
           size: 0.19,
