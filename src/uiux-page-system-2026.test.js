@@ -325,7 +325,8 @@ describe('Cross-page independent card design system', () => {
   it('loads the canonical card authority last and flattens only nested parent surfaces', () => {
     const imports = readFileSync(resolve(process.cwd(), 'src/css-theme-imports.css'), 'utf8');
     const authority = readFileSync(resolve(process.cwd(), 'src/uiux-theme-authority-2026.css'), 'utf8');
-    expect(imports.trim().endsWith('@import "./uiux-professional-pages-2026.css";')).toBe(true);
+    expect(imports).toContain('@import "./uiux-professional-pages-2026.css";');
+    expect(imports.trim().endsWith('@import "./uiux-remediation-contrast-2026-12-31.css";')).toBe(true);
     expect(imports).toContain('@import "./uiux-theme-authority-2026.css";');
     expect(authority).toContain('Independent card system — final shared authority');
     expect(authority).toContain(':has(:where(');
