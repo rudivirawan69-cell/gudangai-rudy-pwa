@@ -20,8 +20,9 @@
   isolation:isolate;
   contain:layout style;
   width:100%;
-  height:clamp(148px,28dvh,236px);
-  max-height:clamp(148px,28dvh,236px);
+  height:clamp(218px,34vh,294px);
+  min-height:218px;
+  max-height:294px;
   margin:0 auto 8px;
   overflow:visible;
 }
@@ -251,3 +252,12 @@
   .login-visual > div { transition:none!important; }
   .login-page * { scroll-behavior:auto!important; }
 }
+
+/* Rubee 69 floats in a clear, unboxed stage; reserve the same height as its canvas. */
+.login-visual { background:transparent; border:0; border-radius:0; box-shadow:none; }
+.login-visual > div:first-child { position:absolute; inset:0; }
+.login-robot-stage { background:transparent; border:0; box-shadow:none; }
+@media (max-width:380px) { .login-visual { height:clamp(202px,30vh,248px); min-height:202px; max-height:248px; } }
+
+/* Pin the mascot stage to the transparent reserved frame (no inherited lift/offset). */
+.login-visual .login-robot-stage { position:relative; top:auto; right:auto; bottom:auto; left:auto; transform:none; margin:0 auto; }

@@ -42,7 +42,7 @@
   width: min(78%, 330px);
   height: 100%;
   transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(48,238,204,.17), rgba(21,178,166,.075) 48%, transparent 92%);
+  background: linear-gradient(180deg, rgba(48,238,204,.23), rgba(21,178,166,.10) 48%, transparent 92%);
   clip-path: polygon(39% 0,61% 0,100% 100%,0 100%);
   filter: blur(12px);
   opacity: .9;
@@ -57,7 +57,7 @@
   width: 48%;
   height: 12%;
   border-radius: 50%;
-  background: rgba(20, 218, 196, .15);
+  background: rgba(20, 218, 196, .20);
   filter: blur(22px);
   transform: translateX(-50%);
 }
@@ -124,4 +124,13 @@
 .login-robot-fallback{width:min(100%,360px);height:100%;max-height:100%}
 @media (max-width:380px) {
   .login-robot-stage{height:100%;min-height:0;max-height:100%}
+}
+
+/* Match the mascot stage to the reserved desktop/tablet frame. */
+@media (min-width:760px) {
+  .login-robot-stage {
+    height:min(28dvh,236px);
+    min-height:0;
+    max-height:236px;
+  }
 }

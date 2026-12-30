@@ -150,6 +150,8 @@ function buildSheetTSV(items) {
 
 const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) {
   const qty = item.qty ?? item.kurang ?? 0;
+  const remainingStock = Number(item.sisa ?? item.stok ?? 0);
+  const safeStock = Number(item.aman ?? 0);
   const handleDec = useCallback(() => {
     if (!onUpdate) return;
     onUpdate(item, { qty: Math.max(0, (Number(item.qty) || 0) - 1) });
@@ -190,6 +192,9 @@ const ItemCard = memo(function ItemCard({ item, onUpdate, onRemove, editable }) 
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         )}
+      </div>
+      <div className="po-item-stockline" aria-label={`Sisa stok ${remainingStock.toLocaleString('id-ID')}, batas aman ${safeStock.toLocaleString('id-ID')}`}>
+        <span>Sisa stok</span><strong>{remainingStock.toLocaleString('id-ID')}</strong><span className="po-item-stock-separator">·</span><span>Batas aman</span><strong>{safeStock.toLocaleString('id-ID')}</strong>
       </div>
       <div className="mt-1.5 flex items-center gap-2 relative z-[1]">
         {editable ? (
