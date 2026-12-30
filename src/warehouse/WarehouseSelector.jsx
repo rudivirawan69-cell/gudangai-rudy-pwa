@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowRight, Boxes, Snowflake } from 'lucide-react';
 import Warehouse3DScene from './Warehouse3DScene';
+import WarehouseSnowfall from './WarehouseSnowfall';
 import './warehouse-selector.css';
 
 /**
@@ -117,6 +118,7 @@ export default function WarehouseSelector({ onSelect }) {
 
   return (
     <main className="ui-page-root warehouse-selector">
+      <WarehouseSnowfall />
       <section className="warehouse-selector__intro">
         <div className="warehouse-selector__brand-mark">
           <Boxes size={22} aria-hidden="true" />

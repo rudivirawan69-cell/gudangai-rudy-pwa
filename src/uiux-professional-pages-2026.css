@@ -606,3 +606,137 @@ html[data-theme="graphite_titanium"] .ai-page .ai-rubee-hero {
     transition-duration:.01ms !important;
   }
 }
+
+
+/* 2026-12-30 theme refinement — richer layered color, no monochrome wash.
+   Soft Light remains unchanged; Deep Ocean and Graphite gain distinct materials. */
+html[data-theme="deep_ocean"] {
+  --bg-app:#10263D;
+  --bg-app-grad:linear-gradient(145deg,#122C46 0%,#173751 48%,#1A405A 100%);
+  --bg-elevated:#1D3D59;
+  --bg-muted:#2A506C;
+  --field-bg:#173650;
+  --text-main:#F0F7FC;
+  --text-muted:#C7DCEB;
+  --text-on-accent:#09283A;
+  --border:rgba(139,211,235,.34);
+  --accent:#67D5E7;
+  --accent-strong:#9AEAF2;
+  --accent-soft:rgba(103,213,231,.19);
+  --brand-teal:#67D5E7;
+  --brand-teal-dark:#287D91;
+  --brand-teal-soft:rgba(103,213,231,.18);
+  --brand-orange:#F2B96F;
+  --surface-glass:rgba(29,61,89,.94);
+  --surface-glass-strong:#1D3D59;
+  --surface-line:rgba(139,211,235,.32);
+  --surface-highlight:rgba(190,239,255,.17);
+  --surface-edge:rgba(103,213,231,.42);
+  --surface-shadow:0 10px 22px rgba(3,17,30,.28),0 20px 38px rgba(3,17,30,.22),inset 0 1px 0 rgba(210,245,255,.15);
+  --shadow-1:var(--surface-shadow);
+  --shadow-2:0 16px 30px rgba(3,17,30,.34),0 26px 46px rgba(3,17,30,.24),inset 0 1px 0 rgba(210,245,255,.18);
+  --nav-bg:rgba(20,48,71,.98);
+  --choice-front-cta:#267D9A;
+  --choice-back-cta:#287B83;
+  --choice-front-text:#F4FBFF;
+  --choice-back-text:#F4FBFF;
+  --login-page-bg:radial-gradient(ellipse at 18% 8%,rgba(103,213,231,.2),transparent 42%),linear-gradient(145deg,#122C46,#173751 58%,#1A405A);
+  --login-card-bg:linear-gradient(145deg,#28516F,#1B3B57 62%,#16334D);
+  --login-text:#F0F7FC;
+  --login-muted:#C7DCEB;
+  --login-border:rgba(139,211,235,.38);
+  --login-accent:#67D5E7;
+  --login-field-bg:#173650;
+  --login-field-text:#F0F7FC;
+  --login-placeholder:#B8D1E2;
+  --login-cta-bg:linear-gradient(135deg,#67D5E7,#9AEAF2);
+  --login-cta-text:#09283A;
+  --login-modal-bg:#1D3D59;
+}
+html[data-theme="graphite_titanium"] {
+  --bg-app:#202A35;
+  --bg-app-grad:linear-gradient(145deg,#263441 0%,#202D39 52%,#1B2631 100%);
+  --bg-elevated:#303E4C;
+  --bg-muted:#405263;
+  --field-bg:#293846;
+  --text-main:#F0EBDD;
+  --text-muted:#D0D9DF;
+  --text-on-accent:#302414;
+  --border:rgba(190,211,222,.30);
+  --accent:#E0B65E;
+  --accent-strong:#F0C978;
+  --accent-soft:rgba(224,182,94,.2);
+  --brand-teal:#8DB6C5;
+  --brand-teal-dark:#58788D;
+  --brand-teal-soft:rgba(141,182,197,.18);
+  --brand-orange:#E0B65E;
+  --surface-glass:rgba(48,62,76,.96);
+  --surface-glass-strong:#303E4C;
+  --surface-line:rgba(190,211,222,.30);
+  --surface-highlight:rgba(244,249,252,.13);
+  --surface-edge:rgba(224,182,94,.48);
+  --surface-shadow:0 10px 22px rgba(7,14,22,.30),0 20px 38px rgba(7,14,22,.24),inset 0 1px 0 rgba(244,249,252,.14),inset 0 0 0 1px rgba(224,182,94,.12);
+  --shadow-1:var(--surface-shadow);
+  --shadow-2:0 16px 30px rgba(7,14,22,.38),0 26px 46px rgba(7,14,22,.28),inset 0 1px 0 rgba(244,249,252,.16),inset 0 0 0 1px rgba(224,182,94,.16);
+  --nav-bg:rgba(39,53,66,.98);
+  --choice-front-cta:#B98738;
+  --choice-back-cta:#58788D;
+  --choice-front-text:#261B0B;
+  --choice-back-text:#F3F7F8;
+  --login-page-bg:radial-gradient(ellipse at 84% 10%,rgba(224,182,94,.18),transparent 42%),linear-gradient(145deg,#263441,#202D39 58%,#1B2631);
+  --login-card-bg:linear-gradient(145deg,#405263,#303E4C 58%,#293846);
+  --login-text:#F0EBDD;
+  --login-muted:#D0D9DF;
+  --login-border:rgba(190,211,222,.34);
+  --login-accent:#E0B65E;
+  --login-field-bg:#293846;
+  --login-field-text:#F0EBDD;
+  --login-placeholder:#C4CDD3;
+  --login-cta-bg:linear-gradient(135deg,#E0B65E,#F0C978);
+  --login-cta-text:#302414;
+  --login-modal-bg:#303E4C;
+}
+html[data-theme="deep_ocean"] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,
+  .dashboard-quick-card,.division-status-card,.po-hub-card,.po-item-card,.sk-item,
+  .rw-row,.sq-queue-item,.input-cart,.input-item-card,.settings-theme-card,.mh-dashboard article
+) {
+  background:linear-gradient(145deg,#28516F 0%,#1D3D59 58%,#17344E 100%) !important;
+  border-color:rgba(139,211,235,.36) !important;
+  box-shadow:0 12px 24px rgba(3,17,30,.28),0 22px 40px rgba(3,17,30,.2),inset 0 1px 0 rgba(210,245,255,.16) !important;
+}
+html[data-theme="graphite_titanium"] .ui-page-root:not(.back-app):not(.back-app *) :is(
+  .card,.section-card,.dashboard-panel,.dashboard-total-card,.dashboard-po-card,
+  .dashboard-quick-card,.division-status-card,.po-hub-card,.po-item-card,.sk-item,
+  .rw-row,.sq-queue-item,.input-cart,.input-item-card,.settings-theme-card,.mh-dashboard article
+) {
+  background:linear-gradient(145deg,#435463 0%,#303E4C 58%,#293744 100%) !important;
+  border-color:rgba(190,211,222,.32) !important;
+  box-shadow:0 12px 24px rgba(7,14,22,.32),0 22px 40px rgba(7,14,22,.24),inset 0 1px 0 rgba(244,249,252,.14),inset 0 0 0 1px rgba(224,182,94,.12) !important;
+}
+html[data-theme="deep_ocean"] .warehouse-choice {
+  background:linear-gradient(145deg,#28516F,#1D3D59 60%,#17344E) !important;
+  border-color:rgba(139,211,235,.4) !important;
+}
+html[data-theme="graphite_titanium"] .warehouse-choice {
+  background:linear-gradient(145deg,#435463,#303E4C 60%,#293744) !important;
+  border-color:rgba(224,182,94,.48) !important;
+}
+html[data-theme="deep_ocean"] .warehouse-choice__art {
+  background:radial-gradient(ellipse at 50% 15%,rgba(103,213,231,.16),transparent 66%),linear-gradient(145deg,#1C4564,#15334F) !important;
+}
+html[data-theme="graphite_titanium"] .warehouse-choice__art {
+  background:radial-gradient(ellipse at 50% 15%,rgba(224,182,94,.14),transparent 66%),linear-gradient(145deg,#394B5A,#293744) !important;
+}
+html[data-theme="deep_ocean"] .warehouse-choice__art :is(svg,canvas) { filter:saturate(1.18) contrast(1.06) brightness(1.08); }
+html[data-theme="graphite_titanium"] .warehouse-choice__art :is(svg,canvas) { filter:saturate(.94) contrast(1.08) brightness(1.12); }
+html[data-theme="deep_ocean"] .app-content :is(.text-slate-600,.text-slate-500,.text-gray-600,.text-gray-500),
+html[data-theme="graphite_titanium"] .app-content :is(.text-slate-600,.text-slate-500,.text-gray-600,.text-gray-500) {
+  color:var(--text-muted) !important;
+  opacity:1 !important;
+}
+html[data-theme="deep_ocean"] .warehouse-choice__action,
+html[data-theme="graphite_titanium"] .warehouse-choice__action {
+  border-color:var(--surface-edge) !important;
+  box-shadow:var(--surface-shadow) !important;
+}

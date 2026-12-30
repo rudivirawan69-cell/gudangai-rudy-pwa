@@ -9,6 +9,7 @@ describe('WarehouseSelector', () => {
   it('keeps the brand and renders only a scene plus one action in each warehouse card', () => {
     render(<WarehouseSelector onSelect={() => {}} />);
     expect(screen.getByText('GUDANG69_PRODIS')).toBeInTheDocument();
+    expect(document.querySelector('.warehouse-snowfall')).toHaveAttribute('aria-hidden', 'true');
     const wrappers = document.querySelectorAll('.warehouse-choice-wrap');
     expect(wrappers).toHaveLength(2);
     const cards = document.querySelectorAll('article.warehouse-choice');
@@ -94,5 +95,18 @@ describe('WarehouseSelector', () => {
     expect(css).not.toMatch(/grid-template-columns\s*:\s*minmax\(100px,\s*36%\)/);
     expect(css).toMatch(/\.warehouse-choice__action\s*\{[^}]*position\s*:\s*static/s);
     expect(css).not.toMatch(/\.warehouse-choice__action\s*\{[^}]*bottom\s*:/s);
+  });
+});
+
+
+describe('warehouse snowfall overlay', () => {
+  it('keeps the decorative canvas isolated to the warehouse selector and click-through', () => {
+    const css = require('node:fs').readFileSync(
+      require('node:path').resolve('src/warehouse/warehouse-selector.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.warehouse-snowfall\s*\{[^}]*pointer-events\s*:\s*none/s);
+    expect(css).toMatch(/\.warehouse-snowfall__canvas\s*\{[^}]*pointer-events\s*:\s*none/s);
+    expect(css).toMatch(/prefers-reduced-motion\s*:\s*reduce/);
   });
 });
