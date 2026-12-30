@@ -1,0 +1,128 @@
+name: GudangAI Canonical Cloudflare Recovery Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy canonical Worker after all recovery verification gates pass"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gudangai-canonical-recovery-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Recovery verification and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Ensure source is complete
+        run: node scripts/ensure-app-jsx.mjs
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test isolated Google Sheets read-only audit utility
+        working-directory: scripts/sheets-repair
+        run: |
+          npm install --package-lock=false --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Check Worker syntax and canonical target
+        run: |
+          node --check worker.js
+          node --check scripts/smoke-endpoint.mjs
+          node --input-type=module -e "import fs from 'node:fs'; const c=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8').replace(/^\\s*\\/\\/.*$/gm,'')); if(c.name!=='gudangai-rudy-pwa-69'||c.main!=='worker.js'||c.assets?.directory!=='./dist'||c.keep_vars!==true||c.ai?.binding!=='AI') throw new Error('Canonical Wrangler target/bindings mismatch'); const db=c.d1_databases?.find(x=>x.binding==='DB'); if(db?.database_name!=='gudangai-rudy-pwa-69-db'||db.database_id!=='76d2e260-1435-4b26-8324-a331cb8ea3f0') throw new Error('Canonical D1 binding mismatch'); for(const key of ['ANTHROPIC_API_KEY','GUDANGAI_BACK_TOKEN','GUDANGAI_SHEETS_API_SECRET','NOTION_API_KEY','SUPABASE_URL']) if(!c.secrets?.required?.includes(key)) throw new Error('Missing secret declaration '+key); console.log('Canonical Worker, D1, AI and secret declarations OK');"
+      - name: Test production deployment preflight
+        run: node --test scripts/test-preflight.mjs
+      - name: Test Agent Worker security and routing
+        run: npm run test:agent
+      - name: Test application behavior and adapters
+        run: npm test
+      - name: Lint source
+        run: npm run lint
+      - name: Production build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
+        run: npm run build
+      - name: Install Chromium for full PWA smoke tests
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Run Agent Rubee mobile Playwright smoke test
+        run: npm run test:e2e
+      - name: Smoke test all PWA pages and responsive widths
+        run: node scripts/smoke-pwa-pages.mjs
+
+  deploy:
+    name: Deploy canonical Cloudflare Worker
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: Production
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run fail-closed Cloudflare, D1 and model preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/preflight.mjs
+      - name: Production build
+        env:
+          CLOUDFLARE_WORKERS: 'true'
+        run: npm run build
+      - name: Preflight canonical runtime before D1 migration
+        run: |
+          URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","dataToolsConfigured","backDataToolsConfigured","frontWriteAllowlistConfigured","backWritesEnabled","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing,"Canonical preflight missing: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True;assert d.get("transactionShadowEnabled") is True;print("Canonical preflight OK")'
+      - name: Apply additive Agent history migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: d1 migrations apply gudangai-rudy-pwa-69-db --remote --force
+      - name: Deploy canonical Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: deploy --message "recovery commit ${{ github.sha }}"
+      - name: Run read-only canonical endpoint smoke test
+        run: npm run smoke:endpoint
+      - name: Verify canonical app shell and health
+        run: |
+          URL="https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev"
+          curl --silent --show-error --fail "$URL/api/agent/health" | python3 -c 'import json,sys;d=json.load(sys.stdin);required=["success","primaryConfigured","authConfigured","agentHistoryConfigured","dataToolsConfigured","backDataToolsConfigured","frontWriteAllowlistConfigured","backWritesEnabled","anthropicConfigured","notionConfigured"];missing=[k for k in required if d.get(k) is not True];assert not missing,"Canonical health missing: "+", ".join(missing);assert d.get("anthropicFallbackEnabled") is True;assert d.get("transactionShadowEnabled") is True;print("Canonical health OK",d.get("deploymentTarget"))'
+          curl --silent --show-error --fail --output /dev/null "$URL/"
+          curl --silent --show-error --fail --output /dev/null "$URL/manifest.json"
+          curl --silent --show-error --fail --output /dev/null "$URL/sw.js"
+          headers=$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS --header "Origin: $URL" --header "Access-Control-Request-Method: POST" "$URL/api/agent")
+          echo "$headers" | grep -qi "access-control-allow-origin"
+          echo "Canonical shell, manifest, service worker and CORS OK"
