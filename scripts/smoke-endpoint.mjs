@@ -2,7 +2,7 @@
 /** Read-only canonical Worker smoke checks. Sends GET and OPTIONS only. */
 import { randomUUID } from 'node:crypto';
 const DEFAULT_BASE_URL = 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev';
-const DEFAULT_ALLOWED_ORIGINS = ['https://nasgor69.com','https://app.nasgor69.com','https://www.nasgor69.com'];
+const DEFAULT_ALLOWED_ORIGINS = ['https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev','https://gudangai-rudy-pwa-live.vercel.app'];
 const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS || 10000);
 const baseUrl = new URL(process.env.BASE_URL || DEFAULT_BASE_URL);
 if (baseUrl.protocol !== 'https:' && baseUrl.hostname !== 'localhost') throw new Error('BASE_URL must use HTTPS (localhost is allowed).');
