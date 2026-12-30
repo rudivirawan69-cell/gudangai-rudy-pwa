@@ -10,7 +10,7 @@ export default function WarehouseSnowfall() {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (!host || typeof window.WebGLRenderingContext === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     let disposed = false;
     let frameId = 0;
