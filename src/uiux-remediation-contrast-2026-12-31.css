@@ -1,0 +1,63 @@
+/* GudangAI visual remediation — scoped, theme-token based, no behavioral changes. */
+html[data-theme="soft_light"] .warehouse-selector .warehouse-choice-wrap--front {
+  --choice-front-cta: #0f766e;
+  --choice-cta-text: #ffffff;
+}
+html[data-theme="soft_light"] .warehouse-selector .warehouse-choice-wrap--back {
+  --choice-back-cta: #0f3a56;
+  --choice-cta-text: #ffffff;
+}
+html[data-theme="deep_ocean"] .warehouse-selector .warehouse-choice-wrap--front {
+  --choice-front-cta: #3b9eff;
+  --choice-cta-text: #041525;
+}
+html[data-theme="deep_ocean"] .warehouse-selector .warehouse-choice-wrap--back {
+  --choice-back-cta: #0e4d66;
+  --choice-cta-text: #e8f6ff;
+}
+html[data-theme="graphite_titanium"] .warehouse-selector .warehouse-choice-wrap--front {
+  --choice-front-cta: #d6a64c;
+  --choice-cta-text: #1a1204;
+}
+html[data-theme="graphite_titanium"] .warehouse-selector .warehouse-choice-wrap--back {
+  --choice-back-cta: #2a2d36;
+  --choice-cta-text: #f5ecd8;
+}
+
+/* Queue cards use the real component contract: .sq-item / .sq-action--verify. */
+html[data-theme] .sq-page .sq-item {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+html[data-theme] .sq-page .sq-item .sq-item-name,
+html[data-theme] .sq-page .sq-item .sq-item-qty-value {
+  color: var(--text-main);
+}
+html[data-theme] .sq-page .sq-item .sq-item-date,
+html[data-theme] .sq-page .sq-item .sq-item-qty-label {
+  color: var(--text-muted);
+}
+
+/* PO quantity details remain data-driven and inherit the active theme. */
+html[data-theme] .po-item-card .qty-line {
+  color: var(--text-main);
+  font-weight: 800;
+}
+html[data-theme] .po-item-card .meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Donut labels and center stay readable without changing status meaning. */
+html[data-theme] .status-po-donut-center {
+  color: var(--text-main);
+}
+html[data-theme] .status-po-legend > span:nth-child(1) { color: var(--po-datang, var(--success)); }
+html[data-theme] .status-po-legend > span:nth-child(2) { color: var(--po-sebagian, var(--warning)); }
+html[data-theme] .status-po-legend > span:nth-child(3) { color: var(--text-muted); }
+
+/* Keep the existing mobile navigation clearance; add the device safe-area inset. */
+html[data-theme] .ai-rubee-composer {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}

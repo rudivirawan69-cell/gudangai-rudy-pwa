@@ -18,7 +18,8 @@ describe('warehouse selector three-theme visual contract', () => {
   });
 
   it('loads the final warehouse visual authority after the legacy theme cascade', () => {
-    expect(importMap.trim().endsWith('@import "./uiux-professional-pages-2026.css";')).toBe(true);
+    expect(importMap).toContain('@import "./uiux-professional-pages-2026.css";');
+    expect(importMap.trim().endsWith('@import "./uiux-remediation-contrast-2026-12-31.css";')).toBe(true);
     expect(professionalCss.startsWith('@import "./uiux-warehouse-hd-2026.css";')).toBe(true);
   });
 

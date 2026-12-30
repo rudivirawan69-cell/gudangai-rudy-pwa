@@ -72,20 +72,20 @@ function DonutPO({ complete, progress, pending, size = 140 }) {
   const seg = (pct) => (pct / 100) * circ;
   let offset = 0;
   const parts = [
-    { pct: cPct, color: '#0f9f9a' },
-    { pct: pPct, color: '#f0a23a' },
-    { pct: nPct, color: '#94a3b8' },
+    { pct: cPct, color: 'var(--po-datang, #0f9f9a)' },
+    { pct: pPct, color: 'var(--po-sebagian, #f0a23a)' },
+    { pct: nPct, color: 'var(--po-belum, #94a3b8)' },
   ];
   return (
-    <div>
-      <div className="flex items-center justify-center gap-4 mb-3 text-[10px] font-bold">
+    <div className="status-po-donut-root">
+      <div className="flex items-center justify-center gap-4 mb-3 text-[10px] font-bold status-po-legend">
         <span className="text-teal-700"><i className="inline-block w-2 h-2 rounded-full bg-teal-600 mr-1" />Datang</span>
         <span className="text-amber-700"><i className="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1" />Sebagian</span>
         <span className="text-slate-500"><i className="inline-block w-2 h-2 rounded-full bg-slate-400 mr-1" />Belum</span>
       </div>
       <div className="relative mx-auto" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" viewBox="0 0 140 140">
-          <circle cx="70" cy="70" r={r} fill="none" stroke="#e8eff0" strokeWidth="18" />
+          <circle cx="70" cy="70" r={r} fill="none" stroke="var(--border, #e8eff0)" strokeWidth="18" />
           {rawTotal > 0 && parts.map((p, i) => {
             const len = seg(p.pct);
             const el = (
@@ -101,13 +101,13 @@ function DonutPO({ complete, progress, pending, size = 140 }) {
             return el;
           })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">{rawTotal > 0 ? center : '—'}</p>
-          <p className="text-[11px] text-slate-500 font-semibold mt-1">{rawTotal > 0 ? 'Progress' : 'Belum ada PO'}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center status-po-donut-center">
+          <p className="text-3xl font-extrabold tabular-nums leading-none" style={{ color: 'var(--text-main)' }}>{rawTotal > 0 ? center : '—'}</p>
+          <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--text-muted)' }}>{rawTotal > 0 ? 'Progress' : 'Belum ada PO'}</p>
         </div>
       </div>
       {rawTotal === 0 && (
-        <p className="text-center text-[10px] text-slate-400 mt-2">Belum ada data PO aktif pada sumber Status PO.</p>
+        <p className="text-center text-[10px] mt-2" style={{ color: 'var(--text-muted)' }}>Belum ada data PO aktif pada sumber Status PO.</p>
       )}
     </div>
   );
@@ -127,23 +127,27 @@ function ArrivalQuantityDonut({ items = [] }) {
   const circumference = 2 * Math.PI * radius;
   const arrivedLength = totals.ordered > 0 ? (totals.arrived / totals.ordered) * circumference : 0;
   return (
-    <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-cyan-50/70 p-3" aria-label="Grafik kuantitas kedatangan barang PO">
-      <p className="text-xs font-extrabold text-slate-800 text-center">Realisasi kedatangan barang</p>
+    <section
+      className="rounded-2xl border p-3 po-hub-card status-po-card"
+      aria-label="Grafik kuantitas kedatangan barang PO"
+      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border)', color: 'var(--text-main)' }}
+    >
+      <p className="text-xs font-extrabold text-center" style={{ color: 'var(--text-main)' }}>Realisasi kedatangan barang</p>
       <div className="relative mx-auto mt-2 h-36 w-36">
         <svg viewBox="0 0 120 120" className="-rotate-90" role="img" aria-label={`Barang datang ${totals.arrived} dari ${totals.ordered} unit`}>
-          <circle cx="60" cy="60" r={radius} fill="none" stroke="#dbeafe" strokeWidth="13" />
-          {totals.ordered > 0 && <circle cx="60" cy="60" r={radius} fill="none" stroke="#06b6d4" strokeWidth="13" strokeLinecap="round" strokeDasharray={`${arrivedLength} ${circumference-arrivedLength}`} />}
+          <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--border, #dbeafe)" strokeWidth="13" />
+          {totals.ordered > 0 && <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--accent, #06b6d4)" strokeWidth="13" strokeLinecap="round" strokeDasharray={`${arrivedLength} ${circumference-arrivedLength}`} />}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <strong className="text-3xl font-black tabular-nums text-slate-900">{totals.ordered > 0 ? pct + '%' : '—'}</strong>
-          <span className="text-[10px] font-semibold text-slate-500">sudah datang</span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center status-po-donut-center">
+          <strong className="text-3xl font-black tabular-nums" style={{ color: 'var(--text-main)' }}>{totals.ordered > 0 ? pct + '%' : '—'}</strong>
+          <span className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>sudah datang</span>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-cyan-100/80 px-3 py-2 text-center"><p className="text-[10px] font-bold text-cyan-800">Barang datang</p><p className="text-lg font-black tabular-nums text-cyan-950">{totals.arrived.toLocaleString('id-ID')}</p><p className="text-[9px] text-cyan-800">unit aktual</p></div>
-        <div className="rounded-xl bg-amber-100/80 px-3 py-2 text-center"><p className="text-[10px] font-bold text-amber-800">Belum datang</p><p className="text-lg font-black tabular-nums text-amber-950">{remaining.toLocaleString('id-ID')}</p><p className="text-[9px] text-amber-800">unit tersisa</p></div>
+        <div className="rounded-xl px-3 py-2 text-center" style={{ background: 'var(--status-safe-bg)', color: 'var(--success)' }}><p className="text-[10px] font-bold">Barang datang</p><p className="text-lg font-black tabular-nums">{totals.arrived.toLocaleString('id-ID')}</p><p className="text-[9px]">unit aktual</p></div>
+        <div className="rounded-xl px-3 py-2 text-center" style={{ background: 'var(--status-warn-bg)', color: 'var(--warning)' }}><p className="text-[10px] font-bold">Belum datang</p><p className="text-lg font-black tabular-nums">{remaining.toLocaleString('id-ID')}</p><p className="text-[9px]">unit tersisa</p></div>
       </div>
-      {totals.ordered === 0 && <p className="mt-2 text-center text-[10px] text-slate-500">Kuantitas PO belum tersedia dari sumber aktif.</p>}
+      {totals.ordered === 0 && <p className="mt-2 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>Kuantitas PO belum tersedia dari sumber aktif.</p>}
     </section>
   );
 }
