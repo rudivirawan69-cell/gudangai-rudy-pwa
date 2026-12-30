@@ -21,6 +21,10 @@ function deployJob(source, file) {
   return lines.slice(start, end).join('\n');
 }
 
+const primaryWorkflow = readFileSync('.github/workflows/webpack.yml', 'utf8');
+assert.ok(primaryWorkflow.includes('  group: gudangai-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}'), 'webpack.yml: CI concurrency must isolate event types');
+assert.ok(primaryWorkflow.includes("  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}"), 'webpack.yml: manual production runs must not be cancelled by workflow-level concurrency');
+
 for (const file of workflows) {
   const source = readFileSync(file, 'utf8');
   const job = deployJob(source, file);
