@@ -26,20 +26,21 @@ export default function DonutPO({ complete = 0, progress = 0, pending = 0, qtyDa
     { pct: nPct, color: '#94a3b8' },
   ];
   return (
-    <div>
-      <div className="flex items-center justify-center gap-4 mb-3 text-[10px] font-bold">
+    <div className="status-po-donut-root">
+      <div className="flex items-center justify-center gap-4 mb-3 text-[10px] font-bold status-po-legend">
         <span className="text-teal-700"><i className="inline-block w-2 h-2 rounded-full bg-teal-600 mr-1" />Selesai {complete}</span>
         <span className="text-amber-700"><i className="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1" />Sebagian {progress}</span>
         <span className="text-slate-500"><i className="inline-block w-2 h-2 rounded-full bg-slate-400 mr-1" />Menunggu {pending}</span>
       </div>
       <div className="relative mx-auto" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" viewBox="0 0 140 140">
-          <circle cx="70" cy="70" r={r} fill="none" stroke="#e8eff0" strokeWidth="18" />
+          <circle cx="70" cy="70" r={r} fill="none" stroke="var(--border, #e8eff0)" strokeWidth="18" />
           {rawTotal > 0 && parts.map((p, i) => {
             const len = seg(p.pct);
             const el = (
               <circle
                 key={i}
+                className={i === 0 ? 'po-seg-selesai' : i === 1 ? 'po-seg-sebagian' : 'po-seg-menunggu'}
                 cx="70" cy="70" r={r} fill="none"
                 stroke={p.color} strokeWidth="18" strokeLinecap="butt"
                 strokeDasharray={`${len} ${circ - len}`}
@@ -50,16 +51,16 @@ export default function DonutPO({ complete = 0, progress = 0, pending = 0, qtyDa
             return el;
           })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">{rawTotal > 0 ? `${qtyPct}%` : '—'}</p>
-          <p className="text-[11px] text-slate-500 font-semibold mt-1">{rawTotal > 0 ? 'Qty datang' : 'Belum ada PO'}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center status-po-donut-center">
+          <p className="text-3xl font-extrabold tabular-nums leading-none" style={{ color: 'var(--text-main)' }}>{rawTotal > 0 ? `${qtyPct}%` : '—'}</p>
+          <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--text-muted)' }}>{rawTotal > 0 ? 'Qty datang' : 'Belum ada PO'}</p>
         </div>
       </div>
       {rawTotal === 0 && (
-        <p className="text-center text-[10px] text-slate-400 mt-2">Belum ada data PO aktif pada sumber Status PO.</p>
+        <p className="text-center text-[10px] mt-2" style={{ color: 'var(--text-muted)' }}>Belum ada data PO aktif pada sumber Status PO.</p>
       )}
       {rawTotal > 0 && (
-        <p className="text-center text-[10px] text-slate-400 mt-2 tabular-nums">
+        <p className="text-center text-[10px] mt-2 tabular-nums" style={{ color: 'var(--text-muted)' }}>
           {complete}/{progress}/{pending} item · {cPct}% / {pPct}% / {nPct}%
         </p>
       )}
