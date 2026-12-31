@@ -600,12 +600,27 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
         header: rect('.app-header-card'),
         launcher: rect('.curved-menu__launcher'),
         menuPanel: rect('.curved-menu__panel'),
+        agentOverlay: rect('main.rubee-back-agent-overlay'),
+        agentClose: rect('.rubee-back-agent-close'),
       };
     });
     assert.ok(
       dimensions.document <= dimensions.viewport + 2 && dimensions.body <= dimensions.viewport + 2,
       `Horizontal overflow on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
+    if (label === 'Agent') {
+      assert.ok(
+        dimensions.agentOverlay && dimensions.agentOverlay.left >= -1 && dimensions.agentOverlay.right <= dimensions.viewport + 1,
+        `Fullscreen Agent workspace exceeds viewport at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+      assert.ok(
+        dimensions.agentClose && dimensions.agentClose.left >= -1 && dimensions.agentClose.right <= dimensions.viewport + 1,
+        `Agent close control exceeds viewport at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0,
+        `Fullscreen Agent must hide the app navigation launcher: ${JSON.stringify(dimensions)}`);
+      return;
+    }
     assert.ok(
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
