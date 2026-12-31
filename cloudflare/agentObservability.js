@@ -53,7 +53,7 @@ export function logAgentProvider(entry = {}) {
     provider:typeof entry.provider === 'string' ? entry.provider.slice(0, 64) : 'unknown',
     stage:typeof entry.stage === 'string' ? entry.stage.slice(0, 32) : 'unknown',
     outcome:entry.outcome === 'success' ? 'success' : 'error',
-    code:typeof entry.code === 'string' ? entry.code.slice(0, 96) : 'UNKNOWN_PROVIDER_ERROR',
+    code:typeof entry.code === 'string' && /^[A-Z0-9_.:-]{1,96}$/.test(entry.code) ? entry.code : 'UNKNOWN_PROVIDER_ERROR',
     latencyMs:Number.isFinite(entry.latencyMs) ? Math.max(0, Math.round(entry.latencyMs)) : null,
   };
   const clean = Object.fromEntries(
