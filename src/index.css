@@ -1259,3 +1259,74 @@ html body #root .app-shell .app-content .dashboard-stock-comparison{
   align-self:auto!important;
 }
 .app-top-header .app-header-card{height:60px;box-sizing:border-box}
+
+
+/* PO operator analysis: each recommendation/cart row is a distinct, scannable card. */
+html[data-theme] .po-page .po-item-list > .po-recommendation-item-card {
+  display: block;
+  padding: 13px;
+  border: 1px solid var(--ux-line);
+  border-radius: 16px;
+  background: var(--ux-panel);
+  color: var(--ux-ink);
+  box-shadow: var(--ux-shadow);
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-item-code {
+  margin: 3px 0 0;
+  color: var(--ux-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-item-stockline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--ux-line);
+  border-radius: 10px;
+  background: var(--ux-panel-2);
+  color: var(--ux-muted);
+  font-size: 10px;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-item-stockline strong {
+  color: var(--ux-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-item-controls {
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-qty-unit {
+  color: var(--ux-muted);
+  font-size: 10px;
+  font-weight: 750;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-arrival-field {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  color: var(--ux-muted);
+  font-size: 9px;
+  font-weight: 800;
+}
+html[data-theme] .po-page .po-recommendation-item-card .po-arrival-field input {
+  max-width: min(8.5rem, 42vw);
+  min-height: 40px;
+  padding-inline: 8px;
+  border: 1px solid var(--ux-line);
+  border-radius: 10px;
+  background: var(--ux-panel-2);
+  color: var(--ux-ink);
+  font-size: 11px;
+}
+@media (max-width: 390px) {
+  html[data-theme] .po-page .po-recommendation-item-card { padding: 11px; }
+  html[data-theme] .po-page .po-recommendation-item-card .po-item-controls { gap: 7px; }
+  html[data-theme] .po-page .po-recommendation-item-card .po-arrival-field { width: 100%; justify-content: flex-start; margin-left: 0; }
+}

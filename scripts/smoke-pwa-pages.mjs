@@ -447,7 +447,9 @@ try {
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
-  // Agent shares the same bottom navigation launcher as every operational page.
+  // FRONT Agent mirrors BACK fullscreen: close the workspace before using app navigation.
+  await page.getByRole('button', { name: 'Tutup Rubee' }).click();
+  await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
   await page.getByRole('button', { name: 'Buka navigasi' }).click();
   await page.getByRole('navigation', { name: 'Navigasi utama' }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('button', { name: 'Beranda' }).click();
@@ -598,12 +600,27 @@ const triangleStage = page.locator('main[data-ui-page="dashboard"] #triangle-sta
         header: rect('.app-header-card'),
         launcher: rect('.curved-menu__launcher'),
         menuPanel: rect('.curved-menu__panel'),
+        agentOverlay: rect('main.rubee-back-agent-overlay'),
+        agentClose: rect('.rubee-back-agent-close'),
       };
     });
     assert.ok(
       dimensions.document <= dimensions.viewport + 2 && dimensions.body <= dimensions.viewport + 2,
       `Horizontal overflow on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
     );
+    if (label === 'Agent') {
+      assert.ok(
+        dimensions.agentOverlay && dimensions.agentOverlay.left >= -1 && dimensions.agentOverlay.right <= dimensions.viewport + 1,
+        `Fullscreen Agent workspace exceeds viewport at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+      assert.ok(
+        dimensions.agentClose && dimensions.agentClose.left >= -1 && dimensions.agentClose.right <= dimensions.viewport + 1,
+        `Agent close control exceeds viewport at ${viewport.width}px: ${JSON.stringify(dimensions)}`
+      );
+      assert.ok(!dimensions.launcher || dimensions.launcher.width === 0,
+        `Fullscreen Agent must hide the app navigation launcher: ${JSON.stringify(dimensions)}`);
+      return;
+    }
     assert.ok(
       dimensions.header && dimensions.header.left >= -1 && dimensions.header.right <= dimensions.viewport + 1,
       `Header exceeds viewport on ${label} at ${viewport.width}px: ${JSON.stringify(dimensions)}`
