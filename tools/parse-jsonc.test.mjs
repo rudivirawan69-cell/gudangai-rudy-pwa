@@ -21,8 +21,8 @@ test("URL dan slash di dalam string", () => {
   });
 });
 test("escape di dalam string", () => {
-  const src = String.raw\`{"q":"kutip \\" dan backslash \\\\\\\\","n":1}\`;
-  assert.deepEqual(parseJsonc(src), { q:'kutip " dan backslash \\\\', n:1 });
+  const src = '{"q":"kutip \\" dan backslash \\\\","n":1}';
+  assert.deepEqual(parseJsonc(src), { q:'kutip " dan backslash \\', n:1 });
 });
 test("koma di dalam string", () => {
   assert.deepEqual(parseJsonc('{ "s":"a,]", "t":"b,}" }'), { s:"a,]", t:"b,}" });
