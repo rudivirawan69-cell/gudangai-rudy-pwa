@@ -18,7 +18,7 @@ describe('PO operator cards and FRONT Agent workspace parity', () => {
   });
 
   it('keeps FRONT Agent data context and permissions warehouse-specific', () => {
-    const app = read('../App.jsx');
+    const app = read('./App.jsx');
     const agent = read('./pages/AIAssistantPage.jsx');
     expect(app).toContain('warehouseId="FRONT"');
     expect(agent).toContain('warehouseId: String(warehouseId || \'FRONT\').toUpperCase()');
@@ -27,7 +27,7 @@ describe('PO operator cards and FRONT Agent workspace parity', () => {
 
   it('renders a separate theme-token PO card per item without touching PO writes', () => {
     const po = read('./pages/POPage.jsx');
-    const css = read('../index.css');
+    const css = read('./index.css');
     expect(po).toContain('po-recommendation-item-card');
     expect(po).toContain('po-item-code');
     expect(css).toContain('.po-item-list > .po-recommendation-item-card');
