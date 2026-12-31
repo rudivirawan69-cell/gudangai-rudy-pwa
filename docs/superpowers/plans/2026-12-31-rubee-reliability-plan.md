@@ -16,6 +16,7 @@ Base: `main` at `c9b45c071586388741b75abf7137240d1c274460`
    - Route terminal provider failure responses through the history helper with a safe assistant failure message.
    - Add privacy-safe provider outcome logs with provider, stage, code, elapsed time, and correlation ID; never log prompt, completion, secrets, or raw provider bodies.
    - Keep fallback only for actual primary provider rejection. Do not create an un-cancellable timeout race.
+   - Connect opt-in `agent_skill_runs` persistence behind `AGENT_SKILL_RUNS_TELEMETRY_ENABLED`; keep it disabled until the target D1 table and migration 0003 are verified.
 4. **Frontend resilience**
    - Bound the PWA wait with an AbortController deadline.
    - On timeout, remove the pending placeholder, clear loading/voice state, show a specific message, and do not auto-retry.
@@ -33,5 +34,6 @@ Base: `main` at `c9b45c071586388741b75abf7137240d1c274460`
 - Primary + fallback failure returns a safe structured error with correlation ID and persists the failure exchange where the existing D1 contract is present.
 - Live-read failure remains read-only and cannot be mistaken for verified stock.
 - Frontend timeout exits pending state and never automatically resends.
+- Skill-run persistence remains disabled by default until D1 schema/migration verification and explicit feature-flag activation.
 - No transaction, Apps Script, HOLD/MUTASI, or canonical deployment changes.
 - CI tests, lint, and build pass; PR diff review has no unresolved critical/high findings.
