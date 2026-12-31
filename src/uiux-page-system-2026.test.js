@@ -196,6 +196,17 @@ describe('GudangAI Metode C UI contract', () => {
     expect(css).toContain('--po-prod-bg:');
   });
 
+  it('renders each PO recommendation item as a separate operator-readable card', () => {
+    const po = readFileSync(resolve(process.cwd(), 'src/pages/POPage.jsx'), 'utf8');
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    expect(po).toContain('po-recommendation-item-card');
+    expect(po).toContain('po-item-code');
+    expect(po).toContain('po-arrival-field');
+    expect(css).toContain('.po-item-list > .po-recommendation-item-card');
+    expect(css).toContain('background: var(--ux-panel)');
+    expect(css).toContain('var(--ux-line)');
+  });
+
   it('keeps page labels concise and removes redundant copy', () => {
     const app = readFileSync(appPath, 'utf8');
     const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.jsx'), 'utf8');
