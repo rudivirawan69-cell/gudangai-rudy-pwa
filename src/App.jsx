@@ -348,9 +348,10 @@ function AppShell({ onSwitchWarehouse }) {
   return (
     <div className="app-shell min-h-screen text-[var(--text-main,#10232b)]">
       <div className="app-bg" aria-hidden="true" />
-      <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />
-      <ConnBanner hasUrl={hasUrl} status={status} message={message} />
-      <main data-ui-page={tab} className="page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-24 pt-1">
+      {tab !== 'ai' && <AppHeader user={user} onOpenSettings={() => goTab('settings')} onOpenNotifications={() => goTab('notifications')} onSwitchWarehouse={onSwitchWarehouse} unreadNotifications={unreadNotifications} online={online} hasUrl={hasUrl} status={status} onRefresh={() => Promise.allSettled([checkHealth({ quiet: false }), getDashboardData()])} />}
+      {tab !== 'ai' && <ConnBanner hasUrl={hasUrl} status={status} message={message} />}
+      <main data-ui-page={tab} className={tab === 'ai' ? 'rubee-back-agent-overlay' : 'page-content app-content w-full max-w-none mx-0 min-h-0 px-3 pb-24 pt-1'}>
+        {tab === 'ai' && <button type="button" className="rubee-back-agent-close" onClick={() => goTab('dashboard')} aria-label="Tutup Rubee">Tutup Rubee ×</button>}
         <div key={pageKey} className="animate-page-in">
           <ErrorBoundary>
             <Suspense fallback={<div className="flex justify-center py-20"><Loader2 className="w-7 h-7 text-cyan-500 animate-spin" /></div>}>
@@ -361,14 +362,14 @@ function AppShell({ onSwitchWarehouse }) {
       </main>
 
       {tab !== 'ai' && <RubeeMiniFab onClick={() => goTab('ai')} />}
-      <CurvedMenu
+      {tab !== 'ai' && <CurvedMenu
         open={menuOpen}
         activeId={tab}
         pendingCount={pendingCount}
         unreadNotifications={unreadNotifications}
         onNavigate={goTab}
         onOpenChange={handleMenuOpenChange}
-      />
+      />}
       <DeltaToast />
       <SpeedInsights />
     </div>
