@@ -447,7 +447,9 @@ try {
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('button', { name: 'Stop atau mute suara' }).click();
   await page.getByRole('button', { name: /Auto-baca OFF/ }).waitFor({ state: 'visible', timeout: 5000 });
-  // Agent shares the same bottom navigation launcher as every operational page.
+  // FRONT Agent mirrors BACK fullscreen: close the workspace before using app navigation.
+  await page.getByRole('button', { name: 'Tutup Rubee' }).click();
+  await page.locator('main[data-ui-page="dashboard"]').waitFor({ state: 'visible', timeout: 10000 });
   await page.getByRole('button', { name: 'Buka navigasi' }).click();
   await page.getByRole('navigation', { name: 'Navigasi utama' }).waitFor({ state: 'visible', timeout: 5000 });
   await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('button', { name: 'Beranda' }).click();
