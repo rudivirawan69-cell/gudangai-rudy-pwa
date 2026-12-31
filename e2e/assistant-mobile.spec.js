@@ -102,17 +102,12 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
     await expect(hero).toHaveAttribute('data-mode', 'compact');
     await expectVisibleRubeeMascot(page, 'compact');
     const navigationLauncher = page.locator('.curved-menu__launcher');
-    await expect(navigationLauncher).toHaveCount(1);
+    // FRONT now mirrors BACK: the fullscreen Agent deliberately hides the app navigation.
+    await expect(navigationLauncher).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tutup Rubee' })).toBeVisible();
     const composerBounds = await page.getByTestId('rubee-composer').boundingBox();
-    const navigationBounds = await navigationLauncher.boundingBox();
     expect(composerBounds).not.toBeNull();
-    expect(navigationBounds).not.toBeNull();
-    expect(navigationBounds.y - (composerBounds.y + composerBounds.height)).toBeGreaterThanOrEqual(8);
-    await navigationLauncher.click();
-    const navigationPanel = page.getByRole('navigation', { name: 'Navigasi utama' });
-    await expect(navigationPanel).toBeVisible();
-    await expect(navigationPanel.getByRole('button', { name: 'Agent Rubee AI' })).toBeVisible();
-    await navigationLauncher.click();
+    expect(composerBounds.y + composerBounds.height).toBeLessThanOrEqual(844);
     await page.getByRole('button', { name: 'Perbesar kartu Rubee' }).click();
     await expect(hero).toHaveAttribute('data-mode', 'full');
     await expectVisibleRubeeMascot(page, 'full');
@@ -146,5 +141,7 @@ test('mobile assistant keeps the empty state, hero controls, and quick actions f
       return { reachesStart, reachesEnd };
     });
     expect(scrollCoverage).toEqual({ reachesStart: true, reachesEnd: true });
+    await page.getByRole('button', { name: 'Tutup Rubee' }).click();
+    await expect(page.locator('.curved-menu__launcher')).toHaveCount(1);
   }
 });
