@@ -60,3 +60,17 @@ test('rejected skill runs persist safe error codes and remain unverified', async
     assert.equal(bindings[10], 0);
   } finally { console.log = originalLog; }
 });
+
+test('skill-run telemetry rejects non-machine error text before D1 persistence', async () => {
+  let bindings = [];
+  const DB = { prepare(){ return { bind(...values){ bindings = values; return { run:async()=>({ meta:{ changes:1 } }) }; } }; } };
+  const originalLog = console.log;
+  console.log = () => {};
+  try {
+    await persistAgentSkillRun({ DB, AGENT_SKILL_RUNS_TELEMETRY_ENABLED:'true' }, {
+      skill:'general', action:'getAllStock', ok:false, code:'secret prompt text', verified:false,
+    });
+    assert.equal(bindings[7], 'UNKNOWN_ERROR');
+    assert.equal(JSON.stringify(bindings).includes('secret prompt text'), false);
+  } finally { console.log = originalLog; }
+});
