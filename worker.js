@@ -5,6 +5,7 @@ import { agentCorrelationId, logAgentAction, logAgentProvider } from './cloudfla
 import { evaluateShadowOutgoing, validateShadowRequest } from './cloudflare/transactionShadow.js';
 import { getShadowEvent, writeShadowEvent } from './cloudflare/transactionShadowLedger.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
+import { persistAgentSkillRun } from './cloudflare/agentSkillRuns.js';
 import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
@@ -688,7 +689,7 @@ export function resolveAgentKnowledgeRequest(message, skill = 'general') {
   return { mode:'context' };
 }
 
-async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT') {
+async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT', ctx = null) {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
@@ -737,12 +738,19 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
     const normalizedSourceReadAt = normalizeSourceReadAt(raw?.sourceReadAt);
+    const actionLatencyMs = Date.now() - actionStartedAt;
     logAgentAction({
-      action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt,
+      action, ok, code: validation.code, correlationId, skill, latencyMs: actionLatencyMs,
       ...(!validation.ok && String(validation.code || '').startsWith('SOURCE_TIMESTAMP_')
         ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
         : {}),
     });
+    const skillRunPersistence = persistAgentSkillRun(env, {
+      skill, action, warehouseId, correlationId, ok:validation.ok,
+      code:validation.code, latencyMs:actionLatencyMs, verified:validation.ok === true,
+    });
+    if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(skillRunPersistence);
+    else await skillRunPersistence;
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
@@ -1138,7 +1146,7 @@ async function handleAgent(request, env, origin, ctx) {
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
-    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
+    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId, ctx);
   const failedLiveReads = (live.results || []).filter((item) => item?.ok !== true);
   if (failedLiveReads.length) {
     const dataSources = failedLiveReads.map((item) => ({
