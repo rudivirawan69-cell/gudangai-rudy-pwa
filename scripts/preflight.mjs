@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseJsonc } from '../tools/parse-jsonc.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_WORKER = 'gudangai-rudy-pwa-69';
@@ -33,13 +34,9 @@ const SUPPORTED_MODELS = {
   ANTHROPIC_MODEL: new Set(['claude-sonnet-5-5']),
 };
 
-function stripJsonComments(source) {
-  return source.replace(/^\s*\/\/.*$/gm, '');
-}
-
 export function loadWranglerConfig(configPath = path.join(ROOT, 'wrangler.jsonc')) {
   const source = fs.readFileSync(configPath, 'utf8');
-  return JSON.parse(stripJsonComments(source));
+  return parseJsonc(source);
 }
 
 export function validatePreflight(config, env = process.env) {
