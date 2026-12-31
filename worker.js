@@ -881,6 +881,9 @@ async function runWorkersAI(env, messages) {
   if (!reply) throw new Error('Workers AI mengembalikan jawaban kosong.');
   return { reply, model, provider:'cloudflare-workers-ai' };
 }
+function safeProviderCode(value, fallback) {
+  return typeof value === 'string' && /^[A-Z0-9_.:-]{1,96}$/.test(value) ? value : fallback;
+}
 function anthropicError(code, message) {
   const error = new Error(message);
   error.code = code;
@@ -1208,7 +1211,7 @@ async function handleAgent(request, env, origin, ctx) {
       ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin, historyContext);
   } catch (error) {
     primaryError = error;
-    logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'cloudflare-workers-ai', stage:'primary', outcome:'error', code:typeof error?.code === 'string' ? error.code : 'WORKERS_AI_PROVIDER_ERROR', latencyMs:Date.now() - primaryStartedAt });
+    logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'cloudflare-workers-ai', stage:'primary', outcome:'error', code:safeProviderCode(error?.code, 'WORKERS_AI_PROVIDER_ERROR'), latencyMs:Date.now() - primaryStartedAt });
   }
   if (anthropicEnabled) {
     const fallbackStartedAt = Date.now();
@@ -1218,7 +1221,7 @@ async function handleAgent(request, env, origin, ctx) {
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
         fallbackReason:'Primary AI provider failed.' }, origin, historyContext);
     } catch (fallbackError) {
-      const providerCode = typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR';
+      const providerCode = safeProviderCode(fallbackError?.code, 'ANTHROPIC_PROVIDER_ERROR');
       logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'anthropic', stage:'fallback', outcome:'error', code:providerCode, latencyMs:Date.now() - fallbackStartedAt });
       return respondWithAgentHistory(ctx, env, auth, message, {
         success:false, code:'AI_PROVIDERS_UNAVAILABLE', providerCode,
@@ -1230,7 +1233,7 @@ async function handleAgent(request, env, origin, ctx) {
       }, origin, historyContext, 503);
     }
   }
-  const providerCode = typeof primaryError?.code === 'string' ? primaryError.code : 'WORKERS_AI_PROVIDER_ERROR';
+  const providerCode = safeProviderCode(primaryError?.code, 'WORKERS_AI_PROVIDER_ERROR');
   return respondWithAgentHistory(ctx, env, auth, message, {
     success:false, code:'WORKERS_AI_UNAVAILABLE', providerCode,
     error:'Layanan Workers AI sedang tidak tersedia dan provider cadangan belum aktif.',
