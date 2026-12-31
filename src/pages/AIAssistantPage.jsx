@@ -14,6 +14,7 @@ import RubeeVoiceAvatar from '../components/RubeeVoiceAvatar';
 
 const AGENT_API = (import.meta.env.VITE_GUDANGAI_AI_API_BASE || import.meta.env.VITE_GUDANGAI_AGENT_API || 'https://gudangai-rudy-pwa-69.rudivirawan69.workers.dev').replace(/\/$/, '');
 const MAX_HISTORY = 8;
+const AGENT_REQUEST_TIMEOUT_MS = 60_000;
 // Jarak (px) dari dasar daftar pesan yang masih dianggap "sedang membaca pesan terbaru".
 const STICK_THRESHOLD = 96;
 
@@ -239,6 +240,8 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
     setMessages((current) => [...current, { role: 'user', content: userContent }, { role: 'assistant', content: '', pending: true }]);
     setLoading(true);
     const controller = new AbortController();
+    let timedOut = false;
+    let timeoutId = null;
     controllerRef.current = controller;
     try {
       let attachmentContext = '';
@@ -258,6 +261,10 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
         attachmentContext = `\n\nKONTEKS LAMPIRAN (ekstraksi seluruh halaman dan validasi kelengkapan backend):\n${parts.join('\n\n')}`;
         setAttachmentFiles([]);
       }
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, AGENT_REQUEST_TIMEOUT_MS);
       const response = await fetch(`${AGENT_API}/api/agent`, {
         method: 'POST',
         headers: {
@@ -305,12 +312,17 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
       if (source === 'text') setHeroExpanded(false);
       presentReply(reply);
     } catch (err) {
-      if (err.name !== 'AbortError') {
+      if (timedOut) {
+        voice.setIdle();
+        setError('Waktu tunggu Rubee habis. Permintaan tidak dikirim ulang otomatis; periksa status layanan sebelum mencoba lagi.');
+        setMessages((current) => current.filter((item) => !item.pending));
+      } else if (err.name !== 'AbortError') {
         voice.setIdle();
         setError(err.message || 'Gagal menghubungi Worker AI.');
         setMessages((current) => current.filter((item) => !item.pending));
       }
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       if (controllerRef.current === controller) controllerRef.current = null;
       setAttachmentBusy(false);
       setLoading(false);

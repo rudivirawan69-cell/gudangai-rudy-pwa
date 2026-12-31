@@ -1,10 +1,11 @@
 import { parseTanggal, resolvePeriode } from './tanggal.js';
 import { AGENT_SKILL_RULES, EXTRA_LIVE_INTENTS, EXTRA_READ_ACTIONS, buildSystemPrompt } from './cloudflare/agentSkills.js';
 import { gatherNotionDocumentation, isNotionDocumentationIntent } from './server/notion-rubee.js';
-import { agentCorrelationId, logAgentAction } from './cloudflare/agentObservability.js';
+import { agentCorrelationId, logAgentAction, logAgentProvider } from './cloudflare/agentObservability.js';
 import { evaluateShadowOutgoing, validateShadowRequest } from './cloudflare/transactionShadow.js';
 import { getShadowEvent, writeShadowEvent } from './cloudflare/transactionShadowLedger.js';
 import { safeAppendExchange } from './cloudflare/agentHistory.js';
+import { persistAgentSkillRun } from './cloudflare/agentSkillRuns.js';
 import { buildMutationRecommendations } from './shared/mutationRecommendations.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
@@ -688,7 +689,7 @@ export function resolveAgentKnowledgeRequest(message, skill = 'general') {
   return { mode:'context' };
 }
 
-async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT') {
+async function gatherLiveData(env, message, skill = 'general', correlationId = null, warehouseId = 'FRONT', ctx = null) {
   const text = String(message || '');
   const exactCode = extractExactStockCode(text);
   const actions = getSkillLiveActions(skill, text);
@@ -737,12 +738,21 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
     const validation = validateLivePayload(action, raw, { exactCode, entity:expectedEntity, transactionSheet, warehouseId, mode: action === 'getAgentKnowledge' ? knowledgeMode : undefined });
     const ok = validation.ok;
     const normalizedSourceReadAt = normalizeSourceReadAt(raw?.sourceReadAt);
+    const actionLatencyMs = Date.now() - actionStartedAt;
     logAgentAction({
-      action, ok, code: validation.code, correlationId, skill, latencyMs: Date.now() - actionStartedAt,
+      action, ok, code: validation.code, correlationId, skill, latencyMs: actionLatencyMs,
       ...(!validation.ok && String(validation.code || '').startsWith('SOURCE_TIMESTAMP_')
         ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
         : {}),
     });
+    if (String(env?.AGENT_SKILL_RUNS_TELEMETRY_ENABLED || '').toLowerCase() === 'true') {
+      const skillRunPersistence = persistAgentSkillRun(env, {
+        skill, action, warehouseId, correlationId, ok:validation.ok,
+        code:validation.code, latencyMs:actionLatencyMs, verified:validation.ok === true,
+      });
+      if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(skillRunPersistence);
+      else await skillRunPersistence;
+    }
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
@@ -870,6 +880,9 @@ async function runWorkersAI(env, messages) {
   const reply = extractText(result);
   if (!reply) throw new Error('Workers AI mengembalikan jawaban kosong.');
   return { reply, model, provider:'cloudflare-workers-ai' };
+}
+function safeProviderCode(value, fallback) {
+  return typeof value === 'string' && /^[A-Z0-9_.:-]{1,96}$/.test(value) ? value : fallback;
 }
 function anthropicError(code, message) {
   const error = new Error(message);
@@ -1012,11 +1025,12 @@ function respondWithAgentHistory(ctx, env, auth, message, payload, origin, histo
       tokensIn,
       tokensOut,
       latencyMs,
+      meta:{ correlationId:historyContext.correlationId || null, providerCode:payload?.providerCode || payload?.code || null },
     });
     if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(persistence);
     else void persistence;
   }
-  return json({ ...payload, ...(conversationId ? { conversationId } : {}) }, status, origin);
+  return json({ ...payload, ...(conversationId ? { conversationId } : {}), ...(historyContext.correlationId ? { correlationId:historyContext.correlationId } : {}) }, status, origin);
 }
 async function handleAgent(request, env, origin, ctx) {
   const requestStartedAt = Date.now();
@@ -1026,7 +1040,8 @@ async function handleAgent(request, env, origin, ctx) {
   const conversationId = typeof body?.conversationId === 'string' && body.conversationId.trim()
     ? body.conversationId.trim().slice(0, 200)
     : crypto.randomUUID();
-  const historyContext = { conversationId, requestStartedAt };
+  const agentRequestCorrelationId = agentCorrelationId(request);
+  const historyContext = { conversationId, requestStartedAt, correlationId:agentRequestCorrelationId };
   const message = String(body?.message||'').trim();
   if (!message) return json({ success:false, code:'MESSAGE_REQUIRED', error:'Pertanyaan belum diisi.' }, 400, origin);
   if (message.length > MAX_MESSAGE_LENGTH) return json({ success:false, code:'MESSAGE_TOO_LONG', error:'Pertanyaan terlalu panjang.' }, 413, origin);
@@ -1064,13 +1079,11 @@ async function handleAgent(request, env, origin, ctx) {
   }
   const skill = typeof context.skill === 'string' && Object.hasOwn(SKILL_LIVE_ACTIONS, context.skill) ? context.skill : 'general';
   context.skill = skill;
-  const agentRequestCorrelationId = agentCorrelationId(request);
   context.activeReminders = await loadActiveAgentReminders(env, auth.accessToken);
   const history = normalizeHistory(body?.history, message);
   const notionIntent = isNotionDocumentationIntent(message);
   const notionStartedAt = Date.now();
-  const requestRay = request.headers.get('cf-ray') || '';
-  const notionCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/.test(requestRay) ? requestRay : crypto.randomUUID();
+  const notionCorrelationId = agentRequestCorrelationId;
   if (notionIntent) console.info(JSON.stringify({
     event:'rubee.notion', route:'/api/agent', provider:'notion', correlationId:notionCorrelationId,
     stage:'intent-accepted', outcome:'pending', statusClass:'pending',
@@ -1138,7 +1151,7 @@ async function handleAgent(request, env, origin, ctx) {
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
-    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
+    : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId, ctx);
   const failedLiveReads = (live.results || []).filter((item) => item?.ok !== true);
   if (failedLiveReads.length) {
     const dataSources = failedLiveReads.map((item) => ({
@@ -1190,28 +1203,44 @@ async function handleAgent(request, env, origin, ctx) {
       routerError = error;
     }
   }
+  const primaryStartedAt = Date.now();
   try {
     const result = await runWorkersAI(env, messages);
+    logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'cloudflare-workers-ai', stage:'primary', outcome:'success', code:'OK', latencyMs:Date.now() - primaryStartedAt });
     return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
       ...(routerError ? { fallbackReason:String(routerError?.message || '9Router unavailable').slice(0,240) } : {}) }, origin, historyContext);
   } catch (error) {
     primaryError = error;
+    logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'cloudflare-workers-ai', stage:'primary', outcome:'error', code:safeProviderCode(error?.code, 'WORKERS_AI_PROVIDER_ERROR'), latencyMs:Date.now() - primaryStartedAt });
   }
   if (anthropicEnabled) {
+    const fallbackStartedAt = Date.now();
     try {
       const result = await runAnthropic(env, messages);
+      logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'anthropic', stage:'fallback', outcome:'success', code:'OK', latencyMs:Date.now() - fallbackStartedAt });
       return respondWithAgentHistory(ctx, env, auth, message, { success:true, ...result, mode:'hybrid', dataSources, ...(notion ? { correlationId:notionCorrelationId } : {}),
-        fallbackReason:String(primaryError?.message || routerError?.message || 'Primary AI unavailable').slice(0,240) }, origin, historyContext);
+        fallbackReason:'Primary AI provider failed.' }, origin, historyContext);
     } catch (fallbackError) {
-      return json({ success:false, code:'AI_PROVIDERS_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
-        providerCode:typeof fallbackError?.code === 'string' ? fallbackError.code : 'ANTHROPIC_PROVIDER_ERROR',
-        error:'Workers AI dan Anthropic fallback tidak tersedia.',
-        detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.' }, 503, origin);
+      const providerCode = safeProviderCode(fallbackError?.code, 'ANTHROPIC_PROVIDER_ERROR');
+      logAgentProvider({ correlationId:agentRequestCorrelationId, provider:'anthropic', stage:'fallback', outcome:'error', code:providerCode, latencyMs:Date.now() - fallbackStartedAt });
+      return respondWithAgentHistory(ctx, env, auth, message, {
+        success:false, code:'AI_PROVIDERS_UNAVAILABLE', providerCode,
+        error:'Workers AI dan provider cadangan sedang tidak tersedia.',
+        detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.',
+        reply:'Rubee belum dapat menyelesaikan permintaan karena layanan AI sedang tidak tersedia. Tidak ada transaksi atau perubahan stok yang dilakukan. Silakan coba lagi setelah status layanan pulih.',
+        provider:'unavailable', model:'unavailable', mode:'hybrid', dataSources,
+        correlationId:agentRequestCorrelationId,
+      }, origin, historyContext, 503);
     }
   }
-  return json({ success:false, code:'WORKERS_AI_UNAVAILABLE', ...(notion ? { correlationId:notionCorrelationId } : {}),
-    error:'Agent Workers AI sedang tidak tersedia dan Anthropic fallback belum siap.',
-    detail:String(primaryError?.message || routerError?.message || 'Workers AI gagal').slice(0,240) }, 503, origin);
+  const providerCode = safeProviderCode(primaryError?.code, 'WORKERS_AI_PROVIDER_ERROR');
+  return respondWithAgentHistory(ctx, env, auth, message, {
+    success:false, code:'WORKERS_AI_UNAVAILABLE', providerCode,
+    error:'Layanan Workers AI sedang tidak tersedia dan provider cadangan belum aktif.',
+    reply:'Rubee belum dapat menyelesaikan permintaan karena layanan AI sedang tidak tersedia. Tidak ada transaksi atau perubahan stok yang dilakukan. Silakan coba lagi setelah status layanan pulih.',
+    provider:'unavailable', model:'unavailable', mode:'hybrid', dataSources,
+    correlationId:agentRequestCorrelationId,
+  }, origin, historyContext, 503);
 }
 async function handleReadOnlyData(request, env, origin) {
   const correlationId = agentCorrelationId(request);
