@@ -745,12 +745,14 @@ async function gatherLiveData(env, message, skill = 'general', correlationId = n
         ? { sourceReadAtRaw:typeof raw?.sourceReadAt === 'string' ? raw.sourceReadAt.slice(0, 64) : typeof raw?.sourceReadAt }
         : {}),
     });
-    const skillRunPersistence = persistAgentSkillRun(env, {
-      skill, action, warehouseId, correlationId, ok:validation.ok,
-      code:validation.code, latencyMs:actionLatencyMs, verified:validation.ok === true,
-    });
-    if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(skillRunPersistence);
-    else await skillRunPersistence;
+    if (String(env?.AGENT_SKILL_RUNS_TELEMETRY_ENABLED || '').toLowerCase() === 'true') {
+      const skillRunPersistence = persistAgentSkillRun(env, {
+        skill, action, warehouseId, correlationId, ok:validation.ok,
+        code:validation.code, latencyMs:actionLatencyMs, verified:validation.ok === true,
+      });
+      if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(skillRunPersistence);
+      else await skillRunPersistence;
+    }
     const { source, action: _a, gatewayReceivedAt, sourceReadAt, ...data } = raw || {};
     return {
       action, warehouseId, ok, code: ok?undefined:validation.code,
