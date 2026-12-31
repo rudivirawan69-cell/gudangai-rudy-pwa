@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { parseJsonc } from '../tools/parse-jsonc.mjs';
 
 const code = fs.readFileSync('Code.gs', 'utf8');
 const api = fs.readFileSync('src/data/api.js', 'utf8');
-const wranglerText = fs.readFileSync('wrangler.jsonc', 'utf8');
 const worker = fs.readFileSync('worker.js', 'utf8');
 const agentSkills = fs.readFileSync('cloudflare/agentSkills.js', 'utf8');
-const wrangler = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([}\]])/g, '$1'));
+const wrangler = parseJsonc(fs.readFileSync('wrangler.jsonc', 'utf8'));
 
 function extractFunction(source, name) {
   const start = source.indexOf('function ' + name + '(');
