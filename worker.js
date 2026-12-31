@@ -1070,8 +1070,7 @@ async function handleAgent(request, env, origin, ctx) {
   const history = normalizeHistory(body?.history, message);
   const notionIntent = isNotionDocumentationIntent(message);
   const notionStartedAt = Date.now();
-  const requestRay = request.headers.get('cf-ray') || '';
-  const notionCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/.test(requestRay) ? requestRay : crypto.randomUUID();
+  const notionCorrelationId = agentRequestCorrelationId;
   if (notionIntent) console.info(JSON.stringify({
     event:'rubee.notion', route:'/api/agent', provider:'notion', correlationId:notionCorrelationId,
     stage:'intent-accepted', outcome:'pending', statusClass:'pending',
@@ -1214,6 +1213,7 @@ async function handleAgent(request, env, origin, ctx) {
       return respondWithAgentHistory(ctx, env, auth, message, {
         success:false, code:'AI_PROVIDERS_UNAVAILABLE', providerCode,
         error:'Workers AI dan provider cadangan sedang tidak tersedia.',
+        detail:typeof fallbackError?.message === 'string' ? fallbackError.message : 'Anthropic tidak tersedia.',
         reply:'Rubee belum dapat menyelesaikan permintaan karena layanan AI sedang tidak tersedia. Tidak ada transaksi atau perubahan stok yang dilakukan. Silakan coba lagi setelah status layanan pulih.',
         provider:'unavailable', model:'unavailable', mode:'hybrid', dataSources,
         correlationId:agentRequestCorrelationId,
