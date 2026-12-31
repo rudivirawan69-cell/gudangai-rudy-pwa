@@ -27,7 +27,7 @@ Improve Agent Rubee request reliability and diagnosability without weakening liv
 - Map primary and fallback failures to stable safe codes and return a short operator-facing message; do not expose secrets or upstream response bodies.
 - Include the same correlation ID in the response, provider failure log, live-read logs, and history metadata where supported.
 - Route provider failure replies through the existing history helper so the attempt can be persisted; never silently mark persistence successful.
-- Instrument skill execution using the existing agent_skill_runs table only if the checked-in baseline schema and deployed migration state are verified. Migration 0003 is ALTER-only and assumes a pre-existing table; do not apply it or add writes that assume unverified columns.
+- Add an opt-in skill-run persistence adapter using the existing agent_skill_runs column contract. It remains disabled unless AGENT_SKILL_RUNS_TELEMETRY_ENABLED=true. It stores only skill/action, warehouse ID, safe result code, latency, correlation ID, and trusted verified state; never raw prompts or provider output. Migration 0003 is ALTER-only and assumes a pre-existing table; do not apply it or enable the flag until the target D1 schema and migration state are verified.
 - PWA request timeout is a user-interface deadline, not proof that remote inference was canceled. Show this distinction and avoid automatic retry.
 - Preserve current live-read allowlists, payload validation, sourceReadAt requirements, read-only policy, and warehouse isolation.
 
