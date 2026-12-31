@@ -40,3 +40,26 @@ export function logAgentAction(entry = {}) {
   console.log(JSON.stringify(clean));
   return clean;
 }
+
+const PROVIDER_ALLOWED_KEYS = new Set([
+  'event', 'timestamp', 'correlationId', 'provider', 'stage', 'outcome', 'code', 'latencyMs',
+]);
+
+export function logAgentProvider(entry = {}) {
+  const record = {
+    event:'rubee.provider',
+    timestamp:new Date().toISOString(),
+    correlationId:typeof entry.correlationId === 'string' ? entry.correlationId.slice(0, 128) : null,
+    provider:typeof entry.provider === 'string' ? entry.provider.slice(0, 64) : 'unknown',
+    stage:typeof entry.stage === 'string' ? entry.stage.slice(0, 32) : 'unknown',
+    outcome:entry.outcome === 'success' ? 'success' : 'error',
+    code:typeof entry.code === 'string' ? entry.code.slice(0, 96) : 'UNKNOWN_PROVIDER_ERROR',
+    latencyMs:Number.isFinite(entry.latencyMs) ? Math.max(0, Math.round(entry.latencyMs)) : null,
+  };
+  const clean = Object.fromEntries(
+    [...PROVIDER_ALLOWED_KEYS].filter((key) => record[key] !== null && record[key] !== undefined)
+      .map((key) => [key, record[key]])
+  );
+  console.log(JSON.stringify(clean));
+  return clean;
+}
