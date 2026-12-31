@@ -22,7 +22,8 @@ export async function persistAgentSkillRun(env, entry = {}) {
   const correlationId = safeText(entry.correlationId, 128) || null;
   const warehouseId = entry.warehouseId === 'BACK' ? 'BACK' : 'FRONT';
   const ok = entry.ok === true;
-  const code = safeText(entry.code, 96) || (ok ? 'OK' : 'UNKNOWN_ERROR');
+  const rawCode = safeText(entry.code, 96);
+  const code = /^[A-Z0-9_.:-]{1,96}$/.test(rawCode) ? rawCode : (ok ? 'OK' : 'UNKNOWN_ERROR');
   const verified = ok && entry.verified === true ? 1 : 0;
   const input = JSON.stringify({ warehouseId });
   const outputSummary = ok ? 'live_read_validated' : 'live_read_rejected';
