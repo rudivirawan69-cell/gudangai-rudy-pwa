@@ -7,6 +7,7 @@ Base: `main` at `c9b45c071586388741b75abf7137240d1c274460`
 1. **Baseline and compatibility**
    - Confirm the current Worker provider flow, frontend send lifecycle, history schema, and telemetry migration assumptions.
    - Record the known schema mismatch/unknowns; do not assume migration 0003 is safe to apply remotely.
+   - Confirm the target D1 history schema: checked-in migration 0001 is legacy-shaped, but the current helper expects `agent_conversations` and role-based `agent_messages`.
 2. **Regression tests first**
    - Add route-level tests proving provider failures return stable codes and use the history persistence path.
    - Add tests proving live-read failures remain fail-closed and include correlation IDs.
