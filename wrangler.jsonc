@@ -19,6 +19,7 @@
 {
   "name": "gudangai-rudy-pwa-69",
   "keep_vars": true,
+  "preview_urls": true, // Enable workers.dev host for isolated Worker Previews
   "compatibility_date": "2026-10-04",
   "main": "worker.js",
 
