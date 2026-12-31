@@ -120,11 +120,11 @@
       "SUPABASE_PUBLISHABLE_KEY": "preview-disabled",
       "GUDANGAI_BACK_API_URL": "https://preview-disabled.invalid/",
       "GUDANGAI_BACK_WRITES_ENABLED": "false",
+      "GUDANGAI_TRANSACTION_SHADOW_ENABLED": "false",
+      "FRONT_WRITE_USER_IDS": "",
+      "SUPABASE_URL": "https://preview-disabled.invalid",
       "ALLOWED_ORIGINS": "",
       "CACHE_VERSI": "preview"
-    },
-    "ai": {
-      "binding": "AI"
     }
   }
 }
