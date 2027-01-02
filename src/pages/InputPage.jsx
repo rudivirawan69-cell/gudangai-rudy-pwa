@@ -74,7 +74,7 @@ function loadInputDraft() {
     return {
       entity: raw.entity === 'PT' ? 'PT' : 'CV',
       txType: TX.some((t) => t.id === raw.txType) ? raw.txType : 'keluar',
-      tanggal: normalizeTransactionDate(raw.tanggal),
+      tanggal: (cart.length || (Array.isArray(raw.pdfReview) && raw.pdfReview.length)) ? normalizeTransactionDate(raw.tanggal) : todayStr(),
       accuracy: raw.accuracy && typeof raw.accuracy === 'object' ? raw.accuracy : null,
       cart,
       pdfReview: Array.isArray(raw.pdfReview) ? raw.pdfReview.slice(0, 500) : [],
