@@ -845,11 +845,22 @@ async function runNineRouter(env, messages) {
   const input = messages
     .map((m) => `${m.role === 'assistant' ? 'model' : 'user'}: ${m.content}`)
     .join('\n\n');
-  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({ model, input }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  let upstream;
+  try {
+    upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ model, input }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('9Router melewati batas waktu 25 detik.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {
     throw new Error(String(data?.error?.message || data?.message || `Gemini HTTP ${upstream.status}`).slice(0, 240));
@@ -866,10 +877,25 @@ async function runNineRouter(env, messages) {
 async function runWorkersAI(env, messages) {
   if (!env.AI || typeof env.AI.run!=='function') throw new Error('Workers AI binding AI belum tersedia.');
   const model = String(env.AI_MODEL||DEFAULT_MODEL);
-  const result = await env.AI.run(model, { messages, max_tokens: 2000 });
-  const reply = extractText(result);
-  if (!reply) throw new Error('Workers AI mengembalikan jawaban kosong.');
-  return { reply, model, provider:'cloudflare-workers-ai' };
+  const startedAt = Date.now();
+  let timer;
+  try {
+    const result = await Promise.race([
+      env.AI.run(model, { messages, max_tokens: 2000 }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Workers AI melewati batas waktu 30 detik.')), 30000);
+      }),
+    ]);
+    const reply = extractText(result);
+    if (!reply) throw new Error('Workers AI mengembalikan jawaban kosong.');
+    console.info(JSON.stringify({ event:'rubee.ai', provider:'cloudflare-workers-ai', stage:'model-complete', outcome:'success', latencyMs:Date.now()-startedAt, model }));
+    return { reply, model, provider:'cloudflare-workers-ai' };
+  } catch (error) {
+    console.error(JSON.stringify({ event:'rubee.ai', provider:'cloudflare-workers-ai', stage:'model-complete', outcome:'error', latencyMs:Date.now()-startedAt, model, error:String(error?.message||error).slice(0,200) }));
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 function anthropicError(code, message) {
   const error = new Error(message);
@@ -1135,10 +1161,12 @@ async function handleAgent(request, env, origin, ctx) {
         sourceReadAt:stock.sourceReadAt, gatewayReceivedAt:stock.gatewayReceivedAt, warehouseId }],
     }, origin, historyContext);
   }
+  const liveStartedAt = Date.now();
   const live = notion ? { results:[{ action:'notionSearch', ok:true, source:'Notion allowlisted project documentation',
     gatewayReceivedAt:notion.retrievedAt, data:{ query:notion.query, pages:notion.pages, partial:notion.partial === true,
       failureCodes:(notion.failures || []).map(({ code, status }) => ({ code, status })) } }] }
     : await gatherLiveData(env, message, skill, agentRequestCorrelationId, warehouseId);
+  console.info(JSON.stringify({ event:'rubee.agent', route:'/api/agent', stage:'live-data', outcome:'complete', latencyMs:Date.now()-liveStartedAt, warehouseId, actionCount:live.results?.length || 0, failedCount:(live.results || []).filter((item) => item?.ok !== true).length }));
   const failedLiveReads = (live.results || []).filter((item) => item?.ok !== true);
   if (failedLiveReads.length) {
     const dataSources = failedLiveReads.map((item) => ({
@@ -1174,7 +1202,12 @@ async function handleAgent(request, env, origin, ctx) {
         dataSources:[{ action:'getAgentKnowledge', ok:true, sourceReadAt:manifest.sourceReadAt }] }, origin, historyContext);
     }
   }
-  context.persistentMemory = await loadAgentMemories(env, auth.userId, auth.accessToken);
+  const memoryStartedAt = Date.now();
+  context.persistentMemory = await Promise.race([
+    loadAgentMemories(env, auth.userId, auth.accessToken),
+    new Promise((resolve) => setTimeout(() => resolve([]), 6000)),
+  ]);
+  console.info(JSON.stringify({ event:'rubee.agent', route:'/api/agent', stage:'memory-load', outcome:'complete', latencyMs:Date.now()-memoryStartedAt, memoryCount:context.persistentMemory.length }));
   const system = systemPrompt(context, liveDataBlock(live));
   const dataSources = live.results.map(({action,ok,sourceReadAt,gatewayReceivedAt,code})=>({action,ok,sourceReadAt,gatewayReceivedAt,warehouseId,...(code?{code}:{}),
     ...(action === 'notionSearch' ? { correlationId:notionCorrelationId, partial:notion?.partial === true, failureCount:notion?.failures?.length || 0 } : {})}));
@@ -1182,6 +1215,7 @@ async function handleAgent(request, env, origin, ctx) {
   const anthropicEnabled = String(env.ANTHROPIC_FALLBACK_ENABLED || '').toLowerCase() === 'true' && Boolean(String(env.ANTHROPIC_API_KEY || '').trim());
   let primaryError = null;
   let routerError = null;
+  console.info(JSON.stringify({ event:'rubee.agent', route:'/api/agent', stage:'model-start', outcome:'pending', correlationId:agentRequestCorrelationId, warehouseId, messageLength:message.length }));
   if (env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_MODEL) {
     try {
       const result = await runNineRouter(env, messages);
