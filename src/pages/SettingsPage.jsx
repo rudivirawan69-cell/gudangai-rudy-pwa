@@ -11,15 +11,15 @@ import {
   getPendingQueue,
 } from '../data/api';
 
-const DECEMBER_FRONT_SHEET = {
-  id: '1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI',
-  url: 'https://docs.google.com/spreadsheets/d/1uMxklhGiDSKGiD07N3PQ9B391CK6on1t8HhAGFGZlmI/edit',
-  title: "COLD STORAGE DESEMBER '26",
+const JANUARY_FRONT_SHEET = {
+  id: '1KabrdVorfIKTgvX5VSnrQTpv82gkRdMAthQ88QCOAbU',
+  url: 'https://docs.google.com/spreadsheets/d/1KabrdVorfIKTgvX5VSnrQTpv82gkRdMAthQ88QCOAbU/edit',
+  title: "COLD STORAGE JANUARI '27",
 };
-const DECEMBER_BACK_SHEET = {
-  id: '1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM',
-  url: 'https://docs.google.com/spreadsheets/d/1aBsJsn88R7CtWxrJ5n85RmrDWCYJybslo8ZYW649reM/edit',
-  title: "COLSTOR BELAKANG DESEMBER '26",
+const JANUARY_BACK_SHEET = {
+  id: '1NXrOL1EssJrlb5U1_4mDva7u70npst1-CRVz4r9di-s',
+  url: 'https://docs.google.com/spreadsheets/d/1NXrOL1EssJrlb5U1_4mDva7u70npst1-CRVz4r9di-s/edit',
+  title: "COLSTOR BELAKANG JANUARI '27",
 };
 
 const AVATAR_SRC = DEFAULT_PROFILE_PHOTO;
@@ -301,16 +301,16 @@ export default function SettingsPage({ onNavigate }) {
       {panel === 'koneksi' && (
         <div className="settings-connection-layout space-y-3">
           <div className="settings-connection-card rounded-xl p-3 space-y-2">
-            <p className="text-xs font-bold text-[var(--text-main)]">Target Spreadsheet · Desember 2026</p>
+            <p className="text-xs font-bold text-[var(--text-main)]">Target Spreadsheet · Januari 2027</p>
             <div className="space-y-1">
-              <a href={DECEMBER_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
+              <a href={JANUARY_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
               <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
             </div>
             <div className="border-t border-[var(--surface-line)] pt-2 space-y-1">
-              <a href={DECEMBER_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
+              <a href={JANUARY_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
               <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
             </div>
-            <p className="text-[10px] leading-relaxed text-[var(--text-muted)] ui-secondary-copy">ID target ini adalah konfigurasi periode Desember. Worker menentukan endpoint Apps Script; verifikasi metadata backend sebelum transaksi.</p>
+            <p className="text-[10px] leading-relaxed text-[var(--text-muted)] ui-secondary-copy">ID target ini adalah konfigurasi periode Januari 2027. Worker menentukan endpoint Apps Script; verifikasi metadata backend sebelum transaksi.</p>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-sm font-semibold text-emerald-950">Gateway server terlindungi</p>
