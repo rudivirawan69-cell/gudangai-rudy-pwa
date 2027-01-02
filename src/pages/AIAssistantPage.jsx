@@ -240,6 +240,8 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
     setLoading(true);
     const controller = new AbortController();
     controllerRef.current = controller;
+    let requestTimedOut = false;
+    const requestTimer = setTimeout(() => { requestTimedOut = true; controller.abort(); }, 70000);
     try {
       let attachmentContext = '';
       if (files.length) {
@@ -305,12 +307,17 @@ export default function AIAssistantPage({ onNavigate, warehouseId = 'FRONT' }) {
       if (source === 'text') setHeroExpanded(false);
       presentReply(reply);
     } catch (err) {
-      if (err.name !== 'AbortError') {
+      if (err.name === 'AbortError' && requestTimedOut) {
+        voice.setIdle();
+        setError('Permintaan Rubee melewati batas 70 detik. Coba ulangi; jika berulang, periksa log Worker dan koneksi data live.');
+        setMessages((current) => current.filter((item) => !item.pending));
+      } else if (err.name !== 'AbortError') {
         voice.setIdle();
         setError(err.message || 'Gagal menghubungi Worker AI.');
         setMessages((current) => current.filter((item) => !item.pending));
       }
     } finally {
+      clearTimeout(requestTimer);
       if (controllerRef.current === controller) controllerRef.current = null;
       setAttachmentBusy(false);
       setLoading(false);
