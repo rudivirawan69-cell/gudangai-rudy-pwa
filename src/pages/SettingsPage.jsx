@@ -303,12 +303,12 @@ export default function SettingsPage({ onNavigate }) {
           <div className="settings-connection-card rounded-xl p-3 space-y-2">
             <p className="text-xs font-bold text-[var(--text-main)]">Target Spreadsheet · Januari 2027</p>
             <div className="space-y-1">
-              <a href={JANUARY_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_FRONT_SHEET.title}</a>
-              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_FRONT_SHEET.id}</p>
+              <a href={JANUARY_FRONT_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{JANUARY_FRONT_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {JANUARY_FRONT_SHEET.id}</p>
             </div>
             <div className="border-t border-[var(--surface-line)] pt-2 space-y-1">
-              <a href={JANUARY_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{DECEMBER_BACK_SHEET.title}</a>
-              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {DECEMBER_BACK_SHEET.id}</p>
+              <a href={JANUARY_BACK_SHEET.url} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold settings-connection-link underline underline-offset-2">{JANUARY_BACK_SHEET.title}</a>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] break-all">ID: {JANUARY_BACK_SHEET.id}</p>
             </div>
             <p className="text-[10px] leading-relaxed text-[var(--text-muted)] ui-secondary-copy">ID target ini adalah konfigurasi periode Januari 2027. Worker menentukan endpoint Apps Script; verifikasi metadata backend sebelum transaksi.</p>
           </div>
